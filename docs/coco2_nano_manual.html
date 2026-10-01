@@ -1,0 +1,2080 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CoCo2 Nano — Build and Operating Manual</title>
+<!--
+  SOURCE for docs/CoCo2_Nano_Manual.pdf.  Build it with tools/make_manual.sh.
+
+  Sections are written with IDs, never numbers: tools/build_manual.py numbers
+  every <h2 class="part"> and <h3 class="sec"> in order, turns each
+  <a class="xref" href="#s-..."></a> into "section N", numbers the figures,
+  writes the contents, and splices in the breadboard step lists from
+  tools/gen_breadboard.py.  So a section can be added anywhere without
+  touching a single cross-reference.
+-->
+<style>
+  /* ---------------------------------------------------------------------
+     The look is a Radio Shack computer manual of about 1982: heavy sans
+     headings, the TRS-80's red / green / blue bars, boxed NOTE and CAUTION
+     panels, and BASIC shown on the CoCo's own green screen.
+     --------------------------------------------------------------------- */
+  :root {
+    --ink: #1c1a17; --paper: #fffaf0; --cream: #f7f0de; --line: #ddd2b7;
+    --red: #d8262e; --green: #1e9b45; --blue: #1f5fd0;
+    --yellow: #f2c21b; --orange: #f07a18;
+    --screen: #43d94c; --screen-ink: #07330b;
+  }
+  @page {
+    size: letter; margin: 16mm 15mm 19mm 15mm;
+    @bottom-left  { content: "CoCo2 Nano"; font: 900 8pt "Fira Sans", sans-serif; color: #1c1a17; }
+    @bottom-center { content: counter(page); font: 900 10pt "Fira Sans", sans-serif; color: #d8262e; }
+    @bottom-right { content: "Build and Operating Manual"; font: 700 7.5pt "Fira Sans", sans-serif; color: #8a8373; }
+  }
+  @page :first { margin: 0;
+    @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
+
+  html { background: var(--paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 400 9.9pt/1.5 "Fira Sans", "DejaVu Sans", sans-serif; color: var(--ink); }
+  b, strong { font-weight: 800; }
+  i { font-style: italic; }
+  a { color: inherit; text-decoration: none; }
+  a.xref { font-weight: 800; color: var(--blue); }
+  p { margin: 0 0 7.5pt; }
+  ul, ol { margin: 0 0 9pt; padding-left: 15pt; }
+  li { margin-bottom: 3.5pt; }
+  code, kbd, .mono { font-family: "Fira Mono", "DejaVu Sans Mono", monospace; }
+  code { font-size: 0.86em; background: #efe5c9; padding: 0.05em 0.3em; border-radius: 2px; font-weight: 500; }
+  kbd { font: 800 0.8em "Fira Sans", sans-serif; border: 1pt solid var(--ink); border-bottom-width: 2.4pt;
+        border-radius: 3px; padding: 0.02em 0.4em; background: #fff; white-space: nowrap; }
+
+  /* ---- code, and the CoCo's own screen ---- */
+  pre { font: 500 8.5pt/1.48 "Fira Mono", "DejaVu Sans Mono", monospace; background: #17150f; color: #f3e8c6;
+        border-left: 5pt solid var(--yellow); border-radius: 3pt; padding: 7pt 10pt; margin: 8pt 0 11pt;
+        white-space: pre-wrap; overflow-wrap: break-word; break-inside: avoid; }
+  pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
+  pre.coco { background: var(--screen); color: var(--screen-ink); font: 700 9.6pt/1.45 "DejaVu Sans Mono", monospace;
+             border: 5pt solid #121212; border-radius: 10pt; box-shadow: inset 0 0 0 2pt #2aa832;
+             padding: 9pt 13pt; letter-spacing: 0.02em; }
+  pre.menu { background: #1b2330; color: #c8d2dc; border-left: 5pt solid #2d7dd2; }
+
+  /* ---- the cover ---- */
+  .cover { width: 215.9mm; height: 279.4mm; position: relative; overflow: clip; contain: paint; background: #14120e; color: #fff; }
+  .cover .band { position: absolute; left: 0; right: 0; top: 0; height: 17mm; background: #000;
+                 display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
+                 font: 800 8.5pt "Fira Sans"; letter-spacing: 0.26em; text-transform: uppercase; color: var(--yellow); }
+  .cover .band span:last-child { color: #9c9585; letter-spacing: 0.14em; }
+  .cover .logo { position: absolute; left: 16mm; top: 34mm; }
+  .cover .bars { display: flex; gap: 2.2mm; margin-bottom: 7mm; }
+  .cover .bars i { display: block; width: 19mm; height: 4.6mm; border-radius: 1mm; }
+  .cover .bars i:nth-child(1) { background: var(--red); }
+  .cover .bars i:nth-child(2) { background: var(--green); }
+  .cover .bars i:nth-child(3) { background: var(--blue); }
+  .cover h1 { font: italic 900 70pt/0.9 "Fira Sans"; margin: 0; letter-spacing: -2pt; }
+  .cover h1 span { color: var(--yellow); }
+  .cover .sub { font: 700 15pt/1.25 "Fira Sans"; color: #e9e2cf; margin-top: 6mm; max-width: 150mm; }
+  .cover .rainbow { position: absolute; left: -30mm; right: -30mm; top: 132mm; height: 44mm;
+                    transform: rotate(-9deg); transform-origin: center; }
+  .cover .rainbow i { display: block; height: 8.8mm; }
+  .cover .rainbow i:nth-child(1) { background: var(--red); }
+  .cover .rainbow i:nth-child(2) { background: var(--orange); }
+  .cover .rainbow i:nth-child(3) { background: var(--yellow); }
+  .cover .rainbow i:nth-child(4) { background: var(--green); }
+  .cover .rainbow i:nth-child(5) { background: var(--blue); }
+  .cover .board { position: absolute; left: 8mm; right: 8mm; top: 108mm; }
+  .cover .board img { width: 100%; display: block; filter: drop-shadow(0 6mm 5mm rgba(0,0,0,0.55)); }
+  .cover .what { position: absolute; left: 16mm; right: 16mm; bottom: 30mm; font: 400 10.5pt/1.5 "Fira Sans";
+                 color: #d9d2bf; column-count: 2; column-gap: 9mm; }
+  .cover .what b { color: #fff; }
+  .cover .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 17mm; background: #000;
+                 display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
+                 font: 500 8pt "Fira Mono", monospace; color: #9c9585; }
+  .cover .foot b { font: 900 9pt "Fira Sans"; color: #fff; letter-spacing: 0.08em; }
+
+  /* ---- parts and sections ---- */
+  h2.part { break-before: page; position: relative; margin: 0 0 18pt; min-height: 44pt;
+            background: var(--ink); color: #fff; padding: 25pt 14pt 11pt 66pt;
+            font: 900 22pt/1.08 "Fira Sans"; letter-spacing: -0.3pt; }
+  h2.part::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8pt; height: 8pt;
+                   background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
+  h2.part .eyebrow { position: absolute; left: 66pt; top: 9pt; font: 800 8pt "Fira Sans";
+                     letter-spacing: 0.24em; text-transform: uppercase; color: var(--yellow); }
+  h2.part .no { position: absolute; left: 11pt; top: 11pt; width: 43pt; height: 43pt; border-radius: 4pt;
+                background: var(--yellow); color: var(--ink); font: 900 25pt/43pt "Fira Sans"; text-align: center; }
+  h2.part[data-hue="red"] .no   { background: var(--red); color: #fff; }
+  h2.part[data-hue="green"] .no { background: var(--green); color: #fff; }
+  h2.part[data-hue="blue"] .no  { background: var(--blue); color: #fff; }
+  h2.part.plain .no { display: none; }
+  h2.part.plain { padding-left: 14pt; } h2.part.plain .eyebrow { left: 14pt; }
+
+  h3.sec { display: flex; align-items: center; gap: 8pt; margin: 20pt 0 8pt; padding-bottom: 5pt;
+           border-bottom: 2.4pt solid var(--ink); font: 900 15pt/1.15 "Fira Sans"; break-after: avoid; }
+  h3.sec .no { flex: none; min-width: 16pt; text-align: center; background: var(--ink); color: #fff;
+               font: 900 11pt/1 "Fira Sans"; padding: 4.5pt 5pt; border-radius: 3pt; }
+  h3.sec[data-stage="1"] .no { background: var(--red); }
+  h3.sec[data-stage="2"] .no { background: var(--green); }
+  h3.sec[data-stage="3"] .no { background: var(--blue); }
+  h3.sec.newpage { break-before: page; margin-top: 0; }
+  h4 { font: 900 10.6pt/1.2 "Fira Sans"; margin: 13pt 0 4pt; break-after: avoid; }
+  h4::before { content: "\25B6"; color: var(--red); font-size: 7.5pt; margin-right: 5pt; vertical-align: 1.2pt; }
+  h3 + p, h4 + p, h3 + table, h4 + table { margin-top: 0; }
+  .lede { font: 500 11pt/1.45 "Fira Sans"; color: #3d382f; margin: 2pt 0 13pt; }
+
+  /* ---- tables ---- */
+  table { border-collapse: collapse; width: 100%; margin: 7pt 0 12pt; font-size: 9pt; }
+  tr { break-inside: avoid; }
+  table.keep { break-inside: avoid; }
+  th { background: var(--ink); color: #fff; text-align: left; font: 800 7.6pt/1.2 "Fira Sans";
+       text-transform: uppercase; letter-spacing: 0.08em; padding: 4.5pt 6pt; vertical-align: bottom; }
+  td { padding: 4pt 6pt; border-bottom: 0.8pt solid var(--line); vertical-align: top; }
+  tr:nth-child(even) > td { background: var(--cream); }
+  caption { caption-side: top; text-align: left; font: 700 8.6pt "Fira Sans"; color: #5b554a; padding-bottom: 3pt; }
+  table.qty td:first-child, table.qty th:first-child { width: 5%; white-space: nowrap; font-weight: 800; }
+  table.qty td:nth-child(2), table.qty th:nth-child(2) { width: 11%; white-space: nowrap; font-family: "Fira Mono", monospace; font-size: 8.3pt; }
+  table.qty td:nth-child(3), table.qty th:nth-child(3) { width: 32%; }
+  table.keys td:first-child { width: 26%; }
+  table.two td:first-child { width: 33%; }
+  table.three td:first-child { width: 20%; }
+  table.three td:nth-child(2) { width: 22%; }
+
+  /* breadboard step lists, generated by tools/gen_breadboard.py */
+  table.steps td { padding: 3.2pt 5pt; vertical-align: middle; }
+  table.steps td.n { width: 20pt; }
+  table.steps td.n span { display: inline-block; width: 16pt; height: 16pt; border: 2.2pt solid; border-radius: 50%;
+                          background: #fff; text-align: center; font: 900 8.4pt/16pt "Fira Sans"; }
+  table.steps td.k { width: 34pt; }
+  table.steps .sw { display: inline-block; width: 28pt; height: 7pt; border-radius: 4pt; border: 1pt solid rgba(0,0,0,0.55);
+                    vertical-align: middle; }
+  table.steps .sw.lead { height: 3pt; border-radius: 2pt; }
+  table.steps .sw.part { width: auto; height: auto; border: none; border-radius: 3pt; color: #fff; padding: 2pt 5pt;
+                         font: 900 7.4pt/1.1 "Fira Sans"; }
+  .where { color: #807765; font-size: 8.4pt; }
+  /* the point-to-point wire lists, generated by tools/gen_breadboard.py */
+  table.wires td { vertical-align: middle; padding: 3.4pt 5pt; }
+  table.wires td.n { width: 20pt; }
+  table.wires td.n span { display: inline-block; width: 16pt; height: 16pt; border: 2.2pt solid; border-radius: 50%;
+                          background: #fff; text-align: center; font: 900 8.4pt/16pt "Fira Sans"; }
+  table.wires td.k { width: 17%; }
+  table.wires td.k .w { font: 700 7.6pt/1.2 "Fira Sans"; color: #5b554a; margin-top: 2pt; }
+  table.wires td.ar { width: 12pt; padding: 0; text-align: center; font: 900 12pt "Fira Sans"; color: var(--red); }
+  table.wires td b { font-weight: 900; }
+  table.wires .h { font: 500 7.8pt/1.25 "Fira Sans"; color: #807765; }
+  table.wires .nt { font: 700 7.9pt/1.3 "Fira Sans"; color: #a0281f; margin-top: 2pt; }
+  table.wires .sw { display: inline-block; width: 28pt; height: 7pt; border-radius: 4pt; border: 1pt solid rgba(0,0,0,0.55); }
+  table.wires .sw.lead { height: 3pt; border-radius: 2pt; }
+  table.wires .sw.part { width: auto; height: auto; border: none; border-radius: 3pt; color: #fff; padding: 2pt 5pt;
+                         font: 900 7.4pt/1.1 "Fira Sans"; }
+  table.wires tr.fit > td { background: #fff3cc; }
+
+  table.mcp td { vertical-align: middle; }
+  table.mcp td.pn { width: 22pt; }
+  table.mcp td.pn span { display: inline-block; min-width: 15pt; text-align: center; color: #fff;
+                         font: 900 8.6pt/15pt "Fira Sans"; border-radius: 3pt; text-shadow: 0 0 2px #000; }
+  table.mcp td:nth-child(2) { width: 13%; }
+  table.mcp td:nth-child(3) { width: 21%; }
+  table.mcp td.pn.lt span { color: #1c1a17; text-shadow: none; box-shadow: inset 0 0 0 1pt #1c1a17; }
+  table.din td:nth-child(2) { width: 24%; }
+  table.din td:nth-child(3), table.din td:nth-child(4) { width: 34%; }
+  table.din small { color: #5b554a; }
+  table.holes { break-inside: avoid; page-break-inside: avoid; }
+  table.holes td:nth-child(2) { width: 11%; }
+  table.holes td:nth-child(3) { width: 17%; }
+
+  /* ---- NOTE / CAUTION / WARNING / TIP panels ---- */
+  .box { position: relative; background: #e8effa; border: 1.5pt solid var(--blue); border-radius: 4pt;
+         padding: 13pt 12pt 9pt; margin: 15pt 0 11pt; break-inside: avoid; }
+  .box::before { content: "NOTE"; position: absolute; top: -8.5pt; left: 10pt; background: var(--blue); color: #fff;
+                 font: 900 7.6pt/1 "Fira Sans"; letter-spacing: 0.18em; padding: 4pt 8pt; border-radius: 2pt; }
+  .box .h { display: block; font: 900 10.4pt/1.25 "Fira Sans"; margin-bottom: 4pt; }
+  .box p:last-child, .box ul:last-child, .box ol:last-child { margin-bottom: 0; }
+  .box pre:last-child { margin-bottom: 0; }
+  .box.warn { background: #fff5d6; border-color: #c89a00; }
+  .box.warn::before { content: "CAUTION"; background: var(--yellow); color: var(--ink); }
+  .box.stop { background: #fdeae7; border-color: var(--red); }
+  .box.stop::before { content: "WARNING"; background: var(--red); }
+  .box.tip { background: #e7f5ea; border-color: var(--green); }
+  .box.tip::before { content: "TIP"; background: var(--green); }
+  .box.check { background: #fff; border: 2pt solid var(--ink); }
+  .box.check::before { content: "CHECK IT"; background: var(--ink); }
+
+  /* ---- figures ---- */
+  img { max-width: 100%; height: auto; box-sizing: border-box; }
+  figure { margin: 10pt 0 14pt; break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1.3pt solid var(--ink); border-radius: 3pt; background: #fff; }
+  figure.bare img { border: none; background: none; }
+  figcaption { font: 400 8.6pt/1.4 "Fira Sans"; color: #4a453c; margin-top: 5pt; }
+  figcaption .fn { font: 900 7.8pt "Fira Sans"; color: var(--ink); background: var(--yellow); letter-spacing: 0.06em;
+                   text-transform: uppercase; padding: 1.5pt 5pt; margin-right: 4pt; border-radius: 2pt; }
+  .pair { display: flex; gap: 8pt; }
+  .pair figure { flex: 1 1 0; min-width: 0; margin: 0; }
+  figure.detail { width: 82%; margin-left: auto; margin-right: auto; }
+  figure.detail.full { width: 100%; }
+  /* a close-up that shares the page with its whole-board picture */
+  figure.detail.fit { width: 100%; }
+  figure.detail.fit img { display: block; width: auto; max-width: 100%; max-height: 76mm; margin: 0 auto; }
+  figure.render { width: 80%; margin-left: auto; margin-right: auto; }
+  /* every page is portrait: the whole-board pictures run the full text width */
+  .wide { break-inside: avoid; margin: 8pt 0; }
+  .wide figure { margin: 0; }
+  .wide figure img { border-width: 1.6pt; width: 100%; height: auto; }
+
+  /* assembly: text beside its picture */
+  .asm { display: grid; grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); gap: 11pt; align-items: start;
+         margin: 9pt 0 12pt; break-inside: avoid; }
+  .asm > * { min-width: 0; }
+  .asm h4 { margin-top: 2pt; }
+  .asm figure { margin: 0; }
+  .asm .box { margin-top: 12pt; }
+
+  /* ---- contents ---- */
+  .toc { column-count: 2; column-gap: 11mm; margin-top: 6pt; }
+  .tocpart { break-inside: avoid; margin-bottom: 9pt; }
+  .tocpart .tp { font: 900 7.8pt "Fira Sans"; letter-spacing: 0.18em; text-transform: uppercase; color: #fff;
+                 background: var(--ink); padding: 3.5pt 7pt; border-left: 5pt solid var(--yellow); margin-bottom: 4pt; }
+  .tocpart:nth-child(3n+1) .tp { border-left-color: var(--red); }
+  .tocpart:nth-child(3n+2) .tp { border-left-color: var(--green); }
+  .tocpart:nth-child(3n) .tp { border-left-color: var(--blue); }
+  .tocpart ol { list-style: none; padding: 0; margin: 0; }
+  .tocpart li { font: 600 9.6pt/1.3 "Fira Sans"; margin: 0 0 3pt; padding-left: 2pt; }
+  .tocpart .tn { display: inline-block; min-width: 18pt; font-weight: 900; color: var(--red); }
+
+  .avoid { break-inside: avoid; }
+  .stripes { height: 6pt; margin: 14pt 0; background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
+  .schem { width: 100%; }
+  table.colours td { padding: 4pt 3pt; font-size: 8.6pt; white-space: nowrap; background: none !important; }
+  table.colours .chip { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #1c1a17;
+                        border-radius: 2pt; vertical-align: -2pt; margin-right: 3pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<div class="cover">
+  <div class="band"><span>Build and Operating Manual</span><span>Catalog No. NANO-2</span></div>
+  <div class="logo">
+    <div class="bars"><i></i><i></i><i></i></div>
+    <h1>CoCo2 <span>Nano</span></h1>
+    <div class="sub">A Tandy Color Computer&nbsp;2, rebuilt in an FPGA &mdash; on its own circuit board, or on a breadboard.</div>
+  </div>
+  <div class="rainbow"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="board"><img src="img/case_3d_cover.png" alt=""></div>
+  <div class="what">
+    <b>HDMI video and sound, a USB keyboard,</b> cartridges, disks and tapes off a
+    microSD card, and real Tandy joysticks in their own DIN sockets &mdash; on one
+    hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
+    breadboard,</b> built and tested in three stages, before you order a board at all.
+  </div>
+  <div class="foot"><b>COCO2 NANO</b><span>firmware 20260929.04b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 29 September 2026</span></div>
+</div>
+
+<!-- ============================ CONTENTS ============================ -->
+<h2 class="part plain" id="s-contents"><span class="eyebrow">Contents</span><span class="t">What is in this manual</span></h2>
+
+<p class="lede">Parts one to four build the machine on its own circuit board. Part
+five programs its two modules. <b>Part six builds the same machine on a breadboard
+instead</b>, in three stages, each tested before the next. Part seven is how to
+use it, and part eight is cartridges, disks, tapes and programming in BASIC
+&mdash; if someone has already built yours, start at part seven.</p>
+
+<div class="toc">
+<!--TOC-->
+</div>
+
+<!-- ============================ PART ONE ============================ -->
+<h2 class="part" data-hue="red" data-part="Part one · The machine" id="s-what">What the CoCo2 Nano is</h2>
+
+<p>A Tandy Color Computer 2 rebuilt in Verilog and run on a <b>Sipeed Tang Nano
+20K</b> — a Gowin GW2AR-18C FPGA on a module about the size of two sticks of
+gum. It is not an emulator. The 6809 CPU, the SAM, both PIAs and the 6847 video
+chip are all logic, clocked together, and software cannot tell the difference
+that matters.</p>
+
+<p>The board in this manual carries the FPGA module, a Raspberry Pi Pico that
+turns a USB keyboard into a CoCo key matrix, an MCP3008 converter for real
+joysticks, two DIN joystick sockets, a headphone jack and a reset button. One
+USB-C cable powers all of it.</p>
+
+<h4>You supply the ROMs</h4>
+
+<p>Nothing in this project contains Color BASIC, Extended Color BASIC or Disk
+BASIC. Those belong to Microsoft and Tandy. The firmware is built with the
+BASIC window <i>empty</i>, and the machine reads whatever is in the card's
+<code>/ROMS</code> folder at every power-up.</p>
+
+<p><b>The least it needs is Color BASIC, 8 KB.</b> Put the Extended half beside
+it and you get the full machine; add a disk ROM and you get one with drives.
+Nothing has to be selected — the CoCo2 Nano becomes whatever the card can make
+it. With no BASIC on the card at all, the CPU is held in reset and the menu
+says so plainly.</p>
+
+<h4>What it does not do</h4>
+
+<ul>
+  <li><b><code>DSKINI</code> does not erase.</b> It re-initialises a disk's
+      directory, so a blank file becomes a usable blank disk, but a used disk
+      keeps its old sector contents.</li>
+  <li><b><code>CSAVE</code> cannot name its own tape.</b> It records into a
+      pre-made scratch tape and stays there; rename it from the menu or on a
+      PC.</li>
+</ul>
+
+<h3 class="sec" id="s-spec">Specifications</h3>
+
+<table class="two">
+  <tr><td>CPU</td><td>MC6809E, cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
+  <tr><td>RAM</td><td>64 KB</td></tr>
+  <tr><td>ROM</td><td>None built in. Read from the microSD card at power-up</td></tr>
+  <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact colour</td></tr>
+  <tr><td>Video out</td><td>HDMI, 720×480p59.94 (NTSC) or 720×576p50 (PAL), switchable at runtime. PC MONITOR mode: DVI 640×480 at 60 Hz, with the picture pillarboxed by the machine</td></tr>
+  <tr><td>Sound</td><td>48 kHz over HDMI, plus a 3.5 mm headphone jack. Ten-step volume control</td></tr>
+  <tr><td>Storage</td><td>microSD, FAT32. Cartridges, disks, tapes and ROMs. 128-entry catalogue</td></tr>
+  <tr><td>Disk drives</td><td>Four, numbered 0–3. WD1793 subset with a <code>.DSK</code> sector server</td></tr>
+  <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
+  <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, or a USB gamepad through the bridge</td></tr>
+  <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
+  <tr><td>Board</td><td>100 × 55 mm (REV 3), two layers, 1.6 mm, entirely through-hole, one M3 mounting hole</td></tr>
+  <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
+</table>
+
+<!-- ============================ PART TWO ============================ -->
+<h2 class="part" data-hue="green" data-part="Part two · Parts" id="s-parts">Parts list</h2>
+
+<p class="lede">Everything is through-hole and hand-solderable. Nothing here
+needs hot air, a stencil or a microscope. <i>Building on a breadboard instead?
+Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
+
+<h4>The board</h4>
+<table class="keep qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>—</td><td>Printed circuit board, 100 × 55 mm, 2 layer, REV 3</td><td>Gerbers ship with the project; see <a class="xref" href="#s-fab"></a></td></tr>
+</table>
+
+<h4>Modules — these are not soldered down</h4>
+<table class="keep qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>U1</td><td>Sipeed Tang Nano 20K</td><td>The FPGA. Gowin GW2AR-18C</td></tr>
+  <tr><td>1</td><td>U2</td><td>Raspberry Pi Pico</td><td><b>The plain Pico, not a Pico W.</b> The board has never been laid out with an aerial in mind</td></tr>
+  <tr><td>4</td><td>—</td><td>1×20 female header, 2.54 mm, machined pins preferred</td><td>Two per module, so both lift out</td></tr>
+</table>
+
+<h4>On the board</h4>
+<table class="qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>U3</td><td>Microchip MCP3008-I/P</td><td>DIP-16 <b>through-hole</b>. The <code>-I/SL</code> is the surface-mount version and will not fit</td></tr>
+  <tr><td>1</td><td>—</td><td>DIP-16 socket, 7.62 mm rows, <b>machined (turned-pin)</b></td><td>So the converter is not soldered either. A stamped leaf socket can lose contact once warm, and the joystick then reads 31 mid-game</td></tr>
+  <tr><td>2</td><td>J1, J2</td><td>Lumberg 0105 06</td><td>6-pin DIN 45322, 240°, right-angle PCB socket. The joystick ports</td></tr>
+  <tr><td>1</td><td>SW1</td><td>C&amp;K PTS645Vx31-2 LFS</td><td>6 × 6 mm tactile, <b>right-angle</b>. The <code>31</code> is the right-angle body — a vertical one will not fit the pads</td></tr>
+  <tr><td>1</td><td>J4</td><td>1 × 2 pin header, 2.54 mm pitch</td><td>Optional. For a reset button mounted off the board, on two wires with a 2-way Dupont housing. Leave it out if SW1 is enough</td></tr>
+  <tr><td>5</td><td>C1–C5</td><td>10 nF ceramic disc, 5.00 mm lead pitch</td><td>Four joystick channels and the converter's supply</td></tr>
+  <tr><td>1</td><td>C6</td><td>1 µF</td><td>Converter reference. Ceramic preferred; an electrolytic works — stripe toward ground</td></tr>
+</table>
+
+<h4>The headphone output</h4>
+<p>The board works without these; HDMI sound is unaffected either way. Fit them
+if you want the 3.5 mm jack.</p>
+<table class="qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>2</td><td>R10, R11</td><td>220 Ω, ¼ W axial</td><td>The two filter resistors. Fitted <b>standing upright</b> on 2.54 mm pitch</td></tr>
+  <tr><td>1</td><td>R12</td><td>1 kΩ, ¼ W axial</td><td>Bleeds C12 and sets the load with no plug in. Same footprint</td></tr>
+  <tr><td>1</td><td>C10</td><td>47 nF ceramic disc, 5.00 mm pitch</td><td>First filter pole</td></tr>
+  <tr><td>1</td><td>C11</td><td>220 nF ceramic disc, 5.00 mm pitch</td><td>Second pole</td></tr>
+  <tr><td>1</td><td>C12</td><td>220 µF 16 V electrolytic, ⌀6.3 mm, 2.50 mm pitch</td><td><b>The only polarised part on the board.</b> See <a class="xref" href="#s-assembly"></a>, step 5</td></tr>
+  <tr><td>1</td><td>J3</td><td>PJ-307 3.5 mm stereo jack, horizontal</td><td>Five blade terminals and five locating pins</td></tr>
+</table>
+<p>Any 220 Ω and 1 kΩ will do — nothing here is precision. What matters is the
+two capacitor lead pitches and C12's 6.3 mm body, because that is what the
+footprints were drawn around.</p>
+
+<h4>Optional</h4>
+<table class="keep qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>4</td><td>—</td><td>1 MΩ resistor</td><td>Only if you run <b>one</b> joystick. They solder into the back of the unused socket, not onto the board — see <a class="xref" href="#s-joy"></a></td></tr>
+</table>
+
+<h4>Not on the board, but you need them</h4>
+<table class="qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>—</td><td>microSD card</td><td><b>FAT32.</b> Any size; the menu catalogues 128 entries</td></tr>
+  <tr><td>1</td><td>—</td><td>USB keyboard</td><td>Wired, or a wireless receiver. It plugs into the <b>Pico</b>, not the FPGA</td></tr>
+  <tr><td>1</td><td>—</td><td>micro-USB <b>OTG</b> adapter</td><td>The keyboard's route into the Pico. A plain cable will not do — the Pico has to be the USB host</td></tr>
+  <tr><td>1</td><td>—</td><td>USB-C cable and 5 V supply</td><td>Powers the entire board through the Tang Nano</td></tr>
+  <tr><td>1</td><td>—</td><td>HDMI cable and a display</td><td>See <a class="xref" href="#s-trouble"></a> if nothing appears</td></tr>
+  <tr><td>—</td><td>—</td><td>Tandy joysticks</td><td>Optional. 26-3008 and every Deluxe — 26-3012, -3012A, -3012B — all work</td></tr>
+</table>
+
+<h3 class="sec" id="s-before">Two things to do before you order</h3>
+
+<p>Both of these are cheap, and skipping them is how this board has already
+scrapped two revisions.</p>
+
+<h4>Measure the headphone jack</h4>
+<p>The J3 footprint was cut from the manufacturer's own drilling plan, and
+three views of that plan agree independently — which is why it is trusted where
+the DIN socket was not. Still spend two minutes with calipers on the real part:
+check the <b>10 mm pin span</b> and the <b>5 mm depth</b> between the two
+terminal columns. "PJ-307" is a widely used name, not a guarantee.</p>
+
+<h4>The joystick socket numbering — corrected on a real board</h4>
+<p>The footprint's pads carry <b>Lumberg drilling-plan hole numbers</b>, which
+are not the connector's DIN 45322 contact numbers. Hole 2, the middle of the
+arc, was always certain: it is Tandy's pin 3, ground. Which way round the rest
+went depended on how two drawings mirror, and <b>the first production boards
+had it backwards</b>: X and the supply swapped, and the Y axis and the fire
+switch swapped.</p>
+
+<div class="box warn">
+  <span class="h">First boards: do not plug a joystick in</span>
+  <p>On a board whose legend reads <code>1=X 2=GND 3=V+</code>, the 3.3 V
+  supply goes to the stick's X wiper. Moving the stick left shorts it to
+  ground and the FPGA restarts, and no game sees the stick. Boards from the
+  current files read <code>1=V+ 2=GND 3=X</code> / <code>4=FIRE 5=Y
+  8=FIRE2</code>, confirmed by buzzing a real socket out pad by pad and running a stick on it. The fix is in the
+  project's <code>NETLIST.md</code>.</p>
+  <p>Buzzing a socket out before soldering is still two minutes well spent:
+  with a joystick plugged in and a meter on the pads, the plug identifies every
+  contact for you. The procedure is in <a class="xref" href="#s-bb2"></a>
+  under <i>Identifying the socket's contacts</i>.</p>
+</div>
+
+<!-- ============================ PART THREE ============================ -->
+<h2 class="part" data-hue="blue" data-part="Part three · The design" id="s-design">The board in pictures</h2>
+
+<p class="lede">The board is <b>generated, not drawn.</b> One Python program,
+<code>build_pcb.py</code>, places every part, lays every net with its own A*
+router and pours the ground. There is no schematic: the netlist is the source,
+and every picture in this manual is traced from the same files.</p>
+
+<figure class="render">
+  <img src="img/board_3d_angle.png" alt="">
+  <figcaption>The finished board, rendered from its own design files by KiCad.
+  The Tang Nano, the two DIN sockets and the headphone jack have no 3D models,
+  so they show as their footprints — the Tang Nano sits in the long empty
+  outline, on the two rows of pads.</figcaption>
+</figure>
+
+<h4>Why it is exactly this size</h4>
+<p><b>100 × 55 mm, and the height is not a free choice.</b> The Tang Nano is
+54.04 mm long with HDMI at one end and USB-C at the other, and both have to
+reach a board edge — so the board is as tall as the module and no taller.
+Everything else is arranged around that: the Pico to its west with its
+micro-USB overhanging the south edge, and the converter, the sockets, the
+headphone network and the reset button to its east. REV 3 adds J4, a two-pin
+header for an external reset button. REV 2 added one M3
+mounting hole on the centre line, in the gap between the Nano and the
+converter — the true centre is the Nano's header row, and every corner is
+taken — and carries the name and revision on the silkscreen, under the
+converter. Use a pan or cheese head with no washer: the head bears on the
+hole's ground pad, and a washer would reach the parts either side.</p>
+
+<h4>What the numbers say</h4>
+<table class="keep two">
+  <tr><td>Nets</td><td>19, every one routed</td></tr>
+  <tr><td>Tracks and vias</td><td>208 tracks, 15 vias</td></tr>
+  <tr><td>Design rule check</td><td><b>0 violations, 0 unconnected items</b></td></tr>
+  <tr><td>Smallest feature</td><td>0.3 mm track with 0.2 mm clearance — a plain iron and ordinary solder are the whole tool list</td></tr>
+  <tr><td>Checked against the netlist</td><td><code>check_pcb.py</code> compares the finished board with <code>netlist.json</code> pad by pad</td></tr>
+</table>
+
+<p>Routing order is not arbitrary. The Tang Nano's two pad rows are walls —
+2.54 mm pitch on 1.7 mm pads leaves less than one routing grid cell between
+them — so every net reaching its west row has to go round the end of the
+module. <code>RESET_N</code>, <code>FIRE_L</code> and <code>FIRE_R</code> are
+routed first for exactly that reason; left until last they simply failed.</p>
+
+<div class="pair">
+  <figure>
+    <img src="../hardware/joystick_board/board_top_layout.png" alt="">
+    <figcaption>Front copper. Ground is a pour on both layers; the pale tracks
+    are every signal net.</figcaption>
+  </figure>
+  <figure>
+    <img src="../hardware/joystick_board/board_bottom_layout.png" alt="">
+    <figcaption>Back copper. Almost nothing lives here but ground and a few
+    crossings, which is what makes the board easy to rework.</figcaption>
+  </figure>
+</div>
+
+<figure>
+  <img src="img/board_map.svg" alt="">
+  <figcaption>What is where, with both modules seated. HDMI leaves the north
+  edge, both USB sockets the south; the joystick sockets are flush with the
+  north edge and the reset button's plunger faces out of the south, with J4
+  beside it.</figcaption>
+</figure>
+
+
+<!-- ============================ PART FOUR ============================ -->
+<h2 class="part" data-hue="red" data-part="Part four · Building the board" id="s-fab">Getting the board made</h2>
+
+<p class="lede">Rather prove the design before you order anything? Build it on a
+breadboard first — <a class="xref" href="#s-bb" data-cap></a> onward. Every connection
+there is the same one this board makes.</p>
+
+<p>Upload <code>coco2_joystick-fab.zip</code> from the project's
+<code>hardware/joystick_board/</code> folder. It holds both copper layers, both
+silkscreens, both solder masks, the board outline and separate plated and
+unplated Excellon drill files.</p>
+
+<p><b>Stock two-layer settings at any fab are within spec:</b> 1.6 mm, 1 oz
+copper, HASL finish. Every limit on the board has better than twice the margin
+a typical fab asks for. The tightest number anywhere is 0.45 mm of material
+beside one of the headphone jack's locating holes, still above the 0.25–0.4 mm
+usually wanted.</p>
+
+<div class="box">
+  <span class="h">One thing to check on the fab's preview</span>
+  <p>The five unplated locating holes for J3 must come through as
+  <b>unplated</b>, and the five terminal slots as <b>1.5 × 0.8 mm routed
+  slots</b>. A fab that rounds those slots into plain 0.8 mm holes gives you a
+  board the jack physically will not enter — and nothing else in the process
+  would tell you.</p>
+</div>
+
+<h3 class="sec" id="s-tools">Tools</h3>
+<p>A temperature-controlled iron is pleasant and not required.</p>
+<ul>
+  <li>Soldering iron with a fine tip, and 0.7 mm or finer solder</li>
+  <li>Side cutters</li>
+  <li><b>A multimeter with a continuity buzzer.</b> Not optional — see <a class="xref" href="#s-before"></a></li>
+  <li>Desoldering braid, for the mistake you will make on the DIN sockets</li>
+  <li>Calipers, for the one measurement in <a class="xref" href="#s-before"></a></li>
+</ul>
+
+<h3 class="sec" id="s-assembly">Assembly, step by step</h3>
+<p>Fit parts in height order, lowest first, so the board sits flat on the bench
+while you solder each row. In each picture the parts for that step are in
+colour, the ones already fitted are grey, and the ones still to come are bare
+pads.</p>
+
+<div class="asm">
+  <div>
+    <h4>Step 1 — Resistors R10, R11, R12</h4>
+    <p>These stand upright: one lead goes straight down into its hole, the
+    other bends over the top of the body and down into the second hole
+    2.54 mm away.</p>
+    <p>Any orientation is fine; a resistor has no polarity.</p>
+  </div>
+  <figure><img src="img/asm_step1.svg" alt=""><figcaption>The three headphone-filter resistors, on the east edge.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 2 — The DIP-16 socket for U3</h4>
+    <p>Its notch matches the silkscreen. Tack one corner pin, check the socket
+    is flat against the board, then solder the rest.</p>
+    <p>What each of the chip's sixteen pins connects to is charted in
+    <a class="xref" href="#s-bb2"></a>, under <i>The converter's sixteen pins</i>.</p>
+  </div>
+  <figure><img src="img/asm_step2.svg" alt=""><figcaption>The socket's notch goes to the end marked on the board.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 3 — Ceramic discs C1–C5, C6, C10, C11</h4>
+    <p>No polarity, so they cannot go in backwards. If you used an
+    electrolytic for C6 rather than a ceramic, <b>its stripe goes to
+    ground.</b></p>
+    <p>C1–C4 filter the four joystick inputs; C5 and C6 are the converter's
+    supply and reference; C10 and C11 are the headphone filter's two poles.</p>
+  </div>
+  <figure><img src="img/asm_step3.svg" alt=""><figcaption>Eight discs. Check the values against the labels — 10 nF, 1 µF, 47 nF and 220 nF all look alike.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 4 — The four 1×20 female headers</h4>
+    <p>These have to end up square to the board or the modules will not seat.
+    The reliable way:</p>
+    <ol>
+      <li>Push both headers for one module onto that module's pins.</li>
+      <li>Drop the whole assembly into the board.</li>
+      <li>Solder one pin at each far corner.</li>
+      <li>Stand back and check it is square.</li>
+      <li>Solder the remaining pins, then lift the module off.</li>
+    </ol>
+  </div>
+  <figure><img src="img/asm_step4.svg" alt=""><figcaption>Two headers for the Pico on the west, two for the Tang Nano beside it.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 5 — C12, the 220 µF electrolytic</h4>
+    <div class="box warn">
+      <span class="h">The one part that goes in one way round</span>
+      <p><b>The + leg goes in the west hole</b> — the one with the
+      rounded-square pad, toward R12 and the Tang Nano. <b>The striped
+      &minus; leg goes in the east hole</b>, toward C11 and the board edge.</p>
+      <p>Electrically the + side is the filter's node at about 1.65 V and the
+      &minus; side is the jack at 0 V. Fitted backwards, the capacitor takes
+      1.65 V of reverse bias. There is no extra <code>+</code> on the
+      silkscreen, so the square pad is your marker.</p>
+    </div>
+  </div>
+  <figure><img src="img/asm_step5.svg" alt=""><figcaption>C12 with its + on the west pad and its stripe to the east. Earlier manuals said the + "faces R11 and C11"; on the board those are to the east, on the stripe's side.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 6 — J1 and J2, the joystick sockets</h4>
+    <p><b>Buzzed out first</b>, per <a class="xref" href="#s-before"></a>. They
+    mount on the north edge with their connector faces flush with the board
+    edge.</p>
+    <p>The silkscreen legend — <code>1=V+ 2=GND 3=X</code> and <code>4=FIRE
+    5=Y 8=FIRE2</code> — is in the <b>same numbers as the pads and the
+    drilling plan</b>, with each function beside it, so nothing needs
+    translating at the iron. Those are Lumberg hole numbers rather than Tandy
+    pin numbers; the <code>8</code> on the centre contact is what tells you so,
+    since Tandy calls that one pin 6.</p>
+  </div>
+  <figure><img src="img/asm_step6.svg" alt=""><figcaption>J1 is the right joystick port, J2 the left, both flush with the north edge.</figcaption></figure>
+</div>
+
+<h4 id="h-sockholes">What each joystick socket hole connects to</h4>
+<p>Every hole of both sockets, where the board has it and coloured with the
+wire a Tandy joystick cable carries on that signal: <b>yellow X, green Y, black
+ground, red fire, white power</b>. The big numbers are the board's hole
+numbers, the same as the silkscreen; the small &ldquo;Tandy&rdquo; numbers are
+the plug's own. Use the top view to fit the socket and the underneath view to
+buzz it out or rewire a plug. The table says where each hole goes on the
+board.</p>
+<figure>
+  <img src="img/joy_socket_holes.svg" alt="">
+  <figcaption>J1 and J2 from the parts side and the solder side, drawn from
+  the board file and checked hole by hole against its nets. The two sockets are
+  wired alike; only the converter channel and the Nano fire pin differ.</figcaption>
+</figure>
+<!--ASM:HOLETABLE-->
+<p>The board's power pin is <b>3.3&nbsp;V</b>, where a real CoCo gives 5&nbsp;V.
+The stick's pots do not mind, and the full travel still reads 0 to 63.
+Hole 8 is joined to hole 4, so a Deluxe whose button uses the centre contact
+still fires.</p>
+
+<div class="asm">
+  <div>
+    <h4>Step 7 — J3, the headphone jack</h4>
+    <p>On the east edge, barrel pointing out over the board edge.</p>
+  </div>
+  <figure><img src="img/asm_step7.svg" alt=""><figcaption>The jack's barrel overhangs the east edge.</figcaption></figure>
+</div>
+
+<div class="asm">
+  <div>
+    <h4>Step 8 — SW1, the reset button, and J4</h4>
+    <p>At the south-east corner. It is <b>fitted turned through 180°</b> from
+    the way the footprint draws it, so the plunger faces out of the south edge
+    and can be pressed from outside a case.</p>
+    <p><b>J4 is optional</b>: a two-pin header just west of SW1, wired in
+    parallel with it, for a reset button mounted somewhere else — on the case,
+    say — on a pair of wires with a Dupont housing. Either pin order works for
+    a plain push button; the square pad is reset, the other ground. The case
+    has a small notch in its south wall for the wires.</p>
+  </div>
+  <figure><img src="img/asm_step8.svg" alt=""><figcaption>Every part fitted. Only the three chips and modules are left to drop in.</figcaption></figure>
+</div>
+
+<h3 class="sec" id="s-checks">Checks before first power</h3>
+<p>With no modules fitted, put the meter on continuity:</p>
+<table class="keep two">
+  <tr><th>Check</th><th>Must read</th></tr>
+  <tr><td>3.3 V to ground</td><td><b>Open</b></td></tr>
+  <tr><td>5 V to ground</td><td><b>Open</b></td></tr>
+  <tr><td>Each joystick socket's pad marked <code>2=GND</code> to board ground</td><td><b>Closed</b></td></tr>
+</table>
+<p>Then fit U3 into its socket — notch to the silkscreen — and drop the two
+modules onto their headers. The Tang Nano goes <b>HDMI to the north edge, USB-C
+to the south</b>. The Pico goes with its <b>micro-USB overhanging the south
+edge</b>. Match each module's outline on the silkscreen; the Nano's is marked
+<code>USB-C this end</code>.</p>
+
+<h3 class="sec" id="s-power">Power, and the one thing not to do</h3>
+
+<p><b>The whole board runs from the Tang Nano's USB-C.</b> There is no separate
+inlet, no barrel jack and no diode to fit. The Pico is fed from the Nano across
+the board, and the keyboard is fed from the Pico.</p>
+
+<h4>VBUS, not VSYS — and this is why the keyboard works at all</h4>
+<p>On a stock Pico, pin 40 (VBUS) is wired straight to the micro-USB socket's
+VBUS line, so feeding 5 V in there is what powers the keyboard. A Pico powered
+from its own USB port is a <i>device</i>, not a host, and will never see a
+keyboard. VSYS would run the Pico and supply the keyboard nothing.</p>
+
+<p><b>The Pico's micro-USB socket is where the keyboard plugs in</b>, through
+the OTG adapter. It is not a power input.</p>
+
+<div class="box stop">
+  <span class="h">Do not plug the Pico into a PC while the board is powered</span>
+  <p>That puts the PC's VBUS straight onto the Nano's 5 V rail — two supplies
+  shorted together. <b>To reflash the Pico, lift it out of its socket first.</b>
+  It takes a moment and makes the mistake impossible.</p>
+</div>
+
+<p>The two modules' 3.3 V rails are deliberately <b>not</b> tied together: that
+would be two regulators fighting. Everything else on the board runs from the
+Nano's 3.3 V.</p>
+
+<h3 class="sec" id="s-case">The printed case</h3>
+
+<p>The project includes a two-part case to print: a plain box with rounded
+corners, its only features the vents over the Tang Nano's FPGA and an opening
+cut close round each connector. The files are <code>hardware/case/case_base.stl</code> and
+<code>case_lid.stl</code>; the lid file is already turned over, top down, the
+way it prints. PETG or PLA, 0.2 mm layers, <b>no supports</b> for either part.</p>
+
+<p><b>One M3 screw holds everything.</b> There are no clips. The screw goes in
+from underneath: through a counterbored hole in the base, through the board's
+centre mounting hole, and into a standoff that comes down from the inside of
+the lid. It clamps the board between the base and the lid, and holds the lid
+on at the same time.</p>
+
+<figure>
+  <img src="../hardware/case/preview_section.svg" alt="">
+  <figcaption>The case cut through the screw. The base (dark) carries the board
+  on posts and ribs; the lid (light) comes down over it, and its standoff lands
+  on the board's ground pad round the centre hole.</figcaption>
+</figure>
+
+<ol>
+  <li>Drop the finished board, with both modules fitted, into the base.</li>
+  <li>Put the lid on. Its skirt slides over a band round the top of the base,
+      which lines the two halves up.</li>
+  <li>Turn the case over and fit an <b>M3 × 12 pan-head screw</b> up through
+      the hole in the middle of the base. A self-tapping screw for plastic is
+      best; an ordinary M3 machine screw cuts its own thread too. Snug it up and
+      stop.</li>
+  <li>Optional: four stick-on feet, up to 8 mm across, in the recesses under
+      the base.</li>
+</ol>
+
+<table class="keep two">
+  <tr><th>Side</th><th>What comes out there</th></tr>
+  <tr><td>North (back)</td><td>Both joysticks and HDMI</td></tr>
+  <tr><td>South (front)</td><td>The keyboard's OTG adapter, USB-C power, a flexing tongue over the reset button — press it to reset — and a small notch for J4's wires if you fit an external reset button</td></tr>
+  <tr><td>East (right)</td><td>Headphones</td></tr>
+</table>
+
+<p>The HDMI and OTG openings are only a fraction of a millimetre bigger than
+the plugs, so check one thing before printing: the height of the modules'
+underside above the board, with a module plugged in. The case assumes
+11.0 mm; if yours differs, change <code>MODULE_Z</code> at the top of
+<code>hardware/case/gen_case.py</code> and run it again. The Tang Nano's USB-C
+end is a wider slot open from the bottom edge, so the microSD card, which goes
+in under the module at that end, can be reached from outside.</p>
+
+<p>The Tang Nano's own S1 and S2 buttons, and lifting the Pico out to reflash
+it, need the lid off: one screw.</p>
+
+<!-- ============================ PART FIVE ============================ -->
+<h2 class="part" data-hue="green" data-part="Part five · Programming" id="s-fpga">Programming the FPGA</h2>
+
+<p class="lede">Both modules program on their own, before they go anywhere —
+so this part is the same whether you build the board or the breadboard.</p>
+
+<p>From the project root, with the Nano's USB-C plugged into your PC:</p>
+<pre><code>make</code></pre>
+<p>That runs synthesis and place-and-route headlessly and takes fifteen to
+twenty minutes. The bitstream lands at <code>impl/pnr/coco2.fs</code>. Then:</p>
+<pre><code>make flash</code></pre>
+
+<table class="keep two">
+  <tr><td><code>make flash</code></td><td>Writes the external SPI flash. Survives power cycling — this is the one you want</td></tr>
+  <tr><td><code>make sram</code></td><td>Volatile, gone at power off. Use it while iterating on the design</td></tr>
+</table>
+
+<p>Once flashed, the board runs standalone: unplug it from the PC and it comes
+up on its own at power-on.</p>
+
+<p>The SD card program can do this too, from its <b>Flash FPGA…</b> button or
+<code>--cli --flash</code>, so the card and the board can be set up from one
+window.</p>
+
+<div class="box">
+  <span class="h">If flashing fails with "Cable failed to open via the channel"</span>
+  <p>Two independent things cause this and fixing only one is not enough: the
+  <code>ftdi_sio</code> driver has claimed the JTAG interface, and the raw USB
+  node is not writable by your user. Both are released by:</p>
+  <pre><code>sudo ./tools/unbind-ftdi.sh</code></pre>
+  <p>That lasts until the board is unplugged. The permanent fix is the udev rule
+  in <code>tools/99-gowin-fpga.rules</code>; the project README explains why the
+  rule that originally shipped never worked.</p>
+</div>
+
+<h3 class="sec" id="s-pico">Programming the keyboard bridge</h3>
+
+<p><b>Lift the Pico off the board first</b> (<a class="xref" href="#s-power"></a>) — or,
+on a breadboard, pull its 5 V jumper. Then hold its BOOTSEL button, plug it
+into your PC, and release. It appears as a USB drive:</p>
+<pre><code>cp tools/pico/build/coco_kbd.uf2 /media/$USER/RPI-RP2/</code></pre>
+
+<p><b>The drive vanishing mid-copy is how you know it worked.</b>
+<code>RPI-RP2</code> is not a real filesystem — the Pico writes the image to
+flash and reboots at once, so the window closes and the file never appears on
+the drive. A <code>.uf2</code> it could not use would leave the drive sitting
+there instead.</p>
+
+<p>Put the Pico back on the board, then plug the keyboard into its micro-USB
+through the OTG adapter.</p>
+
+<div class="box">
+  <span class="h">Reflash the bridge if the extra keys do nothing</span>
+  <p>Volume (<kbd>F9</kbd>–<kbd>F11</kbd>) and the menu shortcuts
+  (<kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Super</kbd>, <kbd>F4</kbd>, <kbd>Tab</kbd>) travel in
+  a frame type older bridge firmware never sends. The keyboard keeps working
+  either way — the keys simply do nothing until the Pico is reflashed.</p>
+</div>
+
+<h3 class="sec" id="s-card">Preparing the microSD card</h3>
+
+<p>Format a microSD card as <b>FAT32</b>. The easy route is the project's
+desktop program, which builds the layout, sorts ROMs by reading them rather
+than by filename, adds blank tapes and disks, and warns if a card has outgrown
+the catalogue. The command-line route is:</p>
+<pre><code>./tools/mkcartsd.sh /path/to/mounted/card</code></pre>
+
+<p>Either way you end up with the layout the machine scans:</p>
+<pre>/CARTS/*.CCC          cartridge images
+/DISKS/*.DSK          RS-DOS floppy images
+/TAPES/*.CAS *.WAV    tapes
+/ROMS/*.ROM  *.CCC    the machine itself — see below
+/CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
+/COCO2.CFG            512 bytes of settings, written by the machine</pre>
+
+<h4>/ROMS is the operating system, not an extra</h4>
+<table class="keep two">
+  <caption>What the card's /ROMS folder makes the machine into</caption>
+  <tr><th>In /ROMS</th><th>You get</th></tr>
+  <tr><td>Color BASIC, 8 KB</td><td>Color BASIC. The minimum</td></tr>
+  <tr><td>+ Extended Color BASIC</td><td>Extended Color BASIC</td></tr>
+  <tr><td>+ a disk ROM</td><td>Disk Extended Color BASIC, with drives</td></tr>
+  <tr><td>Nothing usable</td><td>The CPU is held in reset and the menu says so</td></tr>
+</table>
+
+<p><b>Nothing has to be chosen and nothing is remembered.</b> The machine reads
+<code>/ROMS</code> at every power-up and rebuilds itself, so it comes up the
+same way every time and there is no saved choice that can go stale or point at
+a moved file.</p>
+
+<p><code>/CUSTOM</code> is for everything else — an HDB-DOS, a second BASIC,
+EDTASM. Those load for <b>the current session only</b>; the next power cycle
+goes back to what the card describes. Keeping them out of <code>/ROMS</code> is
+what stops them being mistaken for part of the machine.</p>
+
+<h4>Names and the catalogue</h4>
+<p>The FPGA reads FAT32 <i>short</i> names, so
+<code>dungeonsofdaggorath.ccc</code> would show as <code>DUNGEO~1</code>. Both
+card tools truncate to eight uppercase characters up front so the menu stays
+readable. The catalogue holds <b>128 entries</b>, and <b>a subfolder counts as
+one</b> — so folders are how you carry more than 128 files.</p>
+
+<!-- ============================ PART SIX: BREADBOARD ============================ -->
+<h2 class="part" data-hue="blue" data-part="Part six · A breadboard build" id="s-bb">Before you start</h2>
+
+<p class="lede">The same machine, wired up on a solderless breadboard in three
+stages — <b>first the FPGA, the keyboard bridge and the reset button, then the
+joysticks, then the headphone output.</b> Each stage ends with a test that
+fails loudly, so a mistake is found in the stage that made it rather than at
+the end with everything connected.</p>
+
+<p>There is no board to order and almost no soldering: only the leads on the
+joystick sockets and the headphone jack, because neither fits a breadboard.
+Every connection here is one the circuit board makes, taken from the same
+netlist, and every one of the <!--BB:NSTEPS--> steps is drawn in the pictures
+with its number.</p>
+
+<div class="box">
+  <span class="h">Why the Tang Nano stays off the breadboard</span>
+  <p>Its two header rows are <b>20.32 mm — 0.8 inch — apart</b>, eight
+  pitches, so it <i>will</i> plug in, straddling the channel in columns b and
+  h. But the module is 22.55 mm wide and covers columns c to g on both sides,
+  which leaves one free hole beside each pin on one side and two on the other
+  — not enough for the wires this build needs. So the Nano sits beside the
+  breadboard and every connection to it is a <b>female-to-male jumper</b> —
+  female end on the Nano's header pin, male end in the breadboard. That is how
+  every one of this project's own breadboard bring-ups was done.</p>
+  <p>The Pico is narrower. Its rows are 0.7 inch apart, exactly seven
+  pitches, and it straddles the channel like any chip.</p>
+</div>
+
+<figure>
+  <img src="img/nano_pins.svg" alt="">
+  <figcaption>The Tang Nano's two headers, top view with USB-C to the left —
+  the way it lies in every breadboard picture that follows. Header A is the
+  row nearer the breadboard. The build uses the coloured pins; the three in
+  amber are shared with the microSD slot or the FPGA's configuration and must
+  be left alone.</figcaption>
+</figure>
+
+<h4>How the steps read</h4>
+<p>Every step is one wire or one part, written <b>from a pin to a pin</b>:
+<i>Yellow jumper — from Tang Nano pin 31 to Pico pin 1 (GP0), hole a1.</i> The
+bold words are what the wire actually joins; the grey line under each is where
+its end physically goes — a Nano header position, a breadboard hole, or a rail.
+A breadboard hole joins everything in its half-row, so the "to" end names
+whatever chip pin, part leg or lead already sits in that row. Parts are placed
+the same way, leg by leg. <b>Circled numbers match the numbers in the
+pictures.</b></p>
+<table class="keep two">
+  <tr><td><b>F&ndash;M jumper</b></td><td>Female end onto a Tang Nano header pin, male end into the breadboard</td></tr>
+  <tr><td><b>Jumper</b></td><td>Male-to-male, breadboard to breadboard or to a rail</td></tr>
+  <tr><td><b>Socket lead, jack lead</b></td><td>The solid wires you solder to the joystick sockets and the headphone jack</td></tr>
+  <tr><td><b>Fit</b></td><td>A part pushed into the board, highlighted in yellow</td></tr>
+</table>
+
+<h4>Naming the Nano's pins</h4>
+<p>Every step names a Nano pin <b>by the number printed beside it</b> — pin 73,
+pin 31 — and gives its place as well: <i>header A, 14th from USB-C</i>. Header
+A is the row that begins <code>73 74 75</code>; header B begins <code>5V GND
+76</code>. Header A also carries pins numbered 15 to 20, which are the LEDs —
+those are pin <i>numbers</i>, not positions, so always count from the USB-C
+end.</p>
+
+<h4>The ground rules</h4>
+<ol>
+  <li><b>The rails carry 3.3 V and ground, and nothing else, ever.</b> Every
+      red rail is the Nano's 3.3 V; every blue rail is ground.</li>
+  <li><b>5 V goes from the Nano to the Pico on one jumper and nowhere else.</b>
+      The joystick sockets get 3.3 V: on a CoCo their supply pin is 5 V, and
+      here it must not be.</li>
+  <li><b>The Pico's own 3V3 pin connects to nothing.</b> Two regulators on one
+      rail fight each other.</li>
+  <li><b>Build with the USB-C unplugged.</b> Plug it in only for each stage's
+      check, and unplug it again before the next wire.</li>
+  <li><b>Check your rails for a break in the middle.</b> Many breadboards split
+      each rail halfway along — look for a gap in the printed red or blue line.
+      If yours does, add a short jumper across each gap before you start.</li>
+</ol>
+
+<div class="box stop">
+  <span class="h">Never plug the Pico into a PC while the breadboard is powered</span>
+  <p>The same reason as on the board (<a class="xref" href="#s-power"></a>): the
+  PC's 5 V and the Nano's 5 V would be joined through the Pico. To reflash it,
+  pull the orange 5 V jumper — stage 1, step 8 — first.</p>
+</div>
+
+<h4>Parts for the breadboard</h4>
+<table class="qty">
+  <tr><th>Qty</th><th>Stage</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>all</td><td>Solderless breadboard, 830 points</td><td>The full-size one: 63 rows, a–j, a rail pair along each long edge. Every hole in this part is named for it</td></tr>
+  <tr><td>1</td><td>1</td><td>Sipeed Tang Nano 20K</td><td>Flashed — <a class="xref" href="#s-fpga"></a> — with the microSD card in its slot. Its headers soldered on, pins down</td></tr>
+  <tr><td>1</td><td>1</td><td>Raspberry Pi Pico</td><td>The plain Pico, flashed — <a class="xref" href="#s-pico"></a>. Headers soldered on, pins down</td></tr>
+  <tr><td>1</td><td>1</td><td>6 × 6 mm tactile push button</td><td>The ordinary four-leg through-hole kind</td></tr>
+  <tr><td><!--BB:TOTAL:fm--></td><td>1–3</td><td>Female-to-male jumper wires, 20 cm</td><td>Every connection to the Nano: <!--BB:COUNT:1:fm--> for stage 1, <!--BB:COUNT:2:fm--> for stage 2, <!--BB:COUNT:3:fm--> for stage 3</td></tr>
+  <tr><td><!--BB:TOTAL:mm--></td><td>1–2</td><td>Male-to-male jumper wires</td><td>Short hops on the breadboard: <!--BB:COUNT:1:mm--> for stage 1, <!--BB:COUNT:2:mm--> for stage 2</td></tr>
+  <tr><td>1</td><td>2</td><td>MCP3008-I/P</td><td>DIP-16, the same part as U3 on the board</td></tr>
+  <tr><td>5</td><td>2</td><td>100 nF ceramic capacitor</td><td>Four joystick inputs and the converter's supply. The board uses 10 nF; either value works, and 100 nF is what the breadboard was proven with</td></tr>
+  <tr><td>1</td><td>2</td><td>1 µF capacitor</td><td>The converter's reference. Ceramic, or an electrolytic with its stripe to ground</td></tr>
+  <tr><td>2</td><td>2</td><td>6-pin DIN socket, 240° (DIN 45322)</td><td>Panel- or PCB-mount. <b>A 5-pin MIDI socket will not take a CoCo plug</b> — the arcs differ</td></tr>
+  <tr><td>—</td><td>2, 3</td><td>22 AWG <b>solid</b> hookup wire, about 2 m</td><td>Seven 10 cm leads per joystick socket and three 75 mm leads for the jack. Stranded wire will not hold in a breadboard</td></tr>
+  <tr><td>2</td><td>3</td><td>220 Ω resistor, ¼ W</td><td>R10, R11 — red red brown</td></tr>
+  <tr><td>1</td><td>3</td><td>1 kΩ resistor, ¼ W</td><td>R12 — brown black red</td></tr>
+  <tr><td>1</td><td>3</td><td>47 nF ceramic capacitor</td><td>C10</td></tr>
+  <tr><td>1</td><td>3</td><td>220 nF ceramic capacitor</td><td>C11</td></tr>
+  <tr><td>1</td><td>3</td><td>220 µF 16 V electrolytic</td><td>C12 — the one polarised part of the build</td></tr>
+  <tr><td>1</td><td>3</td><td>3.5 mm stereo jack</td><td>A PJ-307 or any other. Its tags are not on a 0.1 inch grid, hence the leads</td></tr>
+</table>
+<p>You also need everything in <i>Not on the board, but you need them</i> in
+<a class="xref" href="#s-parts"></a> — card, keyboard, OTG adapter, USB-C
+supply, HDMI — plus a soldering iron for the socket and jack leads and a
+multimeter for the checks.</p>
+
+<!-- ---------------- stage 1 ---------------- -->
+<h3 class="sec newpage" data-stage="1" id="s-bb1">Stage 1 — the FPGA, the Pico and the reset button</h3>
+
+<p>The smallest machine that works: the Tang Nano producing a picture and
+reading its card, the Pico turning a USB keyboard into CoCo keystrokes, and a
+panel reset button. At the end of this stage it is a complete Color Computer
+with a keyboard.</p>
+
+<p>The Pico needs exactly three of its forty pins, all at the micro-USB end:
+<b>pin 1</b> (GP0, the serial line to the FPGA), <b>pin 3</b> (ground) and
+<b>pin 40</b> (VBUS, where the 5 V comes in and goes straight out to the
+keyboard). Nothing is sent back from the FPGA, so there is no second data
+wire.</p>
+
+<h4>The steps</h4>
+<!--BB:STEPS:1-->
+
+<div class="box tip">
+  <span class="h">Why the button uses opposite corners</span>
+  <p>A four-leg push button is two pairs of legs joined inside it, and which
+  pairs depends on which way round it went in. <b>Diagonally opposite legs are
+  always one from each pair</b>, so wiring to those works whichever way the
+  button was fitted. The FPGA pin has its own pull-up, so the button is just a
+  switch to ground — no resistor.</p>
+</div>
+
+
+<section class="wide">
+<figure>
+  <img src="img/bb_stage1.svg" alt="">
+  <figcaption>Stage 1. The Pico straddles the channel at the left-hand end,
+  the button at rows 24–26, and five jumpers come from the Nano. Each circled
+  number is the step of that number on the page before.</figcaption>
+</figure>
+</section>
+
+<figure class="detail fit">
+  <img src="img/bb_stage1_detail.svg" alt="">
+  <figcaption>Close-up of the left-hand end: the Pico across the channel at rows
+  1&ndash;20, pin 1 at c1, and the reset button across rows 24&ndash;26 with
+  its wires on diagonally opposite legs.</figcaption>
+</figure>
+
+<div class="box check">
+  <span class="h">Before the next stage</span>
+  <ol>
+    <li><b>Power off:</b> meter on ohms between a red and a blue rail. It must
+        not read zero.</li>
+    <li>Plug in HDMI, then the Nano's USB-C. <b>3.3 V between the red and blue
+        rails</b> — measure at the far end too, to catch a split rail.</li>
+    <li>The <b>Pico's LED blinks fast</b>, about three a second: running, no
+        keyboard yet. Plug the keyboard into its micro-USB through the OTG
+        adapter and it slows to about one every two seconds.</li>
+    <li>The menu or BASIC appears as in <a class="xref" href="#s-first"></a>, and
+        the Nano's fourth LED is lit — keyboard frames arriving. Type:
+        <pre class="coco">PRINT 2+2
+ 4
+OK</pre></li>
+    <li><b>Tap</b> the button: a warm reset, back to <code>OK</code> with your
+        program kept. <b>Hold it a second</b>: a cold start, the banner again.
+        See <a class="xref" href="#s-reset"></a>.</li>
+  </ol>
+  <p>If the keyboard does nothing and the Pico blinks fast, the 5 V jumper
+  (step 8) is the first thing to check: the Pico has to <i>supply</i> the
+  keyboard through pin 40.</p>
+</div>
+
+<!-- ---------------- stage 2 ---------------- -->
+<h3 class="sec newpage" data-stage="2" id="s-bb2">Stage 2 — the joysticks</h3>
+
+<p>The MCP3008 turns the two joysticks' four potentiometers into numbers the
+FPGA can read; the fire buttons go straight to two FPGA pins, the way a real
+CoCo wires them to its PIA. Genuine Tandy sticks — the 26-3008 and every
+Deluxe — plug straight in.</p>
+
+<h4>The converter's sixteen pins</h4>
+<p>The MCP3008 has eight analogue inputs down one side and its supply, ground
+and four-wire SPI link down the other. This build uses four inputs — one per
+joystick axis — and grounds the other four so they cannot float. Every pin is
+used, so this is also the chart to check a board or a breadboard against with
+a meter.</p>
+
+<figure>
+  <img src="img/mcp3008_pins.svg" alt="">
+  <figcaption>Every MCP3008 pin and where it goes, on the board (as U3) and on
+  the breadboard. Drawn from the same table that is checked against the
+  board's netlist and the breadboard steps, so the three cannot disagree.</figcaption>
+</figure>
+
+<!--BB:MCPTABLE-->
+
+<div class="box tip">
+  <span class="h">Reading the chip the right way round</span>
+  <p>Hold it <b>notch up</b>, as the picture does: pin 1 is top-left, the
+  numbers run down the left side to 8, then carry on up the right side from 9
+  at the bottom to 16 at the top. On the breadboard it lies <b>notch left</b>,
+  which turns the same picture a quarter turn anticlockwise — pins 1&ndash;8
+  along the lower row e32&ndash;e39, pins 16&ndash;9 along the upper row
+  f32&ndash;f39. Note that DIN and DOUT <i>cross</i>: the FPGA's 75 talks into
+  DIN, and DOUT answers back to its 77.</p>
+</div>
+
+<h4>The joystick socket's six pins</h4>
+<p>The joystick socket is a <b>6-pin DIN</b> of the 240° kind: five pins on an
+arc and one in the middle, with a key notch at the bottom that only lets the
+plug go in one way. Each pin has one job, and the numbers are Tandy's — the
+same numbers the CoCo's own manual uses.</p>
+
+<figure>
+  <img src="img/din_pins.svg" alt="">
+  <figcaption>The socket from the front, where the joystick plugs in, and from
+  the back, where the leads are soldered on. The two are mirror images: 1 and
+  5, and 2 and 4, swap sides. The breadboard pictures show the <b>back</b>,
+  because that is the side you wire.</figcaption>
+</figure>
+
+<!--BB:DINTABLE-->
+
+<h4>Identifying the socket's contacts</h4>
+<p>The positions above are the socket maker's drawing, but sockets differ, so
+check before soldering a single lead: the joystick's own plug identifies
+every contact for you. Plug a stick into the socket and put a meter on the
+socket's solder tags, on ohms:</p>
+<ol>
+  <li><b>V+ and GND.</b> Exactly one pair of tags reads a <i>fixed</i> ~50 kΩ
+      that does not change as the stick moves — the two 100 kΩ pot tracks in
+      parallel. Call them A and B.</li>
+  <li><b>FIRE.</b> One tag reads open to everything, then drops to 0 Ω
+      against A or B the moment the red button is pressed.</li>
+  <li><b>GND is whichever of A and B that was</b> — the button is a contact
+      to ground. The other is <b>V+</b>.</li>
+  <li><b>X and Y.</b> Of the tags left, the one whose resistance to GND sweeps
+      0–100 kΩ as the stick moves <b>left and right</b> is X; the one that
+      sweeps with <b>up and down</b> is Y.</li>
+  <li><b>FIRE2</b> is the centre contact, open until the <i>black</i> button of
+      a two-button Deluxe is pressed. A one-button stick has no centre pin, so
+      it reads open forever — wire it anyway.</li>
+</ol>
+<p>Solder a 10 cm solid lead to each of those six tags and a seventh to the
+socket's metal <b>shell</b>, and label each with its pin number and job —
+<b>1 X</b>, <b>2 Y</b>, <b>3 GND</b>, <b>4 FIRE</b>, <b>5 V+</b>, <b>6 FIRE2</b>,
+<b>SHELL</b>. The breadboard pictures use exactly those labels, and draw each
+lead running to its own numbered pin.</p>
+
+<table class="keep three">
+  <tr><th>Lead</th><th>Where on the socket (from the back)</th><th>Goes to</th></tr>
+  <tr><td><b>1 X</b></td><td>lower left — right-left</td><td>A converter input</td></tr>
+  <tr><td><b>2 Y</b></td><td>upper left — up-down</td><td>A converter input</td></tr>
+  <tr><td><b>3 GND</b></td><td>top</td><td>The blue rail</td></tr>
+  <tr><td><b>4 FIRE</b></td><td>upper right — low when pressed</td><td>An FPGA fire pin</td></tr>
+  <tr><td><b>5 V+</b></td><td>lower right — 5 V on a real CoCo</td><td>The red rail — <b>3.3 V here</b></td></tr>
+  <tr><td><b>6 FIRE2</b></td><td>centre</td><td>Beside FIRE, in parallel</td></tr>
+  <tr><td><b>SHELL</b></td><td>the metal body</td><td>The blue rail</td></tr>
+</table>
+
+<div class="box">
+  <span class="h">The shell lead is not optional</span>
+  <p>Not every joystick returns its button through pin 3. A Deluxe whose switch
+  returns through the connector <b>shell</b> works on a real CoCo — whose
+  socket shell is bonded to the chassis — and does nothing at all on a
+  breadboard with the shell floating, while its axes work perfectly. One wire
+  fixes a genuinely confusing fault.</p>
+</div>
+
+<h4>The steps</h4>
+<!--BB:STEPS:2-->
+
+<div class="box tip">
+  <span class="h">Two details that are easy to get wrong</span>
+  <p><b>Header A's fourth pin, 85, is skipped.</b> The SPI wires are the 1st,
+  2nd, 3rd and <i>5th</i> pins from USB-C: count 1, 2, 3, skip, 5. And note
+  that DIN and DOUT cross over — the Nano's 75 goes to the chip's DIN, its 77
+  comes back from DOUT.</p>
+  <p><b>Fit the chip and its four supply wires first, with no capacitors</b>,
+  and measure 3.3 V between pins 16 and 9 on the chip's own legs, not the rail.
+  MCP3008 legs come splayed from the factory and ride up out of the holes, and
+  a measurement at the rail cannot see that.</p>
+</div>
+
+<section class="wide">
+<figure>
+  <img src="img/bb_stage2.svg" alt="">
+  <figcaption>Stage 2, with stage 1 faded behind it. The converter straddles
+  the channel at rows 32–39 with its notch to the left; four Nano jumpers drop
+  straight onto its right-hand pins; the sockets' leads come up from below.</figcaption>
+</figure>
+</section>
+
+<figure class="detail fit">
+  <img src="img/bb_stage2_sockets.svg" alt="">
+  <figcaption>Close-up of the two sockets, seen from the back. Every contact
+  carries its pin number, and every lead is drawn to its own pin: 1 X and 2 Y
+  to the converter's inputs, 3 GND and the shell to the blue rail, 5 V+ to the
+  red rail, and 4 FIRE with 6 FIRE2 beside it to the fire rows.</figcaption>
+</figure>
+
+<figure class="detail full">
+  <img src="img/bb_stage2_detail.svg" alt="">
+  <figcaption>Close-up of the converter. The four SPI wires leave header A's
+  1st, 2nd, 3rd and 5th pins and land on h35&ndash;h38; the chip's supply
+  jumpers go up to the top rails; the joystick inputs and their capacitors are
+  on the lower half, with the sockets' leads coming up from below.</figcaption>
+</figure>
+
+
+
+<div class="box check">
+  <span class="h">Before the next stage</span>
+  <ol>
+    <li>With a stick in each socket, type:
+        <pre class="coco">10 PRINT JOYSTK(0),JOYSTK(1),JOYSTK(2),JOYSTK(3)
+20 GOTO 10
+RUN</pre>
+        Centred sticks read <b>near 32</b>, and each axis sweeps <b>0 to 63</b>
+        end to end. <code>JOYSTK(0)</code> must come first: BASIC samples all
+        four axes on that call.</li>
+    <li>For the buttons:
+        <pre class="coco">10 PRINT PEEK(65280) AND 3
+20 GOTO 10
+RUN</pre>
+        It reads <b>3</b> with nothing pressed, <b>2</b> while the right
+        joystick's button is held and <b>1</b> for the left one.</li>
+  </ol>
+  <p><b>If the keyboard starts typing by itself</b> once the fire leads go in,
+  GND and FIRE are swapped: the buttons sit on keyboard rows 0 and 1, exactly
+  as on a real CoCo, so a button held down also holds a key down. And a
+  Deluxe Joystick in <code>FREE</code> mode does not spring back to centre, so
+  "near 32" tests nothing — switch both underside switches away from
+  <code>FREE</code> first.</p>
+</div>
+
+<!-- ---------------- stage 3 ---------------- -->
+<h3 class="sec newpage" data-stage="3" id="s-bb3">Stage 3 — the headphone output</h3>
+
+<p>FPGA pin 86 carries the same 48 kHz sound the HDMI does, as a one-bit
+stream switching at full rate. Two resistor-capacitor poles turn it back into
+an audio signal and a big capacitor blocks its 1.65 V average from the
+headphones. No transistor and no op-amp: 50 µW into 32 Ω is a comfortable
+listening level.</p>
+
+<figure class="bare">
+<svg class="schem" viewBox="0 0 900 260" xmlns="http://www.w3.org/2000/svg" font-family="'Fira Sans', sans-serif">
+  <rect width="900" height="260" fill="#fffaf0"/>
+  <g stroke="#1c1a17" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 64 90 H 120"/><rect x="120" y="78" width="72" height="24" rx="2" fill="#f2c21b"/>
+    <path d="M 192 90 H 330"/><rect x="330" y="78" width="72" height="24" rx="2" fill="#f2c21b"/>
+    <path d="M 402 90 H 540"/>
+    <path d="M 540 62 V 118"/><path d="M 558 62 V 118" stroke-width="5"/>
+    <path d="M 558 90 H 790"/>
+    <path d="M 262 90 V 136"/><path d="M 240 136 H 284"/><path d="M 240 150 H 284"/><path d="M 262 150 V 212"/>
+    <path d="M 470 90 V 136"/><path d="M 448 136 H 492"/><path d="M 448 150 H 492"/><path d="M 470 150 V 212"/>
+    <path d="M 660 90 V 122"/><rect x="648" y="122" width="24" height="62" rx="2" fill="#f2c21b"/><path d="M 660 184 V 212"/>
+    <path d="M 64 212 H 790"/>
+    <path d="M 790 90 V 74 L 830 58 V 244 L 790 228 V 212"/>
+  </g>
+  <circle cx="64" cy="90" r="7" fill="#1bb6c9" stroke="#1c1a17" stroke-width="2.4"/>
+  <circle cx="262" cy="90" r="5.5" fill="#1c1a17"/><circle cx="470" cy="90" r="5.5" fill="#1c1a17"/>
+  <circle cx="660" cy="90" r="5.5" fill="#1c1a17"/>
+  <circle cx="262" cy="212" r="5.5" fill="#1c1a17"/><circle cx="470" cy="212" r="5.5" fill="#1c1a17"/>
+  <circle cx="660" cy="212" r="5.5" fill="#1c1a17"/>
+  <g font-size="17" font-weight="900" fill="#1c1a17">
+    <text x="30" y="62">FPGA pin 86</text><text x="30" y="240">GND</text>
+    <text x="156" y="126" text-anchor="middle">R10 220 Ω</text>
+    <text x="366" y="126" text-anchor="middle">R11 220 Ω</text>
+    <text x="296" y="149">C10 47 nF</text>
+    <text x="504" y="149">C11 220 nF</text>
+    <text x="549" y="44" text-anchor="middle">C12 220 µF</text>
+    <text x="684" y="159">R12 1 kΩ</text>
+    <text x="842" y="94">tip</text><text x="842" y="114">+ ring</text>
+    <text x="842" y="232">sleeve</text>
+  </g>
+  <text x="524" y="80" font-size="24" font-weight="900" fill="#d8262e" text-anchor="middle">+</text>
+  <text x="576" y="80" font-size="24" font-weight="900" fill="#1f5fd0" text-anchor="middle">&#8722;</text>
+  <g font-size="13" font-weight="800" fill="#6b665e" text-anchor="middle">
+    <text x="262" y="78">A</text><text x="470" y="78">B</text><text x="660" y="78">OUT</text>
+  </g>
+</svg>
+<figcaption>The headphone filter — the same circuit, and the same names, as the
+board's R10–R12 and C10–C12. C12's + faces the filter (node B, about 1.65 V);
+its striped &minus; faces the jack (0 V).</figcaption>
+</figure>
+
+<section class="wide">
+<figure>
+  <img src="img/bb_stage3.svg" alt="">
+  <figcaption>Stage 3, the complete build. The filter runs along the top half
+  of the right-hand end, and the jack sits above it on three leads.</figcaption>
+</figure>
+</section>
+
+<figure class="detail fit">
+  <img src="img/bb_stage3_detail.svg" alt="">
+  <figcaption>Close-up of the filter. Pin 86 comes down onto j45 and the signal
+  runs left to right: R10, C10, R11, C11, C12, then R12 and the jack at row 58.
+  C12's + is the leg in h55.</figcaption>
+</figure>
+
+<h4>The steps</h4>
+<!--BB:STEPS:3-->
+
+
+
+<div class="box check">
+  <span class="h">The last check</span>
+  <ol>
+    <li><b>Look at C12 once more</b> before power: + leg in <b>h55</b>,
+        striped leg in <b>h58</b>.</li>
+    <li>Headphones in, power on, and in BASIC:
+        <pre class="coco">SOUND 100,20</pre>
+        A tone, in both ears, for about a second.</li>
+    <li><kbd>F11</kbd> and <kbd>F10</kbd> move the volume and <kbd>F9</kbd>
+        mutes — the headphones and the HDMI sound move together
+        (<a class="xref" href="#s-sound"></a>).</li>
+  </ol>
+  <p>A faint hum usually means the audio ground is sharing a long path: keep
+  step 45's jumper short, on the Nano ground two positions from pin 86, as
+  drawn.</p>
+</div>
+
+<div class="stripes"></div>
+<p><b>That is the whole machine.</b> Everything from here on — the menu,
+cartridges, disks, tapes, settings — works the same on the breadboard as on
+the board.</p>
+
+<!-- ============================ PART SEVEN ============================ -->
+<h2 class="part" data-hue="red" data-part="Part seven · Operating" id="s-first">First power-on</h2>
+
+<p>Plug in HDMI, then USB-C.</p>
+
+<p><b>The first moment is the FPGA reading its own bitstream</b> out of the
+board's SPI flash — 7.26 megabits at 25 MHz, about 0.3 s, before any of this
+design exists to put a picture up. Most of the wait after that is the display
+deciding it has a signal, which a monitor or television takes its own time
+over.</p>
+
+<p>Then the menu appears, with the firmware stamp at the right-hand end of its
+title bar, and the machine comes up as whatever <code>/ROMS</code> described.</p>
+
+<h4>Reading the lights</h4>
+<p>The Tang Nano's six LEDs are <b>active low</b> — lit means true — most
+significant first:</p>
+<table class="three">
+  <tr><th>LED</th><th>Meaning</th><th>If it is wrong</th></tr>
+  <tr><td>1</td><td>PLL locked</td><td>Nothing else will work. Suspect power</td></tr>
+  <tr><td>2</td><td>CoCo running</td><td>Dark means the CPU is held in reset — usually no BASIC on the card</td></tr>
+  <tr><td>3</td><td>Menu open</td><td>—</td></tr>
+  <tr><td>4</td><td>Keyboard bridge alive</td><td>Dark means no frames are arriving from the Pico</td></tr>
+  <tr><td>5</td><td>S2 seen</td><td>—</td></tr>
+  <tr><td>6</td><td>S1 seen</td><td>—</td></tr>
+</table>
+
+<p>The <b>Pico's own LED</b> is the only sign of life it has, because in host
+mode its USB socket belongs to the keyboard and it never appears on a PC:</p>
+<table class="keep two">
+  <tr><th>Pico LED</th><th>Meaning</th></tr>
+  <tr><td>Fast blink, about 3 per second</td><td>Running, but no keyboard or gamepad found</td></tr>
+  <tr><td>Slow blink, about 1 every 2 seconds</td><td>Keyboard or gamepad attached and being read</td></tr>
+  <tr><td>Dark</td><td>Firmware not running, or no power reaching the Pico</td></tr>
+</table>
+
+<h3 class="sec" id="s-menu">The menu</h3>
+
+<p>The menu is drawn straight into the HDMI pixel stream, over the top of
+whatever the CoCo is doing — <b>and the machine keeps running underneath it.</b></p>
+
+<table class="keep keys">
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>F12</kbd> or <kbd>S2</kbd></td><td>Open the menu. Inside it, go straight back to the home page and close any open folder</td></tr>
+  <tr><td>Arrow keys, or <kbd>S1</kbd></td><td>Move</td></tr>
+  <tr><td><kbd>Enter</kbd> or <kbd>S2</kbd></td><td>Activate</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Back one level; closes the menu at the top</td></tr>
+</table>
+
+<h4>Colours</h4>
+<p>Each kind of row has its own colour, so the eye finds it without reading:
+<b>CARTS</b> orange, <b>DISKS</b> cyan, <b>TAPES</b> yellow, <b>SETTINGS</b>
+magenta and the ROM rows buff — the CoCo's own colours. Rows that throw
+something away — RESET, HARD RESET, EJECT DISK — are red, and NEW BLANK DISK is
+green. <code>&lt; BACK</code>, <code>&lt; UP</code> and folders are light
+blue. A disk that is in a drive, and the tape on the deck, show their whole row
+in cyan and yellow. In SETTINGS each value is green beside its name. The
+selected row is always white on the blue bar.</p>
+
+<h4>The home page</h4>
+<pre class="menu">ROM               drop the cartridge, back to the ROM the card boots on
+CARTS      &gt;      /CARTS                    F1   or left Ctrl
+DISKS      &gt;      /DISKS                    F2   or the Super key
+TAPES      &gt;      /TAPES                    F3   or left Alt
+LOAD CUSTOM ROM &gt; /CUSTOM  (for this session only)
+SETTINGS   &gt;                                F4   or Tab (COCO NATURAL)
+RESET             reset, keeping whatever is loaded
+HARD RESET        reboot: nothing loaded, every drive empty
+EXIT</pre>
+
+<h4>Jumping straight to a folder</h4>
+<p>From anywhere — menu closed, or already somewhere else in it. Pressing
+<kbd>F2</kbd> three rows into CARTS goes to DISKS rather than being swallowed as
+a navigation key.</p>
+<table class="keep three">
+  <tr><th>Folder</th><th>Function key</th><th>Or by touch</th></tr>
+  <tr><td>CARTS</td><td><kbd>F1</kbd></td><td>left <kbd>Ctrl</kbd></td></tr>
+  <tr><td>DISKS</td><td><kbd>F2</kbd></td><td>either <kbd>Super</kbd> key</td></tr>
+  <tr><td>TAPES</td><td><kbd>F3</kbd></td><td>left <kbd>Alt</kbd></td></tr>
+  <tr><td>SETTINGS</td><td><kbd>F4</kbd></td><td><kbd>Tab</kbd>, in the COCO NATURAL layout</td></tr>
+</table>
+<p>None of these is a CoCo key — the matrix has no Ctrl, Alt, Super or Tab — so
+nothing is taken away from the machine underneath. The one exception is
+<kbd>Tab</kbd> in the PC MODERN layout, where it types the CoCo's right arrow
+instead (<a class="xref" href="#s-keyboard"></a>); <kbd>F4</kbd> opens SETTINGS
+in both. Right <kbd>Alt</kbd> is left
+out on purpose: on a European layout AltGr types symbols, and those keystrokes
+belong to the machine.</p>
+
+<h4>Renaming a file</h4>
+<p>On a file in CARTS, DISKS, TAPES or CUSTOM ROM, press <kbd>Right</kbd> — or
+just start typing the new name. The message row becomes an editor:</p>
+<table class="keep keys">
+  <tr><td>Letters and digits</td><td>Type, eight characters at most</td></tr>
+  <tr><td><kbd>Backspace</kbd> or <kbd>Left</kbd></td><td>Delete</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Save</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Cancel</td></tr>
+</table>
+<p>Only the eight-character name changes. The extension, the file's data and
+everything pointing at it stay as they were, so a mounted disk and the tape on
+the deck both carry on playing. <code>RENAME FAILED: NAME USED</code> means
+another file in that folder already has the name, and nothing was written.</p>
+<p>A renamed blank or <code>CSAVE</code> tape becomes an ordinary tape rather
+than a spare to record over. Folders are never renamed.</p>
+
+<h3 class="sec" id="s-keyboard">The keyboard</h3>
+
+<p>A USB keyboard plugs into the <b>Pico's</b> micro-USB socket through the OTG
+adapter. It is the only keyboard: the option to wire a real CoCo keyboard
+matrix to the FPGA was removed in firmware 20260928.01b.</p>
+
+<p>Two layouts, in <b>SETTINGS → KEYBOARD LAYOUT</b>:</p>
+<table class="keep two">
+  <tr><td><b>COCO NATURAL</b></td><td>Positional. Each key does what the CoCo key in that place does — so <kbd>Shift</kbd>+<kbd>2</kbd> is a quote mark, as on the real machine</td></tr>
+  <tr><td><b>PC MODERN</b></td><td>By character. You get the symbol printed on the key. <kbd>Tab</kbd> is the right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a space</td></tr>
+</table>
+
+<p>The layout is applied on the bridge rather than in the FPGA: the Pico sends
+both matrices every time anything changes and the FPGA picks one.</p>
+
+<p><b>Fast typing and Shift.</b> A CoCo does not receive characters; it scans
+the key switches and needs to see a key, and then Shift, for some milliseconds
+before it decides. A quick <kbd>Shift</kbd> let go just after the key used to
+reach it as the plain key — <kbd>Shift</kbd>+<kbd>2</kbd> typed fast came out
+as <code>2</code>. The bridge now works the way a PC does: each key press takes
+the Shift it had at the moment it went down, and is shown to the CoCo for at
+least 40 ms with that Shift. If the next key needs the opposite Shift it waits
+out the rest of those 40 ms, and a doubled letter is let up for 20 ms between
+its two presses. That is the only delay, and it only happens when keys
+overlap.</p>
+<div class="box"><span class="h">Flash the Pico</span>
+  <p>This is in the Pico's firmware, so it needs the new
+  <code>coco_kbd.uf2</code> flashed onto the Pico (<a class="xref" href="#s-pico"></a>). The FPGA does not change for it.</p>
+</div>
+
+<h3 class="sec" id="s-carts">Cartridges</h3>
+
+<p>Pick one from <b>CARTS</b>. Loading a cartridge resets the CoCo as the image
+lands, so a cartridge with the <code>DK</code> signature autostarts exactly as
+it would on real hardware.</p>
+
+<p>The <b>ROM</b> entry at the top of the menu drops the cartridge and puts the
+card's own machine back, cold — the way a power cycle would.</p>
+
+<p>The cartridge window is 16 KB. Images larger than that are skipped by the
+card tools rather than half-loaded.</p>
+
+<h3 class="sec" id="s-disks">Disks</h3>
+
+<p><b>A disk operating system has to be in the cartridge window first.</b>
+Without one there is nothing on the CoCo side that could read an image. Either
+put a disk ROM in <code>/ROMS</code> so the machine boots with drives, or load
+one from CARTS or LOAD CUSTOM ROM. The menu shows <code>DOS:Y</code> on its
+status row once it has seen one, and refuses the mount with a message until
+then.</p>
+
+<p>The DISKS folder has three rows of its own above the file list:</p>
+<pre class="menu">&lt; BACK
+DRIVE             0   GAMES          which drive the two rows below act on,
+                                     and the disk in it (or (EMPTY))
+EJECT DISK        IN 0123 *...       empties that drive
+NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown</pre>
+
+<p>Pick a <code>.DSK</code> and it mounts on whichever of the four drives the
+DRIVE row points at. Then, in BASIC:</p>
+<pre class="coco">DIR
+RUN"PROGRAM"</pre>
+
+<div class="box">
+  <span class="h">The first disk you mount takes about four seconds</span>
+  <p>The first disk operation after a disk ROM loads goes wrong on real
+  RS-DOS — a fault that has been measured at length and is not yet solved. So
+  the machine performs the ritual itself: on the first mount after a ROM is
+  loaded it types <code>DIR</code>, lets it run, and warm-resets, all with the
+  menu held up over the top.</p>
+  <p>What you see is the menu staying on screen for about four seconds after you
+  pick a disk, then a clean <code>OK</code>. Real keystrokes are ignored for the
+  duration, so one landing mid-sequence cannot join in. Every later disk loads
+  immediately. This is a workaround standing in for a fix.</p>
+</div>
+
+<div class="box note">
+  <span class="h">64K disk games</span>
+  <p>A 64K game can switch the machine to all-RAM mode and keep its own
+  pictures and data at <code>$C000</code> upwards, where the disk ROM sits —
+  and then call the disk ROM to read the next part of itself. On a real CoCo
+  that works because the ROM is a separate chip. Here the disk ROM has its own
+  store too, so the game's data and the disk ROM do not touch.
+  <b>Caladuril</b> (<code>CALADURI.DSK</code>) is the game that showed this
+  up, with a garbled screen on firmware before 20260929; <b>F-16</b> and
+  <b>Mythology</b> load their second parts the same way.</p>
+  <p>The one case left is a <b>16 KB</b> cartridge image: its top 8 KB, at
+  <code>$E000</code>, is still kept in RAM, so a 64K program that writes
+  there changes it. Disk ROMs are 8 KB and are not affected.</p>
+</div>
+
+<h4>NitrOS-9</h4>
+<p>NitrOS-9 Level 1 boots from a floppy image the same way as on a CoCo 2:
+mount the disk in drive 0 and type <code>DOS</code> at Disk BASIC's
+<code>OK</code>. It needs firmware 20260929.03b or later, because NitrOS-9's
+floppy drivers wait on the CPU's HALT line for each sector, which the
+firmware only drives from that build on.</p>
+<p>Use an image built for a <b>floppy</b>, 35 tracks, single-sided. The one
+called <code>NOSSDC.dsk</code> is built for the CoCo SDC cartridge: it shows
+the NitrOS-9 title and stops, because it talks to SDC hardware this machine
+does not have. <code>tools/nitros9_floppy.py</code> makes a floppy one out of
+it, <code>NOS9FLP.DSK</code>, from the NitrOS-9 modules already on it, with
+the commands that fit on 160 KB (BASIC09 included).</p>
+
+<h4>Blank disks and formatting</h4>
+<p><b>NEW BLANK DISK</b> creates a <code>NEWnn.DSK</code> in the folder shown —
+the FPGA writes it to the card itself. The project also ships ready-made blanks
+you can copy into <code>/DISKS</code>.</p>
+<p><code>DSKINI</code> runs and re-initialises a disk's directory, so a blank
+file becomes a usable blank disk. <b>It does not erase.</b> The sectors keep
+whatever the image already held, so it will not wipe a used disk.</p>
+
+<h4>Saving to a disk</h4>
+<p><code>SAVE</code>, <code>KILL</code>, <code>RENAME</code> and data files
+write straight back into the <code>.DSK</code> image on the card, sector by
+sector, exactly as a real drive would. Every disk command is in
+<a class="xref" href="#s-diskcmd"></a>.</p>
+<div class="box warn">
+  <span class="h">Keep a copy of any disk you care about</span>
+  <p>A write changes the image on the card for good, and a program that goes
+  wrong can write rubbish just as easily as a real one could. Copy a precious
+  <code>.DSK</code> to your PC before you save onto it — or save onto a
+  <b>NEW BLANK DISK</b> instead.</p>
+</div>
+
+<h3 class="sec" id="s-tapes">Tapes</h3>
+
+<p>The TAPES folder loads <code>.CAS</code> and <code>.WAV</code> images.
+Selecting one mounts and rewinds it. <b>Nothing plays until the CoCo starts the
+motor</b>, so you then type <code>CLOAD</code> — or <code>CLOADM</code>, or
+whatever the program wants — exactly as on the real machine.</p>
+
+<table class="keep two">
+  <tr><td><code>.CAS</code></td><td>The raw byte stream. The tones are synthesised here, so the timing is exact rather than as-digitised, and a whole program is a few tens of kilobytes. Most CoCo tape software is distributed this way</td></tr>
+  <tr><td><code>.WAV</code></td><td>8-bit mono PCM, streamed and thresholded. About a hundred times the data for the same program, and only as good as whoever recorded it — but it is what a real tape digitises to</td></tr>
+</table>
+
+<p>The format is detected from the file itself, so the extension does not have
+to be right.</p>
+
+<p><b>A tape rewinds itself</b> three seconds after the motor stops, so every
+<code>CLOAD</code> and <code>CSAVE</code> starts at the top. The tape you last
+loaded is remembered across power cycles and marked <code>*</code> in the
+list.</p>
+
+<h4>Saving</h4>
+<p><code>CSAVE</code> records into a pre-made scratch tape — <code>CSAVE.CAS</code>,
+or any of the ten blanks the card tool writes. <b>It cannot name its own
+tape</b>, so rename it from the menu afterwards. The program's own name is
+inside the file anyway, since a cassette file begins with a filename block.</p>
+
+<h3 class="sec" id="s-joy">Joysticks</h3>
+
+<p>Two 6-pin DIN sockets take real Tandy sticks: the 26-3008 and every Deluxe
+Joystick are one circuit — two 100 kΩ pots and a switch — so there is nothing to
+select. A USB gamepad through the bridge works instead, with no extra hardware.
+<b>The DIN sockets win when a converter is fitted</b>; otherwise the pad does.</p>
+
+<p>Which DIN pin does what — X, Y, ground, fire, the pot supply and the
+centre fire-2 contact — is drawn from the front and the back in
+<a class="xref" href="#s-bb2"></a>, with a table of where each one is wired.
+On the circuit board, every socket hole is drawn in its Tandy wire colour, with
+what it connects to, under step 6 of <a class="xref" href="#s-assembly"></a>.</p>
+
+<p>Trim a real stick to centre with:</p>
+<pre class="coco">PRINT JOYSTK(0);JOYSTK(1)</pre>
+
+<p>The Deluxe's second (black) button did nothing on a real CoCo 1 or 2, and
+Tandy's own manual says so. This board wires it in parallel with the first
+button anyway — otherwise a Deluxe whose button sits on that contact would be a
+stick with no button at all.</p>
+
+<h4>Running only one joystick</h4>
+<p>Both ports are always read. With one stick plugged in, the empty port does
+not read centre: an unconnected converter channel reads near zero, so a game
+that polls that port sees a stick jammed hard over. Most games read only the
+port they use, and are unaffected.</p>
+
+<p>If one does not, the fix is four 1 MΩ resistors making <b>two independent
+dividers</b> — two from J2 pin 5 to J2 pins 1 and 2, and two more from those
+pins to J2 pin 3. Solder them into the back of the socket you are not using. A
+single divider feeding both channels shorts the X axis to the Y axis.</p>
+
+<h3 class="sec" id="s-sound">Sound and volume</h3>
+
+<p>Sound goes out over HDMI at 48 kHz and to the headphone jack at the same
+time. Both move together.</p>
+
+<table class="keep keys">
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>F11</kbd></td><td>Volume up, and un-mute</td></tr>
+  <tr><td><kbd>F10</kbd></td><td>Volume down, and un-mute</td></tr>
+  <tr><td><kbd>F9</kbd></td><td>Mute or un-mute, remembering the level</td></tr>
+</table>
+
+<p>Ten steps of about 3 dB. An indicator appears on screen while you adjust it.
+A real CoCo has no volume control at all — the level was whatever the
+television's knob was set to — so this is an addition rather than a model of
+anything.</p>
+
+<p><b>The level is not saved.</b> It starts at full on every power-up. Saving it
+would mean a card write per keypress.</p>
+
+<h3 class="sec" id="s-settings">Settings</h3>
+
+<p>SETTINGS saves to <code>/COCO2.CFG</code> the moment you change something,
+and restores at power-up. If the card has no such file, the machine
+<b>creates</b> one.</p>
+
+<table class="three">
+  <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
+  <tr><td>Artifact colour</td><td>OFF / PHASE A / PHASE B</td><td>The false colour a television makes of the 256×192 mode. Which hue lands on which pixel pair depends on burst phase — which is why real CoCo games asked you to reset until the colours looked right</td></tr>
+  <tr><td>Aspect ratio</td><td>4:3 / 16:9</td><td>On an HDMI TV, sent to the display in the AVI InfoFrame, the way a DVD player signals anamorphic video; the television scales. On a PC MONITOR the row adds <code>ON MONITOR</code> and the machine shapes the picture itself — see <a class="xref" href="#s-monitor"></a></td></tr>
+  <tr><td>VDG chip</td><td>MC6847 / MC6847T1</td><td>A T1 behaves like the part in a CoCo 2B: identical until a program switches lowercase on with <code>POKE 65314,16</code>, and then Color BASIC's shifted letters show as true lowercase with descenders</td></tr>
+  <tr><td>Speed poke</td><td>OFF / POKE 65495,0 / POKE 65497,0</td><td>Runs as if the poke had been typed. Drops back to normal speed by itself while the cassette motor runs, because tape timing is done by the CPU</td></tr>
+  <tr><td>Video standard</td><td>NTSC 60HZ / PAL 50HZ</td><td>720×480p59.94 or 720×576p50. PAL gives a 312-line field and a 50 Hz interrupt, so BASIC's <code>TIMER</code> runs at PAL speed exactly as on a real PAL machine</td></tr>
+  <tr><td>Keyboard layout</td><td>COCO NATURAL / PC MODERN</td><td>See <a class="xref" href="#s-keyboard"></a></td></tr>
+  <tr><td>Display</td><td>HDMI TV / PC MONITOR (DVI)</td><td>PC MONITOR is for a computer monitor: plain DVI at 640×480, no HDMI sound — use the headphone jack. See <a class="xref" href="#s-monitor"></a>. It is also worth a try for a TV that will not lock — <a class="xref" href="#s-trouble"></a></td></tr>
+  <tr><td>HDMI audio</td><td>ON / OFF</td><td>Silences the sound sent to the display and nothing else. The headphone jack keeps playing and the aspect ratio still reaches the television. On a PC MONITOR the row adds <code>(USE JACK)</code>: there is no HDMI sound to switch</td></tr>
+</table>
+
+<h3 class="sec" id="s-monitor">Using a computer monitor</h3>
+
+<p>A 1920×1080 computer monitor — or any other — works through
+<b>SETTINGS → DISPLAY → PC MONITOR (DVI)</b>. Three things change:</p>
+<ul>
+  <li><b>The mode is 640×480 at 60 Hz.</b> The machine's usual 720×480 is a
+      television mode and many monitors refuse it; 640×480 is the one mode every
+      HDMI or DVI display is obliged to accept. Keep <b>VIDEO STANDARD</b> on
+      NTSC 60HZ. The monitor scales the picture up to fill its panel, as it
+      does for any lower resolution.</li>
+  <li><b>No sound comes down the cable.</b> Plug speakers or headphones into
+      the audio jack (<a class="xref" href="#s-sound"></a>); it plays in every mode.</li>
+  <li><b>ASPECT RATIO shapes the picture</b>, because DVI has no way to tell
+      a monitor the shape:</li>
+</ul>
+<table class="keep two">
+  <tr><td><b>4:3 ON MONITOR</b></td><td>The machine draws the picture pillarboxed — three-quarters of its width, in a 4:3 frame with black either side. Squeezing 256 pixels into three-quarters of the width makes each one and a half screen pixels, so the machine blends the shared half; every column of a letter comes out the same width. On a monitor that stretches everything to fill its 16:9 screen (most do, out of the box) the CoCo comes out the right shape. <b>Start here</b></td></tr>
+  <tr><td><b>16:9 ON MONITOR</b></td><td>The full-width picture. Use it if your monitor keeps a 4:3 picture 4:3 by itself (a setting often called <i>Aspect</i> or <i>4:3</i> in its own menu) — or if you simply want the picture wide</td></tr>
+</table>
+<p>If the CoCo looks squashed thin on 4:3, the monitor is keeping the shape
+itself: choose 16:9. If it looks stretched wide, choose 4:3.</p>
+<div class="box"><span class="h">Why not 1080p from the machine?</span>
+  <p>The machine cannot send 1080p itself. That needs 148.5 million pixels a
+  second, and this FPGA's HDMI output and its single 27 MHz clock are built
+  around the 27 million of standard definition. The monitor's own scaler does
+  the enlarging.</p>
+</div>
+
+<div class="avoid">
+<h3 class="sec" id="s-reset">Resetting</h3>
+
+<p>The panel button — the board's south-east corner, or one wired to J4, or the one on your
+breadboard:</p>
+<table class="keep two">
+  <tr><th>Press</th><th>Does</th></tr>
+  <tr><td>Tap</td><td>Warm reset</td></tr>
+  <tr><td><b>Hold one second</b></td><td>Cold start</td></tr>
+</table>
+
+<p>That is exactly what a real CoCo's single reset button does: it is a warm
+start, and the machine only cold-starts when the warm-start flag fails its check
+— which is why the folk remedy for a wedged CoCo was pressing reset twice.</p>
+
+<p>Holding fires the cold start the moment the second elapses rather than on
+release, so <b>the machine going dead under your thumb is the feedback that it
+worked.</b></p>
+
+<p>From the menu:</p>
+<table class="keep two">
+  <tr><td><b>RESET</b></td><td>Resets, keeping whatever is loaded</td></tr>
+  <tr><td><b>HARD RESET</b></td><td>A reboot. Forgets the cartridge, ejects every drive, takes the tape off — then reloads the card's disk ROM, because a power cycle would</td></tr>
+</table>
+</div>
+
+<!-- ============================ PART EIGHT: BASIC ============================ -->
+<h2 class="part" data-hue="blue" data-part="Part eight · Programs and BASIC" id="s-cartload">Loading a cartridge</h2>
+
+<p class="lede">Cartridges, disks, tapes and your own programs. Every BASIC
+listing in this part was <b>typed into the real Color BASIC, Extended Color
+BASIC and Disk BASIC ROMs and run</b> before it was printed here, so what you
+see is what works.</p>
+
+<p>On a real CoCo you switched the machine off, pushed a ROM Pak into the slot
+and switched it on again. Here the slot is a folder on the card, and the
+machine does the switching for you.</p>
+
+<ol>
+  <li>Copy the cartridge's <code>.CCC</code> file into <code>/CARTS</code> on the
+      card — or into a folder inside it. The card program does this for you.</li>
+  <li>Press <kbd>F1</kbd> — or the left <kbd>Ctrl</kbd> — to open <b>CARTS</b>.</li>
+  <li>Move to the cartridge with the arrow keys and press <kbd>Enter</kbd>.</li>
+  <li>The CoCo resets with the cartridge in its slot and <b>the program starts
+      by itself</b>, exactly as a ROM Pak does.</li>
+</ol>
+
+<table class="keep two">
+  <tr><th>To</th><th>Do</th></tr>
+  <tr><td>Start the cartridge again</td><td>Tap the reset button, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
+  <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
+  <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge, no disks, no tape</td></tr>
+  <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>LOAD CUSTOM ROM</b> — from <code>/CUSTOM</code>, for this session only</td></tr>
+</table>
+
+<div class="box">
+  <span class="h">Games that want a joystick</span>
+  <p>Many cartridges will not get past their title screen until they see a
+  joystick or its button — some want the left port, some the right
+  (<a class="xref" href="#s-joy"></a>). Some wait for the <kbd>Space</kbd> bar
+  instead — try that first.</p>
+</div>
+
+<p>A cartridge image can be up to <b>16 KB</b>. A disk-system cartridge — Disk
+BASIC, HDB-DOS — loads the same way and gives the machine drives; the menu then
+shows <code>DOS:Y</code>.</p>
+
+<h3 class="sec newpage" id="s-diskcmd">Disk commands</h3>
+
+<p>These need a disk ROM in <code>/ROMS</code> or loaded as a cartridge
+(<a class="xref" href="#s-disks"></a>), and a <code>.DSK</code> mounted from the DISKS
+folder. There are four drives, <b>0 to 3</b>; drive 0 is used unless you say
+otherwise. A file name is up to eight letters, with a three-letter extension
+after a slash — <code>GAME/BAS</code>, <code>SHIP/BIN</code>.</p>
+
+<table class="three">
+  <tr><th>Command</th><th>Example</th><th>Does</th></tr>
+  <tr><td><code>DIR</code></td><td><code>DIR</code> · <code>DIR 1</code></td><td>Lists the files on a drive, with each one's type and size in granules</td></tr>
+  <tr><td><code>DRIVE</code></td><td><code>DRIVE 1</code></td><td>Makes that drive the one used when none is named</td></tr>
+  <tr><td><code>RUN</code></td><td><code>RUN "GAME"</code></td><td>Loads a BASIC program and runs it. <code>/BAS</code> is assumed</td></tr>
+  <tr><td><code>LOAD</code></td><td><code>LOAD "GAME"</code></td><td>Loads a BASIC program without running it; add <code>,R</code> to run it too</td></tr>
+  <tr><td><code>SAVE</code></td><td><code>SAVE "MYPROG"</code></td><td>Saves the program in memory as <code>MYPROG/BAS</code>. Add <code>,A</code> to save it as plain text</td></tr>
+  <tr><td><code>MERGE</code></td><td><code>MERGE "LINES"</code></td><td>Adds a text-saved program's lines to the one in memory</td></tr>
+  <tr><td><code>LOADM</code> <code>EXEC</code></td><td><code>LOADM "SHIP":EXEC</code></td><td>Loads a machine-language program — <code>/BIN</code> is assumed — and starts it</td></tr>
+  <tr><td><code>SAVEM</code></td><td><code>SAVEM "CODE",&amp;H3000,&amp;H3FFF,&amp;H3000</code></td><td>Saves memory from start to end as a machine-language file, with its start address</td></tr>
+  <tr><td><code>KILL</code></td><td><code>KILL "OLD/BAS"</code></td><td>Deletes a file. <b>The extension is required</b></td></tr>
+  <tr><td><code>RENAME</code></td><td><code>RENAME "A/BAS" TO "B/BAS"</code></td><td>Renames a file</td></tr>
+  <tr><td><code>COPY</code></td><td><code>COPY "GAME/BAS" TO "GAME/BAS:1"</code></td><td>Copies a file — here from drive 0 to drive 1</td></tr>
+  <tr><td><code>BACKUP</code></td><td><code>BACKUP 0 TO 1</code></td><td>Copies a whole disk onto another</td></tr>
+  <tr><td><code>DSKINI</code></td><td><code>DSKINI 1</code></td><td>Formats the disk in a drive. <b>Here it rebuilds the directory but does not erase</b> — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><code>FREE</code></td><td><code>PRINT FREE(0)</code></td><td>Free space, in granules of 2304 bytes. A blank disk has 68</td></tr>
+  <tr><td><code>:n</code></td><td><code>RUN "GAME:2"</code></td><td>Names the drive inside any file name</td></tr>
+</table>
+
+<h4>A session at the disk</h4>
+<p>Each of these was run against a blank disk, in this order:</p>
+<pre class="coco">10 PRINT "HELLO FROM DISK"
+SAVE "HELLO"
+DIR
+NEW
+RUN "HELLO"
+HELLO FROM DISK
+RENAME "HELLO/BAS" TO "HI/BAS"
+KILL "HI/BAS"</pre>
+
+<h4>Data files</h4>
+<p>A program can keep its own data on the disk. <code>OPEN "O"</code> opens a
+file for output, <code>"I"</code> for input; the <code>#1</code> is the file's
+number while it is open.</p>
+<!--BASIC:disk-->
+<p>It writes two names into <code>NAMES/DAT</code>, then reads them back and
+prints <code>ALICE</code> and <code>BOB</code>. <code>EOF(1)</code> turns true at the
+end of the file.</p>
+
+<h3 class="sec" id="s-tapecmd">Tape commands</h3>
+
+<p>Pick a tape from the TAPES folder first — <kbd>F3</kbd> or the left
+<kbd>Alt</kbd>. It is loaded but does not move until BASIC starts the motor, just
+as a cassette sits in the recorder until you type <code>CLOAD</code>.</p>
+
+<table class="three">
+  <tr><th>Command</th><th>Example</th><th>Does</th></tr>
+  <tr><td><code>CLOAD</code></td><td><code>CLOAD</code> · <code>CLOAD "GAME"</code></td><td>Loads the next BASIC program on the tape, or the one with that name</td></tr>
+  <tr><td><code>CSAVE</code></td><td><code>CSAVE "MYPROG"</code></td><td>Saves the program in memory onto the tape. <code>,A</code> saves it as plain text</td></tr>
+  <tr><td><code>CLOADM</code> <code>EXEC</code></td><td><code>CLOADM "SHIP":EXEC</code></td><td>Loads a machine-language program and starts it</td></tr>
+  <tr><td><code>CSAVEM</code></td><td><code>CSAVEM "CODE",&amp;H3000,&amp;H3FFF,&amp;H3000</code></td><td>Saves memory as a machine-language file. Extended BASIC</td></tr>
+  <tr><td><code>SKIPF</code></td><td><code>SKIPF "GAME"</code></td><td>Reads past a program without loading it</td></tr>
+  <tr><td><code>MOTOR</code></td><td><code>MOTOR ON</code> · <code>MOTOR OFF</code></td><td>Starts or stops the tape by hand</td></tr>
+  <tr><td><code>OPEN</code> #-1</td><td><code>OPEN "O",#-1,"DATA"</code></td><td>A data file on tape: <code>PRINT #-1</code> to write, <code>INPUT #-1</code> to read, <code>CLOSE #-1</code> when done</td></tr>
+</table>
+
+<p>While it searches, BASIC puts an <code>S</code> in the top left corner of the
+screen; when it finds a program it shows <code>F</code> and the program's name,
+and loads. <code>?IO ERROR</code> means what it read was not a good tape — most
+often, the wrong tape is on the deck.</p>
+
+<h4>How this deck differs from a cassette recorder</h4>
+<ul>
+  <li><b>It rewinds itself</b> three seconds after the motor stops, so every
+      <code>CLOAD</code> and <code>CSAVE</code> starts at the beginning of the
+      tape. A tape holding several programs still works: <code>CLOAD "NAME"</code>
+      reads past the others to find the one you asked for.</li>
+  <li><b>To save, a recordable tape has to be on the deck</b>: <code>CSAVE.CAS</code>
+      or one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>. A real tape
+      is never recorded over.</li>
+  <li><b>A blank is renamed once something is saved on it</b> — <code>BLANK3</code>
+      becomes <code>TAPE03</code> — and from then on it is an ordinary tape to load
+      from. <code>CSAVE.CAS</code> keeps its name and is simply recorded over.</li>
+  <li><b>A speed poke drops back</b> to normal speed while the motor runs, because
+      the CPU does the tape timing.</li>
+</ul>
+
+<h3 class="sec" id="s-basic">Programming in Color BASIC</h3>
+
+<p>The CoCo switches on into BASIC, with <code>OK</code> and a flashing cursor.
+Anything you type there and finish with <kbd>Enter</kbd> happens at once;
+anything that begins with a line number is kept as part of a program. This is
+the whole of what you need to know to start — the rest of this section is
+twelve short lessons.</p>
+
+<h4>The keys that matter</h4>
+<table class="keep keys">
+  <tr><th>CoCo key</th><th>On your keyboard</th><th>Does</th></tr>
+  <tr><td><b>ENTER</b></td><td><kbd>Enter</kbd></td><td>Finishes a line</td></tr>
+  <tr><td><b>BREAK</b></td><td><kbd>Esc</kbd></td><td>Stops a running program — <code>BREAK IN 20</code> tells you where</td></tr>
+  <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd></td><td>Clears the screen</td></tr>
+  <tr><td><b>&larr;</b></td><td><kbd>Backspace</kbd> or <kbd>&larr;</kbd></td><td>Rubs out the last character. With <kbd>Shift</kbd>, the whole line</td></tr>
+  <tr><td><b>SHIFT @</b></td><td><kbd>Shift</kbd> + <kbd>`</kbd> (COCO NATURAL)</td><td>Pauses a listing; any key carries on</td></tr>
+  <tr><td><b>SHIFT 0</b></td><td><kbd>Shift</kbd> + <kbd>0</kbd> (COCO NATURAL)</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colours; set the VDG to MC6847T1 for true lower case</td></tr>
+</table>
+
+<h4>1 · Straight away</h4>
+<p>Type each of these and press <kbd>Enter</kbd>:</p>
+<pre class="coco">PRINT 2+2
+ 4
+OK
+PRINT "HELLO"
+HELLO
+OK
+CLS 3</pre>
+<p><code>CLS</code> clears the screen; with a number it fills it with a colour —
+<code>CLS 3</code> is blue. The colours are:</p>
+<table class="keep colours"><tr><td><span class="chip" style="background:#000000"></span><b>0</b> black</td><td><span class="chip" style="background:#1fd41f"></span><b>1</b> green</td><td><span class="chip" style="background:#f2e23a"></span><b>2</b> yellow</td><td><span class="chip" style="background:#2b3bd6"></span><b>3</b> blue</td><td><span class="chip" style="background:#d02a2a"></span><b>4</b> red</td><td><span class="chip" style="background:#e8e2c4"></span><b>5</b> buff</td><td><span class="chip" style="background:#2cc8d2"></span><b>6</b> cyan</td><td><span class="chip" style="background:#c43ac8"></span><b>7</b> magenta</td><td><span class="chip" style="background:#e9872b"></span><b>8</b> orange</td></tr></table>
+
+<h4>2 · Your first program</h4>
+<!--BASIC:hello-->
+<p>Type <code>RUN</code>. It prints its message for ever, until you press
+<kbd>Esc</kbd> — BREAK. Then:</p>
+<table class="keep two">
+  <tr><td><code>LIST</code></td><td>Shows the program</td></tr>
+  <tr><td>Type a line again</td><td>Replaces it. Type just the number and <kbd>Enter</kbd> to delete the line</td></tr>
+  <tr><td><code>NEW</code></td><td>Throws the whole program away</td></tr>
+</table>
+<p>Leave gaps of ten between line numbers, so there is always room to put a line
+in between later.</p>
+
+<h4>3 · Remembering things</h4>
+<!--BASIC:name-->
+<p>A letter, or a letter and a digit, holds a number: <code>A</code>,
+<code>X2</code>. With a <code>$</code> it holds words: <code>N$</code>.
+<code>INPUT</code> waits for you to type something and stores it.</p>
+
+<h4>4 · Doing it again: FOR and NEXT</h4>
+<!--BASIC:squares-->
+<p>Prints the numbers 1 to 10 beside their squares. The comma in
+<code>PRINT</code> moves to the next column.</p>
+
+<h4>5 · Deciding: IF and THEN — a guessing game</h4>
+<!--BASIC:guess-->
+<p><code>RND(100)</code> picks a whole number from 1 to 100.
+<code>IF … THEN</code> does the rest of its line only when the test is true;
+<code>GOTO 50</code> goes back to ask again.</p>
+<div class="box">
+  <span class="h">Why line 30 is there</span>
+  <p>A CoCo starts its random numbers from the same place every time it is
+  switched on, so the first <code>RND(100)</code> after power-up is always the
+  same — try it. Line 30 keeps picking new numbers until you press a key, so
+  the one the game keeps depends on exactly when you pressed it. It is the
+  oldest trick in CoCo BASIC.</p>
+</div>
+
+<h4>6 · Colour on the text screen</h4>
+<!--BASIC:bands-->
+<p>The text screen is also a grid of 64 by 32 coloured blocks.
+<code>SET(X,Y,C)</code> lights one block in colour <code>C</code>,
+<code>RESET(X,Y)</code> puts it out, and <code>POINT(X,Y)</code> tells you what
+colour it is. This paints eight bands of colour; line 70 holds the picture until
+you press BREAK.</p>
+
+<h4>7 · Sound</h4>
+<!--BASIC:scale-->
+<p><code>SOUND T,D</code> plays a tone: <code>T</code> from 1, low, to 255,
+high, for <code>D</code> steps of about a sixteenth of a second. It plays
+through the television and the headphones.</p>
+
+<h4>8 · Reading the keyboard</h4>
+<!--BASIC:keys-->
+<p><code>INKEY$</code> is whatever key is down, or nothing — it never waits.
+<code>PRINT @64</code> prints at a place on the screen: the screen is 32
+characters across and 16 down, numbered 0 to 511.</p>
+
+<h4>9 · The joysticks</h4>
+<!--BASIC:sketch-->
+<p>A sketch pad: move the right joystick to draw, press its button to wipe the
+screen. <code>JOYSTK(0)</code> and <code>JOYSTK(1)</code> are the right stick's
+across and down, 0 to 63; <code>JOYSTK(2)</code> and <code>(3)</code> the left
+stick's. <code>PEEK(65280) AND 1</code> is 0 while the right button is held.</p>
+
+<h4>10 · High-resolution graphics</h4>
+<p><i>From here on the programs need <b>Extended</b> Color BASIC in
+<code>/ROMS</code>.</i> <code>PMODE</code> picks a graphics mode,
+<code>PCLS</code> clears it and <code>SCREEN 1</code> shows it.</p>
+<!--BASIC:lines-->
+<table class="keep three">
+  <tr><th>PMODE</th><th>Dots</th><th>Colours</th></tr>
+  <tr><td>0</td><td>128 × 96</td><td>2</td></tr>
+  <tr><td>1</td><td>128 × 96</td><td>4</td></tr>
+  <tr><td>2</td><td>128 × 192</td><td>2</td></tr>
+  <tr><td>3</td><td>128 × 192</td><td>4</td></tr>
+  <tr><td>4</td><td>256 × 192</td><td>2 — and artifact colour, <a class="xref" href="#s-settings"></a></td></tr>
+</table>
+<p>Whatever the mode, the dots are always numbered 0–255 across and 0–191 down.
+<code>DRAW</code> moves a pen with letters — <code>U</code>p, <code>D</code>own,
+<code>L</code>eft, <code>R</code>ight — and <code>PAINT</code> fills a shape:</p>
+<!--BASIC:box-->
+<p>A blue square filled with red. <code>BM</code> moves the pen without drawing;
+<code>C3</code> picks the colour.</p>
+
+<h4>11 · Music</h4>
+<!--BASIC:tune-->
+<p><code>PLAY</code> reads notes from a string: <code>A</code> to <code>G</code>,
+with <code>#</code> for a sharp; <code>O</code> sets the octave, 1 to 5;
+<code>L</code> the length — 1 a whole note, 4 a quarter; <code>T</code> the
+tempo; <code>P</code> a rest.</p>
+
+<h4>12 · Keeping your program</h4>
+<p>Save it before you switch off. <code>CSAVE "NAME"</code> onto a recordable
+tape (<a class="xref" href="#s-tapecmd"></a>), or <code>SAVE "NAME"</code> onto a
+disk (<a class="xref" href="#s-diskcmd"></a>).</p>
+
+<div class="box tip">
+  <span class="h">Where to go next</span>
+  <p>Tandy's own manuals — <i>Getting Started with Color BASIC</i> and
+  <i>Going Ahead with Extended Color BASIC</i> — were written for exactly this
+  machine and teach far more than a few pages can. Everything in them works
+  here.</p>
+</div>
+
+<!-- ============================ PART EIGHT ============================ -->
+<h2 class="part" data-hue="green" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
+
+<h4>Nothing on the display</h4>
+
+<p>This deserves its own explanation, because it is the most likely thing to go
+wrong and it is not a fault in the board.</p>
+
+<p>The Tang Nano 20K has no HDMI transmitter. It drives the HDMI connector from
+<b>LVDS output buffers used as pseudo-TMDS</b>, and the two standards do not
+share signal levels: LVDS swings about <b>350 mV</b> differential where HDMI
+expects about <b>1 V</b>. In practice that deficit is inside the capture range
+of many receivers and outside others. So <i>"works on this TV, not that one"</i>
+is expected behaviour, and no amount of firmware will change it.</p>
+
+<p>In the order most likely to help:</p>
+<ol>
+  <li><b>Hold S2 for a second and a half.</b> That steps the output through all
+      four combinations of {480p, 576p} × {HDMI TV, PC MONITOR} and saves each one, so a
+      blank display can be recovered without seeing anything. Four presses
+      covers every mode the machine can emit.</li>
+  <li><b>A powered HDMI splitter or repeater</b> between the board and the
+      display — the inexpensive kind. It re-clocks the signal to compliant
+      levels, and after it any display will lock. This is the only item on this
+      list that actually delivers "works with anything".</li>
+  <li><b>A short, good cable, straight into the television.</b> Every metre,
+      adapter, switch, soundbar and AV receiver eats margin the board does not
+      have.</li>
+  <li><b>A different HDMI input on the same set.</b> Inputs are not identical;
+      equalisers differ, and ARC inputs often behave differently.</li>
+  <li><b>SETTINGS → DISPLAY → PC MONITOR (DVI).</b> Some displays that
+      will not lock to HDMI will lock to DVI. It costs the HDMI sound (the
+      audio jack still plays) and sends 640×480.</li>
+  <li><b>Select the input manually</b> and leave it selected while the board
+      powers up.</li>
+</ol>
+
+<div class="box">
+  <span class="h">Computer monitors are a separate problem</span>
+  <p>On HDMI TV the machine emits <b>720×480p and 720×576p</b> — <i>television</i>
+  modes. Plenty of computer monitors refuse them outright regardless of signal
+  quality, because they are not in the monitor's capability list. Use
+  <b>PC MONITOR</b> (<a class="xref" href="#s-monitor"></a>), which sends 640×480 —
+  every monitor takes that. If S2 is how you are recovering a blank monitor,
+  the mode to land on is the third: PC MONITOR, 480p.</p>
+</div>
+
+<h4>Everything else</h4>
+
+<table class="two">
+  <tr><th>Symptom</th><th>Look at</th></tr>
+  <tr><td><b>Keyboard does nothing, Pico LED blinking fast</b></td><td>Almost always the 5 V supply to the keyboard. The Pico must <i>supply</i> VBUS through pin 40 — check that joint, or on a breadboard the orange jumper. See <a class="xref" href="#s-power"></a></td></tr>
+  <tr><td><b>Keyboard does nothing, Pico LED dark</b></td><td>Firmware not flashed, or no power reaching the Pico</td></tr>
+  <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
+  <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
+  <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b>The menu refuses to mount a disk</b></td><td>No disk operating system is loaded. The status row shows <code>DOS:Y</code> once there is one — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
+  <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code>. See <a class="xref" href="#s-tapecmd"></a></td></tr>
+  <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>The socket numbering. Buzz it out — <a class="xref" href="#s-before"></a> — then correct the <code>NETS</code> table and re-run the board generator</td></tr>
+  <tr><td><b>The stick works from cold, then X and Y stick at 31 after some play, and come back only once it has cooled</b></td><td>A contact opening as the board warms — most often a stamped DIP socket under the MCP3008, sometimes a module pin in its female header. 31 is the centred reading the machine falls back to when the converter stops answering. Fit a machined (turned-pin) socket, reseat the chip and modules, and reflow any dull joints</td></tr>
+  <tr><td><b>The MCP3008 gets hot</b></td><td>Power off at once. A healthy one stays at room temperature; hot means a wiring mistake, or the chip in backwards. One that has been hot may work afterwards and then fail — first only when warm, then for good — so replace it rather than trust it</td></tr>
+  <tr><td><b>One joystick works, the other port's axes drift</b></td><td>Expected with nothing in that port. Plug a stick in, or fit the four resistors — <a class="xref" href="#s-joy"></a></td></tr>
+  <tr><td><b>The button does nothing on a Deluxe Joystick</b></td><td>Its button is on the centre contact, or returns through the shell. The board parallels the centre contact with the first button for exactly this, so suspect a cold joint on it — or, on a breadboard, the shell lead</td></tr>
+  <tr><td><b>The keyboard types by itself once a joystick is wired</b></td><td>That socket's GND and FIRE are swapped — a held button is a held key. See <a class="xref" href="#s-bb2"></a></td></tr>
+  <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
+  <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
+  <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
+</table>
+
+<h3 class="sec" id="s-pins">Pin reference</h3>
+
+<p>FPGA pin numbers, for wiring anything by hand or checking a joint. The same
+pins, laid out as they sit on the module, are in <a class="xref" href="#s-bb"></a>'s
+pin card; the joystick converter's own sixteen pins are charted in
+<a class="xref" href="#s-bb2"></a>.</p>
+
+<table class="two">
+  <tr><th>Signal</th><th>FPGA pin</th></tr>
+  <tr><td>27 MHz clock</td><td>4 — LVCMOS18; that bank is locked to 1.8 V by the module's SDRAM</td></tr>
+  <tr><td>S1 / S2 buttons (on the module)</td><td>88 / 87</td></tr>
+  <tr><td>Panel RESET button (SW1, and J4 in parallel)</td><td>49</td></tr>
+  <tr><td>HDMI clock ±</td><td>33, 34</td></tr>
+  <tr><td>HDMI D0 / D1 / D2 ±</td><td>35, 36 / 37, 38 / 39, 40</td></tr>
+  <tr><td>microSD CS / MOSI / CLK / MISO</td><td>81 / 82 / 83 / 84</td></tr>
+  <tr><td>Keyboard bridge serial in</td><td>31 — Pico GP0, its pin 1</td></tr>
+  <tr><td>Joystick converter CS / CLK / DIN / DOUT</td><td>73 / 74 / 75 / 77</td></tr>
+  <tr><td>Joystick fire, right / left</td><td>51 / 48</td></tr>
+  <tr><td>1-bit audio out</td><td>86</td></tr>
+  <tr><td>LEDs</td><td>15–20</td></tr>
+</table>
+
+<div class="box warn">
+  <span class="h">Pins to leave alone</span>
+  <p><b>Pins 80 and 85</b> appear on the headers but are shared with the microSD
+  slot. <b>Pin 69</b> is not on a header at all — it goes to the on-board
+  debugger. Pin <b>55</b> looks like an ordinary input and is not: it is a
+  configuration pin that reads dead unless the bitstream releases it.</p>
+</div>
+
+<h4>Finding a pin on the module</h4>
+<p>Two 20-pin headers, each read from the USB-C end. With the module component
+side up and USB-C at the top, header A is on the left:</p>
+<pre>Header A (left):   73 74 75 85 77 15 16 27 28 25 26 29 30 31 17 20 19 18 3V3 GND
+Header B (right):  5V GND 76 80 42 41 56 54 51 48 55 49 86 79 GND 3V3 72 71 53 52</pre>
+<p>So the bridge's serial input is pin 31, fourteenth along header A, and the
+panel button is pin 49, twelfth along header B, with the nearest ground three
+positions further along.</p>
+
+<h3 class="sec" id="s-more">Where the rest is written down</h3>
+
+<p>This manual is the short version. The project carries the long one, and the
+reasoning behind every decision in it.</p>
+
+<table class="two">
+  <tr><th>For</th><th>See</th></tr>
+  <tr><td>Assembly, in the source tree's own words</td><td><code>coco2/docs/build_guide.md</code></td></tr>
+  <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/joystick_board/NETLIST.md</code></td></tr>
+  <tr><td>The breadboard build: every wire, and the pictures</td><td><code>coco2/tools/gen_breadboard.py</code> — one table draws both</td></tr>
+  <tr><td>Where to buy each part, and what can go wrong buying it</td><td><code>parts/README.md</code></td></tr>
+  <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>coco2/docs/joysticks.md</code></td></tr>
+  <tr><td>The headphone filter, measured</td><td><code>coco2/docs/headphones.md</code></td></tr>
+  <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
+  <tr><td>The SD card program</td><td><code>coco2_sdcard/README.md</code></td></tr>
+  <tr><td>Everything else — how it works, what was measured, what is not built</td><td><code>coco2/README.md</code></td></tr>
+</table>
+
+<div class="box">
+  <span class="h">On the ROMs, once more</span>
+  <p>Color BASIC, Extended Color BASIC and Disk Extended Color BASIC are the
+  property of their owners. This project ships none of them and the firmware
+  contains none of them. Supplying them is yours to arrange.</p>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,121 @@
+// ---------------------------------------------------------------------------
+// coco2.cst -- Tang Nano 20K physical constraints (GW2AR-LV18QN88PC8/I7)
+//
+// Pin 4 (the 27 MHz clock) sits in BANK 7, which this part's embedded SDRAM
+// locks to 1.8 V, so the clock input must be declared LVCMOS18 -- asking for
+// LVCMOS33 is rejected by the placer with "Bank 7 vccio(1.8) is locked".
+// LEDs (bank 6) and the S1 button (bank 3) are 3.3 V.
+//
+// The HDMI pins are differential pairs: each IO_LOC names "P,N" and only the
+// _p net is constrained; the _n net follows from the ELVDS_OBUF.
+// ---------------------------------------------------------------------------
+
+IO_LOC  "clk27" 4;
+IO_PORT "clk27" IO_TYPE=LVCMOS18 PULL_MODE=UP;
+
+IO_LOC  "btn_s1_n" 88;
+IO_PORT "btn_s1_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- HDMI / TMDS ------------------------------------------------------------
+IO_LOC  "tmds_clk_p" 33,34;
+IO_PORT "tmds_clk_p" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC  "tmds_d_p[0]" 35,36;
+IO_PORT "tmds_d_p[0]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC  "tmds_d_p[1]" 37,38;
+IO_PORT "tmds_d_p[1]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC  "tmds_d_p[2]" 39,40;
+IO_PORT "tmds_d_p[2]" PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// --- LEDs (active low) ------------------------------------------------------
+IO_LOC  "led[0]" 15;
+IO_PORT "led[0]" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "led[1]" 16;
+IO_PORT "led[1]" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "led[2]" 17;
+IO_PORT "led[2]" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "led[3]" 18;
+IO_PORT "led[3]" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "led[4]" 19;
+IO_PORT "led[4]" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC  "led[5]" 20;
+IO_PORT "led[5]" IO_TYPE=LVCMOS33 DRIVE=8;
+
+
+// --- S2 button (menu open / select) -----------------------------------------
+IO_LOC  "btn_s2_n" 87;
+IO_PORT "btn_s2_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// Panel switch on the right header, position 12 from the USB-C end.  It uses
+// the pin's own pull-up, so it is a bare tactile switch to ground.
+//
+// This is pin 49 because it is the only one that responded.  55 is
+// SSPI_CS_N/D0, a dual-purpose configuration pin that Gowin leaves in its
+// configuration function unless the bitstream releases it, and 79 did not
+// work either -- so the second switch was dropped and this one does both
+// jobs, tap for a warm reset and hold for a cold start.
+IO_LOC  "btn_reset_n" 49;
+IO_PORT "btn_reset_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- microSD card, SPI mode -------------------------------------------------
+// The slot's SD-mode signals are reused: DAT3 is chip select, CMD is MOSI and
+// DAT0 is MISO. DAT1/DAT2 are unused in SPI mode and left alone.
+IO_LOC  "sd_clk" 83;
+IO_PORT "sd_clk"  IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC  "sd_mosi" 82;
+IO_PORT "sd_mosi" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "sd_miso" 84;
+IO_PORT "sd_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sd_cs" 81;
+IO_PORT "sd_cs"   IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+
+// --- (Real CoCo keyboard matrix removed 2026-09-28) -------------------------
+// Pins 25-30, 41, 42, 52-54, 56, 71, 72 and 76 carried a 7x8 keyboard matrix
+// and are free again.  The USB keyboard, through the Pico, is the only one.
+
+// --- 1-bit audio out --------------------------------------------------------
+// Sigma-delta carrying the same 48 kHz stream HDMI gets, so this is a real
+// output and not only a diagnostic -- it plays even with HDMI OUTPUT MODE set
+// to DVI for a monitor that will not take audio islands.
+//
+// For headphones, see docs/headphones.md: two 220 ohm resistors, 47 nF and
+// 220 nF to ground, and 220 uF into the jack. Do NOT wire a 32 ohm phone
+// straight to this pin -- that asks for 100 mA from a pin set to source 8.
+//
+// Pin 86 is on the RIGHT header, thirteenth from the USB-C end, with a ground
+// two positions further along at the fifteenth. Avoid 85 and 80: both are
+// brought out but shared with the microSD slot.
+IO_LOC  "audio_pwm" 86;
+IO_PORT "audio_pwm" IO_TYPE=LVCMOS33 DRIVE=8;
+
+// --- keyboard bridge serial in ----------------------------------------------
+// Pi Zero TXD (GPIO14, header pin 8) -> this pin.
+// Pin 31 is on the LEFT header, fourteenth from the top. Pin 69 is NOT on
+// either header -- it goes to the on-board debugger's USB-serial.
+IO_LOC  "kbd_serial" 31;
+IO_PORT "kbd_serial" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// --- Real CoCo joysticks ----------------------------------------------------
+// An external MCP3008 stands in for the analog half of the CoCo's custom IC:
+// four axes in, read over SPI, compared digitally against the emulated DAC.
+// See docs/joysticks.md for the DIN pinout and the circuit.
+//
+// These four are the top of the LEFT header (positions 1, 2, 3 and 5), with
+// 3V3 and GND at the bottom of the same header. Position 4 is pin 85, which is
+// shared with the microSD slot and must be left alone.
+IO_LOC  "adc_cs_n" 73;
+IO_PORT "adc_cs_n" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC  "adc_sclk" 74;
+IO_PORT "adc_sclk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC  "adc_mosi" 75;
+IO_PORT "adc_mosi" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC  "adc_miso" 77;
+IO_PORT "adc_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// Fire buttons: momentary contacts to ground, exactly as on real hardware,
+// where they sit in parallel with keyboard matrix rows 0 and 1. The internal
+// pull-up means an unconnected input reads as "not pressed".
+// RIGHT header, positions 9 and 10.
+IO_LOC  "joy_btn_right_n" 51;
+IO_PORT "joy_btn_right_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "joy_btn_left_n" 48;
+IO_PORT "joy_btn_left_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
