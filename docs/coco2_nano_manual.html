@@ -264,7 +264,7 @@
     hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
     breadboard,</b> built and tested in three stages, before you order a board at all.
   </div>
-  <div class="foot"><b>COCO2 NANO</b><span>firmware 20260929.04b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 29 September 2026</span></div>
+  <div class="foot"><b>COCO2 NANO</b><span>firmware 20260930.06b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 30 September 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -1467,19 +1467,6 @@ NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown</p
 DRIVE row points at. Then, in BASIC:</p>
 <pre class="coco">DIR
 RUN"PROGRAM"</pre>
-
-<div class="box">
-  <span class="h">The first disk you mount takes about four seconds</span>
-  <p>The first disk operation after a disk ROM loads goes wrong on real
-  RS-DOS — a fault that has been measured at length and is not yet solved. So
-  the machine performs the ritual itself: on the first mount after a ROM is
-  loaded it types <code>DIR</code>, lets it run, and warm-resets, all with the
-  menu held up over the top.</p>
-  <p>What you see is the menu staying on screen for about four seconds after you
-  pick a disk, then a clean <code>OK</code>. Real keystrokes are ignored for the
-  duration, so one landing mid-sequence cannot join in. Every later disk loads
-  immediately. This is a workaround standing in for a fix.</p>
-</div>
 
 <div class="box note">
   <span class="h">64K disk games</span>

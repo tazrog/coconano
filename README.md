@@ -534,101 +534,46 @@ Write protect is never raised. (It used to be, on write commands only, so that
 `SAVE` gave a clean `?WP ERROR` — tying bit 6 high outright had made `DIR`
 fail too, because on a real 1793 it reads back as 0 on a read.)
 
-### The first disk operation after a DOS is loaded
+### The first disk operation after power-up (fixed 20260930.05b)
 
-The first disk operation of a session goes wrong. RS-DOS reads track 17 sector 2
-correctly and completely, takes the NMI that ends the transfer, and the machine
-then cold-starts itself: sometimes stopping dead with no cursor, sometimes
-leaving a screen of inverted `@`. A disk operation followed by a reset cures it
-for the rest of the session — it survives a cold start and comes back only on a
-power cycle.
+From 2026-09-17 the first disk operation after a power-up froze the machine,
+sometimes leaving a screen of inverted `@`, and any reset cured it for the rest
+of the session. For two weeks the shipped answer was a workaround: on the first
+mount after a ROM load the machine typed `DIR` under the menu overlay and
+warm-reset itself. It is gone.
 
-**The cause is not found.** What follows is what has been measured, so the next
-attempt does not spend itself on ground already covered.
+**The cause was the 6809 core missing the first NMI after power-up.** RS-DOS's
+sector transfer loop
 
-**The read itself is perfect.** From the board's own diagnostics, on the failing
-operation: all 256 bytes reach the CPU (`IX:FF`), exactly one NMI per sector
-(`N` rises by one per sector, never more), the transfer watchdog never fires,
-DECB's own error byte at `$00F0` is zero, and the first bytes of the sector are
-the granule map as they should be. The controller is left idle afterwards —
-`busy`, `drq`, `reading`, `xfer`, `rnf` and `intrq` all clear.
+    LDB $FF4B / STB ,X+ / STA $FF40 / BRA
 
-**The shared sector buffer is innocent.** Writes into it while the controller is
-streaming a sector to the CPU: none. Its read port redirected during that
-window: never. `sd_store` is in `H_IDLE`, with no tape mounted, no recording
-armed and no disk write in progress.
+has no exit but the NMI the controller raises on the sector's last byte. A
+temporary trace on the menu's message row, frozen when the menu opened, caught
+it on the board. The controller raised that NMI as the 256th byte was read.
+The CPU fetched no `$FFFC` vector, and the following fetches were the loop
+again. `STB ,X+` then walked X from `$06FF` through all of memory to `$FF40`,
+where the store dropped `$FF40` bit 7. The loop's next `STA $FF40` raised it
+again, which raised a second NMI, and that one *was* taken, into a handler whose
+`$0982` and `$0983` had been swept over. That sweep is the freeze, and it was
+also behind the "two NMIs for one transfer" (`NM:2`) the older diagnostics
+showed.
 
-**The CPU is not getting lost — it is being sent.** An eight-deep ring of
-instruction addresses, frozen at the fault, reads
+`mc6809i` caught NMI with `always @(negedge NMISample2 or posedge wNMIClear)`.
+That made a register output the clock of the latch, with an asynchronous
+preset; the SDC even had to declare `NMISample2` as a clock. On the Tang Nano
+the latch built from it dropped the first edge and caught every one after.
+iverilog treats such a clock as ideal, which is why no testbench ever
+reproduced the fault. The latch is now updated in the core's own falling-E
+block, taking the same edge at the same moment, and a reset clears a pending
+NMI as on the real part. Disk Extended BASIC and the WD1793 model were innocent
+all along.
 
-    DF58  C0D5  C0F0  C0F3  C0F6  C0F9  C0FC  C0FE
-
-which is Disk BASIC's cold start running correctly and in order. `$C0D1` is
-`JSR [$C008]`, and `[$C008]` is `$DF4C`, so `$DF58` is that subroutine returning
-into `$C0D5 BSR $C0F0`, the controller-reset routine. Nothing is jumping into
-the middle of anything.
-
-**It does not need a disk.** `DIR` with an empty drive gives a clean `?IO ERROR`
-and a working prompt, but the corruption follows it just the same — so a
-successful read is not the trigger.
-
-**Five mechanisms have been proposed and each disproved on the board:**
-
-| proposed | disproved by |
-|---|---|
-| a late `sec_ack` answering a command DECB had abandoned | the fault persisted with the controller provably recovering |
-| the cold start being what triggers it | reproduced in simulation with a real cold start; `DIR` listed correctly |
-| the shared sector buffer being overwritten mid-transfer | `B:00 H:0` on the failing operation |
-| a wild jump into the middle of `$C0F0` | the trace above; the call counter was right and the arithmetic against it was not |
-| PIA1's latched CART flag firing FIRQ into cartridge autostart | guarded on the `DK` signature; the fault survived it |
-
-That last one deserves its note, because the mechanism is real even though it is
-not this fault. `decb_loaded` is set by matching the literal string
-`"DISK EXTENDED"` in the loaded image, so any other DOS — or a patched or
-renamed Disk BASIC — failed that match and kept the cartridge interrupt, which
-latches PIA1's CB1 flag with nothing to clear it. RS-DOS unmasks FIRQ with
-`ANDCC #$AF` at the end of every disk operation, and a stuck flag there would
-mean autostart. The guard now tests the `DK` signature in the image's first two
-bytes, which is what Color BASIC itself uses and is true of every DOS whatever
-it prints. It is a correct change on its own terms and it stays.
-
-**Why simulation has been so little help.** `sim/rtl/tb_warm.v` and
-`tb_dskcon.v` tie PIA1's CB1 to `(cart_loaded && !decb_loaded)` and set
-`decb_loaded` in their setup — so the testbench was asserting the very guard it
-was meant to be testing. Three simulations passed and proved nothing. Both now
-take `+nodecb=1` to clear it and `+dksig=1` to model the signature guard, and
-with `+nodecb=1` alone the first `DIR` does stall, 0 sector reads: the condition
-is reproducible off the board even though this fault is not.
-
-The instrumentation behind these readings — the instruction ring, the buffer
-watch, the reset-routine caller and the FIRQ count, and later the disk page's
-drive counters — has since been taken out of the RTL.
-
-### Priming the drive, once per session
-
-So the machine performs the ritual itself: on the first mount after a ROM is
-loaded it types `DIR`, lets it run, and warm-resets. **This is a workaround
-standing in for a fix**, scoped once per load because that is the scope the
-fault has.
-
-It runs with the menu overlay held up over it, so what a user sees is the menu
-staying on screen for about four seconds after picking a disk and then a clean
-`OK` — not letters typing themselves and the machine restarting. Hiding it by
-blanking the CoCo layer was tried in an earlier round; that build did not work
-and was reverted, which is why this one covers the screen with something already
-known to draw rather than adding a new video path. Real keystrokes stay gated
-for the duration, so one landing mid-sequence cannot join in.
-
-The 2.75-second wait is not padding. `DIR` does not reach its sector read until
-Disk BASIC's two 0.6 s motor spin-up delays at `$A7D1` have run, so about 1.5 s
-is the floor: under that the warm reset lands before the disk operation that
-does the priming has happened, and the sequence costs the delay without buying
-anything.
-
-It re-arms on `cart_loaded` rising as well as `decb_loaded`, because a DOS whose
-banner is not `"DISK EXTENDED"` never sets the latter: on that condition alone
-the sequence would prime once at power-up and never again after another ROM was
-loaded.
+The fixes made along the way are real and stay: the CART/FIRQ guard on the
+`DK` signature, INTRQ cleared before it is set, answers to abandoned reads
+dropped (`rout`), a failed sector read answered instead of parked, the
+one-sector cache, and the mount no longer warm-resetting. The workaround and
+the long history of the hunt are in `coco2-backup/` (`coco2_top_20260930_pre_autodir_removal.v`,
+`README_20260930_pre_nmifix.md`).
 
 ### What the drive model does and does not do
 

@@ -192,7 +192,7 @@ reg     [15:0] ea_p1;
 // that changes the value of S from the default (which is currently $0) will clear the mask.  A reset will set the mask again.
 reg     NMIMask;
 
-reg     NMILatched;
+reg     NMILatched = 1'b1;
 reg     NMISample;
 reg     NMISample2;
 reg     NMIClear;
@@ -533,15 +533,27 @@ endgenerate
 ///////////////////////////////////////////////////////////////////////
 
 
-always @(negedge NMISample2 or posedge wNMIClear)
-begin
-    if (wNMIClear == 1)
-        NMILatched <= 1;
-    else if (NMIMask == 0)
-        NMILatched <= 0;
-    else
-        NMILatched <= 1;
-end
+// CoCo 2 Nano, 2026-09-30: NMI is now caught synchronously, in the negedge-E
+// block below, instead of by
+//
+//     always @(negedge NMISample2 or posedge wNMIClear)
+//
+// That made NMISample2 -- a register output -- the clock of NMILatched, with
+// NMIClear as an asynchronous preset.  On the Tang Nano the latch built from
+// it MISSED THE FIRST NMI AFTER POWER-UP, every time, and caught every one
+// after that.  Measured on the board with a trace in coco2_top: the disk
+// controller raised NMI at the end of the first sector Disk BASIC read, the
+// CPU fetched no $FFFC vector and stayed in RS-DOS's transfer loop, which has
+// no other exit, and the loop's STB ,X+ swept all of memory up to $FF40 --
+// the "first DIR after power-up freezes, any reset cures it" fault chased
+// since 2026-09-17.  Simulation could never show it: iverilog treats the
+// derived clock as ideal.
+//
+// The replacement takes the same edge at the same moment: NMISample2 falls at
+// a falling edge of E exactly when NMISample is 0 and NMISample2 is still 1,
+// so that is the condition tested at that edge.  The preset becomes "NMIClear
+// is being set", given priority as before, and a reset now clears a pending
+// NMI too, as on the real part.
 
 //
 // The 6809 specs say that the CPU control signals are sampled on the falling edge of Q.
@@ -584,6 +596,15 @@ begin
     rnRESET <= nRESET;
     
     NMISample2 <= NMISample;
+
+    // The NMI latch -- see the note above the Q-edge block.  NMIClear's new
+    // value is NMIClear_nxt out of reset and 0 in it.
+    if (rnRESET == 0)
+        NMILatched <= 1'b1;
+    else if (NMIClear_nxt == 1'b1)
+        NMILatched <= 1'b1;
+    else if (NMISample2 && !NMISample)      // NMISample2 falls at this edge
+        NMILatched <= NMIMask;              // 0 = pending, unless masked
     
     IRQSample2 <= IRQSample;
     IRQLatched <= IRQSample2;

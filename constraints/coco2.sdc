@@ -16,16 +16,11 @@ create_clock -name cpu_e -period 1111.1 -waveform {518.5 1055.5} [get_nets {cpu_
 create_clock -name cpu_q -period 1111.1 -waveform {222.2  759.2} [get_nets {cpu_q}]
 
 // --- the core's NMI latch ---------------------------------------------------
-// mc6809i catches NMI with
-//     always @(negedge NMISample2 or posedge wNMIClear)
-// so NMISample2 is a clock as far as the timer is concerned, and it defaulted
-// to 100 MHz -- 'was determined to be a clock but was not created'. It never
-// mattered before because nNMI was tied high and the whole latch optimised
-// away; the disk controller is the first thing to use NMI at all.
-//
-// NMISample2 is registered off the falling edge of E, so it is an E-rate net,
-// not a 100 MHz one.
-create_clock -name nmi_latch -period 1111.1 [get_nets {cpu/NMISample2}]
+// There used to be a create_clock here for cpu/NMISample2: mc6809i caught NMI
+// with `always @(negedge NMISample2 or posedge wNMIClear)`, which made that
+// register output a clock.  The latch built from it missed the first NMI
+// after power-up on the board (2026-09-30), so it is synchronous to E now and
+// NMISample2 is an ordinary E-domain register.  See mc6809i.v.
 
 // --- clock relationships ----------------------------------------------------
 // pclk and fclk are phase-locked by construction (CLKDIV divides fclk to make

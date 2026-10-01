@@ -169,7 +169,7 @@ module coco2_top (
     always @(posedge pclk) begin
         if (!rst_n)                        coco_rst_cnt <= 16'd0;
         else if (act_reset || act_basic || cart_busy_rst || panel_reset || panel_hard
-                 || ap_reset || no_basic)
+                 || no_basic)
                                            coco_rst_cnt <= 16'd0;
         else if (!(&coco_rst_cnt))         coco_rst_cnt <= coco_rst_cnt + 16'd1;
     end
@@ -580,152 +580,23 @@ module coco2_top (
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
     // ENTER and BREAK are all real CoCo keys, and the menu is borrowing them.
-    // The priming sequence below is ORed in AFTER that gate, because it has to
-    // reach the CoCo while the menu is still covering the screen -- which is
-    // the whole point of doing it there.  Real keys stay gated throughout, so a
-    // keystroke landing mid-sequence cannot join in.
-    wire [55:0] br_active = (menu_open || ap_busy) ? 56'd0 : br_matrix;
+    wire [55:0] br_active = menu_open ? 56'd0 : br_matrix;
 
-    // -----------------------------------------------------------------------
-    // Priming the drive, once per session
-    // -----------------------------------------------------------------------
-    // The first disk operation after a DOS is loaded goes wrong: RS-DOS reads
-    // track 17 sector 2 correctly and completely, takes the NMI that ends the
-    // transfer, and the machine then cold-starts itself -- sometimes stopping
-    // dead, sometimes leaving a screen of inverted @.  A disk operation
-    // followed by a reset cures it for the rest of the session; it survives a
-    // cold start and comes back only on a power cycle.
-    //
-    // The cause is NOT found, and the list of things measured and eliminated is
-    // long enough to be worth keeping (see the README).  In short: the sector
-    // read is perfect -- all 256 bytes reach the CPU, one NMI per sector, no
-    // watchdog, no error, the shared buffer untouched and its read port never
-    // redirected, sd_store idle.  An instruction trace frozen at the fault
-    // shows Disk BASIC's cold start running correctly in order, so the CPU is
-    // being SENT there rather than getting lost.  Nothing found so far explains
-    // what sends it, and five candidate mechanisms have each been disproved on
-    // the board.
-    //
-    // So the machine performs the ritual itself, once per load rather than once
-    // per disk, which is the scope the fault actually has.  It is a workaround
-    // standing in for a fix.
-    //
-    // It runs with the menu overlay held up over it (see ap_busy on the
-    // overlay's `active`), so what a user sees is the menu for a few seconds
-    // rather than letters typing themselves and the machine restarting.  An
-    // earlier attempt hid it by blanking the CoCo layer instead; that build did
-    // not work and was reverted, which is why this one covers the screen with
-    // something already known to draw rather than adding a new video path.
-    // **BACK ON at 260922.04a, at the user's request**, after the bare fault
-    // was measured on the board and three attempts at a real fix did not cure
-    // it.  What the measurements did establish, and what the fixes they
-    // produced are worth keeping for, is in the notes: the card answers every
-    // read correctly (RQ:001 AK:01, no error) and DECB has already
-    // force-interrupted by the time it does (C:D01780D0), with two NMIs
-    // delivered for one transfer (NM:2).
-    //
-    // Scope, which is what was asked for: **once per DOS load, on the first
-    // disk mounted after it** -- `ap_done` is set when the ritual finishes and
-    // cleared only when a new DECB or cartridge is loaded, so every disk after
-    // the first mounts with no reset at all.  The menu overlay is held up over
-    // the whole thing (`.active(menu_open || ap_busy)`), so the typing and the
-    // warm reset happen out of sight.
-    //
-    // Set to 0 to take it away again; at 0 the whole FSM below synthesises
-    // away and nothing else changes.
-    localparam AUTO_DIR = 1;
+    // There used to be an "auto-DIR" here (2026-09-17 to 2026-09-30): on the
+    // first disk mount after a ROM load it typed DIR under the menu overlay and
+    // warm-reset, because the first disk operation after power-up froze the
+    // machine.  The cause was the 6809 core missing the first NMI after
+    // power-up -- see the NMI latch in mc6809i.v -- and with that fixed the
+    // workaround had nothing left to do.  It is in
+    // coco2-backup/coco2_top_20260930_pre_autodir_removal.v.
 
-    localparam AP_IDLE=3'd0, AP_WAIT=3'd1, AP_KEY=3'd2,
-               AP_GAP =3'd3, AP_RUN =3'd4, AP_RST=3'd5;
-
-    localparam [26:0] AP_SETTLE = 27'd13_500_000;   // 0.5 s for the DOS to come up
-    localparam [26:0] AP_HOLD   = 27'd2_160_000;    // 80 ms, past the 60 Hz scan
-    // 2.75 s.  The floor is about 1.5 s: the DIR does not reach its sector read
-    // until Disk BASIC's two 0.6 s motor spin-up delays at $A7D1 have run, and
-    // under that the warm reset lands before the disk operation that does the
-    // priming has happened at all -- the sequence then costs the delay without
-    // buying anything.  This leaves about 1.5 s of margin over the 1.2 s of
-    // spin-up plus the read.
-    localparam [26:0] AP_DIRRUN = 27'd74_250_000;   // 2.75 s at 27 MHz
-
-    reg  [2:0]  ap_st;
-    reg  [1:0]  ap_key;
-    reg  [26:0] ap_cnt;
-    reg  [55:0] ap_matrix;
-    reg         ap_reset;
-    reg         ap_done;          // once per load, not once per disk
-    reg         ap_mnt_d, ap_decb_d, ap_cart_d;
-    wire        ap_busy = (ap_st != AP_IDLE);
-
-    // D is row 0 column 4, I row 1 column 1, R row 2 column 2, ENTER row 6
-    // column 0 -- position is row*8 + column, as the matrix is wired.
-    reg [55:0] ap_bit;
-    always @(*) begin
-        case (ap_key)
-            2'd0: ap_bit = 56'd1 << 6'd4;     // D
-            2'd1: ap_bit = 56'd1 << 6'd9;     // I
-            2'd2: ap_bit = 56'd1 << 6'd18;    // R
-            default: ap_bit = 56'd1 << 6'd48; // ENTER
-        endcase
-    end
-
-    always @(posedge pclk or negedge rst_n) begin
-        if (!rst_n) begin
-            ap_st <= AP_IDLE; ap_key <= 2'd0; ap_cnt <= 27'd0;
-            ap_matrix <= 56'd0; ap_reset <= 1'b0; ap_done <= 1'b0;
-            ap_mnt_d <= 1'b0; ap_decb_d <= 1'b0; ap_cart_d <= 1'b0;
-        end else begin
-            ap_reset  <= 1'b0;
-            ap_mnt_d  <= dsk_mounted;
-            ap_decb_d <= decb_loaded;
-            ap_cart_d <= cart_loaded;
-            // A freshly loaded ROM is a fresh session, so prime again.  Both
-            // edges matter: decb_loaded only rises for a ROM whose banner reads
-            // "DISK EXTENDED", and the DOS this fault was chased on does not,
-            // so on its own it would arm this once at power-up and never again.
-            if ((decb_loaded && !ap_decb_d) || (cart_loaded && !ap_cart_d))
-                ap_done <= 1'b0;
-            case (ap_st)
-                AP_IDLE: if (AUTO_DIR && dsk_mounted && !ap_mnt_d && !ap_done) begin
-                    ap_cnt <= 27'd0; ap_st <= AP_WAIT;
-                end
-                AP_WAIT: if (ap_cnt == AP_SETTLE) begin
-                    ap_cnt <= 27'd0; ap_key <= 2'd0; ap_st <= AP_KEY;
-                end else ap_cnt <= ap_cnt + 27'd1;
-                AP_KEY: begin
-                    ap_matrix <= ap_bit;
-                    if (ap_cnt == AP_HOLD) begin ap_cnt <= 27'd0; ap_st <= AP_GAP; end
-                    else ap_cnt <= ap_cnt + 27'd1;
-                end
-                AP_GAP: begin
-                    ap_matrix <= 56'd0;
-                    if (ap_cnt == AP_HOLD) begin
-                        ap_cnt <= 27'd0;
-                        if (ap_key == 2'd3) ap_st <= AP_RUN;
-                        else begin ap_key <= ap_key + 2'd1; ap_st <= AP_KEY; end
-                    end else ap_cnt <= ap_cnt + 27'd1;
-                end
-                AP_RUN: if (ap_cnt == AP_DIRRUN) begin
-                    ap_cnt <= 27'd0; ap_st <= AP_RST;
-                end else ap_cnt <= ap_cnt + 27'd1;
-                AP_RST: begin
-                    ap_reset <= 1'b1;      // warm, exactly as the panel tap is
-                    ap_done  <= 1'b1;
-                    ap_st    <= AP_IDLE;
-                end
-                default: ap_st <= AP_IDLE;
-            endcase
-        end
-    end
-
-    wire [55:0] br_prime = br_active | ap_matrix;
 
     wire [7:0] cols_hi = pia0_pb_out | ~pia0_pb_ddr;   // high = not driven low
     wire [6:0] br_rows;
     genvar br;
     generate
         for (br = 0; br < 7; br = br + 1) begin : g_brrow
-            assign br_rows[br] = ~|(br_prime[br*8 +: 8] & ~cols_hi);
+            assign br_rows[br] = ~|(br_active[br*8 +: 8] & ~cols_hi);
         end
     endgenerate
 
@@ -957,6 +828,7 @@ module coco2_top (
         .halt_req(fdc_halt), .nmi_req(fdc_nmi)
     );
 
+
     // -----------------------------------------------------------------------
     // VDG
     // -----------------------------------------------------------------------
@@ -992,7 +864,7 @@ module coco2_top (
     menu_overlay overlay (
         .clk(pclk), .rst_n(rst_n),
         .hcount(hcount), .vcount(vcount), .v_active(v_active),
-        .active(menu_open || ap_busy), .level(menu_level), .sel(menu_sel),
+        .active(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
         .first_file(menu_first), .total_rows(menu_rows), .n_total(n_total),
         .settings(settings),
