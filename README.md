@@ -1850,6 +1850,12 @@ tools/flash.sh           programming helper
 tools/pico/              USB keyboard bridge, Raspberry Pi Pico
 ```
 
+## Licence
+
+This project is released under the **GNU General Public License v3.0** -- see
+`LICENSE`. The third-party parts below keep their own licences, all of which
+are compatible with GPLv3.
+
 ## Third-party code
 
 | Component | Author | Licence |
@@ -1861,8 +1867,9 @@ The audio gain and offset tables in `src/sound/coco_audio.v` are voltages
 measured on real hardware by Ciaran Anscomb for XRoar (`src/sound.c`). They are
 measurements rather than code, used here as reference data.
 
-The CoCo ROM images are Tandy's and are not redistributable; they are read from
-`../roms/` at build time and never checked in.
+The CoCo ROM images are Tandy's and are not redistributable. None is in this
+repository or in the bitstream: the machine reads them from `/ROMS` on the SD
+card at run time.
 
 ## Four disk drives
 
