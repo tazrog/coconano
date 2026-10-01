@@ -165,6 +165,12 @@ module sd_store #(
     // alongside `busy` to say "RAM port only, do not reset".  Mounting a disk
     // used to warm-restart the machine, which is not wanted.
     output reg         busy_wronly,
+    // A strobe in the clock right after E falls.  While the CoCo is RUNNING
+    // (busy_wronly), the mount tail's one RAM write waits for it: the 6809
+    // has just finished its bus cycle and will not touch RAM again for at
+    // least a dozen clocks, so taking port A for the two clocks the write
+    // needs cannot cost it a read or a write.  Tie high where nothing runs.
+    input  wire        wr_slot,
     output reg         bas_ok,         // a 16 KB ROM has been loaded into it
 
     // --- disk service, to the WD1793 ---------------------------------------
@@ -2543,7 +2549,10 @@ module sd_store #(
                 st     <= H_IDLE;
             end
 
-            H_MNTRST: begin
+            // With the CoCo running, the write waits for wr_slot; see the
+            // port.  Hard reset and disk creation come through here with the
+            // machine held in reset, and go straight through.
+            H_MNTRST: if (!busy_wronly || wr_slot) begin
                 wr_en   <= 1'b1;
                 wr_addr <= 16'h0982;
                 wr_data <= 8'h00;

@@ -56,6 +56,10 @@ module tb_sdfold;
     wire [6:0] dsk_idx, tape_idx;
     wire [7:0] buf_data;
 
+    // wr_slot as coco2_top drives it: one clock in every E cycle (about 30)
+    reg [4:0] tb_slot_cnt = 5'd0;
+    always @(posedge clk) tb_slot_cnt <= (tb_slot_cnt == 5'd29) ? 5'd0 : tb_slot_cnt + 5'd1;
+    wire tb_slot = (tb_slot_cnt == 5'd0);
     sd_store dut (
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
@@ -72,7 +76,7 @@ module tb_sdfold;
         .forget_req(1'b0), .hard_req(1'b0), .act_idx(act_idx),
         .ren_req(ren_req), .ren_keys(ren_keys), .ren_ok(ren_ok), .ren_err(ren_err),
         .ren_why(ren_why),
-        .busy(busy), .busy_wronly(), .wr_addr(wr_addr), .wr_data(wr_data), .wr_en(wr_en),
+        .busy(busy), .busy_wronly(), .wr_slot(tb_slot), .wr_addr(wr_addr), .wr_data(wr_data), .wr_en(wr_en),
         .rom_addr(), .rom_we(), .decb_loaded(), .dk_sig(),
         .set_data(16'h0001), .set_save(1'b0), .set_loaded(), .set_valid(),
         .set_present(),

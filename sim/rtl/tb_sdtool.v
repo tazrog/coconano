@@ -50,7 +50,7 @@ module tb_sdtool;
         .cd_busy(cd_busy), .dsk_listed(), .drv_listed(), .tape_listed(),
         .forget_req(1'b0), .hard_req(1'b0), .act_idx(act_idx),
         .ren_req(1'b0), .ren_keys(48'd0), .ren_ok(), .ren_err(), .ren_why(),
-        .busy(busy), .busy_wronly(), .wr_addr(), .wr_data(), .wr_en(),
+        .busy(busy), .busy_wronly(), .wr_slot(1'b1), .wr_addr(), .wr_data(), .wr_en(),
         .rom_addr(), .rom_we(), .decb_loaded(), .dk_sig(),
         .set_data(16'h0001), .set_save(1'b0), .set_loaded(), .set_valid(),
         .set_present(),

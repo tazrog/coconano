@@ -471,9 +471,18 @@ module coco2_top (
     // the write follows; wr_addr and wr_data hold between writes, which are
     // never on consecutive clocks.  Port A stays the loader's for that extra
     // clock even when `busy` has already dropped.
+    //
+    // A disk mount ends with one write, clearing $0982, while the CoCo keeps
+    // RUNNING (busy_wronly).  Port A must not go to the loader for the whole
+    // of `busy` then: the 6809 owns it, and a read or write of its landing in
+    // those clocks was lost (until 20260930).  So in that case the loader owns
+    // the port only for its write's two clocks -- the address clock (ldr_we)
+    // and the write clock (ldr_we_d) -- and sd_store times the write to start
+    // right after E falls (wr_slot), when the 6809 has just finished a bus
+    // cycle and is a dozen clocks or more from its next one.
     reg        ldr_we_d;
     always @(posedge pclk) ldr_we_d <= ldr_we;
-    wire        ldr_owns   = cart_busy || ldr_we_d;
+    wire        ldr_owns   = (cart_busy && !cart_busy_wronly) || ldr_we || ldr_we_d;
     // $C000-$DFFF from the loader is the cartridge store; everything else it
     // writes -- $E000-$FFFF of a 16 KB image, $0071, $0982 -- is RAM.
     wire        ldr_cart   = (ldr_addr[15:13] == 3'b110);
@@ -915,7 +924,7 @@ module coco2_top (
         .ren_err(ren_err), .ren_why(ren_why),
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
         .act_idx(act_idx),
-        .busy(cart_busy), .busy_wronly(cart_busy_wronly),
+        .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(e_falling),
         .wr_addr(ldr_addr), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
         .decb_loaded(decb_loaded),
