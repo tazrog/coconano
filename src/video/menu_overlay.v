@@ -168,10 +168,32 @@ module menu_overlay (
 
     wire in_lbl  = (tcol >= C_LBL) && (tcol < C_LBL + 6'd24);
     wire in_val  = (tcol >= C_VAL) && (tcol < C_VAL + 6'd16);
-    wire in_name = (tcol >= C_LBL) && (tcol < C_LBL + 6'd8);
     wire [4:0] lcol = tcol - C_LBL;
     wire [3:0] vcol = tcol - C_VAL;
-    wire [2:0] ncol = tcol[2:0] - C_LBL[2:0];
+
+    // --- the file list as a tree (2026-10-01) --------------------------------
+    // Every file menu draws its files as a directory tree under a dotted line:
+    //
+    //     < UP
+    //     ..................................
+    //     |  |- GAMES   >
+    //     |  |- PACMAN  *
+    //     |  `- ZAXXON
+    //
+    // One branch per file, the last one closing the tree, and inside a
+    // subfolder one guide line per level above it, with the names indented
+    // two columns a level.  All of it is drawn as pixels, not characters: the
+    // character generator is the MC6847's, which has no box-drawing glyphs.
+    //
+    //   d       folder depth, 0 at the top of a category
+    //   tr_col  the column the branch hangs from: 4, 6, 8
+    //   n_col   where the name starts, two to the right of it
+    wire [1:0] tr_d   = fold_in ? fold_depth : 2'd0;
+    wire [5:0] tr_col = 6'd4 + {3'd0, tr_d, 1'b0};
+    wire [5:0] n_col  = tr_col + 6'd2;
+    wire in_name = (tcol >= n_col) && (tcol < n_col + 6'd8);
+    wire [5:0] nofs  = tcol - n_col;
+    wire [2:0] ncol  = nofs[2:0];
 
     // The status row shows the mounted image's name, so the catalogue port is
     // pointed there while that row is being drawn.
@@ -209,9 +231,28 @@ module menu_overlay (
     end endgenerate
     wire [2:0] drv_stars = drv_hit[0] ? 3'd1 : drv_hit[1] ? 3'd2
                          : drv_hit[2] ? 3'd3 : drv_hit[3] ? 3'd4 : 3'd0;
-    localparam C_STAR = 6'd13;           // one space after the 8-char name
+    wire [5:0] c_star = n_col + 6'd9;   // one space after the 8-char name
     wire drv_star = on_file_row && (level == L_DISK)
-                 && (tcol >= C_STAR) && (tcol < C_STAR + {3'd0, drv_stars});
+                 && (tcol >= c_star) && (tcol < c_star + {3'd0, drv_stars});
+
+    // The tree's lines.  A branch is a vertical through the middle of the
+    // tr_col cell -- the full row, or down to the middle on the last file --
+    // and a horizontal at the middle scanline from there to the name.  The
+    // dotted line runs along the top scanline of the first file row, so it
+    // takes no row of the list.  In the white of the selection bar on the
+    // selected row, dim everywhere else.
+    wire file_lvl = (level == L_CART) || (level == L_DISK) || (level == L_TAPE)
+                 || (level == L_ROM);
+    wire tr_last  = (entry == total_rows - 8'd1);
+    wire tr_here  = (tcol == tr_col);
+    wire tr_next  = (tcol == tr_col + 6'd1);
+    wire tr_vert  = tr_here && (gcol == 3'd3) && (!tr_last || (gsub <= 4'd7));
+    wire tr_horz  = (gsub == 4'd7) && ((tr_here && (gcol >= 3'd3)) || (tr_next && (gcol <= 3'd5)));
+    wire tr_guide = (gcol == 3'd3) && (((tr_d != 2'd0) && (tcol == 6'd4))
+                                    || (tr_d[1] && (tcol == 6'd6)));
+    wire tr_sep   = entry_ok && file_lvl && (entry == first_file) && (gsub == 4'd0)
+                 && (tcol >= 6'd4) && (tcol < 6'd58) && (px[1:0] == 2'b00);
+    wire tr_line  = (on_file_row && (tr_vert || tr_horz || tr_guide)) || tr_sep;
 
     // The editor, on the message row:
     //   cols 2-8 "RENAME ", 9-16 the current name, 17-20 " TO ", 21-28 the new
@@ -679,6 +720,8 @@ module menu_overlay (
     reg [2:0]  gcolA, gcolB;
     reg [3:0]  fgA, bgA, fgB, bgB;       // palette indices
     reg        panelB, glyphB;
+    reg        lineA, lineB;             // a pixel of the tree's lines
+    reg        lselA, lselB;             // ... on the selected row
 
     // The A registers plus the catalogue's answer make the glyph address; the
     // ROM's own clock of latency is the pipeline's B stage.
@@ -697,16 +740,21 @@ module menu_overlay (
             fgA     <= fg0;   bgA <= bg0;
             panelA  <= in_panel && active;
             glyphA  <= grow_ok;
+            lineA   <= in_text && tr_line;
+            lselA   <= is_sel;
 
             // --- stage B: name_char is now aligned with the A registers ------
             gcolB   <= gcolA;
             fgB     <= fgA;   bgB <= bgA;
             panelB  <= panelA;
             glyphB  <= glyphA;
+            lineB   <= lineA;
+            lselB   <= lselA;
 
             // --- stage C: paint ---------------------------------------------
             ovl_on  <= panelB;
-            ovl_rgb <= pal((glyphB && font_q[7 - gcolB]) ? fgB : bgB);
+            ovl_rgb <= pal(lineB ? (lselB ? P_WHITE : P_DIM)
+                           : (glyphB && font_q[7 - gcolB]) ? fgB : bgB);
         end
     end
 

@@ -344,6 +344,15 @@ activates, **Escape** goes back one level and closes the menu at the top.
 **F12** inside the menu goes straight back to the home page (the list below), and closes any
 folder that was open, so CARTS, DISKS and TAPES start at their tops again.
 
+**File lists are drawn as a tree** (20261001). In CARTS, DISKS, TAPES and
+CUSTOM ROM a dotted line separates the files from the rows above them (in DISKS,
+DRIVE / EJECT DISK / NEW BLANK DISK), each file hangs from a branch and the last
+one closes it, and inside a subfolder the names indent two columns a level with
+a guide line per folder above. The lines are pixels drawn by `menu_overlay`
+(`tr_*`), not characters: the MC6847 font has no box-drawing glyphs. The dotted
+line sits on the first file row's top scanline, so it costs no list row.
+`tools/menu_render.py` scene 4 shows a list two folders deep.
+
 **Renaming a file.** On a file in CARTS, DISKS, TAPES or CUSTOM ROM, press
 **Right** -- or just start typing the new name. The message row turns into
 `RENAME GALAGA   TO MYGAME..` with a cursor, and the help line says what the

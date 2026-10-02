@@ -1,7 +1,7 @@
 // Renders one frame of the real menu overlay to menu_frame.txt, for
 // tools/menu_render.py to turn into a PNG -- so the menu's colours can be
 // looked at without a 15-minute build.  One screen per run, chosen with
-// +scene=0 root, 1 DISKS, 2 SETTINGS, 3 TAPES.  Names come from a stub: entry
+// +scene=0 root, 1 DISKS, 2 SETTINGS, 3 TAPES, 4 CARTS two folders deep.  Names come from a stub: entry
 // n is "FILE" + two hex digits.
 `timescale 1ns/1ps
 `default_nettype none
@@ -18,7 +18,7 @@ module tb_menu_colours;
     integer scene;
     reg [2:0] level; reg [7:0] sel, fbase, ffiles, ffirst, rows;
     reg [127:0] dirs; reg [3:0] drv_have; reg [27:0] drv_idxs;
-    reg tape_m; reg [6:0] tape_ix;
+    reg tape_m; reg [6:0] tape_ix; reg [1:0] fdepth;
 
     wire [10:0] name_addr, cg_addr;
     reg  [7:0]  name_char;
@@ -42,7 +42,7 @@ module tb_menu_colours;
         .active(1'b1), .level(level), .sel(sel),
         .folder_base(fbase), .folder_files(ffiles), .first_file(ffirst), .total_rows(rows),
         .n_total(8'd42), .settings(16'h0024),
-        .dir_bits(dirs), .fold_cat(2'd0), .fold_depth(2'd0),
+        .dir_bits(dirs), .fold_cat(2'd0), .fold_depth(fdepth),
         .drv_listed(4'hF), .dsk_listed(1'b1), .tape_listed(1'b1),
         .ren_edit(1'b0), .ren_pos(4'd0), .ren_keys(48'd0), .ren_idx(7'd0),
         .ren_fail(1'b0), .ren_why(1'b0),
@@ -58,7 +58,7 @@ module tb_menu_colours;
     integer f, started;
     initial begin
         if (!$value$plusargs("scene=%d", scene)) scene = 0;
-        dirs = 0; drv_have = 0; drv_idxs = 0; tape_m = 0; tape_ix = 0;
+        dirs = 0; drv_have = 0; drv_idxs = 0; tape_m = 0; tape_ix = 0; fdepth = 0;
         fbase = 8'd0; ffiles = 0; ffirst = 0;
         case (scene)
             0: begin level = 3'd0; sel = 8'd2; rows = 8'd9; end
@@ -66,6 +66,8 @@ module tb_menu_colours;
                      rows = 8'd10; dirs[8] = 1'b1;
                      drv_have = 4'b0011; drv_idxs = {7'd0, 7'd0, 7'd11, 7'd9}; end
             2: begin level = 3'd5; sel = 8'd3; rows = 8'd9; end    // menu.v SET_ROWS
+            4: begin level = 3'd1; sel = 8'd2; fbase = 8'd0; ffiles = 8'd4; ffirst = 8'd1;
+                     rows = 8'd5; fdepth = 2'd2; dirs[0] = 1'b1; end
             default: begin level = 3'd3; sel = 8'd3; fbase = 8'd20; ffiles = 8'd5; ffirst = 8'd1;
                      rows = 8'd6; tape_m = 1'b1; tape_ix = 7'd22; end
         endcase

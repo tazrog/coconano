@@ -264,7 +264,7 @@
     hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
     breadboard,</b> built and tested in three stages, before you order a board at all.
   </div>
-  <div class="foot"><b>COCO2 NANO</b><span>firmware 20260930.06b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 30 September 2026</span></div>
+  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261001.04b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 1 October 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -1359,6 +1359,19 @@ blue. A disk that is in a drive, and the tape on the deck, show their whole row
 in cyan and yellow. In SETTINGS each value is green beside its name. The
 selected row is always white on the blue bar.</p>
 
+<h4>Files as a tree</h4>
+<p>Every file list — CARTS, DISKS, TAPES and LOAD CUSTOM ROM — is drawn as a
+directory tree. A dotted line separates the files from the rows above them, each
+file hangs from a branch, and the last one closes the tree. Inside a subfolder
+the names move two columns to the right for each level, with a guide line for
+each folder above, and the title bar names the folders open:</p>
+<pre class="menu">COCO 2  &gt;  CARTS &gt; ARCADE  &gt; CLASSIC
+&lt; UP
+- - - - - - - - - - - - - - - - - - - - - -
+|  |  |- MORE      &gt;
+|  |  |- PACMAN
+|  |  `- ZAXXON</pre>
+
 <h4>The home page</h4>
 <pre class="menu">ROM               drop the cartridge, back to the ROM the card boots on
 CARTS      &gt;      /CARTS                    F1   or left Ctrl
@@ -1461,7 +1474,11 @@ then.</p>
 DRIVE             0   GAMES          which drive the two rows below act on,
                                      and the disk in it (or (EMPTY))
 EJECT DISK        IN 0123 *...       empties that drive
-NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown</pre>
+NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown
+- - - - - - - - - - - - - - - - -    the disks start under the dotted line
+|- GAMES     &gt;
+|- BLKJCK  *                         * = in drive 0, ** = drive 1 ...
+`- UTILS</pre>
 
 <p>Pick a <code>.DSK</code> and it mounts on whichever of the four drives the
 DRIVE row points at. Then, in BASIC:</p>
