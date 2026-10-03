@@ -305,7 +305,7 @@ through the OTG adapter.
 ## The SD card
 
 Format a microSD as **FAT32**. The easy route is the desktop program in
-[`../../coco2_sdcard`](../../coco2_sdcard/README.md), which builds the layout,
+[`../coco2_sdcard`](../coco2_sdcard/README.md), which builds the layout,
 sorts ROMs by reading them, and warns if a card is past the 128-entry
 catalogue. The command-line route is:
 
@@ -428,7 +428,7 @@ them either.
 | Joystick bring-up, trimming, what the Deluxe's levers do | [`joysticks.md`](joysticks.md) |
 | The headphone filter, measured | [`headphones.md`](headphones.md) |
 | The keyboard bridge | [`../tools/pico/README.md`](../tools/pico/README.md) |
-| The SD card program | [`../../coco2_sdcard/README.md`](../../coco2_sdcard/README.md) |
+| The SD card program | [`../coco2_sdcard/README.md`](../coco2_sdcard/README.md) |
 | A printed case: two STLs, and what to measure first | [`../hardware/case/README.md`](../hardware/case/README.md) |
 | Operating the finished machine | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part seven |
 | Building it on a breadboard instead | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part six |

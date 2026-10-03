@@ -6,7 +6,7 @@
 #   docs/img/board_3d_angle.png  the bare board, for "The board in pictures"
 #   docs/img/case_icon.png       the closed case alone, square, on nothing:
 #                                the SD card program's icon (copy it to
-#                                ../coco2_sdcard/icon.png)
+#                                coco2_sdcard/icon.png)
 #
 # KiCad has no 3D models for the Tang Nano, the Lumberg DIN sockets or the
 # PJ-307 jack, so simple stand-ins are made here from the same dimensions the

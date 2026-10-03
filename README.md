@@ -97,7 +97,7 @@ is in, from 260916.08a.
 
 | Missing | What it needs |
 |---|---|
-| **Naming a CSAVE after the program** | Not planned. `CSAVE` records into a pre-made scratch tape -- `CSAVE.CAS`, or any of `BLANK0.CAS`-`BLANK9.CAS` that the [SD card tool](../coco2_sdcard/README.md) puts on a card -- and that is where it stays; rename it on a PC. The program's own name is inside the `.CAS` anyway -- a cassette file begins with a filename block -- so nothing is lost but the DOS filename. |
+| **Naming a CSAVE after the program** | Not planned. `CSAVE` records into a pre-made scratch tape -- `CSAVE.CAS`, or any of `BLANK0.CAS`-`BLANK9.CAS` that the [SD card tool](coco2_sdcard/README.md) puts on a card -- and that is where it stays; rename it on a PC. The program's own name is inside the `.CAS` anyway -- a cassette file begins with a filename block -- so nothing is lost but the DOS filename. |
 | **Erasing on format** | `DSKINI` runs and re-initialises a disk's directory, but the track image is discarded rather than written, so sectors keep their old contents. A blank file becomes a usable blank disk; a used one is not wiped. |
 | **Diagnostic pages** | Removed from the source on 2026-09-29, with the counters that fed them (disk, tape, audio and HDMI FIFO pages, and the debug ports on `fdc1793`, `tape_player`, `tape_record`, `coco_audio`, `hdmi_tx` and `sd_store`). They had been compiled out with `DIAGS=0` since the design reached 98% CLS; the last source with them is `coco2-backup/rtl_20260929_pre_cartslice/`. The Nano's LEDs stay. The menu's status row of card readings (`SD: ER: CE: N: DOS: DK:`) followed on 2026-10-01, with the CRC failure counter behind `CE:`. |
 
@@ -269,7 +269,7 @@ frames from a Pi.
 
 ## The SD card
 
-The easy way is the desktop program in [`../coco2_sdcard`](../coco2_sdcard/README.md):
+The easy way is the desktop program in [`coco2_sdcard`](coco2_sdcard/README.md):
 it copies the cartridge, disk, tape and ROM folders in the names and layout below,
 sorts the ROMs into `/ROMS` (the machine) and `/CUSTOM` (everything else) by
 reading them, keeps the subfolders they are in as folders the menu opens,
@@ -465,7 +465,7 @@ folder, and a CSAVE into a blank tape in a folder with its TAPEnn rename. It
 then checks the card from outside, with fsck.vfat.
 
 The other direction -- a card written by the SD card tool, read by this code
--- is `../coco2_sdcard/tests/test_rtl.py` with `sim/rtl/tb_sdtool.v`: the tool
+-- is `coco2_sdcard/tests/test_rtl.py` with `sim/rtl/tb_sdtool.v`: the tool
 lays out a card with folders and blank disks, `sd_store.v` builds its menu
 from it, home page and every folder it can open, and the two must agree entry
 for entry.
@@ -1995,7 +1995,7 @@ any card's attempt to produce a ROM, so there is no flash of it on the way
 past. `sim/rtl/tb_menu_open.v` checks exactly that, both ways round.
 
 The one-line version: **drop a Color BASIC into `/ROMS` and it works.** The
-[SD card tool](../coco2_sdcard/README.md) does it for you — give it your
+[SD card tool](coco2_sdcard/README.md) does it for you — give it your
 `bas13.rom`, with or without `extbas11.rom`, and it writes `/ROMS/COCOBAS.ROM`
 — and it warns you in red if a card would end up with nothing that can start.
 

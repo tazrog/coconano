@@ -96,7 +96,7 @@ RAM, ROM, both PIAs, the WD1793 and the VDG.  The testbench stands in for
   delays.
 - `tb_sdfold.v`, `tb_sdtool.v`, `tb_basic.v` -- the real `sd_store.v` against
   `sd_card_model.v` and a real FAT32 image.  Driven by `tools/subfolder_sim.py`,
-  `../coco2_sdcard/tests/test_rtl.py` and `tools/basic_rom_sim.py`.
+  `coco2_sdcard/tests/test_rtl.py` and `tools/basic_rom_sim.py`.
 - `tb_vdg.v` -- `video_timing` + `mc6847` + the character ROM drawing one line,
   text or RG6 artifact colour, normal or PC MONITOR pillarbox (`+narrow=1`).
   Driven by `tools/vdg_narrow_sim.py`, which checks every VDG pixel lands where
