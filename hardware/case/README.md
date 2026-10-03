@@ -15,11 +15,44 @@ lid snapped on with six tabs; they were taken out in favour of the screw.)
 
 It is **plain** (since 2026-09-29; it was styled as a little CoCo 2 before):
 a box with its four vertical corners rounded to 5.6 mm and its top and bottom
-edges left sharp, and nothing on it but five vents over the Tang Nano's FPGA,
-with more in the floor underneath. Every opening is cut close round what
-passes through it.
+edges left sharp. On top there are five vents over the Tang Nano's FPGA (more
+in the floor underneath) and an **icon over each connection** (since
+2026-10-02). Every opening is cut close round what passes through it.
 
 ![closed](preview_closed.svg)
+
+## The icons on top
+
+![top](preview_top.svg)
+
+| Icon | Where | Over |
+|---|---|---|
+| HDMI socket outline and "HDMI" | north | the HDMI window |
+| J1, J2 | north | the two joystick DIN sockets |
+| keyboard | south | the Pico's micro-USB: the keyboard's OTG adapter |
+| lightning bolt | south | the Tang Nano's USB-C power slot (the microSD card goes in here too) |
+| circular arrow | south | the reset tongue |
+| speaker | east | the headphone jack |
+
+They are **sunk `ICON_D` = 0.6 mm into the top**, not raised. The lid prints
+top down, so the top is the first layer. Raised icons would be printed first
+and the lid would stand on them. Sunk ones are only gaps in the first three
+layers, the fourth layer bridges over them, and the top lies flat on the bed
+and prints evenly. The ceiling keeps 1.4 mm under them.
+
+Every line is `ICON_W` = 1.0 mm wide, and filled shapes have their corners
+rounded to the same pen. The script checks each icon every time:
+- it is sunk in solid top, at least 1.5 mm from the vents and 2.5 mm from the
+  edge;
+- no line, and no land between two lines, is narrower than 0.9 mm. This is
+  tested by opening and closing the shape, and the test does catch 0.85 mm.
+
+If a slicer's elephant's foot closes them up, turn on its compensation. Paint
+wiped across the top and off again fills them in a contrasting colour.
+
+The letters are a small stroke font in `GLYPHS`, with only the seven letters
+used. The icons are placed in the `ICONS` list, in board coordinates, so they
+follow the board if it moves.
 
 ![exploded](preview_exploded.svg)
 
@@ -35,6 +68,7 @@ passes through it.
 | South | notch, 3.5 mm, at the lid's edge | wires for an optional off-board reset button on J4 |
 | East | round-topped slot, 6.6 mm | the headphone jack's barrel |
 | Top | five vents, 16 × 1.8 mm | over the Tang Nano's FPGA |
+| Top | seven icons, sunk 0.6 mm | one over each connection: see below |
 | Underneath | seven vents, and a counterbored hole in the centre | the FPGA again, and the M3 screw |
 
 Each window is the outline of the plug that goes through it -- a 21 × 11 mm
@@ -95,6 +129,8 @@ unless all of these hold:
 - all four header rows have a rib beside them;
 - nothing in the lid touches a part — the four female headers are in the
   model too — and both halves really do meet the board;
+- each icon on the top is sunk in solid top, clear of the vents and the edges,
+  with no line or land under 0.9 mm;
 - the screw: its head fits the counterbore without standing proud, an M3 × 12
   passes the base and the board's hole and ends inside the standoff's pilot,
   it engages at least 5 mm, the standoff lands on the board's pad, and nothing
@@ -165,6 +201,9 @@ supports** for either part:
   layer, so it comes out flat.
   - The windows and DIN holes are in the walls, and their tops (bottoms, as
     it prints) are short bridges -- 22 mm for HDMI -- or arcs.
+  - The icons are the first three layers. Check in the slicer's preview that
+    their lines have not closed up, and if they have, turn on elephant's-foot
+    compensation.
   - The reset tongue's three 0.6 mm slits need the slicer to keep a gap that
     narrow: check them in the preview, and if they have closed, raise `SLIT`
     in `gen_case.py` to 0.8.

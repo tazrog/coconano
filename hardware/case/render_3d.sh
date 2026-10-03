@@ -4,6 +4,9 @@
 #   docs/img/case_3d_cover.png   the cover: the board inside the case, the lid
 #                                see-through
 #   docs/img/board_3d_angle.png  the bare board, for "The board in pictures"
+#   docs/img/case_icon.png       the closed case alone, square, on nothing:
+#                                the SD card program's icon (copy it to
+#                                ../coco2_sdcard/icon.png)
 #
 # KiCad has no 3D models for the Tang Nano, the Lumberg DIN sockets or the
 # PJ-307 jack, so simple stand-ins are made here from the same dimensions the
@@ -88,7 +91,8 @@ import sys, pcbnew
 R = sys.argv[1]
 MODULE_Z = float(open(R + "/module_z.txt").read())
 for name, models in (("bare", [("standins.wrl", 1.0)]),
-                     ("cased", [("standins.wrl", 1.0), ("case_base.wrl", 1.0), ("case_lid.wrl", 0.30)])):
+                     ("cased", [("standins.wrl", 1.0), ("case_base.wrl", 1.0), ("case_lid.wrl", 0.30)]),
+                     ("closed", [("case_base.wrl", 1.0), ("case_lid.wrl", 1.0)])):
     b = pcbnew.LoadBoard("../joystick_board/coco2_joystick.kicad_pcb")
     # the Pico's own model sits on the board; lift it onto its headers
     for m in b.FindFootprintByReference("U2").Models():
@@ -111,5 +115,41 @@ $K pcb render --side top --quality high --background transparent --perspective \
 $K pcb render --side top --quality high --background opaque --perspective --floor \
    --rotate "-38,0,-22" --zoom 1.0 --width 1800 --height 1100 \
    -o "$IMG/board_3d_angle.png" "$R/bare.kicad_pcb" | tail -1
+# The icon: the case shut, seen from above its front corner so the icons on
+# its top show, then cropped to what was drawn and centred on a square.
+$K pcb render --side top --quality high --background transparent --perspective \
+   --rotate "-52,0,-30" --zoom 0.55 --width 1600 --height 1600 \
+   -o "$R/icon_raw.png" "$R/closed.kicad_pcb" | tail -1
+python3 - "$R/icon_raw.png" "$IMG/case_icon.png" <<'EOF'
+import sys, gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf, GLib
+src = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1])
+w, h, n, rs = src.get_width(), src.get_height(), src.get_n_channels(), src.get_rowstride()
+# The renderer casts a soft shadow onto a floor that is not drawn: pure black
+# at low alpha, which at icon size is a grey smudge.  The case itself is
+# opaque, and its anti-aliased edge has colour, so only that shadow goes.
+px = bytearray(src.get_pixels())
+for y in range(h):
+    for o in range(y * rs, y * rs + w * n, n):
+        if px[o + 3] < 160 and px[o] < 12 and px[o + 1] < 12 and px[o + 2] < 12:
+            px[o + 3] = 0
+src = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(px)),
+                                      GdkPixbuf.Colorspace.RGB, True, 8, w, h, rs)
+xs, ys = [], []
+for y in range(0, h, 2):
+    row = px[y * rs:y * rs + w * n]
+    for x in range(0, w, 2):
+        if row[x * n + 3] > 8:
+            xs.append(x)
+            ys.append(y)
+x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+side = int(max(x1 - x0, y1 - y0) * 1.04)
+sq = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, side, side)
+sq.fill(0x00000000)
+src.copy_area(x0, y0, x1 - x0, y1 - y0, sq, (side - (x1 - x0)) // 2, (side - (y1 - y0)) // 2)
+sq.scale_simple(256, 256, GdkPixbuf.InterpType.HYPER).savev(sys.argv[2], "png", [], [])
+print("wrote", sys.argv[2])
+EOF
 rm -rf "$R"
-echo "wrote case_3d_cover.png and board_3d_angle.png"
+echo "wrote case_3d_cover.png, board_3d_angle.png and case_icon.png"

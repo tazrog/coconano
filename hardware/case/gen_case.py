@@ -27,7 +27,8 @@ the owner's request in favour of the screw.)
 The look is plain (2026-09-29, at the owner's request; it was a little CoCo 2
 with a keyboard, a bevel and a ROM Pak slot before): a box with its four
 vertical corners rounded and its top and bottom edges sharp, nothing on it but
-the vents over the Tang Nano's FPGA.  Each opening is cut close round what
+the vents over the Tang Nano's FPGA and, since 2026-10-02, an icon sunk into
+the top over each connection (see ICONS).  Each opening is cut close round what
 passes through it -- a plug's own outline plus a little -- rather than as a
 slot up from the lid's edge.  The lid still drops straight on, because nothing
 but the headphone jack's barrel stands proud of the board edge, and that one
@@ -412,6 +413,135 @@ def make_base():
 NANO_Y = FP["U1"]["at"][1]
 VENT_N, VENT_P, VENT_L, VENT_W = 5, 4.0, 16.0, 1.8
 
+# --- the icons on top ------------------------------------------------------------
+# One over each connection (2026-10-02, at the owner's request), sunk ICON_D
+# into the top rather than raised.  The lid prints top down, so the top is the
+# first layer: sunk, the icons are gaps in the first few layers and the layer
+# above bridges them, and the top still lies flat on the bed.  Raised, they
+# would be the first thing printed and the lid would sit on them.
+#
+# Every line is ICON_W wide and every land between two lines at least as
+# wide, so a 0.4 mm nozzle draws them with the first layer squashed and all.
+# Placed in PCB coordinates; drawn in the top's own frame, x east and y north,
+# so they read with north at the top -- standing at the USB side.
+ICON_D = 0.6          # three 0.2 mm layers deep; the ceiling keeps 1.4 mm
+ICON_W = 1.0          # line width
+CS = mf.CrossSection
+
+def strokes(lines, w=ICON_W):
+    """Polylines drawn with a round pen w wide."""
+    pen = CS.circle(w / 2, 24)
+    segs = []
+    for pts in lines:
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            segs.append(CS.batch_hull([pen.translate([x0, y0]), pen.translate([x1, y1])]))
+    return CS.batch_boolean(segs, mf.OpType.Add)
+
+def filled(*polys):
+    """A filled shape, its corners rounded to the pen's radius: the nozzle
+    cannot draw them sharper, and this way what is modelled is what prints."""
+    r = ICON_W / 2
+    return CS([list(p) for p in polys], mf.FillRule.EvenOdd).offset(
+        -r, mf.JoinType.Round).offset(r, mf.JoinType.Round)
+
+def arc(cx, cy, r, a0, a1, n=40):
+    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+             cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+def add(*shapes):
+    return CS.batch_boolean(list(shapes), mf.OpType.Add)
+
+# A stroke font for the few letters wanted, on a grid 6 high.
+GLYPHS = {
+    "J": (4, [[(4, 6), (4, 1.6), (2.8, 0), (1.2, 0), (0, 1.6)]]),
+    "1": (3.6, [[(0.6, 4.6), (2.2, 6), (2.2, 0)], [(0.6, 0), (3.6, 0)]]),
+    "2": (4, [[(0, 4.6), (1.1, 6), (2.9, 6), (4, 4.8), (4, 3.9), (0, 0), (4, 0)]]),
+    "H": (4, [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]]),
+    "D": (4, [[(0, 0), (0, 6), (2.3, 6), (4, 4.4), (4, 1.6), (2.3, 0), (0, 0)]]),
+    "M": (5, [[(0, 0), (0, 6), (2.5, 2.4), (5, 6), (5, 0)]]),
+    "I": (2, [[(0, 6), (2, 6)], [(1, 0), (1, 6)], [(0, 0), (2, 0)]]),
+}
+
+def text(s, height):
+    """s centred on (0, 0), capitals `height` mm tall."""
+    k = (height - ICON_W) / 6.0
+    gap = max(1.6 * k, 2 * ICON_W)
+    widths = [GLYPHS[c][0] * k for c in s]
+    x = -(sum(widths) + gap * (len(s) - 1)) / 2
+    lines = []
+    for c, wd in zip(s, widths):
+        lines += [[(x + px * k, (py - 3) * k) for px, py in pl] for pl in GLYPHS[c][1]]
+        x += wd + gap
+    return strokes(lines)
+
+def icon_hdmi():
+    # the socket's outline, its two lower corners cut off, with HDMI under it
+    w, h, c = 13.0, 5.0, 2.2
+    port = [(-w / 2, h / 2), (w / 2, h / 2), (w / 2, h / 2 - 1.6), (w / 2 - c, -h / 2),
+            (-w / 2 + c, -h / 2), (-w / 2, h / 2 - 1.6), (-w / 2, h / 2)]
+    return add(strokes([port]).translate([0, 3.6]), text("HDMI", 4.6).translate([0, -3.6]))
+
+def icon_keyboard():
+    # a keyboard: its case, two rows of keys and a space bar
+    w, h = 17.0, 10.0
+    out = strokes([[(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2)]])
+    def key(cx, cy, kw, kh=1.4):
+        return filled([(cx - kw / 2, cy - kh / 2), (cx + kw / 2, cy - kh / 2),
+                       (cx + kw / 2, cy + kh / 2), (cx - kw / 2, cy + kh / 2)])
+    keys = [key(x * 2.6, y, 1.4) for y in (2.3, -0.1) for x in range(-2, 3)]
+    keys.append(key(0, -2.5, 8.0))
+    return add(out, *keys)
+
+def icon_bolt():
+    # power: a lightning bolt, filled
+    k = 1.25
+    return filled([(k * x, k * y) for x, y in
+                   ((1.2, 6.0), (-3.4, -0.6), (-0.4, -0.6), (-1.3, -6.0), (3.4, 0.9), (0.4, 0.9))])
+
+def icon_reset():
+    # reset: a circular arrow, open at the top.  The arc runs clockwise from
+    # 60 deg round to 120 deg, and the head at that end points on, across
+    # the gap
+    r, a_end = 4.0, 120.0
+    ring = strokes([arc(0, 0, r, 60, a_end - 360)])
+    t = math.radians(a_end)
+    ex, ey = r * math.cos(t), r * math.sin(t)
+    tx, ty = math.sin(t), -math.cos(t)          # clockwise: the way it travels
+    nx, ny = math.cos(t), math.sin(t)           # outward
+    L, H = 3.4, 2.1
+    head = filled([(ex + tx * L * 0.8, ey + ty * L * 0.8),
+                   (ex - tx * L * 0.2 + nx * H, ey - ty * L * 0.2 + ny * H),
+                   (ex - tx * L * 0.2 - nx * H, ey - ty * L * 0.2 - ny * H)])
+    return add(ring, head)
+
+def icon_audio():
+    # audio: a speaker, sound coming out to the east, toward the jack
+    body = filled([(-6.2, -1.6), (-4.2, -1.6), (-1.4, -4.2), (-1.4, 4.2), (-4.2, 1.6), (-6.2, 1.6)])
+    waves = strokes([arc(-1.4, 0, 2.6, -48, 48, 16), arc(-1.4, 0, 5.0, -48, 48, 24)])
+    return add(body, waves)
+
+def icon_text(s):
+    return lambda: text(s, 7.0)
+
+ICON_Y_N, ICON_Y_S = 7.0, 47.6
+# (what, PCB x, PCB y, the shape)
+ICONS = [
+    ("HDMI",     NANO_X, ICON_Y_N, icon_hdmi),
+    ("J1",       FP["J1"]["at"][0], ICON_Y_N, icon_text("J1")),
+    ("J2",       FP["J2"]["at"][0], ICON_Y_N, icon_text("J2")),
+    ("keyboard", PICO_X, ICON_Y_S, icon_keyboard),
+    ("power",    NANO_X, ICON_Y_S, icon_bolt),
+    ("reset",    SW_X,   ICON_Y_S, icon_reset),
+    ("audio",    BW - 4.0, JACK_Y, icon_audio),
+]
+
+def icon_shapes():
+    """(what, the 2D shape placed on the top, in the top's own frame)."""
+    return [(n, f().translate([x, -y])) for n, x, y, f in ICONS]
+
+def icon_cut():
+    return union(s.extrude(ICON_D + 1.0).translate([0, 0, Z_TOP - ICON_D]) for _, s in icon_shapes())
+
 # --- the lid ------------------------------------------------------------------
 def slot(wall, c, width, top, rounded=False):
     """A slot through a wall, open at the lid's bottom edge (the skirt's)."""
@@ -488,6 +618,7 @@ def make_lid():
         y = NANO_Y + (k - (VENT_N - 1) / 2) * VENT_P
         l -= rbox(NANO_X - VENT_L / 2, NANO_X + VENT_L / 2, y - VENT_W / 2, y + VENT_W / 2,
                   Z_TOP - CEIL - 1, Z_TOP + 1, VENT_W / 2)
+    l -= icon_cut()
     return l
 
 # --- a rough model of the board, for the clash check -------------------------
@@ -598,7 +729,14 @@ def svg_view(parts, path, az=-35.0, el=28.0, w=1100, h=720, title=""):
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
         view = n @ R[2]
         shade = np.clip(0.35 + 0.65 * np.abs(n @ light), 0, 1)
+        # the floors of the icons sunk in the top, darkened so they show
+        zc = (a[:, 2] + b[:, 2] + c[:, 2]) / 3 - dx[2]
+        sunk = (n[:, 2] > 0.9) & (zc > Z_TOP - ICON_D - 0.05) & (zc < Z_TOP - 0.05)
+        shade = np.where(sunk, shade * 0.45, shade)
         depth = p[t].mean(axis=1)[:, 2]
+        # nothing stands above the top, so they are drawn last: sorting by
+        # centroid lets the top's long triangles paint over them
+        depth = np.where(sunk, 1e9, depth)
         for k in np.nonzero(view > 0)[0]:     # only faces turned to the camera
             q = p[t[k]]
             xs = 30 + (q[:, 0] - xmin) * sc
@@ -707,6 +845,39 @@ def supports_map(path):
     o.append("</svg>")
     open(path, "w").write("\n".join(o))
 
+def top_map(path):
+    """The lid's top seen from above, to scale: the icons, the vents, and
+    which wall each connection comes out of."""
+    S, M = 8.0, 46
+    ox0, ox1, oy0, oy1 = X0 - W_T, X1 + W_T, Y0 - W_T, Y1 + W_T
+    W, H = int((ox1 - ox0) * S + 2 * M), int((oy1 - oy0) * S + 2 * M + 60)
+    X = lambda x: M + (x - ox0) * S
+    Y = lambda y: M + 44 + (y - oy0) * S                  # PCB y, south down
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" '
+         'font-family="Fira Sans, sans-serif">' % (W, H, W, H),
+         '<rect width="100%" height="100%" fill="#fffaf0"/>',
+         '<text x="%d" y="34" font-weight="900" font-size="20" fill="#1c1a17">The lid from above: '
+         'an icon over each connection, sunk %.1f mm into the top</text>' % (M, ICON_D)]
+    o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="#cecbc4" stroke="#1c1a17" '
+             'stroke-width="1.5"/>' % (X(ox0), Y(oy0), (ox1 - ox0) * S, (oy1 - oy0) * S, R_OUT * S))
+    for k in range(VENT_N):
+        y = NANO_Y + (k - (VENT_N - 1) / 2) * VENT_P
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="#1c1a17"/>'
+                 % (X(NANO_X - VENT_L / 2), Y(y - VENT_W / 2), VENT_L * S, VENT_W * S, VENT_W / 2 * S))
+    d = []
+    for _, shp in icon_shapes():
+        for poly in shp.to_polygons():
+            d.append("M" + " L".join("%.1f,%.1f" % (X(p[0]), Y(-p[1])) for p in poly) + " Z")
+    o.append('<path d="%s" fill="#4a4a4e" fill-rule="evenodd"/>' % " ".join(d))
+    for t, x, y, anchor in (("north wall: HDMI, J1, J2", (ox0 + ox1) / 2, oy0 - 1.2, "middle"),
+                            ("south wall: keyboard (OTG), power + SD card, reset", (ox0 + ox1) / 2, oy1 + 3.0, "middle")):
+        o.append('<text x="%.1f" y="%.1f" text-anchor="%s" font-size="14" fill="#5b554a">%s</text>'
+                 % (X(x), Y(y), anchor, t))
+    o.append('<text x="%.1f" y="%.1f" font-size="14" fill="#5b554a" transform="rotate(90 %.1f %.1f)" '
+             'text-anchor="middle">east wall: audio</text>' % (X(ox1) + 12, Y(JACK_Y), X(ox1) + 12, Y(JACK_Y)))
+    o.append("</svg>")
+    open(path, "w").write("\n".join(o))
+
 def main():
     base, lid = make_base(), make_lid()
     board = board_model()
@@ -754,7 +925,31 @@ def main():
     # what holds the board: each must touch it and not pass into it
     touch = lambda m: (m ^ box(-5, BW + 5, -5, BH + 5, Z_PCB_BOT - 0.05, Z_SPLIT + 0.05)).volume()
     check(touch(base) > 5 and touch(lid) > 5, "base and lid both actually meet the board")
-    # the posts and the lid's rail must actually meet the board
+    # the icons on top: each sunk into solid ceiling, clear of the vents and
+    # the edges, and every line and every land between lines printable
+    vents = CS.batch_boolean([CS.square([VENT_L, VENT_W], True).translate(
+        [NANO_X, -(NANO_Y + (k - (VENT_N - 1) / 2) * VENT_P)]) for k in range(VENT_N)], mf.OpType.Add)
+    lid_solid = shell(Z_SPLIT, Z_TOP) - inside(Z_SPLIT - 1, Z_TOP - CEIL)
+    ex0, ex1, ey0, ey1 = X0 - W_T + 2.5, X1 + W_T - 2.5, -(Y1 + W_T - 2.5), -(Y0 - W_T + 2.5)
+    for name, shp in icon_shapes():
+        a = shp.area()
+        b = shp.bounds()
+        # an opening (shrink, grow back) by h wipes out any line under 2h, and
+        # a closing (grow, shrink back) fills any land under 2h: neither may
+        # change the shape's pieces or holes, or leave behind more than the
+        # sliver an acute joint does (simplify(): a boolean difference can
+        # leave degenerate slivers that make offset() return nothing at all)
+        h, R = ICON_W * 0.45, mf.JoinType.Round
+        op, cl = shp.offset(-h, R).offset(h, R), shp.offset(h, R).offset(-h, R)
+        topo = lambda m: (len(m.decompose()), m.num_contour())
+        thin = topo(op) != topo(shp) or (shp - op).simplify(0.001).offset(-0.25, R).area() > 0.01
+        tight = topo(cl) != topo(shp) or (cl - shp).simplify(0.001).offset(-0.25, R).area() > 0.01
+        sunk = (shp.extrude(ICON_D).translate([0, 0, Z_TOP - ICON_D]) ^ lid_solid).volume()
+        check(abs(sunk - a * ICON_D) < 1e-3 and (shp.offset(1.5, mf.JoinType.Round) ^ vents).area() < 1e-6
+              and ex0 <= b[0] and b[2] <= ex1 and ey0 <= b[1] and b[3] <= ey1
+              and not thin and not tight,
+              "the %s icon: %.1f x %.1f mm, %.1f mm deep in solid top, clear of the vents and "
+              "the edges, no line or land under %.1f mm" % (name, b[2] - b[0], b[3] - b[1], ICON_D, 2 * h))
 
     if fails:
         print("FAILS %d -- nothing written" % fails)
@@ -774,12 +969,13 @@ def main():
     tan, green, grey = (232, 222, 196), (40, 150, 70), (120, 120, 120)
     top_c, base_c = (200, 200, 202), (84, 84, 88)
     supports_map(os.path.join(HERE, "preview_supports.svg"))
+    top_map(os.path.join(HERE, "preview_top.svg"))
     section_view(base, lid, board, os.path.join(HERE, "preview_section.svg"))
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 26))],
              os.path.join(HERE, "preview_exploded.svg"), title="CoCo2 Nano case -- lid lifted 26 mm")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))],
              os.path.join(HERE, "preview_closed.svg"), az=-25, el=40,
-             title="Closed: vents over the FPGA, nothing else on top")
+             title="Closed: an icon over every connection, vents over the FPGA")
     svg_view([(base, tan, (0, 0, 0)), (board, green, (0, 0, 0))],
              os.path.join(HERE, "preview_base.svg"), title="The base with the board in it")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))], os.path.join(HERE, "preview_north.svg"),
