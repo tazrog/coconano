@@ -292,5 +292,27 @@ with tempfile.TemporaryDirectory() as d:
     check('10 PRINT "HELLO (WORLD)"' in txt and "\n69" in txt,
           "and its text reads back, brackets and all")
 
+# --- a backup of files the CoCo made, which have no date --------------------
+import zipfile  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    card = os.path.join(d, "card")
+    os.makedirs(os.path.join(card, "PRINTS"))
+    p = os.path.join(card, "PRINTS", "PRINT01.TXT")
+    with open(p, "wb") as f:
+        f.write(b"10 PRINT 1\r\n")
+    # 1 January 1980 00:00 UTC: how Linux shows an FPGA-made file's empty
+    # date, and in any time zone west of Greenwich that is still 1979
+    t = 315532800 - 8 * 3600
+    os.utime(p, (t, t))
+    try:
+        zp, n, _ = sdcore.backup_card(card, os.path.join(d, "out"), log=lambda t: None)
+        with zipfile.ZipFile(zp) as z:
+            dt = z.getinfo("PRINTS/PRINT01.TXT").date_time
+            ok = n == 1 and z.read("PRINTS/PRINT01.TXT") == b"10 PRINT 1\r\n"
+        check(ok and dt == (1980, 1, 1, 0, 0, 0),
+              "a file dated before 1980 backs up, dated 1 January 1980")
+    except Exception as e:     # noqa: BLE001
+        check(False, f"a file dated before 1980 backs up ({e})")
+
 print("\n" + ("ALL PASSED" if not fails else f"{len(fails)} FAILED"))
 sys.exit(1 if fails else 0)

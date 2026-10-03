@@ -354,7 +354,7 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>U1</td><td>Sipeed Tang Nano 20K</td><td>The FPGA. Gowin GW2AR-18C</td></tr>
-  <tr><td>1</td><td>U2</td><td>Raspberry Pi Pico</td><td><b>The plain Pico, not a Pico W.</b> The board has never been laid out with an aerial in mind</td></tr>
+  <tr><td>1</td><td>U2</td><td>Raspberry Pi Pico</td><td><b>The plain Pico, not a Pico W, and a genuine one.</b> The board has never been laid out with an aerial in mind. The USB-C "RP2040 core board" clones (the YD-RP2040 design) run the firmware but cannot power the keyboard — <a class="xref" href="#s-power"></a></td></tr>
   <tr><td>4</td><td>—</td><td>1×20 female header, 2.54 mm, machined pins preferred</td><td>Two per module, so both lift out</td></tr>
 </table>
 
@@ -698,6 +698,17 @@ the board, and the keyboard is fed from the Pico.</p>
 VBUS line, so feeding 5 V in there is what powers the keyboard. A Pico powered
 from its own USB port is a <i>device</i>, not a host, and will never see a
 keyboard. VSYS would run the Pico and supply the keyboard nothing.</p>
+
+<div class="box stop">
+  <span class="h">Use a genuine Raspberry Pi Pico, not a USB-C clone</span>
+  <p>The cheap USB-C "RP2040 core board" clones, the YD-RP2040 design and the
+  boards copied from it, label pins 39 and 40 <b>Vin</b> and <b>Vout</b>
+  instead of VSYS and VBUS. A diode sits between those pins and the USB-C
+  socket, so the 5 V the board feeds in on pin 40 runs the clone but never
+  reaches the keyboard. The clone flashes, runs the firmware and blinks fast,
+  but never finds a keyboard. Bridging that diode was tried on one and did not
+  get the keyboard working. Buy a genuine Pico (or the plain Pico H).</p>
+</div>
 
 <p><b>The Pico's micro-USB socket is where the keyboard plugs in</b>, through
 the OTG adapter. It is not a power input.</p>
@@ -1082,7 +1093,7 @@ end.</p>
   <tr><th>Qty</th><th>Stage</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>all</td><td>Solderless breadboard, 830 points</td><td>The full-size one: 63 rows, a–j, a rail pair along each long edge. Every hole in this part is named for it</td></tr>
   <tr><td>1</td><td>1</td><td>Sipeed Tang Nano 20K</td><td>Flashed — <a class="xref" href="#s-fpga"></a> — with the microSD card in its slot. Its headers soldered on, pins down</td></tr>
-  <tr><td>1</td><td>1</td><td>Raspberry Pi Pico</td><td>The plain Pico, flashed — <a class="xref" href="#s-pico"></a>. Headers soldered on, pins down</td></tr>
+  <tr><td>1</td><td>1</td><td>Raspberry Pi Pico</td><td>The plain Pico, genuine, flashed — <a class="xref" href="#s-pico"></a>. Headers soldered on, pins down. Not a USB-C clone: it cannot power the keyboard — <a class="xref" href="#s-power"></a></td></tr>
   <tr><td>1</td><td>1</td><td>6 × 6 mm tactile push button</td><td>The ordinary four-leg through-hole kind</td></tr>
   <tr><td><!--BB:TOTAL:fm--></td><td>1–3</td><td>Female-to-male jumper wires, 20 cm</td><td>Every connection to the Nano: <!--BB:COUNT:1:fm--> for stage 1, <!--BB:COUNT:2:fm--> for stage 2, <!--BB:COUNT:3:fm--> for stage 3</td></tr>
   <tr><td><!--BB:TOTAL:mm--></td><td>1–2</td><td>Male-to-male jumper wires</td><td>Short hops on the breadboard: <!--BB:COUNT:1:mm--> for stage 1, <!--BB:COUNT:2:mm--> for stage 2</td></tr>
@@ -2177,7 +2188,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
 
 <table class="two">
   <tr><th>Symptom</th><th>Look at</th></tr>
-  <tr><td><b>Keyboard does nothing, Pico LED blinking fast</b></td><td>Almost always the 5 V supply to the keyboard. The Pico must <i>supply</i> VBUS through pin 40 — check that joint, or on a breadboard the orange jumper. See <a class="xref" href="#s-power"></a></td></tr>
+  <tr><td><b>Keyboard does nothing, Pico LED blinking fast</b></td><td>Almost always the 5 V supply to the keyboard. The Pico must <i>supply</i> VBUS through pin 40 — check that joint, or on a breadboard the orange jumper. A USB-C Pico clone does this every time: it cannot power the keyboard, so fit a genuine Pico. See <a class="xref" href="#s-power"></a></td></tr>
   <tr><td><b>Keyboard does nothing, Pico LED dark</b></td><td>Firmware not flashed, or no power reaching the Pico</td></tr>
   <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
   <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>

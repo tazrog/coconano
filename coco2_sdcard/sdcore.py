@@ -1634,8 +1634,14 @@ def backup_card(card, dest_dir, label="", log=print, progress=None, cancel=None)
                 progress(done / total * 0.9, f"backing up {rel}")
                 data = read(path)
                 digests[rel] = hashlib.sha256(data).hexdigest()
-                info = zipfile.ZipInfo(rel.replace(os.sep, "/"),
-                                       time.localtime(os.path.getmtime(path))[:6])
+                # A zip cannot hold a date before 1980.  The files the CoCo
+                # makes itself -- PRINTnn.TXT, NEWnn.DSK, COCO2.CFG -- carry
+                # no date at all, which Linux shows as the first moment of
+                # 1980 in UTC: 31 December 1979 anywhere west of Greenwich.
+                # Those go in dated 1 January 1980; the bytes are unchanged.
+                when = max(time.localtime(os.path.getmtime(path))[:6],
+                           (1980, 1, 1, 0, 0, 0))
+                info = zipfile.ZipInfo(rel.replace(os.sep, "/"), when)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, data)
                 done += len(data)
