@@ -428,7 +428,7 @@ def render_holes():
     for k, c in enumerate(("#d8262e", "#1e9b45", "#1f5fd0")):
         s.add('<rect x="%.1f" y="44" width="%.1f" height="6" fill="%s"/>' % (k * W / 3, W / 3 + 1, c))
     s.text(20, 30, "THE JOYSTICK SOCKET HOLES — WHAT EACH ONE CARRIES", 20, "#ffffff", 900)
-    s.text(W - 20, 29, "colours = Tandy joystick cable", 13, "#f2c21b", 700, "end")
+    s.text(W - 20, 29, "colors = Tandy joystick cable", 13, "#f2c21b", 700, "end")
 
     def panel(top, mirror, title, sub):
         def px(mm):
@@ -482,7 +482,7 @@ def render_holes():
           "The same holes mirrored: J2 is now on the left.  This is the side you solder and buzz out.")
     # the key
     y = top2 + PH + 60
-    s.text(LM, y - 22, "THE KEY — Tandy's own cable colours (26-3008 and Deluxe)", 15, "#1c1a17", 900)
+    s.text(LM, y - 22, "THE KEY — Tandy's own cable colors (26-3008 and Deluxe)", 15, "#1c1a17", 900)
     for k, sig in enumerate(("X", "Y", "GND", "FIRE", "V+", "FIRE2", "SHELL")):
         name, tpin, wire, sw, ink = SIGNAL[sig]
         x, yy = LM + (k % 4) * 270, y + (k // 4) * 46
@@ -495,8 +495,8 @@ def render_holes():
     y += 46
     s.text(LM, y + 66, "Holes are Lumberg's numbers, the same as the silkscreen (1=V+ 2=GND 3=X / 4=FIRE 5=Y 8=FIRE2); "
            "the small \"Tandy\" numbers are the plug's.", 12.5, "#1c1a17", 700)
-    s.text(LM, y + 88, "Colours are Tandy's.  Other makers' sticks differ — go by the function, "
-           "and buzz the stick out if its leads are not these colours.", 12.5, "#b0201f", 700)
+    s.text(LM, y + 88, "Colors are Tandy's.  Other makers' sticks differ — go by the function, "
+           "and buzz the stick out if its leads are not these colors.", 12.5, "#b0201f", 700)
     return s.done()
 
 def main():

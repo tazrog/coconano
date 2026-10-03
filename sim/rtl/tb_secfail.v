@@ -66,7 +66,7 @@ module tb_secfail;
         .buf_addr(buf_addr), .buf_data(buf_data),
         .tape_mounted(), .tape_idx(), .tape_size(),
         .tape_need(1'b0), .tape_pos(32'd0), .tape_ready(),
-        .tape_addr(8'd0), .status(status), .err(err), .crc_err_count()
+        .tape_addr(8'd0), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(), .status(status), .err(err)
     );
 
     task wait_idle(input integer max_ms);

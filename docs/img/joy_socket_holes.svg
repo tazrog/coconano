@@ -5,7 +5,7 @@
 <rect x="386.0" y="44" width="387.0" height="6" fill="#1e9b45"/>
 <rect x="772.0" y="44" width="387.0" height="6" fill="#1f5fd0"/>
 <text x="20.0" y="30.0" font-size="20" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >THE JOYSTICK SOCKET HOLES — WHAT EACH ONE CARRIES</text>
-<text x="1138.0" y="29.0" font-size="13" font-weight="700" fill="#f2c21b" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >colours = Tandy joystick cable</text>
+<text x="1138.0" y="29.0" font-size="13" font-weight="700" fill="#f2c21b" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >colors = Tandy joystick cable</text>
 <text x="40.0" y="82.0" font-size="19" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >FROM THE TOP — the parts side, as the silkscreen reads</text>
 <text x="40.0" y="104.0" font-size="13.5" font-weight="600" fill="#5b554a" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >Square pad = hole 1.  Dashed = the socket&#x27;s outline.  J1 is on the left here, but it is the RIGHT port seen from outside the case.</text>
 <rect x="40.0" y="133.2" width="1078.0" height="431.2" fill="#2f6b45"/>
@@ -144,7 +144,7 @@
 <circle cx="434.9" cy="743.7" r="31.9" fill="#8e8e8e" stroke="#1c1a17" stroke-width="2.5"/>
 <text x="434.9" y="750.2" font-size="13" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >E2</text>
 <text x="434.9" y="792.6" font-size="13.5" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SHIELD</text>
-<text x="40.0" y="1156.8" font-size="15" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >THE KEY — Tandy&#x27;s own cable colours (26-3008 and Deluxe)</text>
+<text x="40.0" y="1156.8" font-size="15" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >THE KEY — Tandy&#x27;s own cable colors (26-3008 and Deluxe)</text>
 <rect x="40.0" y="1174.8" width="26" height="26" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="2"/>
 <text x="74.0" y="1186.8" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >X</text>
 <text x="74.0" y="1203.8" font-size="12" font-weight="700" fill="#5b554a" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >yellow wire · Tandy pin 1</text>
@@ -167,5 +167,5 @@
 <text x="614.0" y="1232.8" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SHIELD</text>
 <text x="614.0" y="1249.8" font-size="12" font-weight="700" fill="#5b554a" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >the metal lugs · ground</text>
 <text x="40.0" y="1290.8" font-size="12.5" font-weight="700" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >Holes are Lumberg&#x27;s numbers, the same as the silkscreen (1=V+ 2=GND 3=X / 4=FIRE 5=Y 8=FIRE2); the small &quot;Tandy&quot; numbers are the plug&#x27;s.</text>
-<text x="40.0" y="1312.8" font-size="12.5" font-weight="700" fill="#b0201f" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >Colours are Tandy&#x27;s.  Other makers&#x27; sticks differ — go by the function, and buzz the stick out if its leads are not these colours.</text>
+<text x="40.0" y="1312.8" font-size="12.5" font-weight="700" fill="#b0201f" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >Colors are Tandy&#x27;s.  Other makers&#x27; sticks differ — go by the function, and buzz the stick out if its leads are not these colors.</text>
 </svg>

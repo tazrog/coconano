@@ -297,7 +297,6 @@ module coco2_top (
     wire [47:0] ren_keys;
     wire [3:0]  ren_pos;
     wire [3:0]  sd_status, sd_err;
-    wire [7:0]  sd_crc_errs;
 
     // Machine configuration, held by the menu and saved to the card.
     //   [1:0] artifact colour   [2] 16:9   [3] MC6847T1
@@ -425,6 +424,52 @@ module coco2_top (
     wire       vdg_line_start;
     wire [5:0] vdg_line_cyc;
 
+    // --- boot turbo (2026-10-01) ----------------------------------------------
+    // From power-up to OK takes Color BASIC 1.3 s, and 95% of it is ONE loop:
+    // the memory-size test at $A084-$A091, which writes, complements and
+    // compares every byte of RAM at 0.89 MHz (measured with sim/coco_tb.py
+    // on the real ROMs -- a real CoCo 2 spends the same second there).  So
+    // the machine runs at double speed, the SAM's own R1 rate that SETTINGS
+    // SPEED POKE already uses, from the moment the CPU leaves reset until
+    // Color BASIC's own start-up is over:
+    //   * the first instruction fetched outside $A000-$BFFF -- Extended
+    //     BASIC's set-up at $8002, a disk ROM's warm start at $C0E7, a
+    //     cartridge's code -- or
+    //   * the first read of PIA0 port A ($FF00 and its mirrors), the keyboard
+    //     and joystick comparator, which on a machine with only Color BASIC is
+    //     the prompt itself, or
+    //   * three seconds, whatever happens.
+    // Everything a program could time -- tape, sound, a cartridge, Extended
+    // and Disk BASIC's own set-up -- runs at the normal rate.  Saves about
+    // 0.6 s, a little under half the boot.
+    //
+    // An opcode fetch is the cycle after one the core marks LIC.  The reset
+    // sequence ends with the vector fetch from $FFFE, which that test also
+    // catches -- so outside fetches only count once the CPU has fetched an
+    // instruction inside Color BASIC (bt_in), and $FF00-$FFFF never does:
+    // it is vectors and I/O.  Without that the turbo ended at the very first
+    // instruction (seen in simulation, 2026-10-01).
+    reg        bt_on, bt_lic_d, bt_in;
+    reg [26:0] bt_cnt;
+    wire       bt_basic = (cpu_addr[15:13] == 3'b101);           // $A000-$BFFF
+    wire       bt_ffxx  = (cpu_addr[15:8] == 8'hFF);
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n) begin
+            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_in <= 1'b0; bt_cnt <= 27'd0;
+        end else if (!coco_rst_n) begin
+            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_in <= 1'b0; bt_cnt <= 27'd0;
+        end else if (bt_on) begin
+            bt_cnt <= bt_cnt + 27'd1;
+            if (bt_cnt == 27'd81_000_000) bt_on <= 1'b0;          // 3 s at 27 MHz
+            if (e_falling) begin
+                bt_lic_d <= cpu_lic;
+                if (bt_lic_d && bt_basic) bt_in <= 1'b1;
+                if (bt_lic_d && bt_in && !bt_basic && !bt_ffxx) bt_on <= 1'b0;
+                if (sel_pia0 && cpu_rnw && (cpu_addr[1:0] == 2'b00)) bt_on <= 1'b0;
+            end
+        end
+    end
+
     sam sam_inst (
         .clk(pclk), .rst_n(rst_n), .coco_rst_n(coco_rst_n),
         .cpu_addr(cpu_addr), .cpu_rnw(cpu_rnw), .cpu_vma(1'b1),
@@ -433,8 +478,9 @@ module coco2_top (
         // Double speed from SETTINGS, except while the cassette motor runs:
         // Colour BASIC times tape bits with CPU loops, so CLOAD and CSAVE
         // fail at double speed on a real CoCo too -- there you would POKE it
-        // back off first.  Here it steps down by itself.
-        .force_rate(settings[15:14] & {2{~(pia1_cra[5] & pia1_ca2)}}),
+        // back off first.  Here it steps down by itself.  The boot turbo
+        // above is R1 as well, and steps down the same way.
+        .force_rate((settings[15:14] | {bt_on, 1'b0}) & {2{~(pia1_cra[5] & pia1_ca2)}}),
         .sel_ram(sel_ram), .sel_rom(sel_rom), .sel_cart(sel_cart),
         .sel_pia0(sel_pia0), .sel_pia1(sel_pia1), .sel_cts(sel_cts),
         .sel_sam(sel_sam), .sel_vector(sel_vector),
@@ -721,11 +767,14 @@ module coco2_top (
     //
     //   PA0     cassette data in        PA2-PA7  6-bit DAC
     //   CA2     cassette motor          CB2      sound enable
+    //   PA1     serial out (printer)    PB0      printer BUSY
     //   PB1     single-bit sound        PB2      RAM size (1 = 64K)
     //   PB3     CSS                     PB4-PB6  GM0-GM2      PB7  A/G
     // -----------------------------------------------------------------------
     wire [7:0] pia1_dout, pia1_pa_out, pia1_pb_out, pia1_pa_ddr, pia1_pb_ddr;
     wire       pia1_irq, pia1_ca2, pia1_cb2;
+    wire [7:0] prn_byte;               // the virtual printer, below
+    wire       prn_stb, prn_busy;
 
     pia6821 pia1 (
         .clk(pclk), .rst_n(coco_rst_n),
@@ -733,7 +782,7 @@ module coco2_top (
         .din(cpu_dout), .dout(pia1_dout), .e_falling(e_falling),
         .pa_in({7'd0, cas_in}), .pa_out(pia1_pa_out), .pa_ddr(pia1_pa_ddr),
         .ca1_in(1'b1), .ca2_out(pia1_ca2),
-        .pb_in(8'b0000_0100), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
+        .pb_in({5'b00000, 1'b1, 1'b0, prn_busy}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
         // CB1 is the cartridge slot's CART line -- see the autostart block
         // above for why this is a single edge rather than the Q clock.
         // Not for a disk ROM.  A real disk controller cartridge does not drive
@@ -875,18 +924,16 @@ module coco2_top (
         .hcount(hcount), .vcount(vcount), .v_active(v_active),
         .active(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
-        .first_file(menu_first), .total_rows(menu_rows), .n_total(n_total),
+        .first_file(menu_first), .total_rows(menu_rows),
         .settings(settings),
         .dir_bits(cat_dir_bits), .fold_cat(fold_cat), .fold_depth(fold_depth),
-        .drv_listed(drv_listed), .dsk_listed(dsk_listed), .tape_listed(tape_listed),
+        .drv_listed(drv_listed), .tape_listed(tape_listed),
         .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_keys(ren_keys),
         .ren_idx(act_idx), .ren_fail(ren_fail), .ren_why(ren_why),
-        .decb_loaded(decb_loaded), .dsk_mounted(dsk_mounted), .dsk_idx(dsk_idx),
         .drv_have(drv_have), .drv_idxs(drv_idxs), .act_drive(act_drive), .mk_stat(mk_stat), .new_num(new_num),
-        .dsk_secs(dsk_secs), .msg(menu_msg), .no_basic(no_basic),
+        .msg(menu_msg), .no_basic(no_basic),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx),
-        .sd_status(sd_status), .sd_err(sd_err), .sd_crc(sd_crc_errs),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .cg_addr(ovl_cg_addr), .cg_data(ovl_cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb)
@@ -945,7 +992,8 @@ module coco2_top (
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(tape_size),
         .tape_need(tape_need), .tape_pos(tape_pos), .tape_ready(tape_ready),
         .tape_addr(tape_addr),
-        .status(sd_status), .err(sd_err), .crc_err_count(sd_crc_errs)
+        .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
+        .status(sd_status), .err(sd_err)
     );
 
     // -----------------------------------------------------------------------
@@ -988,6 +1036,17 @@ module coco2_top (
         .need_data(tape_need), .pos(tape_pos), .data_ready(tape_ready),
         .buf_addr(tape_addr), .buf_data(fdc_buf_data), .file_size(tape_size),
         .cas_in(cas_in), .at_end(tape_end)
+    );
+
+    // The virtual printer.  What BASIC sends to the serial printer comes back
+    // here as bytes, and sd_store files each job on the card as
+    // /PRINTS/PRINTnn.TXT -- see printer_rx.v and sd_store.v.
+    printer_rx printer (
+        .clk(pclk), .rst_n(coco_rst_n),
+        .pa_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
+        .pa1(cpu_dout[1]),
+        .pb_rd(e_falling &&  cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b10 && pia1_crb[2]),
+        .byte_out(prn_byte), .byte_stb(prn_stb)
     );
 
     menu menu_inst (

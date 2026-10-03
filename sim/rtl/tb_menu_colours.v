@@ -40,18 +40,14 @@ module tb_menu_colours;
     menu_overlay ovl (
         .clk(clk), .rst_n(rst_n), .hcount(hcount), .vcount(vcount), .v_active(v_active),
         .active(1'b1), .level(level), .sel(sel),
-        .folder_base(fbase), .folder_files(ffiles), .first_file(ffirst), .total_rows(rows),
-        .n_total(8'd42), .settings(16'h0024),
+        .folder_base(fbase), .folder_files(ffiles), .first_file(ffirst), .total_rows(rows), .settings(16'h0024),
         .dir_bits(dirs), .fold_cat(2'd0), .fold_depth(fdepth),
-        .drv_listed(4'hF), .dsk_listed(1'b1), .tape_listed(1'b1),
+        .drv_listed(4'hF), .tape_listed(1'b1),
         .ren_edit(1'b0), .ren_pos(4'd0), .ren_keys(48'd0), .ren_idx(7'd0),
-        .ren_fail(1'b0), .ren_why(1'b0),
-        .decb_loaded(1'b1), .dsk_mounted(drv_have[0]), .drv_have(drv_have), .drv_idxs(drv_idxs),
-        .act_drive(2'd0), .mk_stat(2'd0), .new_num(8'h03), .dsk_idx(drv_idxs[6:0]),
-        .dsk_secs(10'h13B), .msg(3'd0), .no_basic(1'b0),
+        .ren_fail(1'b0), .ren_why(1'b0), .drv_have(drv_have), .drv_idxs(drv_idxs),
+        .act_drive(2'd0), .mk_stat(2'd0), .new_num(8'h03), .msg(3'd0), .no_basic(1'b0),
         .cfg_present(1'b1), .cfg_valid(1'b1),
         .tape_mounted(tape_m), .tape_idx(tape_ix),
-        .sd_status(4'd3), .sd_err(4'd0), .sd_crc(8'd0),
         .name_addr(name_addr), .name_char(name_char), .cg_addr(cg_addr), .cg_data(cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb));
 

@@ -61,12 +61,14 @@ The rest of this file is how it works and why.
 | HDMI audio | 48 kHz over data islands: ACR, AVI/Audio InfoFrames, GCP |
 | Analogue audio | 1-bit sigma-delta on pin 86 |
 | Disk drive | verified on hardware: `DIR` and `RUN` read a mounted `.DSK` |
+| Printer | virtual: `LLIST` and `PRINT #-2` are decoded off the serial bit and each print job filed on the card as `/PRINTS/PRINTnn.TXT` -- see [The printer](#the-printer) |
 
-Resource use (20260922.01b): **96% logic, 35% registers, 98% CLS
-(10150/10368), 46/46 BSRAM**. Timing closes with **0 setup and 0 hold
-violations** — `pclk` reaches 35.1 MHz against a 27 MHz requirement.
+Resource use (20261002.02b, with the printer): **96% logic, 36% registers,
+99% CLS (10210/10368), 46/46 BSRAM**. Timing closes with **0 setup and 0 hold
+violations** — `pclk` reaches 34.9 MHz against a 27 MHz requirement. The
+printer cost 162 cells; it was 10048 before it.
 
-**218 CLS left.** It routes, and the same sources will route again, but there
+**158 CLS left.** It routes, and the same sources will route again, but there
 is no room for a feature of any size without taking something out first. The
 peak was 99% (10182 cells, 260920.07a); what came back since is the 32-bit
 register that used to hold the boot ROM candidate until the file said what it
@@ -97,7 +99,7 @@ is in, from 260916.08a.
 |---|---|
 | **Naming a CSAVE after the program** | Not planned. `CSAVE` records into a pre-made scratch tape -- `CSAVE.CAS`, or any of `BLANK0.CAS`-`BLANK9.CAS` that the [SD card tool](../coco2_sdcard/README.md) puts on a card -- and that is where it stays; rename it on a PC. The program's own name is inside the `.CAS` anyway -- a cassette file begins with a filename block -- so nothing is lost but the DOS filename. |
 | **Erasing on format** | `DSKINI` runs and re-initialises a disk's directory, but the track image is discarded rather than written, so sectors keep their old contents. A blank file becomes a usable blank disk; a used one is not wiped. |
-| **Diagnostic pages** | Removed from the source on 2026-09-29, with the counters that fed them (disk, tape, audio and HDMI FIFO pages, and the debug ports on `fdc1793`, `tape_player`, `tape_record`, `coco_audio`, `hdmi_tx` and `sd_store`). They had been compiled out with `DIAGS=0` since the design reached 98% CLS; the last source with them is `coco2-backup/rtl_20260929_pre_cartslice/`. The status row (`SD: ER: CE: N: DOS: DK:`) and the Nano's LEDs stay. |
+| **Diagnostic pages** | Removed from the source on 2026-09-29, with the counters that fed them (disk, tape, audio and HDMI FIFO pages, and the debug ports on `fdc1793`, `tape_player`, `tape_record`, `coco_audio`, `hdmi_tx` and `sd_store`). They had been compiled out with `DIAGS=0` since the design reached 98% CLS; the last source with them is `coco2-backup/rtl_20260929_pre_cartslice/`. The Nano's LEDs stay. The menu's status row of card readings (`SD: ER: CE: N: DOS: DK:`) followed on 2026-10-01, with the CRC failure counter behind `CE:`. |
 
 ### Cleaned up for beta
 
@@ -272,8 +274,9 @@ it copies the cartridge, disk, tape and ROM folders in the names and layout belo
 sorts the ROMs into `/ROMS` (the machine) and `/CUSTOM` (everything else) by
 reading them, keeps the subfolders they are in as folders the menu opens,
 warns when a card is past the 128-entry catalogue, adds blank tapes
-`BLANK0`-`BLANK9` for `CSAVE` and ten blank disks in `/DISKS/BLANK`, and can
-write `COCO2.CFG`. It will also **program this project's current build onto
+`BLANK0`-`BLANK9` for `CSAVE` in `/TAPES/BLANK`, makes `/PRINTS` for the
+printer and saves what the CoCo printed as text and PDF, and can write
+`COCO2.CFG`. It will also **program this project's current build onto
 the board** — `Flash FPGA…`, or `--cli --flash`, which runs `tools/flash.sh`
 here, so the card and the board can be set up from one window.
 
@@ -291,6 +294,7 @@ That builds the layout the FPGA scans:
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS and BLANK0-9.CAS
 /ROMS/*.ROM  *.CCC    the machine: Color BASIC, the Extended half, the disk ROM
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ... (LOAD CUSTOM ROM)
+/PRINTS/              the printer files each print job here as PRINTnn.TXT
 /COCO2.CFG            512 bytes of settings
 ```
 
@@ -522,8 +526,8 @@ The DISKS folder mounts a `.DSK` on **whichever of the four drives the DRIVE
 row is pointing at**. It only works with a disk
 operating system in the cartridge window, because without one there is nothing
 on the CoCo side that could read the image — so load `DISKBAS` from CARTS (or
-`DECB11` from LOAD CUSTOM ROM) first. The menu says `DOS:Y` on its status row once it
-has seen one, and refuses the mount with a message until then.
+`DECB11` from LOAD CUSTOM ROM) first. Until one is loaded the menu refuses the
+mount and says `LOAD A DISK ROM FIRST`.
 
 Detection is not a guess about the filename: the loader watches the bytes going
 into the cartridge window and looks for the string `DISK EXTENDED`, which
@@ -1617,28 +1621,21 @@ both matrices every refresh and the FPGA picks. A bridge running the older
 firmware only sends the natural one, and the setting quietly has no effect
 rather than breaking the keyboard — but update the bridge to get the choice.
 
-### Diagnosing the card
+### The card's state
 
-The menu's status row reads `SD:x ER:x CE:xx N:xx DOS:y` — SD stage, error
-code, block CRC failures, entries catalogued, and whether a disk ROM is loaded.
-
-| ST | stage | | ER | error |
-|---|---|---|---|---|
-| 1 | powering up | | 0 | none |
-| 2 | CMD0 idle | | 1 | CMD0 refused — card not responding |
-| 3 | CMD8 voltage check | | 2 | ACMD41 timeout — card never left idle |
-| 4 | ACMD41 init | | 3 | no R1 response |
-| 5 | reading OCR | | 4 | no data token — read failed |
-| 6 | setting block length | | 5 | bad filesystem — not FAT32? |
-| 7 | reading MBR | | 6 | file not found |
-| 8 | reading boot record | | 7 | settings write refused |
-| 9 | scanning directory | | 8 | image too large |
-| 10 | ready | | 10 | no run of free clusters long enough |
-| 11 | loading an image | | 11 | no usable end-of-directory slot |
-| 12 | mounting a disk | | | |
-| 13 | saving settings | | | |
-| 14 | creating a file | | | |
-| 15 | error | | | |
+The menu used to carry a status row of card and disk readings --
+`SD:x ER:x CE:xx N:xx DOS:y`, the mounted image's name and `DK:` mapped sectors.
+They were troubleshooting aids, and the row was removed on 2026-10-01 along
+with the block-CRC failure counter that fed `CE:`. `sd_store` still keeps its
+stage and error code (`status`, `err`) -- the stage decides when settings are
+applied at power-up. What a user needs still shows: a refused mount says
+`LOAD A DISK ROM FIRST`, a settings file that cannot be read says
+`COCO2.CFG UNREADABLE - CHECK THE CARD`, and a card that cannot be read leaves
+the lists `(EMPTY)`. There is no other card-failure message, so a card problem
+beyond that is diagnosed on the PC side. The stage and error codes, if they are
+ever needed again, are
+listed in `src/sd/sd_store.v` (`ST_*`, `E_*`); the last source with the row is
+`coco2-backup/menu_overlay_20261001_pre_statrow_removal.v`.
 
 ## Wiring
 
@@ -2042,6 +2039,7 @@ Measured 2026-09-20, and shortened 2026-09-26 (build 20260926.01b on):
 |---|---|---|
 | Loading the bitstream out of the board's SPI flash | about 2.9 s | **about 0.3 s** |
 | Starting the card, reading `COCO2.CFG`, loading the ROMs | a few hundred ms | the same |
+| Color BASIC starting, to the `OK` prompt (from 20261001.06b) | 1.32 s | **about 0.69 s** |
 | The display deciding it has a signal | its own, usually about a second | the same |
 
 The first line was nearly all of it, and none of it is this design running:
@@ -2079,6 +2077,25 @@ The card side is not worth optimising by comparison. Against a simulated card
 8.0 ms and has a 16 KB ROM in memory by 19.6 ms, 27 sectors in all. On
 the board the card's own power-up (CMD0, then ACMD41 until it answers) is
 longer than everything the FPGA does with it.
+
+**The boot turbo (20261001.06b).** The table used to leave out the CoCo's own
+start-up, and it was the largest line left: `sim/coco_tb.py`, running the real
+ROMs, takes **1.32 s** from reset to `OK`, and **92% of it is one loop** --
+Color BASIC's memory-size test at `$A084-$A091`, which writes, complements and
+compares every byte of RAM at 0.89 MHz. A real CoCo 2 spends the same second
+there. So `coco2_top` forces the SAM's R1 rate, the double speed SETTINGS >
+SPEED POKE already uses, from the moment the CPU leaves reset until Color
+BASIC's own start-up is over: the first opcode fetched outside `$A000-$BFFF`
+(Extended BASIC's set-up at `$8002`, a disk ROM's warm start, a cartridge), the
+first read of PIA0 port A (`$FF00`, the keyboard -- on a Color-BASIC-only
+machine that is the prompt), or three seconds. 1,119,607 of the boot's
+1,180,000 cycles fall inside it, so `OK` arrives about 0.63 s sooner.
+Everything a program could time -- tape, sound, a cartridge, Extended and Disk
+BASIC's set-up -- still runs at the normal rate, and the tape motor drops it
+like the speed poke. The reset sequence's own vector fetch from `$FFFE` looks
+like an outside fetch, so outside fetches only count once an instruction has
+been fetched inside Color BASIC, and `$FF00-$FFFF` never does; without that the
+turbo ended at the first instruction, which the RTL probe showed.
 
 ### F1, F2, F3, F4, Tab -- and the modifier keys
 
@@ -2205,6 +2222,97 @@ R11/C11** — the only polarised part on the board.
 The hum is a ground loop, not a layout fault: the Nano and the Pico each have
 their own USB supply and their grounds are joined by the serial link. Plug both
 into the same hub or charger and it goes. See `docs/headphones.md`.
+
+## The printer
+
+A CoCo has no printer port. The printer goes on the serial socket and Color
+BASIC drives it a bit at a time from software: PIA1 PA1 (`$FF20` bit 1) is the
+data line and PIA1 PB0 (`$FF22` bit 0) the printer's BUSY. `$A2BF`, which
+`LLIST` and `PRINT #-2` both end up in, waits while BUSY, sends a mark, a start
+bit, eight data bits LSB first and a stop bit -- **one `STB $FF20` per bit**,
+with a delay loop between -- and waits while BUSY again.
+
+So the machine has a printer of its own, and it costs no pins.
+
+- **`src/io/printer_rx.v` counts writes, not time.** Each bit is exactly one
+  write to `$FF20`, so it decodes at every baud rate BASIC can be POKEd to
+  (`POKE 150`) and at either CPU speed, with no baud setting anywhere.
+- **A start bit only counts after a BUSY poll.** `$FF20` is also the sound DAC.
+  BASIC keeps bit 1 high in everything else it writes there (SOUND, PLAY, the
+  cassette sine table, the joystick comparator all OR in 2), but a game playing
+  samples need not, and random writes frame as characters: 12 out of 256 random
+  bytes do in `tools/printer_basic_test.py`. What tells a real character
+  apart is the read of `$FF22` one bit time before it, so the start bit has to
+  come within 19 ms of one. With the gate, none of those 256 decode.
+- **`sd_store.v` files each job as `/PRINTS/PRINTnn.TXT`.** A job is
+  everything up to 2.5 s with nothing sent while BASIC was free to send. Time
+  spent held on BUSY does not count, because opening a job on a full card can
+  take longer than that. A job past 128 KB carries on in the next number. An LF
+  goes in after every CR, because BASIC sends CR alone and its printers fed
+  the paper themselves. An LF the program sent itself straight after one is
+  dropped.
+- **No `/PRINTS` folder, no printer.** Bytes are dropped and BUSY never rises,
+  which is what an unplugged printer looks like. The SD card program makes the
+  folder on every transfer, and copies the jobs off as text and as a PDF on
+  green-bar paper in the VDG's own dot-matrix face (`coco2_sdcard/printout.py`).
+
+### How a job reaches the card
+
+It is NEW BLANK DISK's file-creation machinery ([Creating a file on the
+card](#creating-a-file-on-the-card)), reordered so that **nothing on the card
+changes until the job is over**:
+
+1. The first byte opens the job: the FAT is *hunted* for 128 KB of contiguous
+   free clusters, and the run is kept (`mk_first`, `mk_lba`). Nothing is
+   written.
+2. Bytes collect in `names[1536-2047]`, the half of the catalogue's block RAM
+   that nothing used, and each full sector goes straight into the run. Block
+   RAM is 46/46, and the shared sector buffer could not hold them: a program
+   that reads a disk while it prints would have them overwritten by the next
+   sector.
+3. When the job goes quiet, a part-filled sector is written **where it is, not
+   moved past**. If printing resumes before the job closes, the rest of that
+   sector fills and it is written again.
+4. Closing writes the chain for exactly the clusters used into every FAT copy,
+   then the directory entry with the real size, then FSInfo, then re-scans.
+   This is the creation tail, unchanged.
+
+A power cut part way through a job leaves no trace: its sectors are in clusters
+the FAT still calls free. Nothing else can allocate in the meantime, because NEW
+BLANK DISK, the settings file and both renames (which share `mk_*`) wait for
+the job to close. The CoCo is never held in reset for it, as it is for NEW
+BLANK DISK. BASIC is held on BUSY instead, which it polls before and after
+every character: up to about 25 ms for a sector, longer to open or close a job.
+
+`/PRINTS` takes a new directory entry per job, so its slot does not stop at the
+last entry of a sector as the other folders' do. It moves on to the first entry
+of the next sector, when that is in the same (allocated, zeroed) cluster. The
+directory is never extended, so it holds as many jobs as its clusters have
+entries: over a thousand on a card formatted with 32 KB clusters.
+
+### Tested
+
+- `tools/printer_basic_test.py` runs the real Color BASIC in `sim/coco_tb.py`
+  through a port of `printer_rx.v`:
+  - `LLIST`, and `PRINT #-2` at 2400 baud at double speed and at `POKE 150,1`;
+  - SOUND and random DAC writes, which decode as nothing;
+  - EDTASM+ if `../cart/edtasm.ccc` is there. Its `H` (hardcopy) and the
+    assembler's `/LP` listing both set DEVNUM to -2 and call BASIC's CHROUT
+    through `[$A002]`, so they reach `$A2BF` like `LLIST`, and both decode
+    exactly.
+- `tools/printer_sim.py` runs `tb_printer.v`, the real `sd_store` against a
+  FAT32 image made by `mkfs.vfat`, with free space cut into holes too small for
+  a job:
+  - a job with disk reads and a pause in the middle, byte for byte;
+  - a 140000-byte job split into a 128 KB `PRINT05` and the rest in `PRINT06`;
+  - NEW BLANK DISK asked for during a job, and made after it;
+  - a card with no `/PRINTS`, where BASIC is never held;
+  - `fsck.vfat` clean on both cards.
+
+  The first run caught a real bug. Opening a job took longer than the quiet
+  time, so the job "ended" while BASIC was held waiting for it, and the rest of
+  the job went into a fresh sector after a part-filled one. That is why BUSY
+  time no longer counts as quiet, and why a part-sector is rewritten in place.
 
 ## Creating a file on the card
 

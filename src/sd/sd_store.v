@@ -21,6 +21,9 @@
 //     sector LBAs, so a sector request afterwards costs exactly one SD read
 //     and DECB never notices the difference from a real drive.
 //
+//   * files whatever the CoCo prints as /PRINTS/PRINTnn.TXT, one a print job
+//     (see "the virtual printer").
+//
 //   * loads and saves COCO2.CFG, a pre-allocated 512-byte file in the root.
 //     Rewriting its first sector in place needs no FAT or directory update,
 //     which is what makes persistent settings possible without a FAT32 writer.
@@ -49,7 +52,10 @@ module sd_store #(
     // Polls to wait for a sector read's data token: 18 bits, about 340 ms,
     // three times the SD specification's 100 ms read access time.
     parameter [19:0] TOK_SEC = 20'h3FFFF,
-    parameter DSK_SECS  = 512           // 512 x 512 B = 256 KB, any RS-DOS disk
+    parameter DSK_SECS  = 512,          // 512 x 512 B = 256 KB, any RS-DOS disk
+    // How long the printer must be sent nothing before a job is over: 2^26
+    // clocks, 2.5 s.  A parameter so a testbench can make it milliseconds.
+    parameter PRN_QUIET_W = 26
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -201,10 +207,17 @@ module sd_store #(
     output reg         tape_ready,
     input  wire [7:0]  tape_addr,
 
-    // --- diagnostics -------------------------------------------------------
+    // --- the virtual printer ------------------------------------------------
+    // Bytes the CoCo sent to its printer, from printer_rx, and the printer's
+    // BUSY line back to PIA1 PB0, which holds BASIC while a job's file is
+    // being opened, written or closed.  See "the virtual printer" below.
+    input  wire        prn_stb,
+    input  wire [7:0]  prn_byte,
+    output wire        prn_busy,
+
+    // --- card state --------------------------------------------------------
     output reg  [3:0]  status,
-    output reg  [3:0]  err,
-    output wire [7:0]  crc_err_count
+    output reg  [3:0]  err
 );
 
     // status codes surfaced on screen
@@ -395,8 +408,8 @@ module sd_store #(
     reg [2:0]  stage;                  // 0 root, 1 carts, 2 disks, 3 tapes, 4 roms
     reg [4:0]  nw_cnt;
     reg        nw_active;
-    reg [31:0] sub_clust [0:4];
-    reg [4:0]  sub_have;
+    reg [31:0] sub_clust [0:5];        // 5 is /PRINTS
+    reg [5:0]  sub_have;
     reg [31:0] cfg_clust;
 
     // --- subfolders ----------------------------------------------------------
@@ -594,7 +607,8 @@ module sd_store #(
     // is kept, because the disk path also uses it to steer the buffer read
     // address and the phase.
     localparam WM_CFG=3'd0, WM_DISK=3'd1, WM_FAT=3'd2, WM_DIR=3'd3,
-               WM_FILL=3'd4, WM_FSI=3'd5;
+               WM_FILL=3'd4, WM_FSI=3'd5,
+               WM_PRN=3'd6;            // a printer sector, out of names[]
     reg [2:0]  wmode;
     reg        wr_meta;                // a FAT or directory read-modify-write
 
@@ -616,6 +630,72 @@ module sd_store #(
     reg        tape_blank;             // the mounted tape is a BLANKn
     reg        rec_any;                // something was recorded on it
     reg        ren_want, ren_busy, ren_found;
+
+    // --- the virtual printer -------------------------------------------------
+    // Every print job becomes one file, /PRINTS/PRINTnn.TXT.  A job starts
+    // with its first byte and ends when the printer has been sent nothing for
+    // 2^PRN_QUIET_W clocks (2.5 s); a job longer than 256 sectors (128 KB)
+    // carries on in the next number.
+    //
+    // It is NEW BLANK DISK's machinery, reordered so nothing on the card
+    // changes until the job is over:
+    //
+    //   * opening a job only HUNTS the FAT for a contiguous run of free
+    //     clusters and keeps it -- mk_first and mk_lba -- writing nothing;
+    //   * the job's sectors are written into that run as they fill, at
+    //     mk_lba counting up, because the run is contiguous;
+    //   * closing it writes the chain for exactly the clusters used into
+    //     every FAT, then the directory entry with the real size, then
+    //     FSInfo, and re-scans -- the creation tail, unchanged.
+    //
+    // So a power cut part way through a job leaves no trace at all: its
+    // sectors are in clusters the FAT still calls free.  Nothing else can
+    // allocate in the meantime -- NEW BLANK DISK, the settings file and both
+    // renames (which share mk_*) wait for the job to close.
+    //
+    // The CoCo is never reset for it, as NEW BLANK DISK does.  BASIC is
+    // held on the printer's BUSY line instead, which it polls before and
+    // after every character.
+    //
+    // The 512 bytes being collected live in the catalogue's block RAM,
+    // names[1536-2047], which nothing else uses.  The shared sector buffer
+    // could not hold them: a program that reads a disk while it prints
+    // would have them overwritten by the next sector.
+    localparam [7:0]  CR = 8'h0D, LF = 8'h0A;
+    reg        prn_open;               // a job is open: a run is reserved
+    reg        prn_op;                 // the FSM is busy for the printer
+    reg        prn_hold_v;             // a byte waiting to go into the buffer
+    reg [7:0]  prn_hold;
+    // BASIC ends a line with CR alone, which a PC shows as one long line.
+    // The printers it drove fed the paper themselves; this does it with an
+    // LF after every CR, and drops an LF the program sent straight after one.
+    reg        prn_lf;                 // the LF to follow a CR is owed
+    reg        prn_lfdone;             // ... and the last byte stored was it
+    reg [9:0]  prn_cnt;                // bytes in the buffer, 0-512
+    // The buffer holds bytes the card has not got.  A job that goes quiet
+    // part way through a sector has that sector written where it is, and
+    // NOT moved past: if the job carries on before it is closed, the next
+    // bytes fill the rest of the same sector, which is written again.
+    reg        prn_dirty;
+    reg [19:0] prn_bytes;              // bytes in this job's file
+    reg [8:0]  prn_secs;               // sectors of it written; 256 = full
+    reg [PRN_QUIET_W-1:0] prn_quiet;   // clocks since the last byte
+    reg        prn_fail;               // no room: drop bytes until it goes quiet
+    reg [31:0] prn_slot_lba;           // /PRINTS's end-of-directory slot
+    reg [8:0]  prn_slot_off;
+    reg        prn_slot_have;
+    reg [3:0]  np_d1, np_d0;           // next free PRINTnn number, as digits
+    wire prn_end  = &prn_quiet;
+    // something is owed to a file that is not open yet
+    wire prn_want = prn_hold_v || prn_lf || (prn_cnt != 10'd0);
+    wire prn_full = prn_secs[8];
+    assign prn_busy = prn_hold_v || prn_lf || prn_cnt[9] || prn_op;
+    // 128 KB in clusters, for each cluster size: a lookup, not a shift.
+    wire [15:0] prn_clusts =
+          (spc == 8'd1)   ? 16'd256 : (spc == 8'd2)   ? 16'd128
+        : (spc == 8'd4)   ? 16'd64  : (spc == 8'd8)   ? 16'd32
+        : (spc == 8'd16)  ? 16'd16  : (spc == 8'd32)  ? 16'd8
+        : (spc == 8'd64)  ? 16'd4   : (spc == 8'd128) ? 16'd2 : 16'd0;
 
     // --- renaming from the menu ----------------------------------------------
     reg        gren_pending, gren_busy, gren_dup, gren_root, ren_nameonly;
@@ -715,9 +795,14 @@ module sd_store #(
       G_WAIT=106, G_START=107, G_SEC=108, G_CHK=109, G_FAT=110, G_DONE=111,
       G_NAME=112,
       // entering and leaving a subfolder; the tape back on the deck
-      H_CDW0=113, H_CDW=114, H_CDN=115, H_CDSCAN=116, T_BACK=117;
+      H_CDW0=113, H_CDW=114, H_CDN=115, H_CDSCAN=116, T_BACK=117,
+      // the virtual printer: a job's run found, a sector of it written
+      P_OPEN2=118, P_WDONE=119;
 
     reg [6:0]  st, ret, sec_ret, w_ret;
+    // The catalogue's write port is otherwise only used by the scan and by
+    // the three name copies, each a state of its own.
+    wire nm_free  = !nw_active && (st != H_CDN) && (st != G_NAME) && (st != R_NAME);
     reg [5:0]  cmd_idx;
     reg [31:0] cmd_arg;
     reg [7:0]  cmd_crc;
@@ -761,9 +846,6 @@ module sd_store #(
     reg [31:0] save_bytes;
     reg [7:0]  save_found;
     reg        save_dirend;
-    reg [7:0]  crc_fails;
-
-    assign crc_err_count = crc_fails;
 
     function [15:0] crc16_byte;
         input [15:0] c;
@@ -847,7 +929,10 @@ module sd_store #(
     // One name mapper for its three users -- the duplicate comparison while
     // the directory streams past, the write, and the catalogue's copy.  They
     // never overlap, and each mapper is an 8-way mux over 48 bits.
-    assign nm_raddr = cdn_on ? {1'b0, cpy_src, cdn_c[2:0]} : name_addr;
+    // A printer sector going out reads the buffer at names[1536 + byte].
+    // The menu's names read garbage for that millisecond, if it is open.
+    assign nm_raddr = (wmode == WM_PRN) ? {2'b11, didx}
+                    : cdn_on ? {1'b0, cpy_src, cdn_c[2:0]} : name_addr;
 
     wire [2:0]  ren_ix = (phase == PH_REN) ? didx[2:0]
                        : (st == G_NAME)    ? ren_c
@@ -919,7 +1004,7 @@ module sd_store #(
     // dot, which no real 8.3 name can.  Not at the second level either,
     // where a folder could not be opened.
     wire accept_dir = ent_live && ent_dir && (stage != 3'd0) && (stage != 3'd4)
-                   && (stage != 3'd5)
+                   && (stage != 3'd5) && (stage != 3'd6)
                    && (dname[0] != ".") && !dattr[1]
                    && !(walk_ov && (fold_depth == 2'd2));
 
@@ -935,6 +1020,14 @@ module sd_store #(
          (stage == 3'd3) ? (is_cas || is_wav) :
          (stage == 3'd4) ? (is_rom || is_ccc) :
          (stage == 3'd5) ? (is_rom || is_ccc) : 1'b0);
+
+    // PRINTnn.TXT, a finished print job, so the next one gets a new number
+    wire is_printnn = (dname[0]=="P") && (dname[1]=="R") && (dname[2]=="I")
+                   && (dname[3]=="N") && (dname[4]=="T")
+                   && (dname[5] >= "0") && (dname[5] <= "9")
+                   && (dname[6] >= "0") && (dname[6] <= "9")
+                   && (dname[7]==" ") && (dname[8]=="T")
+                   && (dname[9]=="X") && (dname[10]=="T");
 
     // Singular and plural both accepted, and COCO as an alias for ROMS.  A
     // directory name is the one part of this the user types by hand, and
@@ -954,6 +1047,10 @@ module sd_store #(
     // lists only this one.
     wire hit_cust  = ent_live && ent_dir &&
                      ((name8 == "CUSTOM  ") || (name8 == "CUSTOMS "));
+    // Where the virtual printer's jobs go.  Not catalogued: nothing in it is
+    // anything the menu loads.
+    wire hit_prints = ent_live && ent_dir &&
+                      ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO2   ");
     // The Extended half, by the only mark a directory entry carries.
     // What is actually loaded is still checked for "EX" before it counts.
@@ -1115,7 +1212,6 @@ module sd_store #(
             b_cust    <= 8'd0;
             status    <= ST_INIT;
             err       <= E_NONE;
-            crc_fails <= 8'd0;
             retries   <= 3'd0;
             pwr_cnt   <= 8'd0;
             nw_active <= 1'b0;
@@ -1124,7 +1220,7 @@ module sd_store #(
             acmd_tries<= 16'd0;
             cmd_byte  <= 3'd0;
             stage     <= 3'd0;
-            sub_have  <= 5'd0;
+            sub_have  <= 6'd0;
             found     <= 8'd0;
             phase     <= PH_NONE;
             load_pending  <= 1'b0;
@@ -1153,6 +1249,12 @@ module sd_store #(
             tape_blank <= 1'b0; rec_any <= 1'b0; ren_want <= 1'b0;
             ren_busy <= 1'b0; ren_found <= 1'b0; ren_c <= 3'd0;
             nt_d1 <= 4'd0; nt_d0 <= 4'd1; rec_live <= 1'b0;
+            prn_open <= 1'b0; prn_op <= 1'b0; prn_hold_v <= 1'b0; prn_hold <= 8'd0;
+            prn_lf <= 1'b0; prn_lfdone <= 1'b0; prn_cnt <= 10'd0; prn_dirty <= 1'b0;
+            prn_bytes <= 20'd0; prn_secs <= 9'd0; prn_quiet <= {PRN_QUIET_W{1'b0}};
+            prn_fail <= 1'b0; prn_slot_have <= 1'b0;
+            prn_slot_lba <= 32'd0; prn_slot_off <= 9'd0;
+            np_d1 <= 4'd0; np_d0 <= 4'd1;
             is_dir_v <= {MAX_ENTRY{1'b0}};
             fold_cat <= 2'd0; fold_depth <= 2'd0; cd_cat_q <= 2'd0;
             cd_idx <= 7'd0; cd_pending <= 1'b0; cdup_pending <= 1'b0;
@@ -1305,6 +1407,59 @@ module sd_store #(
                     ren_want <= 1'b1;
             end
 
+            // --- the virtual printer: bytes in --------------------------------
+            // Taken only while there is somewhere for them to go: a job open,
+            // or /PRINTS with a free slot to open one in.  Otherwise the byte
+            // is dropped and BUSY never rises, which is what an unplugged
+            // printer cable looks like -- a CoCo prints into nothing.
+            // Quiet only counts while BASIC is free to send: while it is held
+            // on BUSY it is not finished, it is waiting for us.  Opening a job
+            // on a full card can take longer than the quiet time itself.
+            if (prn_stb || prn_busy) prn_quiet <= {PRN_QUIET_W{1'b0}};
+            else if (!prn_end) prn_quiet <= prn_quiet + 1'b1;
+            if (prn_end) prn_fail <= 1'b0;
+            if (prn_stb && (prn_open || (prn_slot_have && !prn_fail))) begin
+                prn_hold   <= prn_byte;
+                prn_hold_v <= 1'b1;
+            end
+            // Nowhere to open a job after all -- the folder has no free slot,
+            // or the last try found no room.  Checked only in idle, because a
+            // re-scan clears the slot for the moment it takes to find it again.
+            if (prn_want && !prn_open && !prn_op && (st == H_IDLE)
+                && (prn_fail || !prn_slot_have)) begin
+                prn_hold_v <= 1'b0;
+                prn_lf     <= 1'b0;
+                prn_cnt    <= 10'd0;
+                prn_dirty  <= 1'b0;
+            end
+            // Into the buffer, one byte a clock when the write port is free.
+            // Not while a sector of it is going out (prn_op), and not once
+            // the file is full: the bytes from then on are the next file's.
+            if (prn_open && !prn_op && !prn_cnt[9] && nm_free) begin
+                if (prn_lf) begin
+                    nm_we      <= 1'b1;
+                    nm_waddr   <= {2'b11, prn_cnt[8:0]};
+                    nm_wdata   <= LF;
+                    prn_cnt    <= prn_cnt + 10'd1;
+                    prn_dirty  <= 1'b1;
+                    if (!prn_full) prn_bytes <= prn_bytes + 20'd1;
+                    prn_lf     <= 1'b0;
+                    prn_lfdone <= 1'b1;
+                end else if (prn_hold_v) begin
+                    prn_hold_v <= 1'b0;
+                    prn_lfdone <= 1'b0;
+                    if (!(prn_lfdone && (prn_hold == LF))) begin
+                        nm_we    <= 1'b1;
+                        nm_waddr <= {2'b11, prn_cnt[8:0]};
+                        nm_wdata <= prn_hold;
+                        prn_cnt  <= prn_cnt + 10'd1;
+                        prn_dirty <= 1'b1;
+                        if (!prn_full) prn_bytes <= prn_bytes + 20'd1;
+                        prn_lf   <= (prn_hold == CR);
+                    end
+                end
+            end
+
             if (secw_req) begin
                 secw_pending <= 1'b1;
                 req_track    <= sec_track;
@@ -1386,8 +1541,36 @@ module sd_store #(
                         nd_d1 <= dname[3][3:0];
                     end
                 end
+                // ... and in /PRINTS the next unused PRINTnn
+                if (stage == 3'd6 && is_printnn
+                    && {dname[5][3:0], dname[6][3:0]} >= {np_d1, np_d0}) begin
+                    if (dname[6][3:0] == 4'd9) begin
+                        np_d0 <= 4'd0;
+                        np_d1 <= dname[5][3:0] + 4'd1;
+                    end else begin
+                        np_d0 <= dname[6][3:0] + 4'd1;
+                        np_d1 <= dname[5][3:0];
+                    end
+                end
                 if (dname[0] == 8'h00) begin
                     dir_end <= 1'b1;
+                    // /PRINTS takes a new entry for every job, so its slot
+                    // cannot stop at the last entry of a sector the way the
+                    // others do: there it moves on to the first entry of the
+                    // NEXT sector -- if that is in the same cluster, which is
+                    // allocated and zeroed whole, so the $00 that ends the
+                    // directory is still behind it.
+                    if (stage == 3'd6) begin
+                        if (ent_off != 9'd480) begin
+                            prn_slot_lba  <= lba;
+                            prn_slot_off  <= ent_off;
+                            prn_slot_have <= 1'b1;
+                        end else if (sec_in_clust + 8'd1 != spc) begin
+                            prn_slot_lba  <= lba + 32'd1;
+                            prn_slot_off  <= 9'd0;
+                            prn_slot_have <= 1'b1;
+                        end
+                    end
                     // The end-of-directory entry is the first free slot, and
                     // noting it here is why creating a file needs no directory
                     // walk of its own -- this scan already reads every entry.
@@ -1419,6 +1602,8 @@ module sd_store #(
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
                 end else if (stage == 3'd0 && hit_cust) begin
                     sub_clust[4] <= dclust; sub_have[4] <= 1'b1;
+                end else if (stage == 3'd0 && hit_prints) begin
+                    sub_clust[5] <= dclust; sub_have[5] <= 1'b1;
                 end else if (stage == 3'd0 && hit_cfg) begin
                     cfg_clust   <= dclust;
                     set_present <= 1'b1;
@@ -1803,7 +1988,6 @@ module sd_store #(
                         st      <= sec_ret;
                     end else if (retries != 3'd4) begin
                         // Roll the parse state back and read the sector again.
-                        crc_fails  <= crc_fails + 8'd1;
                         retries    <= retries + 3'd1;
                         bytes_done <= save_bytes;
                         found      <= save_found;
@@ -1811,7 +1995,6 @@ module sd_store #(
                         nw_active  <= 1'b0;
                         st         <= S_SEC;
                     end else begin
-                        crc_fails <= crc_fails + 8'd1;
                         err       <= E_R1;
                         st        <= S_ERROR;
                     end
@@ -1948,7 +2131,9 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                end else if (stage == 3'd5) begin
+                // /PRINTS is walked last, after /CUSTOM, and adds nothing to
+                // the catalogue: `found` is where /CUSTOM left it.
+                end else if (stage == 3'd6) begin
                     n_total <= found;
                     status  <= ST_RDY;
                     phase   <= PH_NONE;
@@ -2106,6 +2291,62 @@ module sd_store #(
                     sec_in_clust <= 8'd0;
                     bytes_done   <= 32'd0;
                     st           <= T_SEEK;
+                // The virtual printer.  Opening a job hunts the FAT for its run
+                // and writes nothing; see "the virtual printer" above.
+                end else if (prn_want && !prn_open && !prn_op && prn_slot_have
+                             && !prn_fail) begin
+                    if (prn_clusts == 16'd0 || tot_sec == 32'd0) begin
+                        prn_fail <= 1'b1;
+                    end else begin
+                        prn_op   <= 1'b1;
+                        mk_need  <= prn_clusts;
+                        fs_clust <= 32'd0;
+                        fat_sec  <= 32'd0;
+                        fs_run   <= 16'd0;
+                        fs_done  <= 1'b0;
+                        mk_first <= 32'd0;
+                        st       <= H_MKFSCAN;
+                    end
+                // A full sector of it, or the part of one there is once the
+                // job has gone quiet.  Straight out of names[] into the run.
+                end else if (prn_open && !prn_op && !prn_full
+                             && (prn_cnt[9] || (prn_end && prn_dirty))) begin
+                    prn_op <= 1'b1;
+                    lba    <= mk_lba;
+                    wmode  <= WM_PRN;
+                    w_ret  <= P_WDONE;
+                    st     <= H_MKWRITE;
+                // Closing it: the chain, the entry, FSInfo, a re-scan -- NEW
+                // BLANK DISK's tail.  The entry is a read-modify-write through
+                // the shared sector buffer, so it waits for the drive to be
+                // quiet, as a rename does.
+                end else if (prn_open && !prn_op && fdc_idle
+                             && (prn_full || (prn_end && !prn_dirty
+                                              && !prn_hold_v && !prn_lf))) begin
+                    // Quiet: what is in the buffer is the last sector, already
+                    // written.  Full: it is the start of the next file.
+                    if (!prn_full) prn_cnt <= 10'd0;
+                    if (!prn_slot_have || (prn_bytes == 20'd0)) begin
+                        prn_open <= 1'b0;          // nowhere to put it: let it go
+                    end else begin
+                        prn_op     <= 1'b1;
+                        // the clusters it used: every one started by a full
+                        // sector, and the one the last part-sector opened
+                        mk_need    <= mk_cl_left + {15'd0, !prn_full && (prn_cnt != 10'd0)
+                                                           && (mk_sec_in == 8'd0)};
+                        mk_name[0]<="P"; mk_name[1]<="R"; mk_name[2]<="I";
+                        mk_name[3]<="N"; mk_name[4]<="T";
+                        mk_name[5]<={4'h3, np_d1}; mk_name[6]<={4'h3, np_d0};
+                        mk_name[7]<=" ";
+                        mk_name[8]<="T"; mk_name[9]<="X"; mk_name[10]<="T";
+                        mk_size    <= {12'd0, prn_bytes};
+                        mk_dlba    <= prn_slot_lba;
+                        mk_doff    <= prn_slot_off;
+                        fat_sec    <= mk_first >> 7;
+                        fat_cbase  <= fat_begin;
+                        fat_copy   <= 8'd0;
+                        st         <= H_MKFATR;
+                    end
                 // A menu rename: not while a tape save owns the buffer, and not
                 // until the drive has been quiet (see fdc_quiet).  It waits;
                 // it is not dropped.
@@ -2122,7 +2363,7 @@ module sd_store #(
                         cdn_c    <= 4'd0;
                         st       <= H_CDN;
                     end
-                end else if (gren_pending && n_total != 8'd0 && fdc_idle
+                end else if (gren_pending && n_total != 8'd0 && fdc_idle && !prn_open
                              && !rec_live && !rec_pending && !rec_write) begin
                     gren_pending <= 1'b0;
                     gren_busy    <= 1'b1;
@@ -2149,7 +2390,8 @@ module sd_store #(
                             st         <= H_CDSCAN;
                         end
                     end
-                end else if (ren_want && !rec_pending && !rec_write && tape_mounted) begin
+                end else if (ren_want && !rec_pending && !rec_write && tape_mounted
+                             && !prn_open) begin
                     // The tape comes off the deck while its entry is rewritten:
                     // the read-modify-write borrows dbuf, which is its window.
                     // It goes back on afterwards, rewound, as a load would.
@@ -2190,7 +2432,7 @@ module sd_store #(
                     mk_pending   <= 1'b1;
                     mk_cfg       <= 1'b1;
                     mk_stat      <= 2'd1;
-                end else if (mk_pending) begin
+                end else if (mk_pending && !prn_open) begin
                     mk_pending <= 1'b0;
                     mk_busy    <= 1'b1;
                     // The tape comes off the deck.  Creating a file borrows
@@ -2869,7 +3111,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 5'd0;
+                sub_have      <= 6'd0;
                 dk_found      <= 1'b0;
                 tboot_found   <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
@@ -2882,6 +3124,9 @@ module sd_store #(
                 nd_d0         <= 4'd0;
                 nt_d1         <= 4'd0;
                 nt_d0         <= 4'd1;
+                prn_slot_have <= 1'b0;
+                np_d1         <= 4'd0;
+                np_d0         <= 4'd1;
                 cur_cluster   <= root_cluster;
                 sec_in_clust  <= 8'd0;
                 status        <= ST_DIR;
@@ -2972,6 +3217,7 @@ module sd_store #(
                 WM_DIR:  tx_data <= (de_in && (!ren_nameonly || de_off <= 5'd7))
                                     ? de_byte : rmw_byte;
                 WM_FILL: tx_data <= mk_fill;
+                WM_PRN:  tx_data <= name_q;
                 WM_FSI:  tx_data <= fsi_in ? 8'hFF : rmw_byte;
                 // bytes 10-13 go out as zero: there is no boot ROM to save
                 default: tx_data <= cfg_ch(didx, set_data, 32'd0, tape_clust);
@@ -3034,7 +3280,7 @@ module sd_store #(
                 // nobody; a creation is a sequence of writes and has to come
                 // back to the middle of it.
                 st     <= wr_disk ? (rec_write ? T_RECDONE : H_SECWDONE)
-                        : (mk_busy || ren_busy || gren_busy) ? w_ret
+                        : (mk_busy || ren_busy || gren_busy || prn_op) ? w_ret
                         :           H_IDLE;
             end
 
@@ -3100,6 +3346,11 @@ module sd_store #(
             // clock just gone, so the state after it is where it has settled.
             H_MKCHK: if ((clust_lba + {24'd0, spc}) > (part_lba + tot_sec)) begin
                 err <= E_NOROOM; st <= S_ERROR;
+            end else if (prn_op) begin
+                // a printer job's run: keep it, write nothing yet
+                cur_cluster  <= mk_first;
+                sec_in_clust <= 8'd0;
+                st           <= P_OPEN2;
             end else begin
                 fat_sec   <= mk_first >> 7;
                 fat_cbase <= fat_begin;
@@ -3142,7 +3393,8 @@ module sd_store #(
                 // contiguous, so the sectors are too and mk_lba just counts.
                 mk_cl_left   <= mk_need;
                 mk_sec_in    <= 8'd0;
-                st           <= H_MKFILL;
+                // a print job's data is already there: straight to its entry
+                st           <= prn_op ? H_MKDIRR : H_MKFILL;
             end
 
             // clust_lba is combinational from cur_cluster, which was assigned
@@ -3235,7 +3487,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 5'd0;
+                sub_have      <= 6'd0;
                 dk_found      <= 1'b0;
                 tboot_found   <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
@@ -3248,13 +3500,26 @@ module sd_store #(
                 nd_d0         <= 4'd0;
                 nt_d1         <= 4'd0;
                 nt_d0         <= 4'd1;
+                prn_slot_have <= 1'b0;
+                np_d1         <= 4'd0;
+                np_d0         <= 4'd1;
                 cur_cluster   <= root_cluster;
                 sec_in_clust  <= 8'd0;
                 status        <= ST_DIR;
                 phase         <= PH_DIR;
                 st            <= H_DIRSEC;
             end
-            H_MKDONE: begin
+            H_MKDONE: if (prn_op) begin
+                // A print job closed.  Nothing was held in reset, so there is
+                // no mount tail to go through; the tape's window was borrowed
+                // by the read-modify-writes and is fetched again.
+                rescan   <= 1'b0;
+                prn_op   <= 1'b0;
+                prn_open <= 1'b0;
+                phase    <= PH_NONE;
+                if (tape_mounted) taper_pending <= 1'b1;
+                st       <= H_IDLE;
+            end else begin
                 mk_busy <= 1'b0;
                 rescan  <= 1'b0;
                 mk_stat <= 2'd2;
@@ -3272,6 +3537,42 @@ module sd_store #(
                 // asserted, which is what owns port A of the RAM for the
                 // write; H_MNTRST2 releases it.
                 st      <= H_MNTRST;
+            end
+
+            // ================= the virtual printer =========================
+            // The run is found.  clust_lba has settled on its first cluster,
+            // and from here the job's sectors are mk_lba counting up.
+            // mk_cl_left counts the clusters it has STARTED, which is what
+            // the chain written at the close has to cover -- counted, so the
+            // close needs no divide by the cluster size.
+            P_OPEN2: begin
+                mk_lba     <= clust_lba;
+                mk_sec_in  <= 8'd0;
+                mk_cl_left <= 16'd0;
+                prn_secs   <= 9'd0;
+                // bytes already waiting are this file's: a job that ran past
+                // the end of the last one carries on here
+                prn_bytes  <= {10'd0, prn_cnt};
+                prn_dirty  <= (prn_cnt != 10'd0);
+                prn_open   <= 1'b1;
+                prn_op     <= 1'b0;
+                phase      <= PH_NONE;
+                st         <= H_IDLE;
+            end
+            // A full sector moves the job on to the next one; a part-sector,
+            // written because the job went quiet, stays where it is.
+            P_WDONE: begin
+                wmode     <= WM_CFG;
+                prn_op    <= 1'b0;
+                prn_dirty <= 1'b0;
+                if (prn_cnt[9]) begin
+                    prn_cnt   <= 10'd0;
+                    prn_secs  <= prn_secs + 9'd1;
+                    mk_lba    <= mk_lba + 32'd1;
+                    if (mk_sec_in == 8'd0) mk_cl_left <= mk_cl_left + 16'd1;
+                    mk_sec_in <= (mk_sec_in + 8'd1 == spc) ? 8'd0 : mk_sec_in + 8'd1;
+                end
+                st        <= H_IDLE;
             end
 
             // ================= error =======================================
@@ -3297,6 +3598,24 @@ module sd_store #(
                 phase    <= PH_NONE;
                 status   <= ST_RDY;
                 st       <= H_IDLE;
+            // The printer: no room for a job, or a write the card refused.
+            // The job is dropped -- nothing of it is in the FAT -- and so is
+            // everything sent until the printer goes quiet, so BASIC is
+            // never left waiting on BUSY.  The next job tries again.
+            end else if (prn_op) begin
+                prn_op     <= 1'b0;
+                prn_open   <= 1'b0;
+                prn_fail   <= 1'b1;
+                prn_hold_v <= 1'b0;
+                prn_lf     <= 1'b0;
+                prn_cnt    <= 10'd0;
+                prn_dirty  <= 1'b0;
+                wr_meta    <= 1'b0;
+                wmode      <= WM_CFG;
+                rescan     <= 1'b0;
+                phase      <= PH_NONE;
+                status     <= ST_RDY;
+                st         <= H_IDLE;
             end else if (mk_busy) begin
                 mk_busy <= 1'b0;
                 mk_stat <= 2'd3;

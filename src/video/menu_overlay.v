@@ -31,18 +31,16 @@ module menu_overlay (
     input  wire [7:0]  folder_files,
     input  wire [7:0]  first_file,
     input  wire [7:0]  total_rows,
-    input  wire [7:0]  n_total,
 
     input  wire [15:0] settings,
     // Which catalogue entries are folders, and how far into one the list is.
     input  wire [127:0] dir_bits,
     input  wire [1:0]  fold_cat,
     input  wire [1:0]  fold_depth,
-    // drv_idxs / dsk_idx / tape_idx really name what is loaded.  After a
-    // folder change any of them can be outside the list, and its old index
-    // then names something else.
+    // drv_idxs / tape_idx really name what is loaded.  After a folder
+    // change either can be outside the list, and its old index then names
+    // something else.
     input  wire [3:0]  drv_listed,
-    input  wire        dsk_listed,
     input  wire        tape_listed,
     // The rename editor: open, characters typed, the eight CoCo matrix
     // positions, which entry, and how the last rename went.
@@ -52,15 +50,11 @@ module menu_overlay (
     input  wire [6:0]  ren_idx,
     input  wire        ren_fail,
     input  wire        ren_why,        // with ren_fail: 0 name in use, 1 not found
-    input  wire        decb_loaded,
-    input  wire        dsk_mounted,
     input  wire [3:0]  drv_have,        // which of the four drives hold a disk
     input  wire [27:0] drv_idxs,        // entry in each drive, drive 3 first
     input  wire [1:0]  act_drive,       // drive the DISKS rows act on
     input  wire [1:0]  mk_stat,         // 0 idle 1 running 2 made it 3 could not
     input  wire [7:0]  new_num,         // the NEWnn a new disk will get, BCD
-    input  wire [6:0]  dsk_idx,
-    input  wire [9:0]  dsk_secs,
     input  wire [2:0]  msg,
     // Nothing has been loaded into the BASIC window, so the CPU is held in
     // reset and this overlay is the whole screen.  It takes over the message
@@ -69,10 +63,6 @@ module menu_overlay (
     input  wire        tape_mounted,
     input  wire [6:0]  tape_idx,       // catalogue entry on the deck
     input  wire        cfg_present, cfg_valid,
-
-    input  wire [3:0]  sd_status,
-    input  wire [3:0]  sd_err,
-    input  wire [7:0]  sd_crc,
 
     output wire [10:0] name_addr,
     input  wire [7:0]  name_char,    // valid 1 clock after name_addr
@@ -195,13 +185,6 @@ module menu_overlay (
     wire [5:0] nofs  = tcol - n_col;
     wire [2:0] ncol  = nofs[2:0];
 
-    // The status row shows the mounted image's name, so the catalogue port is
-    // pointed there while that row is being drawn.
-    // The status row borrows the catalogue port to name the mounted disk.
-    wire on_mount_name = (trow == ROW_STAT)
-                      && (tcol >= 6'd28) && (tcol < 6'd36);
-    wire dsk_named     = dsk_mounted && dsk_listed;
-
     // The tape on the deck gets a star in front of its name in TAPES.
     wire tape_star = on_file_row && (level == L_TAPE) && tape_mounted
                   && tape_listed && (file_ix[6:0] == tape_idx);
@@ -290,31 +273,14 @@ module menu_overlay (
 
     wire is_name = drv_name || ren_old
                 || (on_file_row && in_name)
-                || path1 || path2
-                || (on_mount_name && dsk_named);
+                || path1 || path2;
 
     assign name_addr = drv_name ? {1'b1, 4'd0, 1'b1, act_drive, vcol[2:0] - 3'd4}
                      : (path1 || path2) ? {1'b1, 4'd0, 2'b00, path2, pcol[2:0]}
                      : ren_old ? {1'b0, ren_idx, tcol[2:0] - 3'd1}
-                     : on_mount_name
-                       ? {1'b0, dsk_idx, tcol[2:0] - 3'd4}
-                       : {1'b0, file_ix[6:0], ncol};
+                     : {1'b0, file_ix[6:0], ncol};
 
     // --- text ----------------------------------------------------------------
-    function [7:0] hexd;
-        input [3:0] n;
-        begin hexd = (n < 4'd10) ? (8'h30 + {4'd0, n}) : (8'h37 + {4'd0, n}); end
-    endfunction
-
-    // A byte as itself when it is printable, and a dot when it is not, so a
-    // sector's opening bytes can be read as text.
-    function [7:0] prch;
-        input [7:0] b;
-        begin
-            prch = (b >= 8'h20 && b < 8'h7F) ? b : ".";
-        end
-    endfunction
-
     // 24-character label for the row being drawn
     reg [8*24-1:0] lbl;
     always @(*) begin
@@ -335,7 +301,7 @@ module menu_overlay (
         end else if (level == L_SET) begin
             case (entry)
                 6'd0: lbl = "< BACK                  ";
-                6'd1: lbl = "ARTIFACT COLOUR         ";
+                6'd1: lbl = "ARTIFACT COLOR          ";
                 6'd2: lbl = "ASPECT RATIO            ";
                 6'd3: lbl = "VDG CHIP                ";
                 6'd4: lbl = "VIDEO STANDARD          ";
@@ -536,11 +502,6 @@ module menu_overlay (
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
 
-    // The catalogue count for the status row, split so the tens and units
-    // stay a divide of a number under 100.
-    wire       n_hund = (n_total >= 8'd100);
-    wire [6:0] n_rem  = n_hund ? (n_total - 8'd100) : n_total[6:0];
-
     // --- character for this cell --------------------------------------------
     reg [7:0] fixed_ascii;
     always @(*) begin
@@ -554,34 +515,10 @@ module menu_overlay (
                 fixed_ascii = title >> (8 * (6'd25 - tcol));
             else if (tcol >= 6'd46 && tcol < 6'd58)
                 fixed_ascii = VERSION_TEXT >> (8 * (6'd57 - tcol));
-        end else if (trow == ROW_STAT) begin
-            case (tcol)
-                6'd2:  fixed_ascii = "S"; 6'd3: fixed_ascii = "D";
-                6'd4:  fixed_ascii = ":"; 6'd5: fixed_ascii = hexd(sd_status);
-                6'd7:  fixed_ascii = "E"; 6'd8: fixed_ascii = "R";
-                6'd9:  fixed_ascii = ":"; 6'd10: fixed_ascii = hexd(sd_err);
-                6'd12: fixed_ascii = "C"; 6'd13: fixed_ascii = "E";
-                6'd14: fixed_ascii = ":"; 6'd15: fixed_ascii = hexd(sd_crc[7:4]);
-                6'd16: fixed_ascii = hexd(sd_crc[3:0]);
-                6'd18: fixed_ascii = "N"; 6'd19: fixed_ascii = ":";
-                // Up to 128, so three digits; col 22 was the gap before DOS.
-                6'd20: fixed_ascii = n_hund ? "1" : " ";
-                6'd21: fixed_ascii = (n_hund || n_rem >= 7'd10)
-                                     ? 8'h30 + {4'd0, n_rem / 7'd10} : " ";
-                6'd22: fixed_ascii = 8'h30 + {4'd0, n_rem % 7'd10};
-                6'd23: fixed_ascii = "D"; 6'd24: fixed_ascii = "O";
-                6'd25: fixed_ascii = "S"; 6'd26: fixed_ascii = ":";
-                6'd27: fixed_ascii = decb_loaded ? "Y" : "N";
-                // Sectors the mount mapped: 0 means it never ran, 13B means a
-                // 161 KB image is fully mapped and the drive is ready.
-                6'd38: fixed_ascii = "D"; 6'd39: fixed_ascii = "K";
-                6'd40: fixed_ascii = ":";
-                6'd41: fixed_ascii = hexd({2'd0, dsk_secs[9:8]});
-                6'd42: fixed_ascii = hexd(dsk_secs[7:4]);
-                6'd43: fixed_ascii = hexd(dsk_secs[3:0]);
-                6'd45: fixed_ascii = dsk_mounted ? "M" : "-";
-                default: fixed_ascii = " ";
-            endcase
+        // ROW_STAT (18) is left blank.  Until 2026-10-01 it carried the
+        // card and disk readings -- SD stage, error, CRC count, catalogue
+        // size, DOS, the mounted image's name, mapped sectors -- which were
+        // troubleshooting aids, not something a user reads.
         end else if (ren_row) begin
             if (tcol >= 6'd2 && tcol < 6'd9)
                 fixed_ascii = RENLBL >> (8 * (6'd8 - tcol));
@@ -689,7 +626,7 @@ module menu_overlay (
         else if (trow == ROW_MSG)    begin fg0 = ((msg_eff == 3'd1) || ((msg == 3'd2) && ren_fail))
                                                  ? P_AMBER : P_GREEN;
                                            bg0 = P_PANEL; end
-        else if (trow == ROW_STAT || trow == ROW_HELP)
+        else if (trow == ROW_HELP)
                                      begin fg0 = P_DIM;    bg0 = P_PANEL; end
         else if (entry_ok && !on_file_row && (level != L_ROOT) && (level != L_SET)
                  && (entry >= first_file))

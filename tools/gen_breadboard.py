@@ -927,7 +927,7 @@ def render_dincard():
         s.text(x + 28, y - 8, func, 13.5, "#1c1a17", 900)
         s.text(x + 28, y + 9, coco, 11, "#5b554a", 600)
         x += 205
-    s.text(40, 660, "These are Tandy's own cable colours: yellow X, green Y, black ground, RED FIRE, WHITE +5 V.  "
+    s.text(40, 660, "These are Tandy's own cable colors: yellow X, green Y, black ground, RED FIRE, WHITE +5 V.  "
            "Still go by pin number: other makers' sticks differ.", 13.5, "#b0201f", 700)
     s.text(40, 684, "The joystick's PLUG, looking at its pins, is laid out like the BACK view.", 13.5, "#1c1a17", 600)
     s.add("</svg>")

@@ -53,8 +53,9 @@ D_CART=$(pick CARTS CART)
 D_DISK=$(pick DISKS DISK)
 D_TAPE=$(pick TAPES TAPE)
 D_ROM=$(pick ROMS ROM COCO)
+D_PRN=$(pick PRINTS PRINT)          # where the CoCo's printer files its jobs
 
-mkdir -p "$DEST/$D_CART" "$DEST/$D_DISK" "$DEST/$D_TAPE" "$DEST/$D_ROM"
+mkdir -p "$DEST/$D_CART" "$DEST/$D_DISK" "$DEST/$D_TAPE" "$DEST/$D_ROM" "$DEST/$D_PRN"
 
 # --- settings file ----------------------------------------------------------
 # The FPGA cannot extend a file or touch the FAT, so this has to exist before

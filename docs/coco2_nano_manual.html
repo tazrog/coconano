@@ -241,8 +241,8 @@
   .avoid { break-inside: avoid; }
   .stripes { height: 6pt; margin: 14pt 0; background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
   .schem { width: 100%; }
-  table.colours td { padding: 4pt 3pt; font-size: 8.6pt; white-space: nowrap; background: none !important; }
-  table.colours .chip { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #1c1a17;
+  table.colors td { padding: 4pt 3pt; font-size: 8.6pt; white-space: nowrap; background: none !important; }
+  table.colors .chip { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #1c1a17;
                         border-radius: 2pt; vertical-align: -2pt; margin-right: 3pt; }
 </style>
 </head>
@@ -264,7 +264,7 @@
     hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
     breadboard,</b> built and tested in three stages, before you order a board at all.
   </div>
-  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261001.04b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 1 October 2026</span></div>
+  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261002.02b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 2 October 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -324,11 +324,12 @@ says so plainly.</p>
   <tr><td>CPU</td><td>MC6809E, cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
   <tr><td>RAM</td><td>64 KB</td></tr>
   <tr><td>ROM</td><td>None built in. Read from the microSD card at power-up</td></tr>
-  <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact colour</td></tr>
+  <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact color</td></tr>
   <tr><td>Video out</td><td>HDMI, 720×480p59.94 (NTSC) or 720×576p50 (PAL), switchable at runtime. PC MONITOR mode: DVI 640×480 at 60 Hz, with the picture pillarboxed by the machine</td></tr>
   <tr><td>Sound</td><td>48 kHz over HDMI, plus a 3.5 mm headphone jack. Ten-step volume control</td></tr>
   <tr><td>Storage</td><td>microSD, FAT32. Cartridges, disks, tapes and ROMs. 128-entry catalogue</td></tr>
   <tr><td>Disk drives</td><td>Four, numbered 0–3. WD1793 subset with a <code>.DSK</code> sector server</td></tr>
+  <tr><td>Printer</td><td>Virtual: each print job is filed on the card as a text file, which the SD card program also turns into a PDF</td></tr>
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, or a USB gamepad through the bridge</td></tr>
   <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
@@ -543,7 +544,7 @@ usually wanted.</p>
 <h3 class="sec" id="s-assembly">Assembly, step by step</h3>
 <p>Fit parts in height order, lowest first, so the board sits flat on the bench
 while you solder each row. In each picture the parts for that step are in
-colour, the ones already fitted are grey, and the ones still to come are bare
+color, the ones already fitted are grey, and the ones still to come are bare
 pads.</p>
 
 <div class="asm">
@@ -630,7 +631,7 @@ pads.</p>
 </div>
 
 <h4 id="h-sockholes">What each joystick socket hole connects to</h4>
-<p>Every hole of both sockets, where the board has it and coloured with the
+<p>Every hole of both sockets, where the board has it and colored with the
 wire a Tandy joystick cable carries on that signal: <b>yellow X, green Y, black
 ground, red fire, white power</b>. The big numbers are the board's hole
 numbers, the same as the silkscreen; the small &ldquo;Tandy&rdquo; numbers are
@@ -715,10 +716,27 @@ Nano's 3.3 V.</p>
 <h3 class="sec" id="s-case">The printed case</h3>
 
 <p>The project includes a two-part case to print: a plain box with rounded
-corners, its only features the vents over the Tang Nano's FPGA and an opening
-cut close round each connector. The files are <code>hardware/case/case_base.stl</code> and
+corners, the vents over the Tang Nano's FPGA, an opening cut close round each
+connector, and <b>an icon on the top over each connection</b>, so you can tell
+where things plug in without turning the case round. The files are <code>hardware/case/case_base.stl</code> and
 <code>case_lid.stl</code>; the lid file is already turned over, top down, the
 way it prints. PETG or PLA, 0.2 mm layers, <b>no supports</b> for either part.</p>
+
+<figure>
+  <img src="../hardware/case/preview_top.svg" alt="">
+  <figcaption>The top of the lid. HDMI, J1 and J2 are over the openings in the
+  back wall. The keyboard, the lightning bolt (USB-C power, and the microSD
+  card) and the reset arrow are over the front wall, and the speaker is over the
+  headphone jack on the right.</figcaption>
+</figure>
+
+<p>The icons are <b>sunk 0.6 mm into the top</b>, not raised. The lid prints
+top down, so the top is the first layer and still lies flat on the bed. The
+icons are gaps in the first three layers, and the fourth layer bridges over
+them. Every line and every gap between lines is at least 0.9 mm wide, so a
+0.4 mm nozzle draws them. If they come out filled in, turn on your slicer's
+elephant's-foot compensation. A dab of paint wiped across the top
+fills them in a contrasting color.</p>
 
 <p><b>One M3 screw holds everything.</b> There are no clips. The screw goes in
 from underneath: through a counterbored hole in the base, through the board's
@@ -825,9 +843,10 @@ through the OTG adapter.</p>
 <h3 class="sec" id="s-card">Preparing the microSD card</h3>
 
 <p>Format a microSD card as <b>FAT32</b>. The easy route is the project's
-desktop program, which builds the layout, sorts ROMs by reading them rather
-than by filename, adds blank tapes and disks, and warns if a card has outgrown
-the catalogue. The command-line route is:</p>
+desktop program (<a class="xref" href="#s-sdtool"></a>), which builds the
+layout, sorts ROMs by reading them rather than by filename, adds blank tapes
+and disks, and warns if a card has outgrown the catalogue. The command-line
+route is:</p>
 <pre><code>./tools/mkcartsd.sh /path/to/mounted/card</code></pre>
 
 <p>Either way you end up with the layout the machine scans:</p>
@@ -836,6 +855,7 @@ the catalogue. The command-line route is:</p>
 /TAPES/*.CAS *.WAV    tapes
 /ROMS/*.ROM  *.CCC    the machine itself — see below
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
+/PRINTS/PRINTnn.TXT   what the CoCo printed, one file a print job
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
 
 <h4>/ROMS is the operating system, not an extra</h4>
@@ -864,6 +884,113 @@ what stops them being mistaken for part of the machine.</p>
 card tools truncate to eight uppercase characters up front so the menu stays
 readable. The catalogue holds <b>128 entries</b>, and <b>a subfolder counts as
 one</b> — so folders are how you carry more than 128 files.</p>
+
+<h3 class="sec" id="s-sdtool">The SD card program</h3>
+
+<p class="lede">A Linux desktop program, in the <code>coco2_sdcard</code>
+folder beside the project, that turns your own folders of cartridges, disks,
+tapes and ROMs into a card the machine reads, and programs the board as
+well.</p>
+
+<p>It needs Python 3 with GTK 3 (<code>python3-gi</code>,
+<code>gir1.2-gtk-3.0</code>) and <code>udisks2</code>, which Ubuntu and Pop!_OS
+already have. <code>python3-numpy</code> is only needed to convert WAV tapes and
+<code>dosfstools</code> only to format a card. Install it once:</p>
+<pre><code>cd coco2_sdcard
+./install.sh</code></pre>
+<p>That adds <b>CoCo 2 SD Card</b> to your application menu
+(<code>./install.sh --remove</code> takes it out). <code>./coco2_sdcard.py</code>
+runs it without installing.</p>
+
+<h4>Making a card</h4>
+<table class="keep two">
+  <tr><td><b>1 · SD card</b></td><td>Insert the card and pick it from the list. It must be FAT32: cards of 64 GB and more usually come as exFAT, and <b>Format FAT32…</b> erases and formats one after asking for your password. <b>Folder…</b> writes to any folder instead, for staging</td></tr>
+  <tr><td><b>2 · Copy from</b></td><td>Your five source folders — cartridges, disks, tapes, ROMs and custom ROMs. They are remembered. Untick one to leave that part of the card alone</td></tr>
+  <tr><td><b>3 · Options</b></td><td>See the table below. The defaults never delete anything</td></tr>
+  <tr><td><b>4 · What goes on the card</b></td><td>Every file, where it is going, what will happen to it, and how many menu entries the card will have. <b>A tick means "on the card after the transfer"</b>: untick a file to leave it off, or to delete the card's copy</td></tr>
+  <tr><td><b>5 · Transfer to card</b></td><td>Lists every deletion and asks before it starts. Then <b>Eject</b> before you pull the card</td></tr>
+</table>
+
+<p><b>Each source folder supplies only its own kind.</b> The Cartridges folder
+gives <code>.ccc</code> and <code>.bin</code>, the Disks folder <code>.dsk</code>
+<code>.jvc</code> <code>.vdk</code>, the Tapes folder <code>.cas</code> and
+<code>.wav</code>. A file kept in the wrong folder — cartridges in a subfolder of
+your disks, say — is left out, not copied a second time, and the preview names
+it in one line so you can move it. ROMs are read to decide where they go: your
+<code>bas13.rom</code> and <code>extbas11.rom</code> become
+<code>/ROMS/COCOBAS.ROM</code>, <code>disk11.rom</code> becomes
+<code>/ROMS/DECB11.ROM</code> (and a <code>DISKBAS</code> cartridge), and
+anything else — HDB-DOS, EDTASM — goes to <code>/CUSTOM</code>. Names are cut
+to eight letters and digits, clashes get a number, and a WAV in the wrong format
+is converted on the way. The program warns before the transfer if the card would
+have nothing in <code>/ROMS</code> that can start the machine.</p>
+
+<p><b>Your subfolders become menu folders.</b> <code>disks/Games/zork.dsk</code>
+goes to <code>/DISKS/GAMES/ZORK.DSK</code>, and the CoCo's DISKS menu shows
+<code>GAMES</code> as a branch of its tree that opens. Two levels deep, because
+that is as far as the menu opens; ROMs always stay flat.</p>
+
+<figure>
+  <img src="img/sdtool_window.png" alt="" style="width:86%">
+  <figcaption>The window, with a card inserted and its source folders chosen.
+  The status line counts the printouts waiting on the card, and the row under
+  the options says where they are saved. The preview lists every file with the
+  card folder it goes to — here a cartridge subfolder, <code>ARCADE</code>, and
+  a disk one, <code>GAMES</code> — and counts the menu entries the card will
+  have.</figcaption>
+</figure>
+
+<p><b>The CoCo's menus come out A–Z after every transfer</b> — in each folder,
+its folders first and then its files. A file can only be put in its place on a
+FAT card by rewriting its folder, so a transfer that adds or removes anything in
+a category (<code>/DISKS</code>, say) rewrites that category in order, and the
+preview says so; every file is kept. A category with nothing to change is left
+alone.</p>
+
+<table class="two">
+  <caption>Options</caption>
+  <tr><th>Option</th><th>What it does</th></tr>
+  <tr><td>Keep my subfolders as folders</td><td>On by default. Off puts every file straight into the five top folders</td></tr>
+  <tr><td>Add blank tapes BLANK0–BLANK9</td><td>Ten empty tapes in <code>/TAPES/BLANK</code> for <code>CSAVE</code>, one menu entry for all ten. One already on the card is never overwritten — it may hold a recording. For a blank disk, use NEW BLANK DISK in the CoCo's DISKS menu</td></tr>
+  <tr><td>Replace card files that differ</td><td>A card file with the same name but different contents is replaced. Identical files are always skipped</td></tr>
+  <tr><td>Tidy every folder</td><td>Also rewrites the categories that did not change, gives long file names proper 8.3 names, and merges a hand-made <code>/cart</code> into <code>/CARTS</code>. Every file is kept</td></tr>
+  <tr><td>Remove card files not in my folders</td><td>Off by default. Lists every file it would delete and asks first. Disks the CoCo made and tapes it records into are always kept</td></tr>
+  <tr><td>Save the CoCo's printouts</td><td>On by default. Every transfer copies the print jobs in the card's <code>/PRINTS</code> to a folder here (<code>CoCo2 prints</code> in your home folder, unless you pick another), each as its <code>.TXT</code> and as a PDF (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. The card's copies stay, and nothing already saved is overwritten</td></tr>
+  <tr><td>Write COCO2.CFG</td><td>Writes the eight settings chosen in <b>Settings…</b> — the same rows, with the same names, as the machine's SETTINGS menu (<a class="xref" href="#s-settings"></a>). <b>Read from card</b> loads the card's current ones</td></tr>
+</table>
+
+<h4>Backing up a card</h4>
+<p><b>Back up…</b> saves every file on the card — including tapes you recorded
+and disks the CoCo made — into one zip in <code>CoCo2 SD backups</code> in your
+home folder. The card is only read. The zip is checked byte for byte against the
+card before it gets its real name, so a backup you can see is a complete one. To
+restore, format a card FAT32 and unzip the backup onto it: the menu comes back
+in the same order and nothing has to be set up again.</p>
+
+<h4>Programming the board from it</h4>
+<p><b>Flash FPGA…</b> programs the build sitting in the project folder next to
+it, over the Nano's USB-C, by running the project's own
+<code>tools/flash.sh</code>. It names the build and asks first, and it warns if
+the project's sources are newer than the bitstream, in which case run
+<code>make</code> first. It writes the SPI flash, so it survives a power cycle,
+and it cannot be cancelled once writing has started, because a half-written
+flash leaves the board unable to start.</p>
+
+<h4>From a terminal</h4>
+<pre><code>./coco2_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
+./coco2_sdcard.py --cli /media/$USER/COCO2 --cfg
+./coco2_sdcard.py --cli /media/$USER/COCO2 --backup ~/backups
+./coco2_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints   # the printouts, .TXT + .pdf
+./coco2_sdcard.py --cli --flash                       # program the board
+./coco2_sdcard.py --cli --help</code></pre>
+
+<div class="box note">
+  <span class="h">It is checked against the machine itself</span>
+  <p>The program's tests write a real FAT32 card image, then run the FPGA's own
+  SD card code over it in simulation and have it build its menu. Every folder
+  and entry, in order, has to match what the program predicted. The full
+  instructions are in <code>coco2_sdcard/README.md</code>.</p>
+</div>
 
 <!-- ============================ PART SIX: BREADBOARD ============================ -->
 <h2 class="part" data-hue="blue" data-part="Part six · A breadboard build" id="s-bb">Before you start</h2>
@@ -898,7 +1025,7 @@ with its number.</p>
   <img src="img/nano_pins.svg" alt="">
   <figcaption>The Tang Nano's two headers, top view with USB-C to the left —
   the way it lies in every breadboard picture that follows. Header A is the
-  row nearer the breadboard. The build uses the coloured pins; the three in
+  row nearer the breadboard. The build uses the colored pins; the three in
   amber are shared with the microSD slot or the FPGA's configuration and must
   be left alone.</figcaption>
 </figure>
@@ -1349,10 +1476,10 @@ whatever the CoCo is doing — <b>and the machine keeps running underneath it.</
   <tr><td><kbd>Esc</kbd></td><td>Back one level; closes the menu at the top</td></tr>
 </table>
 
-<h4>Colours</h4>
-<p>Each kind of row has its own colour, so the eye finds it without reading:
+<h4>Colors</h4>
+<p>Each kind of row has its own color, so the eye finds it without reading:
 <b>CARTS</b> orange, <b>DISKS</b> cyan, <b>TAPES</b> yellow, <b>SETTINGS</b>
-magenta and the ROM rows buff — the CoCo's own colours. Rows that throw
+magenta and the ROM rows buff — the CoCo's own colors. Rows that throw
 something away — RESET, HARD RESET, EJECT DISK — are red, and NEW BLANK DISK is
 green. <code>&lt; BACK</code>, <code>&lt; UP</code> and folders are light
 blue. A disk that is in a drive, and the tape on the deck, show their whole row
@@ -1465,9 +1592,8 @@ card tools rather than half-loaded.</p>
 <p><b>A disk operating system has to be in the cartridge window first.</b>
 Without one there is nothing on the CoCo side that could read an image. Either
 put a disk ROM in <code>/ROMS</code> so the machine boots with drives, or load
-one from CARTS or LOAD CUSTOM ROM. The menu shows <code>DOS:Y</code> on its
-status row once it has seen one, and refuses the mount with a message until
-then.</p>
+one from CARTS or LOAD CUSTOM ROM. Until one is loaded the menu refuses the
+mount and says <code>LOAD A DISK ROM FIRST</code>.</p>
 
 <p>The DISKS folder has three rows of its own above the file list:</p>
 <pre class="menu">&lt; BACK
@@ -1515,8 +1641,9 @@ the commands that fit on 160 KB (BASIC09 included).</p>
 
 <h4>Blank disks and formatting</h4>
 <p><b>NEW BLANK DISK</b> creates a <code>NEWnn.DSK</code> in the folder shown —
-the FPGA writes it to the card itself. The project also ships ready-made blanks
-you can copy into <code>/DISKS</code>.</p>
+the FPGA writes it to the card itself. That is the way to get a blank disk: the
+SD card program no longer adds any (a card that has its old
+<code>/DISKS/BLANK</code> keeps them).</p>
 <p><code>DSKINI</code> runs and re-initialises a disk's directory, so a blank
 file becomes a usable blank disk. <b>It does not erase.</b> The sectors keep
 whatever the image already held, so it will not wipe a used disk.</p>
@@ -1556,9 +1683,62 @@ list.</p>
 
 <h4>Saving</h4>
 <p><code>CSAVE</code> records into a pre-made scratch tape — <code>CSAVE.CAS</code>,
-or any of the ten blanks the card tool writes. <b>It cannot name its own
+or any of the ten blanks the card tool writes in <code>/TAPES/BLANK</code>.
+<b>It cannot name its own
 tape</b>, so rename it from the menu afterwards. The program's own name is
 inside the file anyway, since a cassette file begins with a filename block.</p>
+
+<h3 class="sec" id="s-printer">The printer</h3>
+
+<p>A CoCo has no printer port. Its printer hangs off the serial socket, and
+BASIC drives that one bit at a time. The machine reads those bits back, so
+<b>everything printed goes onto the card</b> as a file you can read on a PC:</p>
+<pre><code>LLIST
+PRINT #-2, "TOTAL"; T</code></pre>
+
+<ul>
+  <li><b>One file per print job</b>, in <code>/PRINTS</code>:
+      <code>PRINT01.TXT</code>, <code>PRINT02.TXT</code> and so on. A job
+      ends when nothing has been printed for <b>2½ seconds</b>, so a program
+      that prints a report line by line is still one file.</li>
+  <li>The file is exactly what BASIC sent, with a line feed added after each
+      carriage return so a PC shows the lines. The printers BASIC drove fed
+      the paper themselves.</li>
+  <li>A job over 128 KB carries on in the next number.</li>
+  <li><b>The card needs a <code>/PRINTS</code> folder.</b> The SD card program
+      makes one on every transfer. Without it, printing goes nowhere, as on a
+      CoCo with no printer plugged in.</li>
+</ul>
+
+<p>The SD card program copies every new print job to your computer, as the text
+file and as a PDF on green-bar paper with tractor holes, in the CoCo's own
+dot-matrix lettering (<a class="xref" href="#s-sdtool"></a>).</p>
+
+<figure>
+  <img src="img/printout_sample.png" alt="">
+  <figcaption>The top of a printout's PDF: an <code>LLIST</code>, as the SD card
+  program draws it. Each letter is the VDG's own, dot for dot, and the text can
+  still be searched and copied.</figcaption>
+</figure>
+
+<p><b>Printing is as slow as BASIC makes it.</b> BASIC sends at 600 baud, about
+50 characters a second, so a long <code>LLIST</code> takes a minute or two.
+<code>POKE 150,1</code> sends at the fastest rate BASIC has, about 300
+characters a second. The machine reads any rate, so nothing else needs
+changing.
+BASIC also pauses for a moment now and then while a job's file is opened or
+written. That is the printer saying BUSY, just as a real one would.</p>
+
+<p><b>Programs print the same way.</b> Anything that prints through BASIC's
+printer routine is caught, which is nearly everything written for the CoCo.
+EDTASM+ prints its source with <code>H#:*</code> (it says READY PRINTER: press
+ENTER), and its assembly listing with <code>A /LP</code>. Both were run on the
+real EDTASM+ and come out exactly. A program with a printer driver of its own
+is caught too, provided it checks the printer's BUSY line before each
+character, as a printer needs.</p>
+
+<p>Printer control codes, such as bold or graphics on a DMP printer, are saved
+in the text file but left out of the PDF, which shows the text alone.</p>
 
 <h3 class="sec" id="s-joy">Joysticks</h3>
 
@@ -1570,7 +1750,7 @@ select. A USB gamepad through the bridge works instead, with no extra hardware.
 <p>Which DIN pin does what — X, Y, ground, fire, the pot supply and the
 centre fire-2 contact — is drawn from the front and the back in
 <a class="xref" href="#s-bb2"></a>, with a table of where each one is wired.
-On the circuit board, every socket hole is drawn in its Tandy wire colour, with
+On the circuit board, every socket hole is drawn in its Tandy wire color, with
 what it connects to, under step 6 of <a class="xref" href="#s-assembly"></a>.</p>
 
 <p>Trim a real stick to centre with:</p>
@@ -1620,7 +1800,7 @@ and restores at power-up. If the card has no such file, the machine
 
 <table class="three">
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td>Artifact colour</td><td>OFF / PHASE A / PHASE B</td><td>The false colour a television makes of the 256×192 mode. Which hue lands on which pixel pair depends on burst phase — which is why real CoCo games asked you to reset until the colours looked right</td></tr>
+  <tr><td>Artifact color</td><td>OFF / PHASE A / PHASE B</td><td>The false color a television makes of the 256×192 mode. Which hue lands on which pixel pair depends on burst phase — which is why real CoCo games asked you to reset until the colors looked right</td></tr>
   <tr><td>Aspect ratio</td><td>4:3 / 16:9</td><td>On an HDMI TV, sent to the display in the AVI InfoFrame, the way a DVD player signals anamorphic video; the television scales. On a PC MONITOR the row adds <code>ON MONITOR</code> and the machine shapes the picture itself — see <a class="xref" href="#s-monitor"></a></td></tr>
   <tr><td>VDG chip</td><td>MC6847 / MC6847T1</td><td>A T1 behaves like the part in a CoCo 2B: identical until a program switches lowercase on with <code>POKE 65314,16</code>, and then Color BASIC's shifted letters show as true lowercase with descenders</td></tr>
   <tr><td>Speed poke</td><td>OFF / POKE 65495,0 / POKE 65497,0</td><td>Runs as if the poke had been typed. Drops back to normal speed by itself while the cassette motor runs, because tape timing is done by the CPU</td></tr>
@@ -1722,8 +1902,7 @@ machine does the switching for you.</p>
 </div>
 
 <p>A cartridge image can be up to <b>16 KB</b>. A disk-system cartridge — Disk
-BASIC, HDB-DOS — loads the same way and gives the machine drives; the menu then
-shows <code>DOS:Y</code>.</p>
+BASIC, HDB-DOS — loads the same way and gives the machine drives.</p>
 
 <h3 class="sec newpage" id="s-diskcmd">Disk commands</h3>
 
@@ -1801,7 +1980,8 @@ often, the wrong tape is on the deck.</p>
       tape. A tape holding several programs still works: <code>CLOAD "NAME"</code>
       reads past the others to find the one you asked for.</li>
   <li><b>To save, a recordable tape has to be on the deck</b>: <code>CSAVE.CAS</code>
-      or one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>. A real tape
+      or one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>, in the
+      TAPES menu's <code>BLANK</code> folder. A real tape
       is never recorded over.</li>
   <li><b>A blank is renamed once something is saved on it</b> — <code>BLANK3</code>
       becomes <code>TAPE03</code> — and from then on it is an ordinary tape to load
@@ -1826,7 +2006,7 @@ twelve short lessons.</p>
   <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd></td><td>Clears the screen</td></tr>
   <tr><td><b>&larr;</b></td><td><kbd>Backspace</kbd> or <kbd>&larr;</kbd></td><td>Rubs out the last character. With <kbd>Shift</kbd>, the whole line</td></tr>
   <tr><td><b>SHIFT @</b></td><td><kbd>Shift</kbd> + <kbd>`</kbd> (COCO NATURAL)</td><td>Pauses a listing; any key carries on</td></tr>
-  <tr><td><b>SHIFT 0</b></td><td><kbd>Shift</kbd> + <kbd>0</kbd> (COCO NATURAL)</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colours; set the VDG to MC6847T1 for true lower case</td></tr>
+  <tr><td><b>SHIFT 0</b></td><td><kbd>Shift</kbd> + <kbd>0</kbd> (COCO NATURAL)</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colors; set the VDG to MC6847T1 for true lower case</td></tr>
 </table>
 
 <h4>1 · Straight away</h4>
@@ -1838,9 +2018,9 @@ PRINT "HELLO"
 HELLO
 OK
 CLS 3</pre>
-<p><code>CLS</code> clears the screen; with a number it fills it with a colour —
-<code>CLS 3</code> is blue. The colours are:</p>
-<table class="keep colours"><tr><td><span class="chip" style="background:#000000"></span><b>0</b> black</td><td><span class="chip" style="background:#1fd41f"></span><b>1</b> green</td><td><span class="chip" style="background:#f2e23a"></span><b>2</b> yellow</td><td><span class="chip" style="background:#2b3bd6"></span><b>3</b> blue</td><td><span class="chip" style="background:#d02a2a"></span><b>4</b> red</td><td><span class="chip" style="background:#e8e2c4"></span><b>5</b> buff</td><td><span class="chip" style="background:#2cc8d2"></span><b>6</b> cyan</td><td><span class="chip" style="background:#c43ac8"></span><b>7</b> magenta</td><td><span class="chip" style="background:#e9872b"></span><b>8</b> orange</td></tr></table>
+<p><code>CLS</code> clears the screen; with a number it fills it with a color —
+<code>CLS 3</code> is blue. The colors are:</p>
+<table class="keep colors"><tr><td><span class="chip" style="background:#000000"></span><b>0</b> black</td><td><span class="chip" style="background:#1fd41f"></span><b>1</b> green</td><td><span class="chip" style="background:#f2e23a"></span><b>2</b> yellow</td><td><span class="chip" style="background:#2b3bd6"></span><b>3</b> blue</td><td><span class="chip" style="background:#d02a2a"></span><b>4</b> red</td><td><span class="chip" style="background:#e8e2c4"></span><b>5</b> buff</td><td><span class="chip" style="background:#2cc8d2"></span><b>6</b> cyan</td><td><span class="chip" style="background:#c43ac8"></span><b>7</b> magenta</td><td><span class="chip" style="background:#e9872b"></span><b>8</b> orange</td></tr></table>
 
 <h4>2 · Your first program</h4>
 <!--BASIC:hello-->
@@ -1879,12 +2059,12 @@ in between later.</p>
   oldest trick in CoCo BASIC.</p>
 </div>
 
-<h4>6 · Colour on the text screen</h4>
+<h4>6 · Color on the text screen</h4>
 <!--BASIC:bands-->
-<p>The text screen is also a grid of 64 by 32 coloured blocks.
-<code>SET(X,Y,C)</code> lights one block in colour <code>C</code>,
+<p>The text screen is also a grid of 64 by 32 colored blocks.
+<code>SET(X,Y,C)</code> lights one block in color <code>C</code>,
 <code>RESET(X,Y)</code> puts it out, and <code>POINT(X,Y)</code> tells you what
-colour it is. This paints eight bands of colour; line 70 holds the picture until
+color it is. This paints eight bands of color; line 70 holds the picture until
 you press BREAK.</p>
 
 <h4>7 · Sound</h4>
@@ -1912,19 +2092,19 @@ stick's. <code>PEEK(65280) AND 1</code> is 0 while the right button is held.</p>
 <code>PCLS</code> clears it and <code>SCREEN 1</code> shows it.</p>
 <!--BASIC:lines-->
 <table class="keep three">
-  <tr><th>PMODE</th><th>Dots</th><th>Colours</th></tr>
+  <tr><th>PMODE</th><th>Dots</th><th>Colors</th></tr>
   <tr><td>0</td><td>128 × 96</td><td>2</td></tr>
   <tr><td>1</td><td>128 × 96</td><td>4</td></tr>
   <tr><td>2</td><td>128 × 192</td><td>2</td></tr>
   <tr><td>3</td><td>128 × 192</td><td>4</td></tr>
-  <tr><td>4</td><td>256 × 192</td><td>2 — and artifact colour, <a class="xref" href="#s-settings"></a></td></tr>
+  <tr><td>4</td><td>256 × 192</td><td>2 — and artifact color, <a class="xref" href="#s-settings"></a></td></tr>
 </table>
 <p>Whatever the mode, the dots are always numbered 0–255 across and 0–191 down.
 <code>DRAW</code> moves a pen with letters — <code>U</code>p, <code>D</code>own,
 <code>L</code>eft, <code>R</code>ight — and <code>PAINT</code> fills a shape:</p>
 <!--BASIC:box-->
 <p>A blue square filled with red. <code>BM</code> moves the pen without drawing;
-<code>C3</code> picks the colour.</p>
+<code>C3</code> picks the color.</p>
 
 <h4>11 · Music</h4>
 <!--BASIC:tune-->
@@ -2002,7 +2182,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
   <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
   <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
-  <tr><td><b>The menu refuses to mount a disk</b></td><td>No disk operating system is loaded. The status row shows <code>DOS:Y</code> once there is one — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b>The menu refuses to mount a disk</b></td><td>No disk operating system is loaded, and the menu says <code>LOAD A DISK ROM FIRST</code>. Put a disk ROM in <code>/ROMS</code> or load one from CARTS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code>. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>The socket numbering. Buzz it out — <a class="xref" href="#s-before"></a> — then correct the <code>NETS</code> table and re-run the board generator</td></tr>
@@ -2013,6 +2193,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>The keyboard types by itself once a joystick is wired</b></td><td>That socket's GND and FIRE are swapped — a held button is a held key. See <a class="xref" href="#s-bb2"></a></td></tr>
   <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
+  <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder, so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>
 
