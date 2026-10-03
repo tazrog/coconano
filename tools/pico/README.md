@@ -3,10 +3,6 @@
 A USB keyboard host for the CoCo 2 core. The Pico reads a USB keyboard and
 sends the CoCo's key matrix to the FPGA over one wire.
 
-This is the only bridge now. It replaced a Raspberry Pi Zero one, which was
-removed from the project on 2026-09-20; **the FPGA never knew the difference**,
-because `kbd_bridge.v` reads a wire protocol rather than a board.
-
 ## Why a bridge at all
 
 The CoCo steps through all eight keyboard columns in about 15 us. Nothing
@@ -183,14 +179,12 @@ Any button on the pad is that port's fire button. A hat switch takes over from
 the analogue stick only while it is actually pushed, so a pad with both keeps
 its stick usable.
 
-Check it on screen with **SETTINGS → JOYSTICK TEST**: `SR` reads `P` for a
-gamepad, and `J0`–`J3` move as you do.
+Check it from BASIC with `10 PRINT JOYSTK(0);JOYSTK(1);JOYSTK(2);JOYSTK(3):GOTO 10`:
+each pair moves 0 to 63 as that port's stick does, centred on 32.
 
 ### The report descriptor parser
 
-This is the part the Pi Zero did not need. Linux normalises every pad to
-`ABS_X`/`ABS_Y` through evdev; raw TinyUSB hands over the bytes the pad sends
-and nothing else, so the descriptor has to be walked to find where the axes and
+Raw TinyUSB hands over the bytes the pad sends and nothing else, so the descriptor has to be walked to find where the axes and
 buttons live. `parse_pad_descriptor` does that — tracking HID global and local
 item state and recording bit offsets for X, Y, a second stick, the hat and the
 button block.
@@ -222,19 +216,3 @@ own SPI pins (`joystick_adc.v`, wired per `../../docs/joysticks.md`). That is
 independent of this firmware and is not required: with no MCP3008 fitted the
 FPGA falls back to whatever the bridge sends. When one *is* fitted it takes
 priority, so the two can coexist.
-
-## What the Pi Zero bridge did differently
-
-Kept because it is why parts of this firmware look the way they do, not because
-that bridge is still an option — it was removed from the project on 2026-09-20.
-
-- **No SD card, no Linux, no boot time.** The Pico is running within a second
-  of power; the Pi took the best part of half a minute to reach the script.
-- **USB HID usage codes**, not Linux evdev scancodes. The mapping tables here
-  are that mapping retargeted, which is why they are written as tables rather
-  than as arithmetic.
-- **Gamepad frames need a descriptor parser** here; Linux gave the Pi that for
-  free, normalising every pad to `ABS_X`/`ABS_Y`. That parser is the largest
-  single piece of this file.
-- **No ACT LED status.** The Pico's own LED does it instead: fast blink while
-  hunting for a keyboard, slow once it has one.

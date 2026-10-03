@@ -18,14 +18,14 @@ Extended BASIC as well. It warns you before the transfer if a card would end up
 with nothing that can start, and it tells the two apart by reading them, not by
 their names.
 
-Add your `disk11.rom` and it is written as `/ROMS/DECB11.ROM`, which from build
-260920.08a **the CoCo loads on top of BASIC at every power-up without being
-asked** — so a card with those three files comes up as a CoCo with drives, the
-first time, with nothing chosen and no `COCO2.CFG` on it. There is no boot ROM
-and nothing is remembered: the CoCo reads `/ROMS` every time it is switched on.
+Add your `disk11.rom` and it is written as `/ROMS/DECB11.ROM`, which **the CoCo
+loads on top of BASIC at every power-up without being asked** — so a card with
+those three files comes up as a CoCo with drives, the first time, with nothing
+chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROMS`
+every time it is switched on.
 
-**`/ROMS` is the machine; `/CUSTOM` is everything else.** From build
-260921.04a the two are separate folders, and only `/CUSTOM` is listed by the
+**`/ROMS` is the machine; `/CUSTOM` is everything else.** The two are separate
+folders, and only `/CUSTOM` is listed by the
 CoCo's `LOAD CUSTOM ROM` row. This program sorts them for you — a Color BASIC,
 the Extended half and an 8 KB disk ROM named `DECB11`/`DISK11` go to `/ROMS`;
 an HDB-DOS, an EDTASM, anything else goes to `/CUSTOM`, whichever source
@@ -137,19 +137,14 @@ copies are left where they are; delete them on the card when you are done.
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
 | Remove card files that are not in my folders | Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders, **inside the card's folders as well as at the top**. You are shown the list, with the folder each file is in, and asked first. A folder left empty by this is removed too, so the menu has no empty page. Disks the CoCo made (`NEWnn.DSK`) and tapes it records into (`CSAVE.CAS`, `BLANK0-9.CAS`, and `TAPEnn.CAS` -- a blank the CoCo renamed after a save), and the blank disks `BLANK0-9.DSK`, are always kept. |
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
-| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip, video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. The tape monitor and the three sound-troubleshooting choices are gone from both, and their bits are written as zero, which is what the FPGA now reads them as. |
+| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip, video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. |
 
-**There is no boot ROM to set.** From FPGA build 260921.03a the CoCo builds
-its machine out of `/ROMS` at every power-up — the BASIC, plus the Extended
-half if the card has it, plus a disk ROM named `DECB11.ROM` or `DISK11.ROM` on
-top — and remembers nothing. Bytes 10-13 of `COCO2.CFG`, which used to hold a
-chosen ROM's first cluster, are written as zero; a card that still has a value
-there is ignored, and writing `COCO2.CFG` clears it. Anything else — an
-HDB-DOS, a second BASIC — is loaded from **LOAD CUSTOM ROM** on the CoCo's own
-menu, for that session.
-
-That also means **Settings…** no longer needs to read the card's directory, so
-writing `COCO2.CFG` never asks for your password.
+**The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS` at
+every power-up — the BASIC, plus the Extended half if the card has it, plus a
+disk ROM named `DECB11.ROM` or `DISK11.ROM` on top — and remembers nothing.
+Anything else — an HDB-DOS, a second BASIC — is loaded from **LOAD CUSTOM
+ROM** on the CoCo's own menu, for that session. Writing `COCO2.CFG` never asks
+for your password.
 
 ### Flash FPGA…
 
@@ -200,9 +195,7 @@ From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
   folders `.rom` `.ccc`. Anything else found in a folder is **left out**, and
   the preview says so in one line -- for example "22 cartridges in the Disks
   folder (MYCARTS)" -- so move such files to the right folder to copy them.
-  (Until 2026-10-01 they were filed by type wherever they were found, which put
-  a folder of cartridges kept among the disks on the card as a second copy of
-  every cartridge.) A `.rom` under the cartridge folder is a cartridge and a
+  A `.rom` under the cartridge folder is a cartridge and a
   `.ccc` under a ROM folder stays a ROM; anything from the **custom** folder
   stays custom. Hidden folders are skipped, a file reached through two chosen
   folders is copied once, and an unticked folder is not searched at all.
@@ -314,10 +307,3 @@ missing; nothing else here depends on them.
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password now |
 | `install.sh` | menu entry |
 | `icon.png` | its icon: the printed case, rendered by `coco2/hardware/case/render_3d.sh` |
-
-**There are no blank disks any more** (from 2026-10-01). Earlier versions put
-ten in `/DISKS/BLANK`; the CoCo makes one itself now with **NEW BLANK DISK** in
-its DISKS menu, so the option is gone. A card that already has them keeps them:
-`BLANK0-9.DSK` are never overwritten or removed; untick their *(on
-card)* rows to delete them. Blank tapes an older version left at the
-top of `/TAPES` are kept the same way, beside the new folder.

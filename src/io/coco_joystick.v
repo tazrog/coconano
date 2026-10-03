@@ -23,14 +23,14 @@
 // Software cannot tell the difference.
 //
 // Axis positions come from either source:
-//   SRC_PAD  a USB gamepad through usb_hid_host -- works with no extra
+//   SRC_PAD  a USB gamepad through the Pico bridge -- works with no extra
 //            hardware, digital directions snap to the end stops
 //   SRC_ADC  real CoCo joysticks through an external SPI ADC on the 6-pin DIN
 //            45322 jacks -- see docs/joysticks.md for the wiring.  Every Tandy
 //            stick is the same five-wire arrangement, two 100K pots and a
 //            switch, so 26-3008, 26-3012/A and 26-3012B all read identically
-//            here; the Deluxe's extra button is its pin 6, which a CoCo 2 has
-//            no input for and Tandy's own manual says does nothing on one.
+//            here; the Deluxe's extra button is its pin 6, which the board
+//            wires in parallel with fire 1.
 // ---------------------------------------------------------------------------
 
 `default_nettype none
@@ -45,7 +45,7 @@ module coco_joystick (
     input  wire        sel_a,
     input  wire        sel_b,
 
-    // USB gamepad, from usb_hid_host
+    // USB gamepad, from the Pico bridge (kbd_bridge)
     input  wire        pad_present,
     input  wire        pad_l, pad_r, pad_u, pad_d,
     input  wire        pad_a, pad_b,

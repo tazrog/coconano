@@ -1592,8 +1592,7 @@ than a spare to record over. Folders are never renamed.</p>
 <h3 class="sec" id="s-keyboard">The keyboard</h3>
 
 <p>A USB keyboard plugs into the <b>Pico's</b> micro-USB socket through the OTG
-adapter. It is the only keyboard: the option to wire a real CoCo keyboard
-matrix to the FPGA was removed in firmware 20260928.01b.</p>
+adapter. It is the only keyboard.</p>
 
 <p>Two layouts, in <b>SETTINGS → KEYBOARD LAYOUT</b>:</p>
 <table class="keep two">
@@ -1606,9 +1605,8 @@ both matrices every time anything changes and the FPGA picks one.</p>
 
 <p><b>Fast typing and Shift.</b> A CoCo does not receive characters; it scans
 the key switches and needs to see a key, and then Shift, for some milliseconds
-before it decides. A quick <kbd>Shift</kbd> let go just after the key used to
-reach it as the plain key — <kbd>Shift</kbd>+<kbd>2</kbd> typed fast came out
-as <code>2</code>. The bridge now works the way a PC does: each key press takes
+before it decides, so a quick <kbd>Shift</kbd> let go just after the key could
+reach it as the plain key. The bridge works the way a PC does: each key press takes
 the Shift it had at the moment it went down, and is shown to the CoCo for at
 least 40 ms with that Shift. If the next key needs the opposite Shift it waits
 out the rest of those 40 ms, and a doubled letter is let up for 20 ms between
@@ -1685,9 +1683,7 @@ the commands that fit on 160 KB (BASIC09 included).</p>
 
 <h4>Blank disks and formatting</h4>
 <p><b>NEW BLANK DISK</b> creates a <code>NEWnn.DSK</code> in the folder shown —
-the FPGA writes it to the card itself. That is the way to get a blank disk: the
-SD card program no longer adds any (a card that has its old
-<code>/DISKS/BLANK</code> keeps them).</p>
+the FPGA writes it to the card itself. That is the way to get a blank disk.</p>
 <p><code>DSKINI</code> runs and re-initialises a disk's directory, so a blank
 file becomes a usable blank disk. <b>It does not erase.</b> The sectors keep
 whatever the image already held, so it will not wipe a used disk.</p>
@@ -2295,7 +2291,7 @@ reasoning behind every decision in it.</p>
   <tr><td>The headphone filter, measured</td><td><code>coco2/docs/headphones.md</code></td></tr>
   <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
   <tr><td>The SD card program</td><td><code>coco2_sdcard/README.md</code></td></tr>
-  <tr><td>Everything else — how it works, what was measured, what is not built</td><td><code>coco2/README.md</code></td></tr>
+  <tr><td>Everything else — how it works and what was measured</td><td><code>coco2/README.md</code></td></tr>
 </table>
 
 <div class="box">

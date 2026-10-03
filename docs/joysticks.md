@@ -190,8 +190,7 @@ does not have. Let the stick rest and run
 
 then trim each lever until the pair for your port reads 32. (`JOYSTK(0)` has to
 be read first — it is the call that samples all four axes; 1 to 3 return what
-it cached. Centre is 32 of 63, which is the same value the old diagnostic page
-showed as hex `20`.) That is a better answer than trimming in the FPGA: it is
+it cached. Centre is 32 of 63.) That is a better answer than trimming in the FPGA: it is
 per-stick, it survives a rebuild, and it is what Tandy intended the levers for.
 
 ### 26-3012B
@@ -220,8 +219,7 @@ Not as things stand, whichever board is running the bridge. The sticks are
 **potentiometers**, so something has to measure a wiper voltage, and that is
 the same reason the FPGA needs an external ADC.
 
-The original Pi Zero bridge could not have: its GPIO is digital only and there
-is no ADC anywhere on the board. The Pico does have one -- three channels,
+The Pico does have an ADC -- three channels,
 12-bit -- so in principle it could read pots and send them in the `0xA7` frame
 the gamepad already uses. **Nobody has built or tested that**, and two things
 would have to be faced first: the CoCo has four axes to the Pico's three
@@ -700,31 +698,33 @@ thought to be, and there is no point wiring further.
 Position 1 → chip pin 10, position 2 → pin 13, position 3 → pin 11,
 position 5 → pin 12. Count 1, 2, 3, *skip*, 5; and note DIN/DOUT cross over.
 
-**Check: `SR` reads `A` and `NB` stops climbing.**
-
-`J0`-`J3` show unstable junk at this stage because the analogue inputs are
-floating. That is the ADC genuinely converting, not a fault.
+**Check: the `JOYSTK` loop (see *Checking it from BASIC*) no longer reads a
+steady 32 on every axis.** The axes show unstable junk at this stage because
+the analogue inputs are floating. That is the ADC genuinely converting, not a
+fault; a steady 32 everywhere is the no-ADC fallback (see *If all four axes sit
+at 32 and never move*).
 
 This is the checkpoint that matters -- everything after it is analogue.
 
 ### Stage 5 -- caps and unused channels
 
 100 nF across the rails beside the chip, 1 µF from pin 15 to −, stripe toward
-−, and CH4-CH7 (pins 5-8) to −. **Check: `SR` still `A`.**
+−, and CH4-CH7 (pins 5-8) to −. **Check: the axes still do not sit at a
+steady 32.**
 
 ### Stage 6 -- one axis
 
 Right stick: yellow → CH0, 100 nF CH0 to −, black → −, white → +.
-**Check: `J0` sweeps 00 to 3F, centred near 20.**
+**Check: `JOYSTK(0)` sweeps 0 to 63, centred near 32.**
 
 **If you are testing with a Deluxe Joystick (26-3012/A/B), set both underside
 mode switches away from `FREE` first.** In free-floating mode the lever does
-not return to centre, so "centred near 20" is not a test of anything — the
+not return to centre, so "centred near 32" is not a test of anything — the
 axis reads wherever you last left the stick, which looks identical to a stuck
 channel. Hold the stick at a corner to move those switches; the manual warns
 that flicking them with the lever upright jams it there. With centring on, the
 two trim levers on the stick housing are what you use to land the resting
-value exactly on `20`.
+value exactly on 32.
 
 ### Stage 7 -- the rest
 
@@ -772,8 +772,6 @@ so whenever the ADC was unhappy the button reported *released* while it was
 being held -- `PEEK` at the wrong moment returned 127 instead of 126. And
 `valid` used to clear on a **single** glitched SPI frame, taking four good
 frames to come back, so one bad jumper-wire moment opened a 150 us window.
-`dbg_bad` being a rate rather than a flag was always the clue that isolated
-bad frames happen.
 
 The buttons are on their own FPGA pins and have nothing to do with the ADC.
 They are now read directly and combined as what they physically are -- two
@@ -795,13 +793,8 @@ nothing connected -- so an unwired channel does not give the centred value an
 absent ADC used to. With only a reservoir cap to ground it sits near **zero**,
 which reads as the stick jammed hard left and hard up. A game that polls JK2
 -- and plenty of CoCo titles use JK2 for player one -- takes that as an input
-the moment it loads, and starts instead of waiting.
-
-There was a no-parts fix, SETTINGS -> `JOYSTICK PORTS WIRED`, which made the
-FPGA substitute centre for JK2's axes. It was removed on 2026-09-29 (settings
-bit 7 is retired): every board has both sockets, and the setting was more
-often the cause of a dead left port than the cure for a floating one. Both
-ports are always read.
+the moment it loads, and starts instead of waiting. Both ports are always
+read.
 
 **The fix**, if a game is thrown by the empty port: **two independent
 dividers**, one per channel.
@@ -814,8 +807,7 @@ dividers**, one per channel.
                       └── CH3
 ```
 
-One divider with its midpoint on **both** channels -- which is what this
-document showed until 2026-09-09 -- shorts Joy 2 X to Joy 2 Y. Harmless while
+One divider with its midpoint on **both** channels shorts Joy 2 X to Joy 2 Y. Harmless while
 both are unused, and a hard short between the two wipers the moment a stick is
 plugged into JK2.
 
@@ -831,58 +823,33 @@ the 100 nF caps either way.
 ## Confirmed working
 
 Brought up on 2026-09-08 by the staged procedure above: all four channels read,
-both fire inputs register, `SR:A` with `NB` frozen. The faults found on the way
+both fire inputs register. The faults found on the way
 were not in the circuit design -- the earlier "short" was the decoupling
 capacitor charging under a continuity tester, which is what a working capacitor
 does.
 
 ## Bring-up on a breadboard
 
-> **The readout this section was written around is gone.** `SETTINGS → JOYSTICK
-> TEST` put a live view of every signal in the joystick path on the status row
-> — axis values, the shift register's null bit, a bad-frame rate, the raw
-> conversion, the comparator. It was built for bringing an MCP3008 up on a
-> breadboard, and it has served that purpose: the ADC is on a fabricated board
-> now. It was removed because the diagnostic pages themselves are compiled out
-> (the design sits at 92% of the CLS), which left the row switching on and
-> then drawing nothing — while also blanking the image name that shares those
-> columns.
->
-> What replaces it for everything a user needs is four numbers from BASIC:
->
-> ```basic
-> 10 PRINT JOYSTK(0);JOYSTK(1);JOYSTK(2);JOYSTK(3):GOTO 10
-> ```
->
-> Those are the same six-bit values the comparator sees, 0 to 63, centre 32.
-> A stick that moves here is wired; one that does not is not. The fields below
-> are kept because they document what each signal in the path *means*, and
-> because the page's source is kept in `coco2-backup/` if a future bring-up
-> needs it back. (The other diagnostic pages were removed from the RTL on
-> 2026-09-29.)
+Everything is checked from BASIC:
 
-| Field | Means |
-|---|---|
-| `J0`–`J3` | the six-bit axis values reaching the comparator, `00`–`3F`. These are exactly what `JOYSTK()` returns. Centred sticks sit near `20`. |
-| `SR` | where they come from — `A` MCP3008 answering, `P` USB gamepad, `-` neither, so centred |
-| `FB` | fire buttons, four states each — see below |
-| `NB` | frames whose null bit came back wrong, saturating at `FFF` |
-| `RW` | the last conversion at full 10-bit width, `000`–`3FF` |
-| `DA` | the CPU's side: DAC trial value, selected axis, comparator bit |
+```basic
+10 PRINT JOYSTK(0);JOYSTK(1);JOYSTK(2);JOYSTK(3):GOTO 10
+```
 
-Work through it in that order:
+Those are the same six-bit values the comparator sees, 0 to 63, centre 32. A
+stick that moves here is wired; one that does not is not. The fire buttons
+show in `PEEK(65280)` (see *Checking it from BASIC*). In that order:
 
-1. **`SR` reads `-` and `NB` climbs to `FFF`.** The FPGA is talking and getting
-   nothing back. Power and the four SPI wires — see below.
-2. **`SR` reads `A` but `NB` is still climbing.** Intermittent connection.
-   A breadboard row that only sometimes grips a DIP leg does this; so does a
-   long unshielded `CLK` run next to `DOUT`.
-3. **`SR` reads `A`, `NB` has stopped, but an axis does not move.** That
-   channel's wiper is not reaching the chip. `RW` tells you whether the ADC is
-   converting anything at all.
-4. **`FB` stays `--` on a press.** The fire buttons are plain FPGA pins, not
-   ADC channels, so they work with the MCP3008 removed entirely. `--` means
-   the pin itself never went low: pin 51 / pin 48, or the DIN pin 4 wiring.
+1. **Every axis sits at a steady 32.** The FPGA has decided there is no
+   MCP3008: power and the four SPI wires — see *If all four axes sit at 32 and
+   never move*.
+2. **The axes read, but jump about now and then.** An intermittent
+   connection. A breadboard row that only sometimes grips a DIP leg does this;
+   so does a long unshielded `CLK` run next to `DOUT`.
+3. **One axis does not move.** That channel's wiper is not reaching the chip.
+4. **A fire button does nothing.** The fire buttons are plain FPGA pins, not
+   ADC channels, so they work with the MCP3008 removed entirely: check pin 51
+   / pin 48, and the DIN pin 4 wiring.
 
    **If one joystick's button works and another's does not, check the shield
    lugs first** — see the note at the top of the wire list. A switch that
@@ -892,31 +859,12 @@ Work through it in that order:
    (DIN pins 3 and 4 swapped ties the input to ground permanently instead,
    which reads as *stuck pressed*.)
 
-   **`FB` showing a lowercase `r` or `l` is a different fault entirely** — see
-   the next section.
-5. **`DA` never moves.** That is normal until something calls `JOYSTK`. It is
-   there to prove the CPU side when the ADC side already looks right.
+### A worn fire button
 
-`NB` counting up a little and then stopping is expected, not a fault: it counts
-the frames sent while the chip was still powering up.
-
-### Reading `FB`: four states, not two
-
-`FB` shows the FPGA pin *and* the debounced value the CPU actually gets, which
-are not the same thing:
-
-| | meaning |
-|---|---|
-| `-` | pin high, nothing pressed |
-| `R` / `L` | pin low and the press registered — this is what PA0/PA1 carry, and what a game sees |
-| `r` / `l` | **pin is low but the filter rejected it.** The stick is fine; the contact is not |
-| `?` | debounced low while the pin is high — the line is being held by the gamepad OR, not by this socket |
-
-The lowercase state is the one worth knowing about. A worn or dirty fire
-button does not close cleanly; it chatters, and if none of its make periods
-lasts longer than the press threshold the press is not merely delayed, it is
-**discarded**. The button then does nothing at all while metering fine and
-working on a real CoCo, which has no debounce whatsoever.
+A worn or dirty fire button does not close cleanly; it chatters, and if none
+of its make periods lasts longer than the press threshold the press is not
+merely delayed, it is **discarded**. The button then does nothing at all while
+metering fine and working on a real CoCo, which has no debounce whatsoever.
 
 The filter is asymmetric for that reason: **200 µs to accept a press, 2 ms to
 accept a release.** The short attack is still a thousand times longer than any
@@ -924,13 +872,13 @@ noise glitch a breadboard wire picks up, so it throws those out, while being
 far shorter than the make period of even a badly worn switch. The long release
 is the half that does the real work — once a press is latched the output is
 held low across the entire bounce, which suppresses double shots and phantom
-keypresses on rows 0 and 1 *better* than a symmetric filter did, because the
-output no longer oscillates during chatter.
+keypresses on rows 0 and 1, because the output does not oscillate during
+chatter.
 
-If you see `r` or `l`, clean the switch first: contact cleaner, or just work
-the button a few dozen times to wipe the contact. If it persists, lower
-`ATT_US` in `src/io/joystick_adc.v` — it is a parameter so that a stick which
-needs a shorter threshold can have one.
+Clean the switch first: contact cleaner, or just work the button a few dozen
+times to wipe the contact. If it persists, lower `ATT_US` in
+`src/io/joystick_adc.v` — it is a parameter so that a stick which needs a
+shorter threshold can have one.
 
 ### Breadboard layout
 
@@ -949,18 +897,16 @@ each side. Looking down with the notch to the left, pin 1 is bottom-left:
         CH7  8        9  DGND     -> GND
 ```
 
-Build it in this order. The readout the steps refer to is gone (see above);
-`PRINT JOYSTK(0)` covers the axes, and for the rest this is a record of
-what to look at if the page is ever rebuilt from the backup:
+Build it in this order, checking with the `JOYSTK` loop from BASIC:
 
 1. **Power only.** `VDD` and `VREF` to the 3.3 V rail, `AGND` and `DGND` to
    ground, one 100 nF across pins 16 and 9 with its legs as short as you can
    get them, 1 µF from pin 15 to ground. Tie `CH4`–`CH7` (pins 5–8) to ground.
-2. **The four SPI wires.** `SR` should now read `A` and `NB` should stop
-   climbing, with every axis at `00` because the inputs are floating near
+2. **The four SPI wires.** The axes should now read near 0 rather than a
+   steady 32, because the ADC is answering and its inputs are floating near
    ground.
-3. **One axis.** JK1 pin 1 to `CH0`, 100 nF from `CH0` to ground. `J0` should
-   sweep as you move the stick.
+3. **One axis.** JK1 pin 1 to `CH0`, 100 nF from `CH0` to ground.
+   `JOYSTK(0)` should sweep as you move the stick.
 4. **The rest of the axes**, then the two fire buttons.
 
 Take 3.3 V and ground from the header once each and run them to breadboard

@@ -16,13 +16,12 @@ card](#the-basic-rom-comes-off-the-card).
 
 Everything below that is marked working **builds, closes timing, and loads
 onto the board** (`Status Code 0x6020` — Done Final set, no CRC or ID errors).
-What is not built yet is called out honestly in [Status](#status).
 
 The assembled machine is the **CoCo2 Nano**.
 
 **Building one?** Two documents, same material at different lengths:
 
-- **[`docs/CoCo2_Nano_Manual.pdf`](docs/CoCo2_Nano_Manual.pdf)** — 59 pages,
+- **[`docs/CoCo2_Nano_Manual.pdf`](docs/CoCo2_Nano_Manual.pdf)** — 66 pages,
   printable and illustrated: parts list, the board in pictures, fabrication,
   assembly with a picture per step, programming both modules, the card, a
   **breadboard build in three stages** — FPGA, Pico and reset first, then the
@@ -52,12 +51,12 @@ The rest of this file is how it works and why.
 | 64 KB RAM | 32 explicitly instantiated BSRAM blocks |
 | BASIC ROM | **not in the bitstream**: loaded off the card from `/ROMS`. 8 KB of Color BASIC at `$A000` is the minimum; 16 KB puts Extended BASIC at `$8000` as well. Your own `bas13.rom` (+ `extbas11.rom`) become `COCOBAS.ROM` |
 | HDMI video | 720x480p59.94 or 720x576p50, switchable at runtime |
-| Joysticks | comparator + DAC model, driven by a USB gamepad through the Pi or Pico bridge with no extra hardware, or by real 6-pin DIN sticks through an MCP3008 SPI ADC — 26-3008 and either Deluxe Joystick alike. The ADC wins when fitted; otherwise the pad does. Trim real sticks to centre with `PRINT JOYSTK(0);JOYSTK(1)` — see [docs/joysticks.md](docs/joysticks.md) |
+| Joysticks | comparator + DAC model, driven by a USB gamepad through the Pico bridge with no extra hardware, or by real 6-pin DIN sticks through an MCP3008 SPI ADC — 26-3008 and either Deluxe Joystick alike. The ADC wins when fitted; otherwise the pad does. Trim real sticks to centre with `PRINT JOYSTK(0);JOYSTK(1)` — see [docs/joysticks.md](docs/joysticks.md) |
 | On-screen menu | folders for carts, disks, tapes, ROMs and settings; drawn straight into the HDMI pixel stream |
 | SD storage | SPI init, FAT32, subdirectory scan, image streaming, in-place settings write, and **file creation** — blank disks and `COCO2.CFG` are made on the card |
 | Disk drive | WD1793 subset + `.DSK` sector server on **drives 0-3**; formatting (`DSKINI`) accepted |
 | Settings | artifact, aspect, VDG chip, PAL/NTSC, keyboard layout, speed poke and HDMI/DVI — saved to the card |
-| Keyboard | real CoCo matrix wired direct, and/or a USB keyboard via a Pico or Pi bridge |
+| Keyboard | a USB keyboard through the Pico bridge |
 | HDMI audio | 48 kHz over data islands: ACR, AVI/Audio InfoFrames, GCP |
 | Analogue audio | 1-bit sigma-delta on pin 86 |
 | Disk drive | verified on hardware: `DIR` and `RUN` read a mounted `.DSK` |
@@ -69,12 +68,7 @@ violations** — `pclk` reaches 34.9 MHz against a 27 MHz requirement. The
 printer cost 162 cells; it was 10048 before it.
 
 **158 CLS left.** It routes, and the same sources will route again, but there
-is no room for a feature of any size without taking something out first. The
-peak was 99% (10182 cells, 260920.07a); what came back since is the 32-bit
-register that used to hold the boot ROM candidate until the file said what it
-was — `nb_clust` in `sd_store.v`, about 160 cells — retired on 2026-09-21 when
-the boot ROM itself went. `mc_q` already held that cluster at `H_COLD2`, so
-the stash was never load-bearing.
+is no room for a feature of any size without taking something out first.
 
 Being this full costs more than features: it is also why the bitstream will
 not compress, and so why the boot takes the three seconds it does.
@@ -88,10 +82,6 @@ through the one read port instead gave back about 920 CLS and 2000 registers
 Block RAM is completely full and CLS is the next thing to run out, so anything
 added from here has to free something first; the obvious candidates are the
 512-entry disk sector table and the 256-byte sector buffer in `sd_store.v`.
-Menu subfolders were built twice (2026-09-15 and 2026-09-16) and taken back out
-both times at the user's request; the third version, from 260919.01a, is in
-(see [Folders on the card](#folders-on-the-card)). Renaming files from the menu
-is in, from 260916.08a.
 
 ---
 
@@ -187,23 +177,12 @@ for i in /sys/bus/usb/devices/3-1:1.*; do echo "$(basename $i): $(basename $(rea
 
 ## Keyboard
 
-One option: **a modern USB keyboard**. (A real CoCo keyboard on fifteen FPGA
-pins, scanned straight by the PIA, was supported until 20260928.01b and taken
-out at the owner's request -- the pins, the `kb_row`/`kb_col` ports, the
-SETTINGS row and settings bit 8, which is now retired and masked to zero like
-bits 9-12. The layout choice, COCO NATURAL or PC MODERN, stays.)
-
-The USB keyboard goes through [tools/pico/](tools/pico/), a **Raspberry Pi
+The keyboard is **a modern USB keyboard**, laid out COCO NATURAL or PC MODERN
+(see [Settings](#settings)). It goes through [tools/pico/](tools/pico/), a **Raspberry Pi
 Pico** running the bridge: three wires, no SD card, no Linux, running within a
 second of power. It relays a USB gamepad down the same wire. The FPGA holds the
 matrix and answers the PIA instantly, so the bridge only has to refresh every
 10 ms and has no real-time deadline at all.
-
-A Raspberry Pi Zero bridge was the original one and `tools/pizero/` held its
-card image and Python script. It was **removed on 2026-09-20** at the user's
-request, having been superseded by the Pico. Nothing in the FPGA changed with
-it: `kbd_bridge.v` reads a wire protocol, not a board, and would still accept
-frames from a Pi.
 
 ## The SD card
 
@@ -260,12 +239,9 @@ begins **`D`**, which is what `DECB11.ROM` and `DISK11.ROM` are. So a card
 carrying `bas13.rom`, `extbas11.rom` and `disk11.rom` comes up as a CoCo with
 drives, first time, with no `COCO2.CFG` on it at all.
 
-**Nothing is remembered, either.** From 260921.03a there is no boot ROM:
-`COCO2.CFG` holds the settings and the last tape, and bytes 10-13, which used
-to hold a chosen ROM's first cluster, are written as zero and never read. The
-machine is rebuilt from `/ROMS` at every power-up, so it comes up the same way
-every time and there is no saved choice that can go stale, point at a moved
-file, or quietly keep the disk ROM out.
+**Nothing is remembered, either.** `COCO2.CFG` holds the settings and the last
+tape, and nothing about the ROMs. The machine is rebuilt from `/ROMS` at every
+power-up, so it comes up the same way every time.
 
 **LOAD CUSTOM ROM** lists **`/CUSTOM`**, a folder of its own: an HDB-DOS, a
 second BASIC, anything the rules above do not cover. It loads for **this
@@ -277,7 +253,6 @@ BASIC at all, this list shows **every** ROM on the card, `/ROMS` included, so
 there is still a way back.) The **ROM**
 entry at the top of the menu does the same thing on purpose — it drops the
 cartridge and puts the card's own machine back, cold, as a power cycle would.
-(Until 260916.03a that entry was called BASIC.)
 
 ## The menu
 
@@ -348,9 +323,8 @@ EJECT DISK        IN 0123 *...       empties that drive
 NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown
 ```
 
-Escape used to mean "return to BASIC"; with folders it has to mean "back", so
-returning to the ROM is the entry at the top of the list. Inside a folder of
-CARTS, DISKS or TAPES, `< BACK` reads `< UP`.
+Escape means "back", so returning to the ROM is the entry at the top of the
+list. Inside a folder of CARTS, DISKS or TAPES, `< BACK` reads `< UP`.
 
 Loading a cartridge resets the CoCo as the image lands, so one with the `DK`
 signature at `$C000` autostarts exactly as it would on real hardware.
@@ -481,17 +455,13 @@ RUN"PROGRAM"
 Images are writable. `fdc1793.v` accepts write-sector and hands each sector to
 `sd_store` (`secw_req` / `secw_ack`), which writes it back into the `.DSK` on
 the card, so `SAVE`, `KILL`, `RENAME` and data files work as on a real drive.
-Write protect is never raised. (It used to be, on write commands only, so that
-`SAVE` gave a clean `?WP ERROR` — tying bit 6 high outright had made `DIR`
-fail too, because on a real 1793 it reads back as 0 on a read.)
+Write protect is never raised.
 
 ### The first disk operation after power-up (fixed 20260930.05b)
 
 From 2026-09-17 the first disk operation after a power-up froze the machine,
 sometimes leaving a screen of inverted `@`, and any reset cured it for the rest
-of the session. For two weeks the shipped answer was a workaround: on the first
-mount after a ROM load the machine typed `DIR` under the menu overlay and
-warm-reset itself. It is gone.
+of the session.
 
 **The cause was the 6809 core missing the first NMI after power-up.** RS-DOS's
 sector transfer loop
@@ -505,9 +475,7 @@ The CPU fetched no `$FFFC` vector, and the following fetches were the loop
 again. `STB ,X+` then walked X from `$06FF` through all of memory to `$FF40`,
 where the store dropped `$FF40` bit 7. The loop's next `STA $FF40` raised it
 again, which raised a second NMI, and that one *was* taken, into a handler whose
-`$0982` and `$0983` had been swept over. That sweep is the freeze, and it was
-also behind the "two NMIs for one transfer" (`NM:2`) the older diagnostics
-showed.
+`$0982` and `$0983` had been swept over. That sweep is the freeze.
 
 `mc6809i` caught NMI with `always @(negedge NMISample2 or posedge wNMIClear)`.
 That made a register output the clock of the latch, with an asynchronous
@@ -521,10 +489,8 @@ all along.
 
 The fixes made along the way are real and stay: the CART/FIRQ guard on the
 `DK` signature, INTRQ cleared before it is set, answers to abandoned reads
-dropped (`rout`), a failed sector read answered instead of parked, the
-one-sector cache, and the mount no longer warm-resetting. The workaround and
-the long history of the hunt are in `coco2-backup/` (`coco2_top_20260930_pre_autodir_removal.v`,
-`README_20260930_pre_nmifix.md`).
+dropped (`rout`), a failed sector read answered instead of parked, and the
+one-sector cache.
 
 ### What the drive model does and does not do
 
@@ -535,7 +501,7 @@ NOT READY, and it never reads the index hole.
 
 Not modelled, because nothing in the `DIR` or `RUN` path looks at it: motor
 spin-up, seek and head-settle time (Type I commands complete immediately, and
-DECB only polls BUSY), seek verification, and writing. The **index hole** is
+DECB only polls BUSY), and seek verification. The **index hole** is
 generated — 300 RPM, so once every 200 ms — even though DECB ignores it, because
 a drive that never shows one looks to other software like a drive that is not
 turning.
@@ -570,9 +536,7 @@ whose length is the file size modulo 256. That covers every single-sided
 
 A CoCo only puts the cassette through the speaker when a program selects that
 multiplexer position, and Colour BASIC never does while loading — so a `CLOAD`
-is silent, on the real machine and on this one. There was a **tape monitor**
-setting that mixed the cassette in regardless of the multiplexer, as both
-MiSTer CoCo cores do; it has been taken out again along with the test tone.
+is silent, on the real machine and on this one.
 
 What is always on is the cassette multiplexer position itself, which carries
 the tape signal rather than silence — so a program that deliberately selects
@@ -671,23 +635,9 @@ entry changes. A renamed tape is no longer recordable from the next power-up,
 so a saved program is not saved over by accident; use another BLANK for the
 next program. The SD card tool puts back any missing BLANK tapes.
 
-### Why CSAVE is not built yet
-
-Writing a tape means creating a file, which means allocating clusters, writing
-FAT entries and building a directory entry. The SD layer is read-only apart
-from rewriting one pre-allocated sector, and a fault in a FAT32 writer corrupts
-the card rather than just failing.
-
-The plan avoids needing one: `mkcartsd.sh` will pre-allocate a few empty
-contiguous `.WAV` files, `CSAVE` writes its audio into one in place, and then
-only that file's **directory entry** is rewritten to set the name and real
-length. One sector write, no FAT modification, and it cannot corrupt the
-filesystem. The name comes from the tape stream itself — the CoCo writes a
-namefile block containing it before the data.
-
 ## 64K, and what a 64K CoCo 2 actually gives you
 
-The RAM array is 64 KB -- 32 explicitly instantiated Gowin DPB blocks, see
+The RAM array is 64 KB -- 32 explicitly instantiated Gowin DPX9B blocks, see
 `src/mem/coco_memory.v` -- and PIA1 PB2 is tied high, which is the RAM-size
 strap Colour BASIC reads to decide it is on a 64K machine.
 
@@ -731,38 +681,6 @@ TY=1 is enough. That is more permissive than the real part, never less, so
 software that sets up properly is unaffected and software that is sloppy about
 the size bits works anyway.
 
-### The MPU rate bits are NOT implemented
-
-`ctrl[12:11]`, R0 and R1 -- the SAM's CPU speed control, `POKE 65495,0` and
-`POKE 65497,0`. They are stored and ignored: `E_DIV` is a fixed 30, so the CPU
-is always 0.9 MHz. The correct rule, from the same reference, is one line:
-
-```vhdl
-turbo <= '1' when r_mpu_rate(1) = '1'
-              or (r_mpu_rate(0) = '1' and sel_ram = '0') else '0';
-```
-
-Note which way round that is. R0's "address-dependent" mode runs fast on
-**non-RAM** cycles, because RAM is the one thing that cannot be hurried -- on
-real hardware the DRAM is shared with the VDG's display fetch. That is also
-why R1's unconditional double speed corrupts the picture on a real CoCo 1/2
-and R0's does not.
-
-**In this design it would not corrupt anything**, because the VDG reads through
-a dedicated second BSRAM port and never contends with the CPU. So the faithful
-behaviour is also the safe one here.
-
-Two carts in the collection use it, found by scanning for the instruction
-rather than by guessing:
-
-| cart | | |
-|---|---|---|
-| `slaythenereis.ccc` | `STA $FFD7` at $C0A5, `STA $FFD6` at $C0AE | R0 on and off around something |
-| `silpheed.ccc` | `STA $FFDF` then `STA $FFD9` at $C0F4 | all-RAM **and** full double speed |
-
-Both therefore run at half their intended speed, which for anything generating
-sound from a timed loop means half the pitch and half the tempo.
-
 ## Sound
 
 There is no sound chip. Everything audible comes out of one analogue IC (IC3,
@@ -801,9 +719,8 @@ forcing the output to silence puts a full-amplitude step into the audio
 instead. Modelled bit-accurately against the ROM's own waveform, the largest
 sample-to-sample step after SNDEN drops went from **5840 to 7**.
 
-This was for a long time described here as *the whole* of the "pop at each end
-of every sound" problem. It was not, and the part that was missing turned out
-to be the larger half — see *The pop at each end of a note* below.
+That is not the whole of the "pop at each end of every sound" problem — see
+*The pop at each end of a note* below.
 
 **The bus is an absolute voltage.** Everything is carried as a fraction of the
 4.70 V full scale in Q12 and the DC is removed at the end, with a 3.7 Hz corner
@@ -964,13 +881,9 @@ own pixel expressions rather than drawn by hand:
 
 ![Volume indicator](docs/volume_osd.svg)
 
-Two things worth knowing:
-
-- **The level is not saved.** It starts at full on every power-up. Persisting
-  it would mean an SD write per keypress, and the settings file is not the
-  place for something you tap ten times in a row.
-- **The audio diagnostics read the stream *after* the volume.** So put it back
-  to full before believing `aud_zc` or `aud_peak`.
+**The level is not saved.** It starts at full on every power-up. Persisting it
+would mean an SD write per keypress, and the settings file is not the place for
+something you tap ten times in a row.
 
 F9-F11 are not CoCo keys and the bridge's menu byte had one spare bit for three
 keys, so they travel in their own frame type -- `0xA8`, the same ten-byte shape
@@ -1048,7 +961,7 @@ given. A third-order CIC was tried and **diverges** — its running integrators
 grow without bound and a comb delay that jitters by one sample never cancels
 them, so the output saturates inside 40 samples.
 
-### What makes it smooth, and a wrong turn on the way
+### What makes it smooth
 
 The filter that decides whether the sound is smooth is the one *before* the
 rate change, and the reason is what CoCo music actually is. Measured off the
@@ -1060,21 +973,10 @@ every bit of it folds back into the audio band on decimation as **inharmonic**
 partials. That is what "not smooth" is: not a frequency response, but a spray
 of tones that do not belong to the note.
 
-A 1-2-1 average of the *decimated* stream used to follow the boxcar, documented
-as dropping sidelobes from -13 dB to -39 dB. **That claim is false** — a filter
-at the output rate has almost the same response at `f` as at `k·Fs ± f`, so it
-attenuates an image and the signal that image lands on by the same amount, and
-the ratio between them is the whole meaning of alias rejection. Swept
-numerically, worst case stayed exactly where the boxcar left it, -13.9 dB.
-
-So it was removed, on that argument alone, and **the music got rougher** — as
-reported. The argument was right and the conclusion was wrong, because the
-1-2-1 was never really buying alias rejection: the aliased junk lands mostly
-high in the band while a square wave's energy is mostly low, so rolling off the
-top removes far more junk than signal. It was buying 10 dB of
-junk-to-harmonic ratio, and paying 11.7 dB of treble at 15 kHz for it.
-
-**The fix is to attenuate before the rate change**, so the junk is gone at
+A filter after the rate change cannot help: at the output rate it has almost
+the same response at `f` as at `k·Fs ± f`, so it attenuates an image and the
+signal that image lands on by the same amount. **So it attenuates before the
+rate change**, so the junk is gone at
 source and the treble does not have to be spent on it: three one-pole sections
 at 16.8 kHz, `y += (x - y) >> 8`, on the 27 MHz bus. Ten fractional bits are
 not optional — on plain integers that recursion cannot move at all while
@@ -1087,103 +989,41 @@ E clock exactly as a CPU write would be:
 
 | | inharmonic junk | 3 kHz | 8 kHz | 15 kHz |
 |---|---|---|---|---|
-| old, boxcar + 1-2-1 | -41.7 dB | -0.39 | -2.90 | -11.65 |
 | boxcar + compensator only | -31.2 dB | +0.03 | +0.13 | -0.06 |
 | **3 poles + compensator** | **-49.1 dB** | **-0.38** | **-2.53** | **-7.68** |
 
-Better than the original on every axis at once: 7.4 dB less junk, and still
-4 dB more treble at 15 kHz. The lesson is that the metric has to match the
+The lesson is that the metric has to match the
 complaint — "alias rejection at a single frequency" and "how much of what comes
 out does not belong to the note" are different numbers, and only the second one
 is what smoothness means.
 
-### The bus: a measured table, twice rebuilt and twice put back
+### The bus: a measured table
 
-The bus is the gain/offset table below, and it has now survived two attempts to
-replace it. Both attempts made the sound worse, and the record of them is
-worth more than the code.
-
-It comes straight out of XRoar, whose `src/sound.c` carries
-`source_gain_v[NUM_SOURCES][3]` and `source_offset_v[NUM_SOURCES][3]` -- three
-gain/offset pairs per source, indexed by the single-bit line's state. Its
-mixer is `mux_output * gain[source][sindex] + offset[source][sindex]`, and
+The bus is a gain/offset table, straight out of XRoar, whose `src/sound.c`
+carries `source_gain_v[NUM_SOURCES][3]` and `source_offset_v[NUM_SOURCES][3]`
+-- three gain/offset pairs per source, indexed by the single-bit line's state.
+Its mixer is `mux_output * gain[source][sindex] + offset[source][sindex]`, and
 `source = (PIA_VALUE_CB2(PIA0) << 1) | PIA_VALUE_CA2(PIA0)` indexes
-`SOURCE_DAC` at 0 -- which is how **the DAC being multiplexer position 0** went
-from an assumption this core had always made to something checked. The
-register mapping was confirmed against Lomont's hardware reference on every
-bit: `$FF01`/`$FF03` bit 3 as MUX select LSB/MSB, `$FF23` bit 3 as SOUND
-ENABLE, `$FF22` bit 1 as single-bit sound.
+`SOURCE_DAC` at 0 -- which is how **the DAC being multiplexer position 0** is
+checked rather than assumed. The register mapping was confirmed against
+Lomont's hardware reference on every bit: `$FF01`/`$FF03` bit 3 as MUX select
+LSB/MSB, `$FF23` bit 3 as SOUND ENABLE, `$FF22` bit 1 as single-bit sound.
 
-#### Attempt one: replace the table with a plain sum
+An undriven bus **holds** its last value. `SelA`/`SelB` also select the
+joystick axis, so every `JOYSTK` call sweeps all four multiplexer positions --
+several times a frame in any game that reads a stick -- and zeroing the bus
+there would put a hard edge into the audio on every pass.
 
-The service manual describes resistors summing at the amplifier input, so the
-table was replaced by a sum of amplitudes -- no floors, no per-source gains.
-That reasoning was wrong: the per-source gain changes are *real and measured*,
-and dropping them moved the model further from the reference rather than closer
-to it. The symptom it was meant to fix -- single-bit tones going silent, *"no
-musical tones, some games are just pops"* -- was never caused by the table. It
-was caused by two switches bolted on to disable parts of it, which silenced the
-single-bit line as a side effect because the sound lived inside the table.
-
-The table went back. The real fix was `sbs_add`, an additive single-bit term
-used **exactly when the table is not carrying it** -- so a switch can bypass
-the table's loading model without taking the sound with it.
-
-#### Attempt two: zero the bus when nothing drives it
-
-XRoar uses 0 for an undriven bus, and this followed it. That was also
-reverted, and it is the change that prompted *"sounds is worse."*
-
-Holding is right here, and the reason is timing. `SelA`/`SelB` also select the
-joystick axis, so **every `JOYSTK` call sweeps all four multiplexer positions**
--- several times a frame in any game that reads a stick. Zeroing puts a hard
-edge into the audio on every pass. An earlier attempt to decay toward bias
-instead was rejected on measurement: it cost 4.7 dB of bass to buy 1.2 dB off
-the transient peak, and left the low band *more* peaky than holding did -- bass
-rms 1615 holding against 874 decaying. XRoar's mixer runs at a different rate
-with different filtering either side of it, so its choice does not transfer.
-
-**Two attempts, both reported as worse sound.** A third needs a measurement
-that separates a transient from a note; energy in the 20-200 Hz band cannot,
-because a pop and a bass note both live there.
-
-#### The output gain, and a claim that was not true
-
-`x7`, restored. It had long been documented as *"the largest factor that clips
-no sample at all"*, and that is false: a synthetic full-scale square on the DAC
-with tape monitoring on reaches about 5276 on the bus, asking for 36 900 of a
-possible 32 767, and bit-accurate modelling clips 83 samples in a third of a
-second. `x6` was adopted for that reason and was part of what got reported as
-worse. The original figure was measured against a real DAC trace, which never
-asks for full scale and never has the tape monitor on at the same time -- so x7
-stands, the clamp catches the synthetic case, and the false claim is retired
-rather than reinstated.
-
-Modelled bit-accurately on the reverted path:
+The output gain is **x7**. A real DAC trace never asks for full scale; a
+synthetic full-scale square on the DAC does, and the clamp catches it.
+Modelled bit-accurately:
 
 | | |
 |---|---|
-| test tone, 6-bit sine | fundamental 45.5% FS, harmonics **-32.3 dB** (quantisation) |
 | single-bit 440 Hz, SNDEN on | 18.2% FS, via the table |
 | single-bit 440 Hz, SNDEN off | 50.4% FS, via the 3.90 V row |
 | joystick scan under a 220 Hz note | peak 94% FS, **0 clipped** |
 | synthetic worst case | 106%, 83 clamped |
-
-At `x6` the distortion figure is identical and the level 1.2 dB lower, which is
-the whole of what that change bought.
-
-#### A dead menu row, found on the way back
-
-Slicing the two switches out also deleted the **SOUND SMOOTHING** handler --
-its case branch sat between them in `menu.v`, and the removal took it with it
-while leaving its comment and its menu row behind. So that row has been inert
-in every build since, which is why A/B-ing it through its four positions
-changed nothing. Restored along with the rest.
-
-**The lesson is about the abstraction.** Modelling two physical effects -- the
-line's own sound, and its loading of the DAC -- through one coefficient worked
-right up until something needed to disable one of them, and then there was no
-seam to cut along. `sbs_add` is that seam.
 
 ### How many poles: measured, then settled
 
@@ -1198,31 +1038,14 @@ which is the mistake that makes this measurement read zero for every variant:
 | 2 | -32.3 | -0.33 | -2.02 | -5.19 |
 | 3 | -34.5 | -0.49 | -3.02 | -7.79 |
 
-No measurement picks a winner here — it depends on which artefact you mind
-more — so it was a setting for a while. All three poles is what it defaulted
-to and what these numbers argue for, and that is now simply what it does.
-
 Every pole is about **3.5 dB less junk for 2.6 dB less treble at 15 kHz**, all
-the way down. There is no knee and therefore no measurement that picks a
-winner: it depends entirely on which artefact the listener minds more, and
-this was changed twice in opposite directions on opposite impressions — "not
-smooth" bought the third pole, "not clear" would sell it again.
+the way down, with no knee. It uses all three.
 
-So it is **SETTINGS → SOUND SMOOTHING**, `3 POLES` through `OFF`. The three
-sections run regardless, being three adders; the setting only chooses where to
-tap, which costs one 13-bit mux instead of three variable shifters. Zero means
-all three, so a settings word saved before the option existed is unchanged.
-
-For calibration, XRoar — the reference — is the `OFF` row: it band-limits
+For calibration, XRoar — the reference — is the `off` row: it band-limits
 nothing whatsoever, and its own 48 kHz output measures **15.6 dB more energy
 in 20-24 kHz than its 192 kHz rendering of the same music**, which is that
 aliasing arriving. Captured digitally through a PipeWire null sink rather than
 guessed at.
-
-A one-pole IIR was tried here long before, at 8.4 kHz and *instead of* the
-boxcar, and was the wrong instrument twice over: at 6 dB/octave it is barely
-9 dB down by Nyquist, so it hardly touched the aliasing while taking the top
-off everything audible.
 
 ### The crackle was not in the audio path at all
 
@@ -1309,19 +1132,6 @@ intent and false as a description of the code. Equal pipeline depth is
 necessary but not sufficient: it preserves whatever skew the signals arrive
 with, and two of those three were generated differently with nothing checking.
 
-The FIFO readout stays on the audio diagnostics page as `F` plus three hex
-digits: high-water mark, then a count of dropped samples. It should read
-`F400` and never move.
-
-Both figures are now measured over **half a second and latched** rather than
-accumulated for the session. The lifetime zero that cleared the FIFO above was
-conclusive *because* it covered every second since power-up — but that
-asymmetry is the point: a lifetime zero says a great deal and a lifetime
-non-zero says almost nothing, since the second or two before the PLL and the
-sink settle accounts for a handful on its own and then sits there for ever
-looking like evidence. `joystick_adc.v` had already been fixed for the same
-trap. Windowed, any non-zero number is a fault happening now.
-
 Two further faults were found by measuring rather than listening, and both are
 about the multiplexer rather than the DAC:
 
@@ -1341,20 +1151,6 @@ step from 11067 to 3913.
 but an analogue switch with no input selected outputs nothing — the bus keeps
 its charge. It now behaves exactly as SNDEN low does: driven by the single-bit
 line if that pin is an output, held otherwise.
-
-The test tone is a **sine**, not the square wave it started as, and the
-difference is the point. A square wave survives almost any damage to the sample
-stream — drop a sample, repeat one, corrupt a low bit, and it still sounds like
-a square wave — which makes it useless for asking whether the 48 kHz stream
-reaches the sink intact. A sine has no harmonics of its own, so anything that
-mangles a sample buzzes audibly against a tone that is otherwise clean. If the
-sine is clean and the CoCo is not, the fault is in the model; if the sine is
-dirty, it is in the transmitter.
-
-It has since been **removed**, along with its settings row: it answered its
-question, and a waveform generator wired into the DAC is logic this part does
-not have spare. The measurements above stand; reinstating the tone is a dozen
-lines of `coco_audio.v` in the history if it is ever needed again.
 
 ## If a display shows nothing
 
@@ -1413,7 +1209,7 @@ buffer to re-time the CoCo's picture into it -- and the whole design runs off
 the one 27 MHz clock that also sets the CPU's E clock and the 48 kHz audio
 rate, with every block RAM in use and the CLS at 98%.
 
-## Artifact colour
+## Artifact color
 
 PMODE 4 is 256x192 and the manual calls it a black-and-white mode, but the
 CoCo 2 forces the modulator to emit colour burst anyway, so a television
@@ -1498,26 +1294,6 @@ across each VDG pixel boundary, for one register and three adders. **Graphics
 modes only**: composite blurs text as well, but 8x12 glyphs on a 256-pixel
 line need every edge they have.
 
-### Alternating colour sets
-
-Not every wrong-looking screen is artifacting, and the one that prompted this
-was not. A CoCo has four colours in a graphics mode, but the colour-set bit
-picks *which* four, and flipping it every scanline gets you eight: a television
-has nowhere near the vertical resolution to keep adjacent lines apart, so the
-two sets average and the viewer sees the blend.
-
-Dragonfire does exactly this. Traced in an emulator it sits in CG6 — a plain
-four-colour mode, no artifacting involved — and changes the colour set **14849
-times a second, which is 0.95 per scanline**. HDMI has no such blur: every line
-is reproduced exactly, so the trick that made extra colours on a TV comes out
-as hard horizontal banding in the two source palettes. That was the green and
-magenta striping over the whole picture.
-
-So when the colour set really is alternating at line rate, both palette entries
-are fetched and averaged. The detector needs a change within the last four data
-rows, which leaves alone a program that merely flashes the screen a few times a
-second — hundreds of lines between changes.
-
 ## Settings
 
 The SETTINGS folder holds machine configuration, saved to `/COCO2.CFG` the
@@ -1525,7 +1301,7 @@ moment you change it and restored at power-up.
 
 | Setting | Values | What it does |
 |---|---|---|
-| Artifact colour | OFF / PHASE A / PHASE B | The false colour a TV makes of RG6's 256x192 mode. Which hue lands on which pixel pair depends on burst phase, which is why real CoCo games ask you to reset until the colours look right. |
+| Artifact color | OFF / PHASE A / PHASE B | The false colour a TV makes of RG6's 256x192 mode. Which hue lands on which pixel pair depends on burst phase, which is why real CoCo games ask you to reset until the colours look right. |
 | Aspect ratio | 4:3 / 16:9 | On an HDMI TV it is sent to the display in the AVI InfoFrame, the same mechanism a DVD player uses for anamorphic video: the pixels are unchanged and the television does the scaling. **On a PC MONITOR** nothing can be sent -- InfoFrames travel in data islands and DVI has none -- so the setting shapes the picture instead and the row adds `ON MONITOR`: 4:3 draws the picture pillarboxed, 3/4 of its width in a black-edged 4:3 frame, so a monitor that stretches everything to fill its 16:9 panel shows it the right shape (each VDG pixel is one and a half HDMI pixels there, the shared half blended, so glyph columns stay even rather than alternately fat and thin); 16:9 sends it full width, for a monitor that keeps the shape itself or a wide picture. |
 | VDG chip | MC6847 / MC6847T1 | A T1 behaves like the real part in a CoCo 2B: it looks exactly like a 6847 until a program switches lowercase on with `POKE 65314,16` (PIA1 PB4, the T1's GM0). Then Color BASIC's SHIFT-0 lowercase shows as true lowercase, from the T1's own character ROM, descenders included. GM1 inverts all text and GM2 gives a coloured text border, as on the part. |
 | Speed poke | OFF / POKE 65495,0 / POKE 65497,0 | Runs the machine as if the speed poke had been typed: 65495 doubles the CPU except on RAM, 65497 doubles it everywhere. The picture is unaffected here, unlike a real CoCo 2 on 65497. It drops back to normal speed by itself while the cassette motor runs, because tape loading and saving are timed by the CPU. Software can still set or clear the rate bits itself. |
@@ -1534,22 +1310,9 @@ moment you change it and restored at power-up.
 | Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR is for a computer monitor, 1920x1080 or anything else, with the sound on the headphone jack. It sends plain DVI -- no data islands, so no HDMI sound and no InfoFrame -- and **640x480** at 60 Hz instead of 720x480, because 640x480 is the one mode HDMI obliges every display to accept and plenty of monitors turn 720x480 away as a television mode. The 40 pixels taken off each side are border; the monitor scales the rest to its panel. See ASPECT for the shape. It is also the setting for a TV that will not take the data islands. S2 held for 1.5 s steps this and the video standard together, for recovering a display showing nothing. Settings bit 13. |
 | HDMI audio | ON / OFF | OFF silences the sound sent to the display and nothing else: the output stays HDMI, so the aspect ratio still reaches the television, and the headphone jack keeps playing. The audio packets keep flowing with zero in them rather than stopping, so the display sees a quiet stream, not a format change. On a PC MONITOR there is no HDMI audio to mute and the row says `(USE JACK)`. Settings bit 6. |
 
-Five rows have been taken out: **test tone**, **tape monitor**, **sound
-smoothing**, **1-bit sound loads DAC** and **sound model**. The first two were
-features; the last three were there to tell a modelling artefact from a bug
-while the sound was still wrong, and the sound is right. The audio path now
-simply does what they defaulted to: the measured analogue model, the single-bit
-line's real loading, and all three poles of the pre-decimation filter. Their
-bits in the settings word are held at zero rather than reused, so an existing
-`COCO2.CFG` keeps its meaning and the file's magic does not change -- with one
-exception: bit 6, the tape monitor's, is now HDMI AUDIO. It was chosen because
-the card in use had it clear while bit 12 was set, so the upgrade did not come
-up with the sound muted.
-
 Persistence works by rewriting `COCO2.CFG`'s first sector where it already
-lies, so neither the FAT nor the directory entry changes. That was once the
-whole story, and the file had to exist first or every save was silently dropped.
-It no longer does: if `COCO2.CFG` is missing, the first save **creates** it —
+lies, so neither the FAT nor the directory entry changes. If `COCO2.CFG` is
+missing, the first save **creates** it —
 one cluster, a FAT chain, a directory entry in the end-of-directory slot found
 during the power-up scan — and then saves into it. `mkcartsd.sh` still makes
 one, and a card that has never seen this machine now works the same way.
@@ -1561,19 +1324,13 @@ rather than breaking the keyboard — but update the bridge to get the choice.
 
 ### The card's state
 
-The menu used to carry a status row of card and disk readings --
-`SD:x ER:x CE:xx N:xx DOS:y`, the mounted image's name and `DK:` mapped sectors.
-They were troubleshooting aids, and the row was removed on 2026-10-01 along
-with the block-CRC failure counter that fed `CE:`. `sd_store` still keeps its
-stage and error code (`status`, `err`) -- the stage decides when settings are
-applied at power-up. What a user needs still shows: a refused mount says
+`sd_store` keeps a stage and an error code (`status`, `err`, listed in
+`src/sd/sd_store.v` as `ST_*` and `E_*`); the stage decides when settings are
+applied at power-up. What a user needs shows in the menu: a refused mount says
 `LOAD A DISK ROM FIRST`, a settings file that cannot be read says
 `COCO2.CFG UNREADABLE - CHECK THE CARD`, and a card that cannot be read leaves
 the lists `(EMPTY)`. There is no other card-failure message, so a card problem
-beyond that is diagnosed on the PC side. The stage and error codes, if they are
-ever needed again, are
-listed in `src/sd/sd_store.v` (`ST_*`, `E_*`); the last source with the row is
-`coco2-backup/menu_overlay_20261001_pre_statrow_removal.v`.
+beyond that is diagnosed on the PC side.
 
 ## Wiring
 
@@ -1585,7 +1342,7 @@ listed in `src/sd/sd_store.v` (`ST_*`, `E_*`); the last source with the row is
 | HDMI clock ± | 33, 34 |
 | HDMI D0/D1/D2 ± | 35,36 / 37,38 / 39,40 |
 | microSD CS/MOSI/CLK/MISO | 81 / 82 / 83 / 84 |
-| Keyboard bridge serial in | 31 (Pico GP0 pin 1, or Pi GPIO14 / header pin 8) |
+| Keyboard bridge serial in | 31 (Pico GP0, pin 1) |
 | Joystick ADC CS/CLK/DIN/DOUT | 73 / 74 / 75 / 77 |
 | Joystick fire right / left | 51 / 48 |
 | 1-bit audio | 86 |
@@ -1637,10 +1394,6 @@ worked.
 
 There is no second switch and no soft power; see the pin note above for why.
 
-The audio page carries a `B` field showing this switch as the FPGA sees it,
-debounced — hold it and the character changes. If it does not, the switch is
-not reaching the pin and no amount of logic will help.
-
 LEDs, active low, most significant first: PLL lock, CoCo running, menu open,
 keyboard bridge alive, S2 seen, S1 seen.
 
@@ -1655,9 +1408,10 @@ The 27 MHz crystal feeds an rPLL that makes the 135 MHz TMDS serial clock;
 and the serialiser are phase-aligned by construction.
 
 **The whole machine runs on that pixel clock.** The 6809's E clock is
-27 MHz / 30 = 0.900 MHz against a real NTSC CoCo 2's 0.894886 MHz — 0.57% fast,
-which is less than the spread between real machines and about 10 cents of
-pitch error in generated sound. In exchange, the VDG is genlocked to the HDMI
+27 MHz / 30, stretched to exactly 57 cycles a scanline (see [Dragonfire's
+colours](#dragonfires-colours)): 0.8969 MHz against a real NTSC CoCo 2's
+0.894886 MHz — 0.23% fast, which is less than the spread between real machines
+and about 4 cents of pitch error in generated sound. In exchange, the VDG is genlocked to the HDMI
 raster: there is no tearing and not a single clock-domain crossing between the
 CPU, the SAM, the PIAs and the video output. The only crossings in the design
 are the USB keyboard's, which is a two-flop synchroniser on a signal that
@@ -1690,8 +1444,6 @@ so alpha and graphics stay aligned without special-casing byte boundaries.
   unconstrained they default to 100 MHz and produce over a thousand phantom
   setup violations. They also need `syn_keep`, or synthesis flattens the names
   away and the SDC cannot attach to them.
-- **`usb_hid_host` needed two SystemVerilog array declarations converted** to
-  Verilog-2001 ranges, because the 6809 core requires Verilog-2001 mode.
 - **Pins 52, 54 and 56 need `set_option -use_sspi_as_gpio 1`.** They are on the
   headers but Gowin reserves them as configuration pins and refuses to place
   anything there until that option is set.
@@ -1751,7 +1503,6 @@ are compatible with GPLv3.
 | Component | Author | Licence |
 |---|---|---|
 | `src/cpu/mc6809*.v` | Greg Miller | BSD 3-clause (see `docs/LICENSE.mc6809.md`) |
-| `src/io/usb_hid_host*` | nand2mario | Apache-2.0 (see `docs/LICENSE.usb_hid_host`) |
 
 The audio gain and offset tables in `src/sound/coco_audio.v` are voltages
 measured on real hardware by Ciaran Anscomb for XRoar (`src/sound.c`). They are
@@ -1797,9 +1548,7 @@ entry marked never-used -- a blank RS-DOS disk needs nothing else. Verified in
 `sim/coco_tb.py`: `DIR` returns OK on an empty listing, `SAVE"HI"` writes
 (17,3), (17,2), (16,1) and `DIR` then lists `HI BAS`.
 
-**DSKINI works now too.** It could not before: the controller answered the
-WD1793's write-track command with WRITE PROTECT, so the format never started.
-A `.DSK` holds sector data and nothing else -- no gaps, no address marks, no
+**DSKINI works too.** A `.DSK` holds sector data and nothing else -- no gaps, no address marks, no
 CRCs -- so a track image has nothing in it worth storing, and the right answer
 is to take the stream and discard it.
 
@@ -1903,18 +1652,11 @@ with nothing chosen on any of them, and in any directory order. Cartridges out
 of `/CARTS` load over the top and play as they always did; the ROM row, a
 reset or a power cycle puts the disk ROM back.
 
-**Nothing is remembered.** There is no boot ROM. Bytes 10-13 of `COCO2.CFG`,
-which used to hold a chosen ROM's first cluster, are written as zero and never
-read, and a card that still has a value there from an older build is ignored.
-Every power-up rebuilds the machine from `/ROMS`, so it comes back identical
-every time.
-
-That is a deliberate trade, and the thing it gives up is worth naming: **a
-custom ROM does not survive a power cycle.** Pick an HDB-DOS off **LOAD CUSTOM
-ROM** and it runs until the machine is switched off, then the card's own
-machine comes back. What it buys is that no saved choice can be wrong — three
-separate faults in a row came from one being stale, pointing at a moved file,
-or being half of the BASIC and quietly keeping the disk ROM out.
+**Nothing is remembered.** Every power-up rebuilds the machine from `/ROMS`,
+so it comes back identical every time. The thing that gives up is worth
+naming: **a custom ROM does not survive a power cycle.** Pick an HDB-DOS off
+**LOAD CUSTOM ROM** and it runs until the machine is switched off, then the
+card's own machine comes back.
 
 ### With no BASIC at all
 
@@ -1942,8 +1684,7 @@ The one-line version: **drop a Color BASIC into `/ROMS` and it works.** The
 real FAT32 cards (`sim/rtl/tb_basic.v`) — twenty-odd arrangements, including
 **a card with `BAS13.ROM`, `DISK11.ROM` and `EXTBAS11.ROM` side by side** in
 all three directory orders, each of the three picked off the CUSTOM ROM list
-in turn, an old `COCO2.CFG` naming each of them in turn to prove it is
-ignored, and four choices with two power cycles each to show the machine comes
+in turn, and four choices with two power cycles each to show the machine comes
 back identical. What the 6809 would read out of both halves of the window and
 out of `$C000` is checked every time, along with `COCO2.CFG`'s bytes as the
 machine left them.
@@ -1987,12 +1728,7 @@ part reads **7,259,344 bits** out of the board's SPI flash, at the rate
 written into the bitstream header, and only then does any of this RTL exist.
 At the default 2.5 MHz that is 2.9 s. `build.tcl` now asks for **25 MHz**
 (`set_option -loading_rate 25.000`), and the header of `impl/pnr/coco2.fs`
-says `//LoadingRate: 25.000MHz`: 0.29 s.
-
-This README used to say the rate could not be set. It can; the probe that
-said otherwise tried `set_option -loading_rate 1`, which is refused for its
-VALUE, and took that for the option not existing. The values Gowin accepts
-are listed in the IDE's `data/device/LoadingRate.csv` -- for GW2AR-18C, 250
+says `//LoadingRate: 25.000MHz`: 0.29 s. The values Gowin accepts are listed in the IDE's `data/device/LoadingRate.csv` -- for GW2AR-18C, 250
 MHz divided by 4 to 100, i.e. 62.500, 41.667, 31.250, **25.000** ... 2.500 --
 and a probe with a real one is accepted at once.
 
@@ -2008,8 +1744,7 @@ true`), but the stream comes out the same size with `Compress: OFF` in its
 header. That is not the option failing -- the same option on a one-counter
 design for this device gives `Compress: ON` and 3,121,976 bits, 57% smaller.
 Gowin's compression drops repeated frames, and at 98% of the CLS with all 46
-BSRAM blocks carrying ROM there are none to drop. Emptying the BASIC window
-(260920.02a) did not change that either.
+BSRAM blocks carrying ROM there are none to drop.
 
 The card side is not worth optimising by comparison. Against a simulated card
 `sd_store` reads the settings 3.9 ms after reset, finishes the catalogue at
@@ -2069,70 +1804,30 @@ SETTINGS keeps a key in both.
 `tools/pico/run_tests.sh` checks the tables on the host, including that a
 shifted letter still sends no shortcut.
 
-### HARD RESET is a reboot now
+### HARD RESET is a reboot
 
-It used to clear the cold-start flag at $0071 and nothing else -- which is
-exactly the condition under which the ROM looks at $C000 for "DK", so a
-cartridge that was loaded autostarted again and there was no way back except
-the BASIC row. It now also forgets the cartridge, ejects every drive and takes
-the tape off, so the cold start finds an empty machine.
-
-It then reloads the card's disk ROM, because a power cycle would: without
-that, HARD RESET on a DECB machine dropped you into bare BASIC with no drive.
-
-### Settings that did not stick
-
-**Fixed, and left here because the symptom was so misleading.** `sd_store`
-saves by rewriting `COCO2.CFG`'s first sector where it already lies, and it
-could not **create** the file -- so a card without one silently dropped every
-save, the video standard included, while the menu said "SETTINGS SAVED TO
-COCO2.CFG" either way. That is the one message that could send you looking for
-a bug in the setting instead of at the card.
-
-The FPGA has had a FAT32 writer since (see [Creating a file on the
-card](#creating-a-file-on-the-card)), so the first save now **makes** the file
--- one cluster, a FAT chain and a directory entry -- and the menu says
-`MAKING COCO2.CFG ON THE CARD` while it does. A card that has never seen this
-machine keeps its settings like any other.
+It clears the cold-start flag at $0071, forgets the cartridge, ejects every
+drive and takes the tape off, so the cold start finds an empty machine -- a
+cartridge with "DK" at $C000 would otherwise autostart again. It then reloads
+the card's disk ROM, because a power cycle would.
 
 ## Dragonfire's colours
 
-Dragonfire came up in the wrong colour mode and flicked to the right one for an
-instant whenever BREAK was held. Both halves were the same cause, and it was a
-fix of mine that did it.
+Dragonfire splits every scanline into runs in the two colour sets: a loop of
+exactly 57 E cycles, one scanline, flips CSS at the same place on every line,
+and a television shows that exactly. Two things make it come out right here:
 
-A CoCo has four colours in a graphics mode and the colour-set bit picks WHICH
-four. There are two quite different tricks played with that:
+- **The CPU is locked to the raster.** `sam.v` stretches 6 of every 57 E
+  cycles by one clock, so 57 cycles are one line pair at 27 MHz, and E waits at
+  phase 0 once a line's cycles are spent.
+- **CSS is captured, not read live.** `mc6847.v` samples CSS on each falling E
+  over the line's 32 bytes into a shift register and draws the next line pair
+  from those samples, borders included. `CSS_CYC0` (14) places the samples; it
+  was calibrated against a photograph of a real CoCo running the game, and is
+  the one number to move if the splits ever sit a byte off.
 
-- **Line rate.** Flip CSS once per scanline and a television averages adjacent
-  lines: eight colours instead of four. HDMI reproduces each line exactly, so
-  that comes out as hard horizontal stripes -- which is why `mc6847.v` detects
-  it and averages the two palettes.
-- **Mid line.** Flip CSS several times *within* a scanline and the line is split
-  into horizontal runs, each in its own palette. That is exact, a television
-  shows it as written, and the right thing to do is nothing.
-
-Dragonfire does the second, and the detector was blending it. The measurement
-that chose blending was real and still pointed the wrong way: averaged over a
-frame the game changes CSS 18282 times a second, or 1.16 per scanline, which
-reads exactly like line-rate alternation. `tools/video_trace.py` puts **19865 of
-19999 consecutive changes less than one scanline apart** -- bursts of three or
-four flips inside a single line, separated by idle gaps of 22 and 153 lines. The
-gaps are what drag the average down to 1.16.
-
-Blended, the split collapsed to one averaged palette over the whole picture.
-It came right for an instant on BREAK because the game stops writing CSS while
-the key is down, the detector went quiet, and the real palette came back.
-
-The detector now needs both halves: alternation at line rate, **and** no second
-CSS change inside a scanline in the last few lines. Once per line is once per
-line however it is phased, so a second change within one line cannot be
-produced by the trick that wants blending.
-
-`tools/video_trace.py` also turned up two things worth knowing on their own:
-Dragonfire uses `SYNC` -- which `mc6809i.v` does implement, and the MC6809
-Python package does not -- and it runs in CG6 with the SAM at V=6 and base
-$1000 throughout.
+`tools/vdg_render.py` draws a cartridge's frame the way the RTL does, which is
+how this was checked before it was built.
 
 ## A headphone jack on the PCB
 
@@ -2143,10 +1838,8 @@ caps; the mapping is in `NETLIST.md`. Board is DRC-clean: 194 tracks, 13 vias,
 0 violations, 0 unconnected.
 
 **J3 is a real PJ-307 footprint** now — `footprints.pretty/PJ-307_Horizontal`,
-drawn from the manufacturer's drilling plan in `parts/headphone_jack.png`. It
-briefly carried a CUI SJ1-3533NG pattern because the KiCad library has no
-PJ-307, which is a **3**-pin footprint under a **5**-pin part and would have
-been a scrap board. Five 1.5 × 0.8 mm blade slots, five unnetted ⌀1.2 locating
+drawn from the manufacturer's drilling plan in `parts/headphone_jack.png`: the
+KiCad library has no PJ-307. Five 1.5 × 0.8 mm blade slots, five unnetted ⌀1.2 locating
 holes, and three views of the drawing agreeing on the geometry independently.
 
 Pin 1 is the sleeve and pins 2–5 all go to `PHONES`: the part bridges 2+3 and
@@ -2268,9 +1961,7 @@ Two things use it:
   format — picks the first *nn* the folder does not already have, and re-scans
   the card so it appears in the list without a power cycle.
 - **`COCO2.CFG`, created on demand.** A settings save with no file on the card
-  used to be dropped on the floor, which is why nothing persisted on a fresh
-  card and the video standard came back as the default every time. Now the
-  first save makes the file. The machine restarts while it does, the same way
+  makes the file first. The machine restarts while it does, the same way
   it does for a mount.
 
 ### Deliberately simple, in three ways
@@ -2349,16 +2040,6 @@ Almost all of it was arithmetic that did not need to be there:
 
 The moral is the one this project keeps relearning: on a part this full, an
 expression is not free because it is one line.
-
-### The diagnostic pages are gone
-
-They were compiled out with a `DIAGS` parameter from the day the design
-reached 98% CLS, because two builds at that occupancy behaved differently --
-one routed, one died with `DesRoute failed` -- and a bitstream that works by
-luck is what once put a screen of inverted `@` on the machine. On 2026-09-29
-they were taken out of the source altogether, with every counter and debug
-port that fed them. The last source with them is
-`coco2-backup/rtl_20260929_pre_cartslice/`.
 
 ### Two things review caught that the test could not
 
@@ -2572,11 +2253,8 @@ OTG keyboard is a load and not a source.
 
 That also settles the headphone hum without a layout change: one
 mains-referenced supply on the board instead of two, so the ground loop the
-audio return was sitting in is gone.
-
-Two things I had written here before were wrong, and both would have left you
-with no keyboard: that the feed should go to VSYS through a Schottky, and that
-the Pico's micro-USB should be left unplugged. That socket is the keyboard.
+audio return was sitting in is gone. Leave the Pico's micro-USB plugged in:
+that socket is the keyboard.
 
 **To reflash the Pico, lift it out of its socket.** Neither module is soldered.
 Plugging the Pico's micro-USB into a PC while the board is powered would put
@@ -2586,54 +2264,6 @@ Routing note: `PICO_5V` has to get round the Pico entirely, since Nano pad 21
 is on the Nano's west row and Pico pad 40 is on the Pico's west row. Placed
 second in the order it routed and took `ADC_CLK` and `ADC_DOUT` down with it;
 after `KBD_TX` everything completes.
-
-## Dragonfire, finally looked at instead of argued about
-
-`tools/vdg_render.py` runs a cartridge, records every colour-set change with
-its raster position, snapshots the display RAM at a field boundary, and paints
-the frame the way `mc6847.v` would -- under several CSS policies, so they can
-be compared. It should have been the first thing built rather than the fourth.
-
-It settled three things at once.
-
-**Our VDG is right about everything except the colour set.** The title screen
-renders perfectly: the castle, the flames, "VERSION 1.00.00", the credits down
-to "LICENSED TO TANDY CORPORATION". Addressing, mode decode, row walk and pixel
-extraction are all correct, which had never actually been demonstrated.
-
-**Dragonfire's colour-set map is a diagonal barber pole.** Not a split, not
-line-rate alternation: the toggle period is not a multiple of the line period,
-so the boundary walks about one byte further along on each successive line.
-Measured over a field, CSS is high 56.8% of the time *inside the active
-display*, and 85757 of 142605 changes land there -- so it is not doing its work
-in the blanking intervals either.
-
-**So the mid-line-split detector was wrong and is gone.** Its argument was
-sound -- a second change inside one line cannot come from once-per-line
-alternation, so it must be a deliberate horizontal split, and a split is exact
-and must not be averaged. The picture says otherwise. A barber pole at that
-pitch is the same averaging trick running slightly faster than line rate, and a
-television cannot separate adjacent lines, so it shows the average. Rendered
-three ways from the same frame, the blend is coherent and the unblended version
-is the barber pole speckling through the artwork.
-
-The two-byte CSS pipeline stays -- that one is straight out of XRoar and is
-right regardless.
-
-### Two bugs in the renderer itself, both worth the telling
-
-- **CG6 is 128 pixels across**, 32 bytes of four, each two VDG pixels wide.
-  Emitting one pixel per pair left the right half of every frame black, which
-  is not even a CG6 colour.
-- **The field base was `ecyc[0]`**, whatever E cycle the cartridge happened to
-  be entered on, so every sample landed at an arbitrary raster position. A
-  screen that is largely CSS=0 came back sampled as CSS=1 throughout.
-  `coco_tb.py` keeps `raster` as E cycles into the field, so the field now
-  running began `raster` cycles ago -- and the fix is `ecyc[0] - m.raster`.
-
-The second one matters beyond this tool: it is the same class of mistake as
-measuring a rate and inferring a structure. An analysis is only as good as its
-alignment to the thing being analysed.
 
 ## The simulator could not run a cartridge that reads a joystick
 
@@ -2664,85 +2294,3 @@ one burst it does produce, right after the button, uses exactly seven levels --
 0, 32, 48, 56, 60, 62, 63 -- which is a successive-approximation joystick read
 with the output left enabled, not a note. So the intro music is still not in a
 trace, and that is the next thing to chase rather than another hypothesis.
-
-## Dragonfire: the loop does not run in blanking
-
-Asked directly, and measured against the raster `coco_tb.py` keeps itself --
-the same counter its FS and HS generation uses -- rather than against line
-arithmetic of mine, which is what got the previous attempt wrong.
-
-```
-region                     lines    changes   share   lines share
-top border (blanked)        0-23           0    0.0%          9.2%
-ACTIVE DISPLAY             24-215    593551  100.0%         73.3%
-bottom border (blanked)   216-239          0    0.0%          9.2%
-field sync (FS asserted)  240-261          0    0.0%          8.4%
-```
-
-Not "mostly" in the visible lines -- **exclusively**, in a region that is only
-73% of the field. The game is deliberately confining its colour-set writes to
-the lines being painted, at roughly ten changes per line: a change every three
-bytes, a twelve-pixel stripe pitch.
-
-So that candidate is dead, and so is the other one. A once-per-line latch --
-the MC6847 sampling its mode inputs once a character row, which would let a
-game stripe CSS inside a line and still show one palette -- renders as
-horizontal stripes, not as the vivid picture.
-
-### Four explanations now excluded
-
-1. **The loop runs in vertical blanking.** No: 100% of changes are in the
-   visible lines.
-2. **The VDG latches CSS once per line.** Rendered; horizontal stripes.
-3. **Mid-line splits should be exact** (the detector I added and removed). A
-   barber pole is not a split.
-4. **XRoar does it differently.** It does not: `dragon_update_vdg_mode` runs
-   from `pia1b_data_postwrite` on every port-B write, masks `& 0xf8` so PB3 is
-   included, and applies CSS per byte with a two-byte delay -- so XRoar would
-   show the striping too.
-
-### Which leaves a reference, not another hypothesis
-
-No physically-motivated policy produces the vivid CSS=0 picture; only forcing
-CSS=0 does. Two possibilities remain and they need evidence from outside this
-project to separate: either the vivid pick was aesthetic rather than a memory
-of the hardware, or the value reaching the VDG's CSS pin on a real machine is
-not PB3's register value.
-
-**Running XRoar on the cartridge settles it in thirty seconds** -- vivid,
-striped, or pastel. Everything else here is now guessing with extra steps, and
-that has cost four rounds.
-
-## Resolved: the reference is pastel, and the blend is right
-
-XRoar shows **pastel**. So the blend matches the reference, and the earlier
-"vivid" pick was aesthetic -- it is the image that looks like a proper title
-screen, not a memory of the hardware. That is my fault for asking "which
-matches what you expect" instead of "run the reference and say what it shows".
-
-A real bug turned up on the way, and its size is worth stating honestly.
-
-The blend detector sampled CSS **once per line** at `vdg_line_end` and compared
-it with the previous line's sample. That aliases: one sample per line cannot
-see an even number of changes inside the line. With Dragonfire changing CSS
-about ten times per visible line, consecutive samples agreed on a coin flip,
-and four agreements in a row pushed `css_quiet` to 4 and switched the blend off
-for a line or two.
-
-**It affects 4 lines out of 192.** I predicted about 6% from the 1-in-16
-probability; rendering both detectors and diffing the images says 2% -- lines
-85, 86, 106 and 116. Real, worth fixing, and *not* the reason a screen looks
-wrong. The banding I first took for the bug on the castle towers is the brick
-artwork.
-
-The fix latches any CSS edge during the line rather than sampling it, which
-cannot alias. The four-line hysteresis went with it: without it, a program that
-merely flashes the screen gets one blended line per flash out of 192, which
-nothing can see, and it cost a three-bit counter, an incrementer and two
-comparators -- on a part where this change had just **failed to route twice
-running at 93% CLS**. Three flops instead, and it builds at 92%.
-
-So the model, the reference and the build now agree on pastel. If Dragonfire
-still looks wrong after flashing this one, the FPGA is diverging from the model
-and the next evidence is a photograph of the screen rather than another
-hypothesis.

@@ -403,9 +403,8 @@ going dead under your thumb is the feedback that it worked.
 ### One joystick only
 
 With a stick in just one port, the other port's two channels float and read
-noise rather than centred. Both ports are always read (the JOYSTICK PORTS
-WIRED setting was removed in 20260929.02b), so a game that polls the empty
-port can see a stick jammed over.
+noise rather than centred. Both ports are always read, so a game that polls
+the empty port can see a stick jammed over.
 
 The fix is four 1 MΩ resistors making **two independent dividers** — one per
 channel. Two 1 MΩ from J2 pin 5 to J2 pins 1 and 2, and two more from those
