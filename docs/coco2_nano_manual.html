@@ -665,10 +665,10 @@ still fires.</p>
     the way the footprint draws it, so the plunger faces out of the south edge
     and can be pressed from outside a case.</p>
     <p><b>J4 is optional</b>: a two-pin header just west of SW1, wired in
-    parallel with it, for a reset button mounted somewhere else — on the case,
-    say — on a pair of wires with a Dupont housing. Either pin order works for
-    a plain push button; the square pad is reset, the other ground. The case
-    has a small notch in its south wall for the wires.</p>
+    parallel with it, for a reset button mounted somewhere else, on a pair of
+    wires with a Dupont housing. Either pin order works for a plain push
+    button; the square pad is reset, the other ground. The printed case does
+    not need it: SW1 is pressed through a hole in the case's front.</p>
   </div>
   <figure><img src="img/asm_step8.svg" alt=""><figcaption>Every part fitted. Only the three chips and modules are left to drop in.</figcaption></figure>
 </div>
@@ -736,8 +736,9 @@ way it prints. PETG or PLA, 0.2 mm layers, <b>no supports</b> for either part.</
 <figure>
   <img src="../hardware/case/preview_top.svg" alt="">
   <figcaption>The top of the lid. HDMI, J1 and J2 are over the openings in the
-  back wall. The keyboard, the lightning bolt (USB-C power, and the microSD
-  card) and the reset arrow are over the front wall, and the speaker is over the
+  back wall. The keyboard, the lightning bolt and SD card (USB-C power, and
+  the microSD card, which go in at the same slot) and the reset arrow are over
+  the front wall, and the speaker is over the
   headphone jack on the right.</figcaption>
 </figure>
 
@@ -777,7 +778,7 @@ on at the same time.</p>
 <table class="keep two">
   <tr><th>Side</th><th>What comes out there</th></tr>
   <tr><td>North (back)</td><td>Both joysticks and HDMI</td></tr>
-  <tr><td>South (front)</td><td>The keyboard's OTG adapter, USB-C power, a flexing tongue over the reset button — press it to reset — and a small notch for J4's wires if you fit an external reset button</td></tr>
+  <tr><td>South (front)</td><td>The keyboard's OTG adapter, USB-C power, and a round hole in front of the reset button — press it with a pen tip or an opened paper clip</td></tr>
   <tr><td>East (right)</td><td>Headphones</td></tr>
 </table>
 
@@ -885,8 +886,8 @@ through the OTG adapter.</p>
 
 <p>Format a microSD card as <b>FAT32</b>. The easy route is the project's
 desktop program (<a class="xref" href="#s-sdtool"></a>), which builds the
-layout, sorts ROMs by reading them rather than by filename, adds blank tapes
-and disks, and warns if a card has outgrown the catalogue. The command-line
+layout, sorts ROMs by reading them rather than by filename, adds blank tapes,
+and warns if a card has outgrown the catalogue. The command-line
 route is:</p>
 <pre><code>./tools/mkcartsd.sh /path/to/mounted/card</code></pre>
 
@@ -925,6 +926,20 @@ what stops them being mistaken for part of the machine.</p>
 card tools truncate to eight uppercase characters up front so the menu stays
 readable. The catalogue holds <b>128 entries</b>, and <b>a subfolder counts as
 one</b> — so folders are how you carry more than 128 files.</p>
+
+<div class="box stop">
+  <span class="h">Never remove the card while the CoCo2 Nano is on</span>
+  <p>Treat the microSD card the way you would a cartridge in a real CoCo 2:
+  <b>switch off first</b>, then take it out or put it in. The machine writes to
+  the card on its own — a disk <code>SAVE</code>, a <code>CSAVE</code>, a
+  settings change, a printout, NEW BLANK DISK, a rename — and a card pulled in
+  the middle of one of those can lose that file or damage the card's
+  directory, so that a PC has to repair it.</p>
+  <p>It also does no good. The card is read once, at power-up; a card pulled
+  out leaves the menu's lists empty and the drives failing, and one pushed back
+  in is not seen until the machine is switched off and on again. Switch off,
+  change the card, switch on.</p>
+</div>
 
 <h3 class="sec" id="s-sdtool">The SD card program</h3>
 
@@ -1474,7 +1489,8 @@ the board.</p>
 <!-- ============================ PART SEVEN ============================ -->
 <h2 class="part" data-hue="red" data-part="Part seven · Operating" id="s-first">First power-on</h2>
 
-<p>Plug in HDMI, then USB-C.</p>
+<p>Plug in HDMI, then USB-C. The microSD card goes in <b>before</b> the power,
+and comes out only after it (<a class="xref" href="#s-card"></a>).</p>
 
 <p><b>The first moment is the FPGA reading its own bitstream</b> out of the
 board's SPI flash — 7.26 megabits at 25 MHz, about 0.3 s, before any of this

@@ -32,8 +32,9 @@ the top over each connection (see ICONS).  Each opening is cut close round what
 passes through it -- a plug's own outline plus a little -- rather than as a
 slot up from the lid's edge.  The lid still drops straight on, because nothing
 but the headphone jack's barrel stands proud of the board edge, and that one
-opening stays a slot.  The reset button is a flexing tongue in the south wall,
-cut free on three sides by 0.6 mm slits.
+opening stays a slot.  The reset button is pressed through a clear 5 mm hole
+in the south wall, with a pen tip or an opened paper clip: its plunger stops at
+the board's edge, 4.7 mm inside the wall's outer face.
 
 The one number worth measuring before printing is MODULE_Z: how far the
 underside of the Tang Nano and the Pico sit above the board.  It sets the
@@ -123,7 +124,6 @@ assert USB_SOUTH, "gen_case.py expects both USB sockets on the south edge"
 SW_X   = sum(p["at"][0] for p in FP["SW1"]["pads"] if p["num"]) / 2
 SW_Z   = 3.5          # right-angle tactile: plunger centre above the board
 SW_TIP = BH - 0.05    # the plunger reaches the south edge
-J4_X   = FP["J4"]["at"][0]
 
 # Openings through the north and south walls, each a rounded window cut round
 # what passes through it: (name, wall, centre, width, bottom, top, corner
@@ -151,9 +151,6 @@ NANO_USB_SLOT = (14.0, ZM + 7.5)     # width, top above the board
 # is gone.  SD_ENDS lists any other end that should get one.)
 SD_ENDS = ()
 SD_NOTCH = (13.0, ZM - 3.5)          # width, bottom above the board
-# the two wires of an off-board reset button on J4: a notch at the lid's
-# bottom edge, 3 mm west of J4 (the reset tongue's slit is just east of it)
-J4_NOTCH = (J4_X - 3.0, 3.5, 2.5)    # centre, width, top above the board
 
 # --- helpers: build in PCB coordinates, emit with y pointing NORTH -----------
 def box(x0, x1, y0, y1, z0, z1):
@@ -357,17 +354,11 @@ BARS = bars()
 # under the DIN sockets too: a plug is pushed in there
 SUPPORTS = fill_posts(BARS, seeds=POSTS + [(x, 7.5) for x in DIN_X])
 
-# --- the reset tongue --------------------------------------------------------
-# Width, height above the board, thickness left to flex.  It hangs from the
-# top and is cut free on three sides by SLIT-wide slits -- up both sides and
-# across under it, just above the board -- so the skirt below stays whole and
-# the only open space round the button is the slits themselves.
-TONGUE = (7.0, 10.0, 2.0)
-SLIT = 0.6
-TONGUE_CUTS = ([(SW_X + sx * TONGUE[0] / 2, SW_X + sx * (TONGUE[0] / 2 + SLIT),
-                 Z_SPLIT - 0.01, Z_SPLIT + TONGUE[1]) for sx in (-1, 1)] +
-               [(SW_X - TONGUE[0] / 2 - SLIT, SW_X + TONGUE[0] / 2 + SLIT,
-                 Z_SPLIT - 0.01, Z_SPLIT + SLIT)])
+# --- the reset hole ----------------------------------------------------------
+# A clear hole on the plunger's axis.  The plunger stops at the board's edge,
+# GAP_S + W_T = 4.7 mm inside the outer face, so it is pressed with a pen tip or
+# a paper clip, not a fingertip -- which also keeps it from being knocked.
+RESET_HOLE = 5.0
 
 # --- the one screw -------------------------------------------------------------
 # M3 pan head from underneath: base boss -> board (H1) -> lid standoff.
@@ -498,6 +489,15 @@ def icon_bolt():
     return filled([(k * x, k * y) for x, y in
                    ((1.2, 6.0), (-3.4, -0.6), (-0.4, -0.6), (-1.3, -6.0), (3.4, 0.9), (0.4, 0.9))])
 
+def icon_sd():
+    # the microSD card that goes in at the same end: a card with its corner
+    # clipped and three contacts along the top
+    w, h, c = 8.0, 10.5, 2.0
+    card = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2 - c), (w / 2 - c, h / 2),
+            (-w / 2, h / 2), (-w / 2, -h / 2)]
+    pins = [[(x, 0.6), (x, 2.4)] for x in (-2.0, 0.0, 2.0)]
+    return strokes([card] + pins)
+
 def icon_reset():
     # reset: a circular arrow, open at the top.  The arc runs clockwise from
     # 60 deg round to 120 deg, and the head at that end points on, across
@@ -530,7 +530,9 @@ ICONS = [
     ("J1",       FP["J1"]["at"][0], ICON_Y_N, icon_text("J1")),
     ("J2",       FP["J2"]["at"][0], ICON_Y_N, icon_text("J2")),
     ("keyboard", PICO_X, ICON_Y_S, icon_keyboard),
-    ("power",    NANO_X, ICON_Y_S, icon_bolt),
+    # the Tang Nano's USB-C end takes the power and the microSD card
+    ("power",    NANO_X - 5.0, ICON_Y_S, icon_bolt),
+    ("SD card",  NANO_X + 5.0, ICON_Y_S, icon_sd),
     ("reset",    SW_X,   ICON_Y_S, icon_reset),
     ("audio",    BW - 4.0, JACK_Y, icon_audio),
 ]
@@ -597,21 +599,13 @@ def make_lid():
     for wall in SD_ENDS:
         l -= window(wall, NANO_X, SD_NOTCH[0], SD_NOTCH[1], ZM + 1.0, 1.0)
     l -= slot("S", NANO_X, NANO_USB_SLOT[0], NANO_USB_SLOT[1])
-    jc, jw, jt = J4_NOTCH
-    l -= slot("S", jc, jw, jt)
     # the headphone jack: its barrel stands 3.3 mm out past the board edge,
     # so this one has to be a slot up from the lid's bottom edge; round-topped
     # and only 0.3 mm clear of the barrel
     l -= slot("E", JACK_Y, 6.6, JACK_Z + 3.3, rounded=True)
-    # the reset button: a tongue in the south wall, free at the bottom, thinned
-    # to 2 mm so it flexes, with a nub on the inside that reaches the plunger
-    for a, b, z0, z1 in TONGUE_CUTS:
-        l -= box(a, b, Y1 - 1, Y1 + W_T + 1, z0, z1)
-    tw, th, tt = TONGUE
-    l -= box(SW_X - tw / 2 - 0.01, SW_X + tw / 2 + 0.01, Y1 - 0.01, Y1 + W_T - tt,
-             Z_SPLIT + SLIT, Z_SPLIT + th)
-    l += box(SW_X - 1.6, SW_X + 1.6, SW_TIP + 0.25, Y1 + W_T - tt + 0.01,
-             Z_SPLIT + SW_Z - 1.8, Z_SPLIT + SW_Z + 2.2)
+    # the reset button: a clear round hole through the south wall, on the
+    # plunger's axis
+    l -= cyl_y(SW_X, Z_SPLIT + SW_Z, RESET_HOLE / 2, Y1 - 1, Y1 + W_T + 1)
     # vents over the Tang Nano's FPGA, the one thing in here that gets warm:
     # five slots centred on the module, clear of the screw's standoff
     for k in range(VENT_N):
@@ -686,6 +680,8 @@ def plug_paths():
                 + cyl_y(NANO_X + 2.8, zc, 3.4, BH + 1.0, BH + far)))
     out.append(("OTG adapter", box(PICO_X - 6.0, PICO_X + 6.0, BH + 0.3, BH + far, zm + 2.4 - 4.0, zm + 2.4 + 4.0)))
     out.append(("headphone plug", cyl_x(JACK_Y, Z_SPLIT + JACK_Z, 2.9, BW + 3.4, BW + far)))
+    # a pen tip or paper clip reaching the reset plunger through its hole
+    out.append(("reset press", cyl_y(SW_X, Z_SPLIT + SW_Z, RESET_HOLE / 2 - 0.4, SW_TIP + 0.1, BH + far)))
     return out
 
 # --- output -------------------------------------------------------------------
@@ -981,7 +977,7 @@ def main():
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))], os.path.join(HERE, "preview_north.svg"),
              az=-160, el=18, title="Closed, from the north: the two joysticks and HDMI")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))], os.path.join(HERE, "preview_south.svg"),
-             az=20, el=18, title="Closed, from the south: keyboard (OTG), USB-C power, reset tongue, J4 wire notch")
+             az=20, el=18, title="Closed, from the south: keyboard (OTG), USB-C power, reset hole")
     print("FAILS", fails)
     return fails
 

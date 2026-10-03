@@ -30,8 +30,9 @@ in the floor underneath) and an **icon over each connection** (since
 | HDMI socket outline and "HDMI" | north | the HDMI window |
 | J1, J2 | north | the two joystick DIN sockets |
 | keyboard | south | the Pico's micro-USB: the keyboard's OTG adapter |
-| lightning bolt | south | the Tang Nano's USB-C power slot (the microSD card goes in here too) |
-| circular arrow | south | the reset tongue |
+| lightning bolt | south | the Tang Nano's USB-C power slot |
+| SD card | south, beside the bolt | the same slot: the microSD card goes in here, under the module |
+| circular arrow | south | the reset hole |
 | speaker | east | the headphone jack |
 
 They are **sunk `ICON_D` = 0.6 mm into the top**, not raised. The lid prints
@@ -64,8 +65,7 @@ follow the board if it moves.
 | North | window, 21.7 × 11.7 mm | the Tang Nano's HDMI |
 | South | slot, 14 mm wide, open up from the lid's edge | the Tang Nano's USB-C (power, and flashing the FPGA) **and its microSD card**, which goes in underneath the module at this end |
 | South | window, 12.7 × 8.7 mm | the Pico's micro-USB: the keyboard's OTG adapter |
-| South | a tongue cut free by 0.6 mm slits, with a nub behind | press it to press the **reset** button |
-| South | notch, 3.5 mm, at the lid's edge | wires for an optional off-board reset button on J4 |
+| South | round hole, ⌀5 | the **reset** button: press it with a pen tip or an opened paper clip -- the plunger is 4.7 mm in, at the board's edge |
 | East | round-topped slot, 6.6 mm | the headphone jack's barrel |
 | Top | five vents, 16 × 1.8 mm | over the Tang Nano's FPGA |
 | Top | seven icons, sunk 0.6 mm | one over each connection: see below |
@@ -204,6 +204,4 @@ supports** for either part:
   - The icons are the first three layers. Check in the slicer's preview that
     their lines have not closed up, and if they have, turn on elephant's-foot
     compensation.
-  - The reset tongue's three 0.6 mm slits need the slicer to keep a gap that
-    narrow: check them in the preview, and if they have closed, raise `SLIT`
-    in `gen_case.py` to 0.8.
+  - The reset hole is a 5 mm horizontal hole and prints without support.
