@@ -314,5 +314,94 @@ with tempfile.TemporaryDirectory() as d:
     except Exception as e:     # noqa: BLE001
         check(False, f"a file dated before 1980 backs up ({e})")
 
+# --- firmware zips ------------------------------------------------------------
+import hashlib  # noqa: E402
+import json  # noqa: E402
+
+
+def fw_zip(path, fs=b"\x5a" * 5000, **over):
+    """A firmware zip like tools/make_firmware.py writes, with a flash.sh that
+    reports what it was asked to do instead of programming anything."""
+    m = {"format": 1, "name": "CoCo 2 Nano", "version": "20261003.01b",
+         "board": "Sipeed Tang Nano 20K", "device": "GW2AR-18C",
+         "bitstream": "coco2.fs", "size": len(fs),
+         "sha256": hashlib.sha256(fs).hexdigest(), "built": "2026-10-03T09:00:00"}
+    m.update(over)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("manifest.json", json.dumps(m))
+        z.writestr("coco2.fs", fs)
+        z.writestr("flash.sh", 'echo "MODE=$1 SIZE=$(stat -c%s "$FS") '
+                               'NAME=$(basename "$FS")"; exit 7\n')
+    return path
+
+
+def fw_refused(path):
+    try:
+        sdcore.read_firmware(path)
+    except ValueError as e:
+        return str(e)
+    return ""
+
+
+with tempfile.TemporaryDirectory() as d:
+    good = fw_zip(os.path.join(d, "coco2nano-firmware-20261003.01b.zip"))
+    fw = sdcore.read_firmware(good)
+    check(fw.version == "20261003.01b" and fw.size == 5000,
+          "a firmware zip reads: its version and bitstream size")
+    out = []
+    rc = sdcore.flash_firmware(good, "sram", log=out.append)
+    check(rc == 7 and "MODE=sram SIZE=5000 NAME=coco2.fs" in out,
+          "flashing runs the zip's own flash.sh on its unpacked bitstream, "
+          "and returns its exit status")
+    check(not [n for n in os.listdir(tempfile.gettempdir())
+               if n.startswith("coco2-firmware-")
+               and os.path.isfile(os.path.join(tempfile.gettempdir(), n, "coco2.fs"))],
+          "and tidies the unpacked copy away")
+    bad = fw_zip(os.path.join(d, "bad.zip"), sha256="0" * 64)
+    check("damaged" in fw_refused(bad), "a bitstream that fails its SHA-256 is refused")
+    out = []
+    try:
+        sdcore.flash_firmware(bad, "flash", log=out.append)
+        ran = True
+    except ValueError:
+        ran = False
+    check(not ran and not out, "and is never handed to the programmer")
+    check("GW2AR-18C" in fw_refused(fw_zip(os.path.join(d, "w.zip"), device="GW1NR-9C")),
+          "a zip for another FPGA is refused")
+    check("newer" in fw_refused(fw_zip(os.path.join(d, "n.zip"), format=2)),
+          "a newer manifest format is refused")
+    with zipfile.ZipFile(os.path.join(d, "plain.zip"), "w") as z:
+        z.writestr("coco2.fs", b"x")
+    check("no manifest" in fw_refused(os.path.join(d, "plain.zip")),
+          "a zip with no manifest is refused")
+    with open(os.path.join(d, "x.zip"), "wb") as f:
+        f.write(b"not a zip")
+    check("not a zip" in fw_refused(os.path.join(d, "x.zip")),
+          "a file that is not a zip is refused")
+    fw_zip(os.path.join(d, "coco2nano-firmware-20261002.02b.zip"))
+    fw_zip(os.path.join(d, "coco2nano-firmware-20260930.08b.zip"))
+    names = [os.path.basename(p) for p in sdcore.find_firmware(d)]
+    check(names[:3] == ["coco2nano-firmware-20261003.01b.zip",
+                        "coco2nano-firmware-20261002.02b.zip",
+                        "coco2nano-firmware-20260930.08b.zip"],
+          "the newest build is offered first")
+
+# the project's own packager makes a zip this program accepts
+project = sdcore.fpga_project()
+if project and os.path.isfile(os.path.join(project, "impl", "pnr", "coco2.fs")):
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run([sys.executable, os.path.join(project, "tools", "make_firmware.py"),
+                            "--out", d], capture_output=True, text=True)
+        zips = sdcore.find_firmware(d)
+        if r.returncode == 0 and zips:
+            fw = sdcore.read_firmware(zips[0])
+            with open(os.path.join(project, "VERSION")) as f:
+                v = f.read().strip()
+            check(fw.version == v, f"tools/make_firmware.py makes a zip this "
+                                   f"program accepts ({fw.version})")
+        else:
+            print("  skip the project's bitstream is older than its sources: "
+                  + r.stderr.strip())
+
 print("\n" + ("ALL PASSED" if not fails else f"{len(fails)} FAILED"))
 sys.exit(1 if fails else 0)

@@ -3,6 +3,8 @@
 # ---------------------------------------------------------------------------
 build/
 impl/
+# firmware zips (tools/make_firmware.py) -- build output, not source
+release/
 tools/pico/build/
 __pycache__/
 *.pyc

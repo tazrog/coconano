@@ -801,7 +801,9 @@ so this part is the same whether you build the board or the breadboard.</p>
 <p>From the project root, with the Nano's USB-C plugged into your PC:</p>
 <pre><code>make</code></pre>
 <p>That runs synthesis and place-and-route headlessly and takes fifteen to
-twenty minutes. The bitstream lands at <code>impl/pnr/coco2.fs</code>. Then:</p>
+twenty minutes. The bitstream lands at <code>impl/pnr/coco2.fs</code>, and
+the same build is packed into a firmware zip,
+<code>release/coco2nano-firmware-&lt;version&gt;.zip</code> (see below). Then:</p>
 <pre><code>make flash</code></pre>
 
 <table class="keep two">
@@ -812,9 +814,31 @@ twenty minutes. The bitstream lands at <code>impl/pnr/coco2.fs</code>. Then:</p>
 <p>Once flashed, the board runs standalone: unplug it from the PC and it comes
 up on its own at power-on.</p>
 
-<p>The SD card program can do this too, from its <b>Flash FPGA…</b> button or
-<code>--cli --flash</code>, so the card and the board can be set up from one
-window.</p>
+<h3 id="s-firmware-zip">The firmware zip</h3>
+<p>The zip is the build in a form that travels: copy it to any Linux PC, or
+give it to someone else, and it can be flashed there with no project, no
+Gowin IDE and no <code>make</code>. It holds no ROM image, because there is
+none in the bitstream. Inside it:</p>
+<table class="keep two">
+  <tr><td><code>coco2.fs</code></td><td>The bitstream</td></tr>
+  <tr><td><code>manifest.json</code></td><td>Its version, the board and FPGA it is for, its size and SHA-256 checksum</td></tr>
+  <tr><td><code>flash.sh</code></td><td>The project's own flashing script. It programs the <code>coco2.fs</code> beside it</td></tr>
+  <tr><td><code>unbind-ftdi.sh</code>, <code>99-gowin-fpga.rules</code></td><td>The fixes for "Cable failed to open via the channel", below</td></tr>
+  <tr><td><code>README.txt</code></td><td>How to flash it</td></tr>
+</table>
+<p>The easy way to flash it is the SD card program's <b>Flash FPGA…</b>
+button: choose the zip as it is, without unzipping it. The program checks the
+bitstream against the manifest before anything is written. From a terminal it
+is <code>./coco2_sdcard.py --cli --flash</code> followed by the zip's path, or
+nothing for the newest zip in <code>release/</code>. Without the SD card
+program, unzip it and run <code>bash flash.sh flash</code>.</p>
+<p>The script uses Gowin's <code>programmer_cli</code> if it can find it, in
+the Gowin folder in your home folder or wherever <code>GOWIN</code> points;
+otherwise it uses the open-source <code>openFPGALoader</code>, which most
+distributions package:</p>
+<pre><code>sudo apt install openfpgaloader</code></pre>
+<p><code>make firmware</code> remakes the zip for the build that is there,
+without building.</p>
 
 <div class="box">
   <span class="h">If flashing fails with "Cable failed to open via the channel"</span>
@@ -979,20 +1003,23 @@ restore, format a card FAT32 and unzip the backup onto it: the menu comes back
 in the same order and nothing has to be set up again.</p>
 
 <h4>Programming the board from it</h4>
-<p><b>Flash FPGA…</b> programs the build sitting in the project folder next to
-it, over the Nano's USB-C, by running the project's own
-<code>tools/flash.sh</code>. It names the build and asks first, and it warns if
-the project's sources are newer than the bitstream, in which case run
-<code>make</code> first. It writes the SPI flash, so it survives a power cycle,
-and it cannot be cancelled once writing has started, because a half-written
-flash leaves the board unable to start.</p>
+<p><b>Flash FPGA…</b> programs a firmware zip
+(<a href="#s-firmware-zip">the firmware zip</a>) onto the board over the
+Nano's USB-C. It opens on the newest zip in the project's <code>release/</code>
+folder, or the folder you last chose one from, so a zip you were sent works
+just as well as one you built. It checks the zip, names the build and asks
+first, then runs the <code>flash.sh</code> inside the zip. It writes the SPI
+flash, so it survives a power cycle, and it cannot be cancelled once writing
+has started, because a half-written flash leaves the board unable to
+start.</p>
 
 <h4>From a terminal</h4>
 <pre><code>./coco2_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
 ./coco2_sdcard.py --cli /media/$USER/COCO2 --cfg
 ./coco2_sdcard.py --cli /media/$USER/COCO2 --backup ~/backups
 ./coco2_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints   # the printouts, .TXT + .pdf
-./coco2_sdcard.py --cli --flash                       # program the board
+./coco2_sdcard.py --cli --flash                       # program the newest firmware zip
+./coco2_sdcard.py --cli --flash ~/coco2nano-firmware-20261002.02b.zip
 ./coco2_sdcard.py --cli --help</code></pre>
 
 <div class="box note">

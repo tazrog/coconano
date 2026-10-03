@@ -1809,7 +1809,8 @@ def load_config():
            "write_cfg": False, "settings": dataclasses.asdict(Settings()),
            "backup_dir": os.path.join(os.path.expanduser("~"), "CoCo2 SD backups"),
            "save_prints": True,
-           "prints_dir": os.path.join(os.path.expanduser("~"), "CoCo2 prints")}
+           "prints_dir": os.path.join(os.path.expanduser("~"), "CoCo2 prints"),
+           "firmware_dir": ""}
     try:
         with open(CONFIG_PATH) as f:
             saved = json.load(f)
@@ -1841,15 +1842,21 @@ def save_config(cfg):
 # Programming the FPGA
 # --------------------------------------------------------------------------
 # The card and the board are two halves of the same job, so the program that
-# writes the card can also put the current build on the board.  It does NOT
-# reimplement the programming: it runs the FPGA project's own
-# `tools/flash.sh`, which knows the device, the operation codes and what the
-# failure modes mean, so there is one place that can be wrong.
+# writes the card can also put a build on the board.  What it programs is a
+# FIRMWARE ZIP, the one portable form of a build: the FPGA project's `make`
+# writes release/coco2nano-firmware-<version>.zip (tools/make_firmware.py)
+# holding the bitstream, a manifest with its SHA-256, and the project's own
+# flash.sh.  This program does NOT reimplement the programming: it checks the
+# zip and runs that flash.sh, which knows the device, both programmers and
+# what their failure modes mean, so there is one place that can be wrong --
+# and a zip can be flashed on a computer that has no FPGA project at all.
 FPGA_GUESSES = (
     os.path.dirname(HERE),                       # coco2/coco2_sdcard
     os.path.join(os.path.dirname(HERE), "coco2"),
     os.path.join(HERE, "..", "coco2"),
 )
+FIRMWARE_FORMAT = 1          # the newest manifest format this program reads
+FIRMWARE_DEVICE = "GW2AR-18C"
 
 
 def fpga_project(path=None):
@@ -1866,61 +1873,122 @@ def fpga_project(path=None):
 
 
 @dataclasses.dataclass
-class Build:
-    version: str          # what VERSION says, e.g. 20261001.05b
-    built: str            # what build/version_built says: the bitstream's own
-    path: str             # the .fs file
-    size: int
-    mtime: float
-
-    @property
-    def in_step(self):
-        """Was the bitstream made from the current sources?  `make` writes
-        build/version_built only after a build succeeds, so the two differing
-        means the tree has moved on and this .fs is stale."""
-        return self.built == self.version
+class Firmware:
+    path: str             # the zip
+    version: str          # e.g. 20261002.02b
+    built: str            # ISO date and time the bitstream was made
+    size: int             # of the bitstream
+    sha256: str
+    bitstream: str        # its name inside the zip
 
 
-def fpga_build(project):
-    """The build sitting in the project, ready to program.  Raises if there
-    is none."""
-    fs = os.path.join(project, "impl", "pnr", "coco2.fs")
-    if not os.path.isfile(fs):
-        raise RuntimeError("no bitstream in the project: run 'make' in "
-                           + project)
-    def rd(rel):
+def read_firmware(path):
+    """Check a firmware zip and say what is in it.  Raises ValueError with a
+    sentence fit to show the user if it is not one, or is damaged."""
+    try:
+        z = zipfile.ZipFile(path)
+    except (OSError, zipfile.BadZipFile) as e:
+        raise ValueError(f"{os.path.basename(path)} is not a zip file ({e})") from None
+    with z:
+        names = set(z.namelist())
+        if "manifest.json" not in names:
+            raise ValueError(f"{os.path.basename(path)} is not a CoCo 2 Nano "
+                             "firmware zip: it has no manifest.json")
         try:
-            with open(os.path.join(project, rel)) as f:
-                return f.read().strip()
-        except OSError:
-            return ""
-    st = os.stat(fs)
-    return Build(version=rd("VERSION"), built=rd(os.path.join("build", "version_built")),
-                 path=fs, size=st.st_size, mtime=st.st_mtime)
+            m = json.loads(z.read("manifest.json"))
+        except ValueError:
+            raise ValueError("its manifest.json cannot be read") from None
+        if not isinstance(m, dict) or not isinstance(m.get("format"), int):
+            raise ValueError("its manifest.json is not a firmware manifest")
+        if m["format"] > FIRMWARE_FORMAT:
+            raise ValueError(f"it is a newer kind of firmware zip (format "
+                             f"{m['format']}) than this program knows: update "
+                             "the SD card program")
+        if m.get("device") != FIRMWARE_DEVICE:
+            raise ValueError(f"it is for a {m.get('device') or 'different'} "
+                             f"FPGA, not the Tang Nano 20K's {FIRMWARE_DEVICE}")
+        fs = m.get("bitstream", "")
+        for need in (fs, "flash.sh"):
+            if need not in names:
+                raise ValueError(f"it is missing {need or 'its bitstream'}")
+        h = hashlib.sha256()
+        size = 0
+        with z.open(fs) as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+                size += len(chunk)
+        if h.hexdigest() != m.get("sha256") or size != m.get("size"):
+            raise ValueError("its bitstream does not match its manifest: the "
+                             "zip is damaged, download or build it again")
+    return Firmware(path=os.path.abspath(path), version=str(m.get("version", "?")),
+                    built=str(m.get("built", "")), size=size,
+                    sha256=m["sha256"], bitstream=fs)
 
 
-def flash_fpga(project, mode="flash", log=print, cancel=None):
-    """Program the board, streaming the script's own output to `log`.
+def find_firmware(folder):
+    """The firmware zips in a folder, newest build first (by the version in
+    the name, which sorts as a date), then newest file."""
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return []
+    zips = [os.path.join(folder, n) for n in names
+            if n.lower().endswith(".zip") and "firmware" in n.lower()]
+    return sorted(zips, key=lambda p: (os.path.basename(p), os.path.getmtime(p)),
+                  reverse=True)
+
+
+def firmware_folder(project=None):
+    """Where a firmware zip is most likely to be: the project's release/."""
+    project = project or fpga_project()
+    return os.path.join(project, "release") if project else None
+
+
+def flash_firmware(path, mode="flash", log=print, cancel=None):
+    """Program the board from a firmware zip, streaming the programmer's own
+    output to `log`.
 
     mode "flash" writes the board's SPI flash, which survives a power cycle;
-    "sram" loads it into the FPGA until the next power off.  Returns the exit
-    status: 0 is success, and the script's message says what went wrong
-    otherwise -- usually the board not being plugged in, or ftdi_sio holding
-    the JTAG interface.
+    "sram" loads it into the FPGA until the next power off.  The zip is
+    checked first (read_firmware raises ValueError if it is not right), then
+    its bitstream and flash.sh are unpacked into a scratch folder and the
+    script is run there.  Returns the exit status: 0 is success, and the
+    script's message says what went wrong otherwise -- usually the board not
+    being plugged in, no programmer installed, or ftdi_sio holding the JTAG
+    interface.
     """
     if mode not in ("flash", "sram"):
         raise ValueError("mode must be 'flash' or 'sram'")
     cancel = cancel or (lambda: False)
-    script = os.path.join(project, "tools", "flash.sh")
-    proc = subprocess.Popen([script, mode], cwd=project, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    fw = read_firmware(path)
+    work = tempfile.mkdtemp(prefix="coco2-firmware-")
     try:
-        for line in proc.stdout:
-            log(line.rstrip("\n"))
-            if cancel():
-                # Never kill it mid-write: a half-written SPI flash leaves the
-                # board unbootable.  Cancelling only stops us watching.
-                log("cancel ignored: the programmer is writing the board")
+        with zipfile.ZipFile(path) as z:
+            for name in (fw.bitstream, "flash.sh"):
+                with z.open(name) as src, \
+                     open(os.path.join(work, os.path.basename(name)), "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+        fs = os.path.join(work, os.path.basename(fw.bitstream))
+        # read_firmware checked the zip; this checks what reached the disk
+        h = hashlib.sha256()
+        with open(fs, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        if h.hexdigest() != fw.sha256:
+            raise ValueError("the bitstream changed while it was unpacked")
+        log(f"firmware {fw.version}, {fw.size} bytes, SHA-256 checked")
+        proc = subprocess.Popen(["bash", os.path.join(work, "flash.sh"), mode],
+                                cwd=work, text=True, env={**os.environ, "FS": fs},
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            for line in proc.stdout:
+                log(line.rstrip("\n"))
+                if cancel():
+                    # Never kill it mid-write: a half-written SPI flash leaves
+                    # the board unbootable.  Cancelling only stops us watching.
+                    log("cancel ignored: the programmer is writing the board")
+        finally:
+            proc.stdout.close()
+        return proc.wait()
     finally:
-        proc.stdout.close()
-    return proc.wait()
+        shutil.rmtree(work, ignore_errors=True)

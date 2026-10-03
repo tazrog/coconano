@@ -204,7 +204,19 @@ directory first, which breaks every relative path in `build.tcl`.
 ```bash
 make sram     # volatile, gone at power off -- use this while iterating
 make flash    # writes the external SPI flash; survives power cycling
+make firmware # remake the firmware zip for the build that is there
 ```
+
+Every build also writes **`release/coco2nano-firmware-<version>.zip`**
+(`tools/make_firmware.py`): the bitstream, a `manifest.json` with its version
+and SHA-256, `flash.sh`, the `ftdi_sio` fixes and a README. It is the portable
+form of a build. Flash it from the SD card program (**Flash FPGA…**, or
+`--cli --flash ZIP`), or unzip it on any Linux PC and run
+`bash flash.sh flash`. `tools/flash.sh` uses Gowin's `programmer_cli` if it
+finds one (`$GOWIN`, the `PATH`, `~/Gowin*`, `/opt`) and otherwise
+`openFPGALoader` (`sudo apt install openfpgaloader`); `PROGRAMMER=gowin` or
+`PROGRAMMER=openfpgaloader` picks one. The zip has no ROM image in it, because
+there is none in the bitstream. `release/` is build output and is not in git.
 
 Once flashed, the board runs standalone: unplug it from the PC and it comes up
 on its own at power-on.
@@ -276,9 +288,9 @@ reading them, keeps the subfolders they are in as folders the menu opens,
 warns when a card is past the 128-entry catalogue, adds blank tapes
 `BLANK0`-`BLANK9` for `CSAVE` in `/TAPES/BLANK`, makes `/PRINTS` for the
 printer and saves what the CoCo printed as text and PDF, and can write
-`COCO2.CFG`. It will also **program this project's current build onto
-the board** — `Flash FPGA…`, or `--cli --flash`, which runs `tools/flash.sh`
-here, so the card and the board can be set up from one window.
+`COCO2.CFG`. It will also **program a firmware zip onto the board**
+(`Flash FPGA…`, or `--cli --flash [ZIP]`) by running the `flash.sh` inside
+it, so the card and the board can be set up from one window.
 
 Or format a microSD card as **FAT32**, then:
 
@@ -1798,6 +1810,7 @@ tools/mkcartsd.sh        lay out an SD card
 tools/rom2hex.py         ROM image -> $readmemh
 tools/gen_charrom.py     MC6847/T1 character generator (--preview to eyeball it)
 tools/flash.sh           programming helper
+tools/make_firmware.py   packs the build into release/coco2nano-firmware-<version>.zip
 tools/pico/              USB keyboard bridge, Raspberry Pi Pico
 ```
 

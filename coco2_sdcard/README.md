@@ -35,8 +35,9 @@ for part of the machine.
 
 It lives in the `coco2` project, as `coco2/coco2_sdcard` (it sat beside the
 project until 2026-10-02, and still works there). It does not need the rest
-of the project to run — except for **Flash FPGA…**, which programs the
-project's build, and `test_rtl.py`, which runs its `sd_store.v`. Your own
+of the project to run — not even **Flash FPGA…**, which programs a
+firmware zip from anywhere — except for `test_rtl.py`, which runs its
+`sd_store.v`. Your own
 cartridge, disk, tape and ROM folders are found beside the project
 (`cart`, `disks`, `tape`, `roms`, `custom`) until you choose others.
 
@@ -136,7 +137,7 @@ copies are left where they are; delete them on the card when you are done.
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
 | Remove card files that are not in my folders | Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders, **inside the card's folders as well as at the top**. You are shown the list, with the folder each file is in, and asked first. A folder left empty by this is removed too, so the menu has no empty page. Disks the CoCo made (`NEWnn.DSK`) and tapes it records into (`CSAVE.CAS`, `BLANK0-9.CAS`, and `TAPEnn.CAS` -- a blank the CoCo renamed after a save), and the blank disks `BLANK0-9.DSK`, are always kept. |
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
-| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact colour, aspect ratio, VDG chip, video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. The tape monitor and the three sound-troubleshooting choices are gone from both, and their bits are written as zero, which is what the FPGA now reads them as. |
+| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip, video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. The tape monitor and the three sound-troubleshooting choices are gone from both, and their bits are written as zero, which is what the FPGA now reads them as. |
 
 **There is no boot ROM to set.** From FPGA build 260921.03a the CoCo builds
 its machine out of `/ROMS` at every power-up — the BASIC, plus the Extended
@@ -152,26 +153,34 @@ writing `COCO2.CFG` never asks for your password.
 
 ### Flash FPGA…
 
-Programs the CoCo 2 build that is sitting in the `coco2` project next to this
-folder onto the Tang Nano 20K over USB. It shows you which build it is — the
-version, size and when it was made — and asks before doing anything; it goes
-to the board's **SPI flash**, so it survives a power cycle and replaces
-what is on the board now. Power-cycle the board afterwards to start on it.
+Programs a **CoCo 2 Nano firmware zip** onto the Tang Nano 20K over USB.
+The FPGA project's `make` writes one for every build, as
+`release/coco2nano-firmware-<version>.zip`; it holds the bitstream, a
+`manifest.json` (version, device, size, SHA-256) and the project's own
+`flash.sh`, so a zip flashes on any PC, with or without the project.
 
-It does not drive the programmer itself: it runs the project's own
-`tools/flash.sh`, so there is one place that knows the device, the operation
-codes and what the failure modes mean. The programmer's own output goes to the
-log. Two things go wrong in practice, and both are in that log: the board not
-being plugged in, and the `ftdi_sio` kernel driver holding the JTAG interface
-— for which unplugging the board and plugging it back in is the fix.
+The file chooser opens on the newest zip in the folder you last used, else the
+project's `release/`. Choose the zip as it is — no unzipping. The program
+checks the manifest (a Tang Nano 20K's GW2AR-18C, a format it knows, and a
+bitstream whose SHA-256 and size match) and refuses anything else, then shows
+the version and build date and asks. It goes to the board's **SPI flash**, so
+it survives a power cycle and replaces what is on the board now. Power-cycle
+the board afterwards to start on it.
 
-If the project's sources are newer than the bitstream, the dialog says so and
-names both versions; run `make` in the project to build the newer one. There
-is no cancel once the programmer is writing, because a half-written SPI flash
-leaves the board unbootable.
+It does not drive the programmer itself: it unpacks the bitstream and
+`flash.sh` into a scratch folder and runs that script, so there is one place
+that knows the device, both programmers (Gowin's `programmer_cli`, else
+`openFPGALoader`) and what the failure modes mean. The programmer's own output
+goes to the log. Three things go wrong in practice, and all are in that log:
+the board not being plugged in, no programmer installed
+(`sudo apt install openfpgaloader`), and the `ftdi_sio` kernel driver holding
+the JTAG interface — for which unplugging the board and plugging it back in is
+the fix. There is no cancel once the programmer is writing, because a
+half-written SPI flash leaves the board unbootable.
 
-From a terminal: `./coco2_sdcard.py --cli --flash` on its own, with no card,
-or `--flash-sram` to load it into the FPGA until the next power off.
+From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
+`--flash` alone for the newest zip in the project's `release/`, and
+`--flash-sram` the same way to load it into the FPGA until the next power off.
 
 ## What it does to your files
 
@@ -242,7 +251,8 @@ or `--flash-sram` to load it into the FPGA until the next power off.
 ./coco2_sdcard.py --cli /media/you/COCO2 --no-blank-tapes
 ./coco2_sdcard.py --cli /media/you/COCO2 --backup ~/backups   # zip the whole card
 ./coco2_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
-./coco2_sdcard.py --cli --flash                        # program the board
+./coco2_sdcard.py --cli --flash                        # program the newest firmware zip
+./coco2_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
 ./coco2_sdcard.py --cli --help
 ```
 

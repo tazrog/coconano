@@ -53,25 +53,30 @@ def cli(argv):
     ap.add_argument("--prints", metavar="DIR",
                     help="save the CoCo's printouts from the card's /PRINTS into "
                          "DIR, each as .TXT and as a PDF, and do nothing else")
-    ap.add_argument("--flash", action="store_true",
-                    help="program the FPGA build next to this program onto the "
-                         "board's SPI flash and do nothing else (no card needed)")
-    ap.add_argument("--flash-sram", action="store_true",
+    ap.add_argument("--flash", nargs="?", const="", metavar="ZIP",
+                    help="program a firmware zip onto the board's SPI flash and "
+                         "do nothing else (no card needed); without ZIP, the "
+                         "newest one in the FPGA project's release/ folder")
+    ap.add_argument("--flash-sram", nargs="?", const="", metavar="ZIP",
                     help="same, but into the FPGA's SRAM: gone at power off")
     a = ap.parse_args(argv)
 
-    if a.flash or a.flash_sram:
-        project = sdcore.fpga_project()
-        if project is None:
-            print("the coco2 FPGA project is not next to this program", file=sys.stderr)
+    if a.flash is not None or a.flash_sram is not None:
+        zp = a.flash if a.flash is not None else a.flash_sram
+        if not zp:
+            found = sdcore.find_firmware(sdcore.firmware_folder() or "")
+            if not found:
+                print("no firmware zip given, and none in the FPGA project's "
+                      "release/ folder (run 'make firmware' there)", file=sys.stderr)
+                return 2
+            zp = found[0]
+        try:
+            fw = sdcore.read_firmware(zp)
+        except ValueError as e:
+            print(f"{zp}: {e}", file=sys.stderr)
             return 2
-        b = sdcore.fpga_build(project)
-        print(f"build {b.built or '?'} ({b.size} bytes) from {b.path}")
-        if not b.in_step:
-            print(f"warning: sources are at {b.version}, this bitstream is "
-                  f"{b.built or '?'} -- run 'make' for the newer one",
-                  file=sys.stderr)
-        return sdcore.flash_fpga(project, "sram" if a.flash_sram else "flash")
+        print(f"firmware {fw.version} ({fw.size} bytes) from {fw.path}")
+        return sdcore.flash_firmware(zp, "sram" if a.flash is None else "flash")
 
     if not a.card:
         ap.error("a card mount point is required (or use --flash on its own)")
@@ -136,7 +141,7 @@ def gui():
 
     class SettingsDialog(Gtk.Dialog):
         ROWS = [
-            ("artifact", "Artifact colour", ["OFF", "PHASE A", "PHASE B"]),
+            ("artifact", "Artifact color", ["OFF", "PHASE A", "PHASE B"]),
             ("aspect_169", "Aspect ratio", ["4:3", "16:9"]),
             ("vdg_t1", "VDG chip", ["MC6847", "MC6847T1 (lowercase)"]),
             ("pal", "Video standard", ["NTSC 60 Hz", "PAL 50 Hz"]),
@@ -242,8 +247,8 @@ def gui():
             row.pack_start(self.eject_btn, False, False, 0)
             self.flash_btn = Gtk.Button(label="Flash FPGA…")
             self.flash_btn.set_tooltip_text(
-                "Program the CoCo 2 build next to this program onto the "
-                "Tang Nano 20K over USB")
+                "Program a CoCo 2 Nano firmware zip onto the Tang Nano 20K "
+                "over USB")
             self.flash_btn.connect("clicked", lambda *_: self.flash_fpga())
             row.pack_start(self.flash_btn, False, False, 0)
             outer.pack_start(row, False, False, 0)
@@ -673,55 +678,76 @@ def gui():
 
         # --- the board -----------------------------------------------------
         def flash_fpga(self):
-            """Put the FPGA build sitting next to this program on the board.
+            """Put a firmware zip on the board.
 
             The card and the board are two halves of setting the machine up,
-            so this saves a trip to a terminal.  It runs the project's own
-            tools/flash.sh rather than driving the programmer itself."""
+            so this saves a trip to a terminal.  The zip is the build's one
+            portable form (the project's `make` writes it into release/), and
+            its own flash.sh does the programming."""
             if self.busy:
                 return
-            project = sdcore.fpga_project(self.conf.get("fpga_dir"))
-            if project is None:
-                self.message(Gtk.MessageType.ERROR,
-                             "The FPGA project is not next to this program.",
-                             "Flashing needs the coco2 project folder (the one "
-                             "with tools/flash.sh in it) beside this one.")
+            d = Gtk.FileChooserDialog(title="Choose the firmware zip to flash",
+                                      transient_for=self,
+                                      action=Gtk.FileChooserAction.OPEN)
+            d.add_buttons("_Cancel", Gtk.ResponseType.CANCEL,
+                          "_Open", Gtk.ResponseType.OK)
+            f = Gtk.FileFilter()
+            f.set_name("Firmware zip (*.zip)")
+            f.add_pattern("*.zip")
+            f.add_pattern("*.ZIP")
+            d.add_filter(f)
+            # the folder the last one came from, else the project's release/
+            for folder in (self.conf.get("firmware_dir"), sdcore.firmware_folder(),
+                           os.path.expanduser("~/Downloads")):
+                if folder and os.path.isdir(folder):
+                    newest = sdcore.find_firmware(folder)
+                    if newest:
+                        d.set_filename(newest[0])
+                    else:
+                        d.set_current_folder(folder)
+                    break
+            r = d.run()
+            path = d.get_filename()
+            d.destroy()
+            if r != Gtk.ResponseType.OK or not path:
                 return
+            self.conf["firmware_dir"] = os.path.dirname(path)
+            self.save_conf()
             try:
-                b = sdcore.fpga_build(project)
-            except Exception as e:             # noqa: BLE001
-                self.message(Gtk.MessageType.ERROR, "There is no build to flash",
+                fw = sdcore.read_firmware(path)
+            except ValueError as e:
+                self.message(Gtk.MessageType.ERROR, "That zip cannot be flashed.",
                              str(e))
                 return
-            when = datetime.datetime.fromtimestamp(b.mtime).strftime("%-d %b %H:%M")
-            detail = (f"Build {b.built or '?'}, {b.size / 1024 / 1024:.1f} MB, "
-                      f"made {when}.\n\n"
+            try:
+                when = datetime.datetime.fromisoformat(fw.built).strftime("%-d %b %Y %H:%M")
+            except ValueError:
+                when = "?"
+            detail = (f"Firmware {fw.version}, built {when}, "
+                      f"{fw.size / 1024 / 1024:.1f} MB, from\n"
+                      f"{os.path.basename(fw.path)}.\n\n"
                       "It goes to the board's SPI flash, so it survives a power "
                       "cycle and replaces what is on there now. The board must "
                       "be plugged in over USB.")
-            if not b.in_step:
-                detail += (f"\n\nNote: the project's sources are at {b.version} "
-                           f"but this bitstream was built from {b.built or '?'}. "
-                           "Run 'make' in the project to build the newer one.")
             d = Gtk.MessageDialog(transient_for=self, modal=True,
                                   message_type=Gtk.MessageType.QUESTION,
                                   buttons=Gtk.ButtonsType.OK_CANCEL,
-                                  text="Program this build onto the board?")
+                                  text=f"Program firmware {fw.version} onto the board?")
             d.format_secondary_text(detail)
             r = d.run()
             d.destroy()
             if r != Gtk.ResponseType.OK:
                 return
             self.log_expander.set_expanded(True)
-            self.log(f"--- flashing {b.path} (build {b.built or '?'})")
+            self.log(f"--- flashing {fw.path}")
             self.cancel_flag = False
             self.set_busy(True)
             self.set_progress(0.0, "programming the board")
 
             def work():
                 try:
-                    rc = sdcore.flash_fpga(
-                        project, "flash",
+                    rc = sdcore.flash_firmware(
+                        path, "flash",
                         log=lambda t: GLib.idle_add(self.log, t))
                     GLib.idle_add(self.after_flash, rc, None)
                 except Exception as e:         # noqa: BLE001
@@ -741,7 +767,8 @@ def gui():
                 self.message(
                     Gtk.MessageType.ERROR, "The board was not programmed.",
                     "The log above has the programmer's own message. The usual "
-                    "causes are the board not being plugged in, or the ftdi_sio "
+                    "causes are the board not being plugged in, no programmer "
+                    "installed (sudo apt install openfpgaloader), or the ftdi_sio "
                     "kernel driver holding the JTAG interface — unplug the board "
                     "and plug it back in, then try again.")
                 return

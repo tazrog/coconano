@@ -2,7 +2,7 @@
 GOWIN ?= /home/tazrog/Gowin_V1.9.11.03_Education_Linux
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
 
-.PHONY: all roms clean flash sram report sim check
+.PHONY: all roms clean flash sram firmware report sim check
 
 all: impl/pnr/coco2.fs
 
@@ -33,6 +33,7 @@ impl/pnr/coco2.fs: $(RTL) \
 	$(GW_SH) build.tcl
 	test impl/pnr/coco2.fs -nt VERSION
 	python3 tools/version.py built
+	python3 tools/make_firmware.py
 
 # The BASIC window is built EMPTY and stays that way.  Color BASIC and
 # Extended Color BASIC are Microsoft's and Tandy's, so no image of either goes
@@ -46,6 +47,12 @@ src/mem/rom_basic.hex: tools/rom2hex.py
 
 src/video/charrom.hex: tools/gen_charrom.py
 	python3 tools/gen_charrom.py $@
+
+# The portable firmware zip for the build that is there now: release/
+# coco2nano-firmware-<version>.zip.  Every build makes one already; this
+# remakes it without building, e.g. after tools/flash.sh changes.
+firmware: all
+	python3 tools/make_firmware.py
 
 sram: all
 	./tools/flash.sh sram
