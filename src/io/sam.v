@@ -34,6 +34,7 @@ module sam (
     output reg         cpu_e,
     output reg         cpu_q,
     output wire        e_falling,    // strobe: end of a bus cycle
+    output wire        q_falling,    // strobe: Q falls -- the CPU samples IRQ, FIRQ, NMI, HALT
 
     // raster lock (see "E is locked to the VDG line" below)
     input  wire        line_start,   // one clock at each VDG line's HS fall
@@ -202,6 +203,11 @@ module sam (
     // can step by two: at double speed it reaches 28 and wraps without ever
     // being 29, so the strobe would never fire and not one write would land.
     assign e_falling = cyc_end;
+
+    // Q falls at the edge where the expression that drives it goes low.  The
+    // CPU core samples its interrupt and HALT inputs here, as a 6809E does on
+    // Q's falling edge.
+    assign q_falling = cpu_q && !((phase >= 5'd6) && (phase < 5'd21));
 
     // -----------------------------------------------------------------------
     // Control register

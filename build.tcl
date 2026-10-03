@@ -1,7 +1,7 @@
 # Headless build for the CoCo 2 core on a Tang Nano 20K
 set_device -name GW2AR-18C GW2AR-LV18QN88PC8/I7
 
-add_file -type verilog ./src/cpu/mc6809i.v
+add_file -type verilog ./src/cpu/cpu6809e.v
 add_file -type verilog ./src/mem/coco_memory.v
 add_file -type verilog ./src/io/sam.v
 add_file -type verilog ./src/io/pia6821.v

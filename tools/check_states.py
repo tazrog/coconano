@@ -36,6 +36,24 @@ def localparam_blocks(text):
 CASE_LABEL = re.compile(r"^\s*(\d+'[dhb][0-9a-fA-F]+|\d+)\s*:", re.M)
 
 
+def blank_nested(body):
+    """A case statement's body with every case nested inside it blanked out,
+    so the labels counted are its own: two inner cases may each have a 4'h4."""
+    out, depth, i = [], 0, 0
+    while i < len(body):
+        if body.startswith("endcase", i) and depth:
+            depth -= 1
+            out.append(" " * 7)
+            i += 7
+            continue
+        if body.startswith("case", i) and not body[i-1:i].isalnum() and \
+                not body.startswith("endcase", i - 3):
+            depth += 1
+        out.append(" " if depth and body[i] != "\n" else body[i])
+        i += 1
+    return "".join(out)
+
+
 def duplicate_case_labels(text):
     """Labels repeated inside one case statement.
 
@@ -55,7 +73,7 @@ def duplicate_case_labels(text):
                     break
                 depth -= 1
             i += 1
-        body = text[m.end():i]
+        body = blank_nested(text[m.end():i])
         seen = {}
         for lm in CASE_LABEL.finditer(body):
             lit = lm.group(1)

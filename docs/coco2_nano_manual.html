@@ -321,7 +321,7 @@ says so plainly.</p>
 <h3 class="sec" id="s-spec">Specifications</h3>
 
 <table class="two">
-  <tr><td>CPU</td><td>MC6809E, cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
+  <tr><td>CPU</td><td>MC6809E, the project's own cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
   <tr><td>RAM</td><td>64 KB</td></tr>
   <tr><td>ROM</td><td>None built in. Read from the microSD card at power-up</td></tr>
   <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact color</td></tr>
@@ -2320,10 +2320,9 @@ reasoning behind every decision in it.</p>
 <div class="box">
   <span class="h">Licence and credits</span>
   <p>The CoCo2 Nano's firmware, board, case and programs are free software under
-  the GNU General Public License version 3. They build on others' work:</p>
+  the GNU General Public License version 3, the 6809 CPU in the firmware
+  included. They build on others' work:</p>
   <ul>
-    <li>The MC6809 CPU core, Copyright © 2016 Greg Miller, BSD 3-clause licence
-    (<code>coco2/docs/LICENSE.mc6809.md</code>, also in every firmware zip).</li>
     <li>The MC6847T1 lowercase character set and the sound level tables, from
     XRoar by Ciaran Anscomb, GNU GPL version 3 or later.</li>
     <li>The Fira Sans and Fira Mono typefaces this manual is set in, SIL Open

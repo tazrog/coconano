@@ -394,22 +394,21 @@ module coco2_top (
     wire [7:0]  cpu_dout;
     reg  [7:0]  cpu_din;
     wire        cpu_rnw;
-    // syn_keep stops GowinSynthesis flattening these two away: they are real
-    // clock nets for the 6809 core and the SDC has to be able to name them.
-    wire        cpu_e /* synthesis syn_keep=1 */;
-    wire        cpu_q /* synthesis syn_keep=1 */;
-    wire        e_falling;
+    // The CPU runs on pclk and acts on sam's strobes, so E and Q are only
+    // timing references now, not clocks (cpu6809e.v).
+    wire        cpu_e, cpu_q;
+    wire        e_falling, q_falling;
     wire        irq_n, firq_n;
     wire        cpu_lic;
 
-    mc6809i #(.ILLEGAL_INSTRUCTIONS("GHOST")) cpu (
+    cpu6809e cpu (
+        .clk(pclk), .e_fall(e_falling), .q_fall(q_falling),
         .D(cpu_din), .DOut(cpu_dout), .ADDR(cpu_addr), .RnW(cpu_rnw),
-        .E(cpu_e), .Q(cpu_q),
         .nIRQ(irq_n), .nFIRQ(firq_n), .nNMI(~fdc_nmi),
         // HALT holds the CPU while a sector read waits on the card, if $FF40
         // asks for it -- NitrOS-9's floppy drivers need that; see fdc1793.v.
-        .nHALT(~fdc_halt), .nRESET(coco_rst_n), .nDMABREQ(1'b1),
-        .BS(), .BA(), .AVMA(), .BUSY(), .LIC(cpu_lic), .RegData()
+        .nHALT(~fdc_halt), .nRESET(coco_rst_n),
+        .LIC(cpu_lic)
     );
 
     // -----------------------------------------------------------------------
@@ -473,7 +472,7 @@ module coco2_top (
     sam sam_inst (
         .clk(pclk), .rst_n(rst_n), .coco_rst_n(coco_rst_n),
         .cpu_addr(cpu_addr), .cpu_rnw(cpu_rnw), .cpu_vma(1'b1),
-        .cpu_e(cpu_e), .cpu_q(cpu_q), .e_falling(e_falling),
+        .cpu_e(cpu_e), .cpu_q(cpu_q), .e_falling(e_falling), .q_falling(q_falling),
         .line_start(vdg_line_start), .pal(pal_mode), .line_cyc(vdg_line_cyc),
         // Double speed from SETTINGS, except while the cassette motor runs:
         // Colour BASIC times tape bits with CPU loops, so CLOAD and CSAVE
@@ -637,13 +636,6 @@ module coco2_top (
     // ENTER and BREAK are all real CoCo keys, and the menu is borrowing them.
     wire [55:0] br_active = menu_open ? 56'd0 : br_matrix;
 
-    // There used to be an "auto-DIR" here (2026-09-17 to 2026-09-30): on the
-    // first disk mount after a ROM load it typed DIR under the menu overlay and
-    // warm-reset, because the first disk operation after power-up froze the
-    // machine.  The cause was the 6809 core missing the first NMI after
-    // power-up -- see the NMI latch in mc6809i.v -- and with that fixed the
-    // workaround had nothing left to do.  It is in
-    // coco2-backup/coco2_top_20260930_pre_autodir_removal.v.
 
 
     wire [7:0] cols_hi = pia0_pb_out | ~pia0_pb_ddr;   // high = not driven low

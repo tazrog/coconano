@@ -60,7 +60,7 @@ reproduce the failure. Ruled out so far:
 | Disk inserted after boot rather than before | Reproduced; still passes |
 
 What is left that the model does not have: the SAM, the VDG, the exact cycle
-timing of the mc6809i core, and the fact that on real hardware DECB's ROM image
+timing of the 6809 core (`sim/cpu/` checks that), and the fact that on real hardware DECB's ROM image
 lives in main RAM behind the cartridge decode rather than in a separate array.
 
 ## Running variants

@@ -44,7 +44,7 @@ The rest of this file is how it works and why.
 
 | Block | Notes |
 |---|---|
-| MC6809E CPU | Greg Miller's cycle-accurate core, BSD licensed |
+| MC6809E CPU | the project's own core, `src/cpu/cpu6809e.v`: the data sheet's bus cycles, checked bus cycle for bus cycle against `mc6809i` and XRoar, and confirmed on the board in 20261003.02b -- see [`sim/cpu/README.md`](sim/cpu/README.md) |
 | MC6883 SAM | address decode, display offset, map types 0 and 1, E/Q generation |
 | MC6821 PIA x2 | full register model including the port A / port B readback asymmetry |
 | MC6847 VDG | alphanumeric, semigraphics 4, and all eight graphics modes |
@@ -62,12 +62,13 @@ The rest of this file is how it works and why.
 | Disk drive | verified on hardware: `DIR` and `RUN` read a mounted `.DSK` |
 | Printer | virtual: `LLIST` and `PRINT #-2` are decoded off the serial bit and each print job filed on the card as `/PRINTS/PRINTnn.TXT` -- see [The printer](#the-printer) |
 
-Resource use (20261002.02b, with the printer): **96% logic, 36% registers,
-99% CLS (10210/10368), 46/46 BSRAM**. Timing closes with **0 setup and 0 hold
-violations** — `pclk` reaches 34.9 MHz against a 27 MHz requirement. The
-printer cost 162 cells; it was 10048 before it.
+Resource use (20261003.02b): **94% logic, 36% registers, 97% CLS
+(10003/10368), 46/46 BSRAM**. Timing closes with **0 setup and 0 hold
+violations** — `pclk` reaches 34.4 MHz against a 27 MHz requirement.  The
+project's own 6809 core is 3815 logic cells in the design, against 4043 for
+the core it replaced.
 
-**158 CLS left.** It routes, and the same sources will route again, but there
+**365 CLS left.** It routes, and the same sources will route again, but there
 is no room for a feature of any size without taking something out first.
 
 Being this full costs more than features: it is also why the bitstream will
@@ -483,15 +484,12 @@ where the store dropped `$FF40` bit 7. The loop's next `STA $FF40` raised it
 again, which raised a second NMI, and that one *was* taken, into a handler whose
 `$0982` and `$0983` had been swept over. That sweep is the freeze.
 
-`mc6809i` caught NMI with `always @(negedge NMISample2 or posedge wNMIClear)`.
-That made a register output the clock of the latch, with an asynchronous
-preset; the SDC even had to declare `NMISample2` as a clock. On the Tang Nano
-the latch built from it dropped the first edge and caught every one after.
-iverilog treats such a clock as ideal, which is why no testbench ever
-reproduced the fault. The latch is now updated in the core's own falling-E
-block, taking the same edge at the same moment, and a reset clears a pending
-NMI as on the real part. Disk Extended BASIC and the WD1793 model were innocent
-all along.
+The 6809 core of the time caught NMI in a latch clocked by one of its own
+register outputs.  On the Tang Nano the latch built from it dropped the first
+edge and caught every one after, and iverilog treats such a clock as ideal,
+which is why no testbench reproduced the fault.  The CPU now is the project's
+own `cpu6809e.v`, which runs on `pclk` alone with no derived clocks at all.
+Disk Extended BASIC and the WD1793 model were innocent all along.
 
 The fixes made along the way are real and stay: the CART/FIRQ guard on the
 `DK` signature, INTRQ cleared before it is set, answers to abandoned reads
@@ -1446,10 +1444,11 @@ so alpha and graphics stay aligned without special-casing byte boundaries.
   also pins the read latency the VDG pipeline depends on.
 - **`initial` loops are unrolled with a 2000-iteration limit**, so a 65536-entry
   RAM clear will not compile. BSRAM comes up zeroed anyway.
-- **E and Q must be constrained.** The 6809 core uses them as edge clocks. Left
-  unconstrained they default to 100 MHz and produce over a thousand phantom
-  setup violations. They also need `syn_keep`, or synthesis flattens the names
-  away and the SDC cannot attach to them.
+- **A task called from many places is built many times.** Verilog inlines a
+  task at every call site, so a state machine that calls its "next step"
+  tasks from each state that needs them grows a copy of each per caller.
+  `cpu6809e.v` was 4947 logic cells written that way and 3516 once each state
+  only set a flag and every task ran once, at the end of the cycle.
 - **Pins 52, 54 and 56 need `set_option -use_sspi_as_gpio 1`.** They are on the
   headers but Gowin reserves them as configuration pins and refuses to place
   anything there until that option is set.
@@ -1476,7 +1475,7 @@ so alpha and graphics stay aligned without special-casing byte boundaries.
 
 ```
 src/coco2_top.v          top level, clocking, bus mux
-src/cpu/                 mc6809i.v and friends (Greg Miller)
+src/cpu/cpu6809e.v       the 6809 (mc6809i.v beside it is the tests' reference only)
 src/io/sam.v             MC6883 SAM
 src/io/pia6821.v         MC6821 PIA
 src/io/fdc1793.v         WD1793 floppy controller, read side
@@ -1508,12 +1507,14 @@ are compatible with GPLv3.
 
 | Component | Author | Licence |
 |---|---|---|
-| `src/cpu/mc6809i.v` (modified) | Greg Miller | BSD 3-clause (see `docs/LICENSE.mc6809.md`) |
+| `src/cpu/mc6809i.v` (modified) -- the reference `sim/cpu/` checks the project's own core against; not built into the firmware | Greg Miller | BSD 3-clause (see `docs/LICENSE.mc6809.md`) |
 | MC6847T1 lowercase glyphs in `tools/gen_charrom.py` (`T1_LOWER`), and so in the bitstream's character generator and `coco2_sdcard/printout.py` | XRoar, Ciaran Anscomb (`src/mc6847/font-6847t1.c`) | GPL v3 or later |
 | Audio gain and offset tables in `src/sound/coco_audio.v` | XRoar, Ciaran Anscomb (`src/sound.c`), measured on real hardware | GPL v3 or later |
 | `tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause (in the file) |
 
-Fetched at run time and never stored in this repository: the MC6809 Python
+Not stored in this repository: XRoar's `mc6809.c`, built into `sim/cpu/ref6809`
+from an XRoar source tree as the second reference for the 6809 core (GPL v3
+or later); the MC6809 Python
 package that `sim/coco_tb.py` downloads into `sim/.deps/` (GPL v3), whose
 timing it patches in memory; the Pico SDK and TinyUSB that build the keyboard
 bridge (BSD 3-clause and MIT); and Gowin's simulation library, read from the

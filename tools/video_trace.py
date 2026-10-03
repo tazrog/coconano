@@ -87,7 +87,7 @@ def run(cart, dsk, boot_cycles=6_000_000, run_cycles=4_000_000, break_at=None,
 
     # SYNC.  The MC6809 package raises NotImplementedError for it, and Dragon
     # Fire uses it -- which is itself worth knowing, because SYNC is how a
-    # cartridge locks its writes to the raster.  mc6809i.v does implement it
+    # cartridge locks its writes to the raster.  The FPGA's core implements it
     # (CPUSTATE_SYNC waits for NMI, FIRQ or IRQ to assert, whatever the mask),
     # so model that: stop here and let the outer loop advance the raster until
     # a line asserts.

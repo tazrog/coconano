@@ -49,3 +49,6 @@ sim/.deps/
 
 # Build logs
 /build.log
+
+# XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
+sim/cpu/ref6809

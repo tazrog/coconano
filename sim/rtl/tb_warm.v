@@ -33,7 +33,7 @@ module tb_warm;
         .v_active(v_active), .de(de), .hsync_n(hsync_n), .vsync_n(vsync_n), .frame_start());
 
     wire [15:0] cpu_addr; wire [7:0] cpu_dout; reg [7:0] cpu_din; wire cpu_rnw;
-    wire cpu_e, cpu_q, e_falling, cpu_lic;
+    wire cpu_e, cpu_q, e_falling, q_falling, cpu_lic;
     wire sel_ram, sel_rom, sel_cart, sel_pia0, sel_pia1, sel_cts, sel_sam, sel_vector;
     wire [15:0] vdg_base; wire [2:0] sam_v; wire map_type;
     wire vdg_line_start; wire [5:0] vdg_line_cyc;
@@ -56,15 +56,23 @@ module tb_warm;
     // ---- 6809
     wire fdc_nmi;
     wire pia0_irq, pia1_irq;
+`ifdef OLD_CPU
     mc6809i #(.ILLEGAL_INSTRUCTIONS("GHOST")) cpu (
         .D(cpu_din), .DOut(cpu_dout), .ADDR(cpu_addr), .RnW(cpu_rnw),
         .E(cpu_e), .Q(cpu_q), .nIRQ(~pia0_irq), .nFIRQ(~pia1_irq), .nNMI(~fdc_nmi),
         .nHALT(1'b1), .nRESET(coco_rst_n), .nDMABREQ(1'b1),
         .BS(), .BA(), .AVMA(), .BUSY(), .LIC(cpu_lic), .RegData());
+`else
+    cpu6809e cpu (
+        .clk(pclk), .e_fall(e_falling), .q_fall(q_falling),
+        .D(cpu_din), .DOut(cpu_dout), .ADDR(cpu_addr), .RnW(cpu_rnw),
+        .nIRQ(~pia0_irq), .nFIRQ(~pia1_irq), .nNMI(~fdc_nmi),
+        .nHALT(1'b1), .nRESET(coco_rst_n), .LIC(cpu_lic));
+`endif
 
     sam sam_inst (.clk(pclk), .rst_n(rst_n), .coco_rst_n(coco_rst_n),
         .cpu_addr(cpu_addr), .cpu_rnw(cpu_rnw), .cpu_vma(1'b1),
-        .cpu_e(cpu_e), .cpu_q(cpu_q), .e_falling(e_falling),
+        .cpu_e(cpu_e), .cpu_q(cpu_q), .e_falling(e_falling), .q_falling(q_falling),
         .line_start(vdg_line_start), .pal(1'b0), .line_cyc(vdg_line_cyc),
         .force_rate(2'd0),
         .sel_ram(sel_ram), .sel_rom(sel_rom), .sel_cart(sel_cart),

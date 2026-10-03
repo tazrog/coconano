@@ -389,8 +389,9 @@ module mc6847 (
     // stood at the boundary of byte b-1.  tools/vdg_render.py drawn that way
     // matched a photograph of a real CoCo only with the samples five cycles
     // earlier than that, and two of those five are this 6809 core leaving
-    // SYNC later than the Python model does (mc6809i.v latches IRQ two E
-    // edges after sampling it, measured on a real part).  That predicted 14 for
+    // SYNC later than the Python model does (the core latches IRQ two E
+    // edges after sampling it, as Greg Miller measured on a real part, and
+    // cpu6809e.v keeps that timing exactly for this calibration's sake).  That predicted 14 for
     // byte 0: this is a calibration against real hardware, not a derivation,
     // and CSS_CYC0 is the one number to move if the splits sit a byte off.
     //
@@ -399,8 +400,8 @@ module mc6847 (
     // ahead of what HDMI draws, and so everything it times lands on the line
     // it meant.
     // A hardware photo at 14 showed the splits three bytes right, and 17 was
-    // tried -- but the three bytes were a CPU bug, not this number: mc6809i
-    // spent 6 cycles on PSHS #$00 instead of 5, and a three-line loop built on
+    // tried -- but the three bytes were a CPU bug, not this number: the core
+    // of the time spent 6 cycles on PSHS #$00 instead of 5, and a three-line loop built on
     // it delayed everything below it.  With the core fixed, back to 14.
     localparam [5:0] CSS_CYC0 = 6'd14;
 
