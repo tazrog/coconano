@@ -98,7 +98,8 @@ GLYPHS = {
 
 # --- MC6847T1 lowercase half ------------------------------------------------
 # The real part's own lowercase, not a drawing of it: glyphs $00-$1F of the
-# MC6847T1 character ROM as dumped in XRoar (src/mc6847/font-6847t1.c), which
+# MC6847T1 character ROM as dumped in XRoar (src/mc6847/font-6847t1.c, by
+# Ciaran Anscomb, GPL v3 or later -- the licence this project is under), which
 # is where a T1 takes lowercase from.  They have true descenders -- g j p q y
 # drop two scanlines below the baseline -- which a 5x7 box cannot show.
 #

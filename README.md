@@ -108,6 +108,12 @@ field is right-aligned at column 57, so a longer stamp moves its left edge --
 has come out; a build that fails to route keeps its number for the retry, so
 each number is one bitstream. A new day starts again at `01`.
 
+The build uses the **Gowin EDA Education** edition, which needs no licence file
+and, by its release note, "can only be used for education, research and other
+noncommercial purposes". Giving the firmware away is fine; selling boards or
+kits with it is not, unless it is rebuilt with Gowin's licensed (standard)
+edition.
+
 The Gowin Tcl shell resolves every path relative to its working directory, so
 the build must run from the project root. Do **not** use the `gowin-sh`
 launcher in `~/.local/bin` for this — it `cd`s into the Gowin install
@@ -1502,15 +1508,25 @@ are compatible with GPLv3.
 
 | Component | Author | Licence |
 |---|---|---|
-| `src/cpu/mc6809*.v` | Greg Miller | BSD 3-clause (see `docs/LICENSE.mc6809.md`) |
+| `src/cpu/mc6809i.v` (modified) | Greg Miller | BSD 3-clause (see `docs/LICENSE.mc6809.md`) |
+| MC6847T1 lowercase glyphs in `tools/gen_charrom.py` (`T1_LOWER`), and so in the bitstream's character generator and `coco2_sdcard/printout.py` | XRoar, Ciaran Anscomb (`src/mc6847/font-6847t1.c`) | GPL v3 or later |
+| Audio gain and offset tables in `src/sound/coco_audio.v` | XRoar, Ciaran Anscomb (`src/sound.c`), measured on real hardware | GPL v3 or later |
+| `tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause (in the file) |
 
-The audio gain and offset tables in `src/sound/coco_audio.v` are voltages
-measured on real hardware by Ciaran Anscomb for XRoar (`src/sound.c`). They are
-measurements rather than code, used here as reference data.
+Fetched at run time and never stored in this repository: the MC6809 Python
+package that `sim/coco_tb.py` downloads into `sim/.deps/` (GPL v3), whose
+timing it patches in memory; the Pico SDK and TinyUSB that build the keyboard
+bridge (BSD 3-clause and MIT); and Gowin's simulation library, read from the
+Gowin install by `tools/cartstore_sim.py`.
 
 The CoCo ROM images are Tandy's and are not redistributable. None is in this
-repository or in the bitstream: the machine reads them from `/ROMS` on the SD
-card at run time.
+repository, its history or the bitstream: the machine reads them from `/ROMS`
+on the SD card at run time, and the simulators read them from a `roms/` folder
+beside the project.
+
+Tandy, TRS-80 and Color Computer are trademarks of their owners. This project
+is not affiliated with or endorsed by them, and uses the names only to say what
+it is compatible with.
 
 ## Four disk drives
 
@@ -1697,7 +1713,9 @@ and a stand-in without it passes every byte check while the machine quietly
 drops the disk ROM.
 
 The character generator is a different matter and stays in the bitstream: its
-glyphs are drawn by `tools/gen_charrom.py`, not copied out of a ROM image.
+glyphs come from `tools/gen_charrom.py`: the MC6847 uppercase set drawn
+there, and the MC6847T1 lowercase set taken from XRoar's dump of the T1
+(see [Third-party code](#third-party-code)).
 
 ## What happens at power-up
 

@@ -13,7 +13,11 @@
                           with Gowin's programmer_cli or openFPGALoader
     unbind-ftdi.sh        frees the JTAG interface if programmer_cli cannot
     99-gowin-fpga.rules   the udev rule that makes that permanent
-    README.txt            how to flash it, from the SD card program or a shell
+    README.txt            how to flash it, from the SD card program or a shell,
+                          and the licence notices
+    LICENSE.txt           the GNU GPL v3, the project's licence
+    LICENSE.mc6809.md     the 6809 core's BSD licence, which asks for its
+                          notice to travel with any binary built from it
 
 The SD card program's Flash FPGA... takes the zip as it is, checks the
 manifest's SHA-256 against coco2.fs, and runs its flash.sh.
@@ -69,6 +73,25 @@ then unplug the board and plug it back in.
 Power the board off and on afterwards to start the new build.
 
 Newer builds: https://github.com/tazrog/coco2nano/releases
+
+Licences
+--------
+This firmware is free software, released under the GNU General Public
+License version 3 (LICENSE.txt).  Its source is the coco2nano repository,
+https://github.com/tazrog/coco2nano, at the tag of this release.
+
+It contains work by others:
+
+  - The MC6809 CPU core, mc6809i.v, Copyright (c) 2016, Greg Miller, under
+    the BSD 3-clause licence in LICENSE.mc6809.md, whose notice, conditions
+    and disclaimer apply to this binary.
+  - The MC6847T1 lowercase character set and the sound level tables, from
+    XRoar by Ciaran Anscomb, under the GNU GPL version 3 or later.
+
+It contains no ROM image: Color BASIC, Extended Color BASIC and Disk BASIC
+are Microsoft's and Tandy's, and the machine reads your own copies from
+/ROMS on the SD card.  Tandy, TRS-80 and Color Computer are trademarks of
+their owners; this project is not affiliated with them.
 """
 
 
@@ -143,6 +166,8 @@ def main(argv=None):
         add(z, "flash.sh", src("tools/flash.sh"), 0o755)
         add(z, "unbind-ftdi.sh", src("tools/unbind-ftdi.sh"), 0o755)
         add(z, "99-gowin-fpga.rules", src("tools/99-gowin-fpga.rules"))
+        add(z, "LICENSE.txt", src("LICENSE"))
+        add(z, "LICENSE.mc6809.md", src("docs/LICENSE.mc6809.md"))
 
     # read it back before it gets its real name
     with zipfile.ZipFile(part) as z:

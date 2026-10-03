@@ -37,7 +37,8 @@ HOLE = (0.80, 0.80, 0.78)
 # --- the face ------------------------------------------------------------------
 # Rows of a 12-scanline cell, bits 7-3 the five dot columns from the left.
 # The capitals sit on rows 2-8 and the baseline is row 8; descenders reach
-# row 10.  From coco2/tools/gen_charrom.py: GLYPHS and T1_LOWER.
+# row 10.  From coco2/tools/gen_charrom.py: GLYPHS and T1_LOWER (the lowercase
+# from XRoar's dump of the MC6847T1, GPL v3 or later -- see its comment).
 FONT = {
     0x20: (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00),
     0x21: (0x00, 0x00, 0x20, 0x20, 0x20, 0x20, 0x20, 0x00, 0x20, 0x00, 0x00, 0x00),
