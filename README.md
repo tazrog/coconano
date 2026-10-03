@@ -216,7 +216,9 @@ form of a build. Flash it from the SD card program (**Flash FPGA…**, or
 finds one (`$GOWIN`, the `PATH`, `~/Gowin*`, `/opt`) and otherwise
 `openFPGALoader` (`sudo apt install openfpgaloader`); `PROGRAMMER=gowin` or
 `PROGRAMMER=openfpgaloader` picks one. The zip has no ROM image in it, because
-there is none in the bitstream. `release/` is build output and is not in git.
+there is none in the bitstream. `release/` is build output and is not in git;
+released builds are attached to
+[GitHub releases](https://github.com/tazrog/coco2nano/releases) instead.
 
 Once flashed, the board runs standalone: unplug it from the PC and it comes up
 on its own at power-on.

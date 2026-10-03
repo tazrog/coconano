@@ -67,6 +67,8 @@ until the board is unplugged; installing the udev rule fixes it for good:
 then unplug the board and plug it back in.
 
 Power the board off and on afterwards to start the new build.
+
+Newer builds: https://github.com/tazrog/coco2nano/releases
 """
 
 

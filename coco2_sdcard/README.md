@@ -158,6 +158,8 @@ The FPGA project's `make` writes one for every build, as
 `release/coco2nano-firmware-<version>.zip`; it holds the bitstream, a
 `manifest.json` (version, device, size, SHA-256) and the project's own
 `flash.sh`, so a zip flashes on any PC, with or without the project.
+Released builds can be downloaded from
+[GitHub releases](https://github.com/tazrog/coco2nano/releases).
 
 The file chooser opens on the newest zip in the folder you last used, else the
 project's `release/`. Choose the zip as it is — no unzipping. The program
