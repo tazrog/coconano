@@ -1,0 +1,803 @@
+// ---------------------------------------------------------------------------
+// coco_kbd.c -- USB keyboard bridge for the CoCo 2 on a Tang Nano 20K,
+//               running on a Raspberry Pi Pico.
+//
+// Replaces the Pi Zero bridge.  The wire protocol is unchanged, so the FPGA
+// needs no rebuild: kbd_bridge.v cannot tell the two apart.
+//
+// Frame, 10 bytes at 115200 8N1, idle high:
+//
+//     sync | 8 payload | XOR of the payload
+//
+//   0xA5  natural CoCo layout -- the key does what the CoCo key in that
+//         physical position does, so SHIFT-2 is a quote mark
+//   0xA6  modern PC layout    -- the key does what is printed on it, so
+//         SHIFT-2 is @, wherever the CoCo happens to keep it
+//   0xA7  gamepad axes and buttons, sent only while a pad is attached
+//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- in payload byte 0
+//
+// For 0xA5/0xA6 the payload is seven bytes of the CoCo's 7x8 matrix -- bit n
+// is matrix position row*8+column -- then one byte of menu keys.  Both layouts
+// go out every refresh and the FPGA picks whichever the setting asks for.
+//
+// The FPGA holds the matrix and answers the PIA instantly, so nothing here has
+// a real-time deadline: the CoCo scans all eight columns in about 15 us, which
+// no USB stack could ever meet.  A frame goes out the moment the matrix
+// changes, and every 10 ms regardless for the FPGA's 0.5 s watchdog.
+//
+// What goes into the matrix is not simply the keys held right now -- see
+// "Typing" below.  Shift is decided per keystroke, the way a PC decides it.
+//
+// The Pi Zero read Linux evdev scancodes; TinyUSB gives USB HID usage codes
+// instead, so the tables below are the same mapping retargeted -- they are not
+// the Pi's numbers.  The same difference is why the gamepad half has a report
+// descriptor parser in it and the Pi's did not: evdev normalises every pad to
+// ABS_X/ABS_Y, and raw USB does not.
+// ---------------------------------------------------------------------------
+
+#include <stdint.h>
+#include <string.h>
+#include "pico/stdlib.h"
+#include "hardware/uart.h"
+#include "bsp/board.h"
+#include "tusb.h"
+
+// Older TinyUSB does not define this.  The RP2040 has a single root hub port.
+#ifndef BOARD_TUH_RHPORT
+#define BOARD_TUH_RHPORT 0
+#endif
+
+// --- link to the FPGA -------------------------------------------------------
+#define UART_ID     uart0
+#define UART_TX_PIN 0            // Pico GP0 -> Tang Nano pin 31
+#define BAUD        115200
+#define REFRESH_MS  10           // FPGA drops the matrix after 500 ms of silence
+
+// Typing.  Every keystroke is shown to the CoCo for at least HOLD_MS, with the
+// Shift it was typed with; see "Typing" below for why and how these were
+// measured.  HOLD_MS is also the most a keystroke can wait behind another
+// that needs the opposite Shift.
+#define HOLD_MS     40
+#define GAP_MS      20           // the same key pressed again: up this long first
+#define MAX_STROKES 16
+
+// The board gives no other sign it is alive: the USB socket is the keyboard's,
+// so it never enumerates on a PC, and a flashed Pico looks identical to a bare
+// one.  The on-board LED says which state it is in.
+#define LED_PIN     PICO_DEFAULT_LED_PIN
+#define BLINK_SEARCH 150         // fast: running, no keyboard found
+#define BLINK_READY  1000        // slow: keyboard attached and being read
+
+// --- CoCo matrix positions --------------------------------------------------
+#define POS_SHIFT   55
+
+// HID usage -> matrix position, by physical position on the keyboard.
+// HID usage -> matrix position PLUS ONE, so that a zero entry means "this key
+// is not on a CoCo".  Storing the position directly would make every unmapped
+// key -- F12, Tab, Caps Lock -- read as position 0, which is the @ key.
+static const int8_t NAT1[256] = {
+    // letters: HID 0x04..0x1D is a..z, matrix 1..26 (position 0 is @)
+    [0x04] =  2, [0x05] =  3, [0x06] =  4, [0x07] =  5, [0x08] =  6,
+    [0x09] =  7, [0x0A] =  8, [0x0B] =  9, [0x0C] =  10, [0x0D] = 11,
+    [0x0E] = 12, [0x0F] = 13, [0x10] = 14, [0x11] = 15, [0x12] = 16,
+    [0x13] = 17, [0x14] = 18, [0x15] = 19, [0x16] = 20, [0x17] = 21,
+    [0x18] = 22, [0x19] = 23, [0x1A] = 24, [0x1B] = 25, [0x1C] = 26,
+    [0x1D] = 27,
+    // digits: 1..9 are 0x1E..0x26 and land at 33..41, 0 is 0x27 at 32.
+    // 8 and 9 spill into the next matrix row, exactly as on a real CoCo.
+    [0x1E] = 34, [0x1F] = 35, [0x20] = 36, [0x21] = 37, [0x22] = 38,
+    [0x23] = 39, [0x24] = 40, [0x25] = 41, [0x26] = 42, [0x27] = 33,
+
+    [0x28] = 49,   // Enter
+    [0x58] = 49,   // keypad Enter
+    [0x29] = 51,   // Esc      -> BREAK
+    [0x2A] = 30,   // Backspace-> left arrow, which is how a CoCo backspaces
+    [0x2C] = 32,   // Space
+    [0x2D] = 46,   // -
+    [0x2E] = 46,   // =  is SHIFT-- on a CoCo; the positional layout ignores that
+    [0x33] = 44,   // ;
+    [0x34] = 43,   // '  -> :   (a CoCo has : as an unshifted key)
+    [0x35] =  1,   // `  -> @   (@ is unshifted on a CoCo)
+    [0x36] = 45,   // ,
+    [0x37] = 47,   // .
+    [0x38] = 48,   // /
+    [0x4A] = 50,   // Home     -> CLEAR
+    [0x4F] = 31,   // Right
+    [0x50] = 30,   // Left
+    [0x51] = 29,   // Down
+    [0x52] = 28,   // Up
+};
+
+// --- modern layout ----------------------------------------------------------
+// What the PC key is printed with, unshifted and shifted.  Characters a CoCo
+// cannot produce -- ^ _ ~ [ ] { } \ | -- are dropped rather than silently
+// turned into something else.
+typedef struct { uint8_t usage; char plain, shifted; } pc_key_t;
+static const pc_key_t PC_KEY[] = {
+    {0x1E,'1','!'}, {0x1F,'2','@'}, {0x20,'3','#'}, {0x21,'4','$'},
+    {0x22,'5','%'}, {0x23,'6','^'}, {0x24,'7','&'}, {0x25,'8','*'},
+    {0x26,'9','('}, {0x27,'0',')'},
+    {0x2D,'-','_'}, {0x2E,'=','+'},
+    {0x33,';',':'}, {0x34,'\'','"'},
+    {0x36,',','<'}, {0x37,'.','>'}, {0x38,'/','?'},
+    {0x35,'`','~'}, {0x31,'\\','|'}, {0x2F,'[','{'}, {0x30,']','}'},
+};
+
+// Which CoCo keystroke prints a character, and whether it needs SHIFT.
+typedef struct { char ch; int8_t pos; bool shift; } char_key_t;
+static const char_key_t CHAR_KEY[] = {
+    {'0',32,false},{'1',33,false},{'2',34,false},{'3',35,false},{'4',36,false},
+    {'5',37,false},{'6',38,false},{'7',39,false},{'8',40,false},{'9',41,false},
+    {'!',33,true },{'"',34,true },{'#',35,true },{'$',36,true },{'%',37,true },
+    {'&',38,true },{'\'',39,true},{'(',40,true },{')',41,true },
+    {'@', 0,false},{':',42,false},{';',43,false},{',',44,false},
+    {'-',45,false},{'.',46,false},{'/',47,false},
+    {'*',42,true },{'+',43,true },{'<',44,true },{'=',45,true },
+    {'>',46,true },{'?',47,true },
+};
+
+// Keys that drive the on-screen menu rather than the CoCo.  These travel in
+// their own byte: F12 has no place in the CoCo matrix, and Escape has to mean
+// two different things depending on whether the menu is open -- which the FPGA
+// decides, not us.  Sent as levels; the FPGA finds the edges.
+typedef struct { uint8_t usage; uint8_t bit; } menu_key_t;
+static const menu_key_t MENU_KEY[] = {
+    {0x45,0},  // F12   open / close
+    {0x52,1},  // Up
+    {0x51,2},  // Down
+    {0x28,3},  // Enter
+    {0x58,3},  // keypad Enter
+    {0x29,4},  // Esc
+    {0x50,5},  // Left
+    {0x4F,6},  // Right
+};
+
+// Volume and the folder shortcuts: neither CoCo keys nor menu keys.  Their own
+// frame because the menu byte had exactly one spare bit and these are seven,
+// and because a new frame type is what lets an FPGA built before them ignore
+// the frame instead of misreading something else.
+static const menu_key_t EXTRA_KEY[] = {
+    {0x42,0},  // F9    mute / un-mute
+    {0x43,1},  // F10   volume down
+    {0x44,2},  // F11   volume up
+    {0x3A,3},  // F1    straight to CARTS
+    {0x3B,4},  // F2    straight to DISKS
+    {0x3C,5},  // F3    straight to TAPES
+    {0x3D,6},  // F4    straight to SETTINGS, in either layout
+    {0x2B,7},  // Tab   SETTINGS too, but only in the natural layout: in the
+               //       modern one Tab is the right arrow (see stroke_down),
+               //       and the FPGA, which knows the layout, ignores bit 7
+};
+
+// The same three again on keys a hand finds without looking.  Ctrl, Alt and
+// the Super key are not on a CoCo keyboard at all and nothing here has ever
+// read them -- only Shift is looked at, in shift_down() -- so binding them
+// cannot take a keystroke away from the machine.  They arrive in the HID
+// modifier bitmap, not the key array, so they need their own table: bit 0 is
+// left Ctrl, 1 left Shift, 2 left Alt, 3 left Super, and 4 to 7 the same on
+// the right.
+//
+// Right Alt is the one left out on purpose: on a European layout AltGr types
+// symbols, and those keystrokes belong to the machine.
+typedef struct { uint8_t mask; uint8_t bit; } mod_key_t;
+static const mod_key_t EXTRA_MOD[] = {
+    {0x01,3},  // left Ctrl     CARTS
+    {0x88,4},  // either Super  DISKS
+    {0x04,5},  // left Alt      TAPES
+};
+
+// --- current keyboard state -------------------------------------------------
+static uint8_t held[6];        // HID usages currently down, 0 = empty
+static uint8_t modifiers;      // HID modifier bitmap
+static bool    kbd_present;    // a keyboard is mounted
+
+static bool is_held(uint8_t usage) {
+    for (int i = 0; i < 6; i++) if (held[i] == usage) return true;
+    return false;
+}
+static bool shift_down(void) { return (modifiers & 0x22) != 0; }  // L or R shift
+
+static const char_key_t *char_key(char c) {
+    for (unsigned i = 0; i < sizeof CHAR_KEY / sizeof *CHAR_KEY; i++)
+        if (CHAR_KEY[i].ch == c) return &CHAR_KEY[i];
+    return NULL;
+}
+static const pc_key_t *pc_key(uint8_t usage) {
+    for (unsigned i = 0; i < sizeof PC_KEY / sizeof *PC_KEY; i++)
+        if (PC_KEY[i].usage == usage) return &PC_KEY[i];
+    return NULL;
+}
+
+// --- frame building ---------------------------------------------------------
+static void put_bit(uint8_t *m, int pos) { if (pos >= 0) m[pos >> 3] |= 1u << (pos & 7); }
+
+// -1 when the key has no CoCo equivalent
+static int nat_pos(uint8_t usage) { return NAT1[usage] ? NAT1[usage] - 1 : -1; }
+
+// ---------------------------------------------------------------------------
+// Typing
+//
+// This used to send the keys held at each 10 ms tick, with SHIFT wherever the
+// Shift key happened to be at that tick.  Fast typing lost the Shift: Color
+// BASIC -- measured on its own ROM in sim/coco_tb.py -- needs a key down about
+// 10 ms before it takes it, and Shift still down some 5 ms after that, because
+// it reads SHIFT separately once it has found the key.  A quick Shift-2
+// released within a few milliseconds of the 2 therefore came out as 2, and
+// if both changes fell inside one 10 ms tick the CoCo never saw Shift and the
+// 2 together at all.
+//
+// A PC does not have that problem because it decides Shift once, at the
+// instant the key goes down.  So this does too:
+//
+//   * each key press becomes a stroke, carrying the Shift state of the USB
+//     report the key first appeared in;
+//   * a stroke is shown for at least HOLD_MS, even if the key was only
+//     tapped, and SHIFT follows that stroke's own Shift while it is new --
+//     after that, SHIFT goes back to the live key, so a game that reads
+//     Shift held with an arrow still sees it;
+//   * a stroke that needs the opposite Shift from one still new waits until
+//     that one has had its HOLD_MS, and one on the same CoCo key waits until
+//     the key has been up for GAP_MS, so a doubled letter is two presses.
+//
+// Nothing waits unless typing is fast enough to overlap, and then by 40 ms at
+// most.  Both layouts are worked out from the same strokes, [0] natural and
+// [1] modern, because both frames go out and the FPGA picks.
+// ---------------------------------------------------------------------------
+typedef struct {
+    uint8_t  usage;
+    bool     started, released;
+    uint32_t start;         // when it went into the matrix
+    int8_t   pos[2];        // CoCo position, -1 = nothing on a CoCo
+    int8_t   shift[2];      // the SHIFT the CoCo must see with it
+    bool     sym;           // modern: a symbol, so SHIFT is the CoCo's, not the PC's
+} stroke_t;
+
+static stroke_t strokes[MAX_STROKES];
+static int      n_strokes;
+static uint32_t last_off[2][56];    // when each position last left the matrix
+static uint8_t  prev_keys[6];
+
+static bool in_list(const uint8_t *l, uint8_t u) {
+    for (int i = 0; i < 6; i++) if (l[i] == u) return true;
+    return false;
+}
+
+static void typing_reset(uint32_t now) {
+    n_strokes = 0;
+    memset(prev_keys, 0, sizeof prev_keys);
+    for (int l = 0; l < 2; l++)
+        for (int p = 0; p < 56; p++) last_off[l][p] = now - GAP_MS;
+}
+
+static void stroke_drop(int i, uint32_t now) {
+    if (strokes[i].started)
+        for (int l = 0; l < 2; l++)
+            if (strokes[i].pos[l] >= 0) last_off[l][strokes[i].pos[l]] = now;
+    memmove(&strokes[i], &strokes[i + 1], (size_t)(n_strokes - i - 1) * sizeof *strokes);
+    n_strokes--;
+}
+
+static void stroke_down(uint8_t u, bool shift, uint32_t now) {
+    stroke_t k;
+    memset(&k, 0, sizeof k);
+    k.usage    = u;
+    k.pos[0]   = (int8_t)nat_pos(u);
+    k.shift[0] = shift;
+    const pc_key_t *p = pc_key(u);
+    if (p) {
+        // What is printed on the key, with the Shift it was typed with, and
+        // then whichever CoCo keystroke prints that.
+        const char_key_t *t = char_key(shift ? p->shifted : p->plain);
+        k.pos[1]   = t ? t->pos : -1;
+        k.shift[1] = t ? t->shift : 0;
+        k.sym      = true;
+    } else {
+        // Tab is the right arrow in the modern layout -- the CoCo's own tab,
+        // which moves the cursor on a space in the line editor -- and only
+        // there: in the natural layout it stays a SETTINGS shortcut.
+        k.pos[1]   = (u == 0x2B) ? (int8_t)nat_pos(0x4F) : k.pos[0];
+        k.shift[1] = shift;
+    }
+    if (k.pos[0] < 0 && k.pos[1] < 0) return;       // F12, ... not CoCo keys
+    if (n_strokes == MAX_STROKES) stroke_drop(0, now);
+    strokes[n_strokes++] = k;
+}
+
+static void stroke_up(uint8_t u) {
+    for (int i = 0; i < n_strokes; i++)
+        if (strokes[i].usage == u && !strokes[i].released) {
+            strokes[i].released = true;
+            return;
+        }
+}
+
+// One boot-protocol keyboard report.
+static void typing_report(const uint8_t *report, uint32_t now) {
+    const uint8_t *keys = &report[2];
+    // Too many keys at once: the keyboard fills every slot with ErrorRollOver
+    // and says nothing about which are down.  Keep the last real state, as a
+    // PC does, rather than reading it as every key let go.
+    for (int i = 0; i < 6; i++) if (keys[i] == 0x01) return;
+
+    bool shift = (report[0] & 0x22) != 0;
+    for (int i = 0; i < 6; i++)
+        if (prev_keys[i] >= 4 && !in_list(keys, prev_keys[i])) stroke_up(prev_keys[i]);
+    for (int i = 0; i < 6; i++)
+        if (keys[i] >= 4 && !in_list(prev_keys, keys[i])) stroke_down(keys[i], shift, now);
+    memcpy(prev_keys, keys, 6);
+    modifiers = report[0];
+    memcpy(held, keys, 6);
+}
+
+static bool stroke_can_start(int i, uint32_t now) {
+    const stroke_t *k = &strokes[i];
+    for (int l = 0; l < 2; l++) {
+        if (k->pos[l] < 0) continue;
+        if (now - last_off[l][k->pos[l]] < GAP_MS) return false;
+        for (int j = 0; j < n_strokes; j++) {
+            const stroke_t *o = &strokes[j];
+            if (j == i || !o->started || o->pos[l] < 0) continue;
+            if (o->pos[l] == k->pos[l]) return false;
+            if (now - o->start < HOLD_MS && o->shift[l] != k->shift[l]) return false;
+        }
+    }
+    return true;
+}
+
+static void typing_tick(uint32_t now) {
+    for (int i = 0; i < n_strokes; ) {
+        const stroke_t *s = &strokes[i];
+        if (s->started && s->released && now - s->start >= HOLD_MS) stroke_drop(i, now);
+        else i++;
+    }
+    // In order: a stroke never overtakes one typed before it.
+    for (int i = 0; i < n_strokes; i++) {
+        if (strokes[i].started) continue;
+        if (!stroke_can_start(i, now)) break;
+        strokes[i].started = true;
+        strokes[i].start   = now;
+    }
+}
+
+// l = 0 natural, 1 modern
+static void typed_matrix(uint8_t *m, int l, uint32_t now) {
+    const stroke_t *young = NULL;       // the newest stroke still inside HOLD_MS
+    int want = -1;                      // modern: -1 undecided, 0 no shift, 1 shift
+    for (int i = 0; i < n_strokes; i++) {
+        const stroke_t *s = &strokes[i];
+        if (!s->started || s->pos[l] < 0) continue;
+        put_bit(m, s->pos[l]);
+        if (now - s->start < HOLD_MS && (!young || s->start >= young->start)) young = s;
+        // Held past its HOLD_MS, a symbol still needs its own SHIFT: if any
+        // needs it, it goes down; one that must not have it wins only when
+        // nothing else asked.
+        if (l == 1 && s->sym) {
+            if (s->shift[1])      want = 1;
+            else if (want == -1)  want = 0;
+        }
+    }
+    bool sh = young ? young->shift[l] != 0
+            : want != -1 ? want == 1
+            : shift_down();
+    if (sh) put_bit(m, POS_SHIFT);
+}
+
+static uint8_t menu_byte(void) {
+    uint8_t b = 0;
+    for (unsigned i = 0; i < sizeof MENU_KEY / sizeof *MENU_KEY; i++)
+        if (is_held(MENU_KEY[i].usage)) b |= 1u << MENU_KEY[i].bit;
+    return b;
+}
+
+static uint8_t extra_byte(void) {
+    uint8_t b = 0;
+    for (unsigned i = 0; i < sizeof EXTRA_KEY / sizeof *EXTRA_KEY; i++)
+        if (is_held(EXTRA_KEY[i].usage)) b |= 1u << EXTRA_KEY[i].bit;
+    for (unsigned i = 0; i < sizeof EXTRA_MOD / sizeof *EXTRA_MOD; i++)
+        if (modifiers & EXTRA_MOD[i].mask) b |= 1u << EXTRA_MOD[i].bit;
+    return b;
+}
+
+// Every frame is the same shape -- sync, eight payload bytes, XOR -- so the
+// keyboard and the gamepad share one sender.
+static void send_payload(uint8_t sync, const uint8_t *payload8) {
+    uint8_t f[10];
+    f[0] = sync;
+    memcpy(&f[1], payload8, 8);
+    uint8_t csum = 0;
+    for (int i = 1; i <= 8; i++) csum ^= f[i];
+    f[9] = csum;
+    uart_write_blocking(UART_ID, f, sizeof f);
+}
+
+// The three keyboard payloads, 0xA5, 0xA6 and 0xA8, back to back.
+static void kbd_payloads(uint8_t f[24], uint32_t now) {
+    memset(f, 0, 24);
+    typed_matrix(&f[0], 0, now);
+    typed_matrix(&f[8], 1, now);
+    f[7] = f[15] = menu_byte();
+    // Byte 0, not byte 7: the bridge shifts the first payload byte into the
+    // bottom of its register, which is where `extra_keys` is taken from.
+    f[16] = extra_byte();
+}
+
+static void send_kbd_state(const uint8_t f[24]) {
+    send_payload(0xA5, &f[0]);
+    send_payload(0xA6, &f[8]);
+    send_payload(0xA8, &f[16]);
+}
+
+// ---------------------------------------------------------------------------
+// Gamepads
+//
+// The Pi Zero had Linux doing the hard part: evdev normalises every pad in the
+// world to ABS_X/ABS_Y no matter how it encodes them internally.  Raw TinyUSB
+// gives no such thing -- only the bytes the pad sends -- so the report
+// descriptor has to be parsed to find out where the axes and buttons live.
+//
+// That is what the walker below does.  It tracks the HID global and local item
+// state and, for every field of every input report, records the bit offset of
+// the ones worth having: X, Y, a second stick, the hat switch and the button
+// block.  Anything it cannot find is simply absent, and that axis reads centred
+// rather than reading garbage.
+//
+// A pad is recognised by its top-level application usage being Joystick or
+// Gamepad, not by having axes: a mouse has axes and buttons too, and one that
+// started driving the joystick port would be an unpleasant surprise.
+// ---------------------------------------------------------------------------
+
+#define UP_GENERIC_DESKTOP  0x01
+#define UP_BUTTON           0x09
+#define US_JOYSTICK         0x04
+#define US_GAMEPAD          0x05
+#define US_X                0x30
+#define US_Y                0x31
+#define US_Z                0x32
+#define US_RX               0x33
+#define US_RY               0x34
+#define US_RZ               0x35
+#define US_HAT              0x39
+
+#define MAX_PADS 2
+
+typedef struct {
+    bool     valid;
+    uint8_t  rid;          // report ID this field lives in, 0 = unnumbered
+    uint16_t bit_off;      // bit offset within the report, after any ID byte
+    uint8_t  bit_size;
+    int32_t  lmin, lmax;   // for the button block, lmax is the button count
+} field_t;
+
+typedef struct {
+    bool    used;
+    uint8_t dev, inst;
+    bool    numbered;                  // reports carry a leading report ID
+    field_t x, y, sx, sy, hat, btn;    // sx/sy are the second stick
+    uint8_t ax, ay, asx, asy;          // live values, 0..63
+    bool    fire;
+} pad_t;
+
+static pad_t pads[MAX_PADS];
+
+// --- report descriptor walker ------------------------------------------------
+// Item payloads are 0, 1, 2 or 4 bytes, little endian.
+static uint32_t item_uval(const uint8_t *p, uint8_t n) {
+    uint32_t v = 0;
+    for (uint8_t i = 0; i < n; i++) v |= (uint32_t)p[i] << (8 * i);
+    return v;
+}
+static int32_t item_sval(const uint8_t *p, uint8_t n) {
+    uint32_t v = item_uval(p, n);
+    if (n && n < 4 && (v & (1u << (8 * n - 1))))
+        v |= 0xFFFFFFFFu << (8 * n);            // sign extend
+    return (int32_t)v;
+}
+
+// First declaration of a usage wins, so a pad that repeats X in a second
+// report does not move the one already found.
+static void field_set(field_t *f, uint8_t rid, uint16_t off, uint8_t size,
+                      int32_t lmin, int32_t lmax) {
+    if (f->valid) return;
+    f->valid = true; f->rid = rid; f->bit_off = off;
+    f->bit_size = size; f->lmin = lmin; f->lmax = lmax;
+}
+
+static uint16_t bitpos[256];    // bit cursor per report ID; 0 is unnumbered
+
+static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
+    uint16_t usage_page = 0;
+    int32_t  lmin = 0, lmax = 0;
+    uint32_t rsize = 0, rcount = 0;
+    uint8_t  rid = 0;
+    uint16_t usages[16]; uint8_t n_usage = 0;
+    uint32_t usage_min = 0, usage_max = 0;
+    bool     is_pad = false, numbered = false;
+
+    memset(bitpos, 0, sizeof bitpos);
+
+    uint16_t i = 0;
+    while (i < len) {
+        uint8_t pre = d[i++];
+        if (pre == 0xFE) break;                 // long item, not worth handling
+        uint8_t bsize = pre & 0x03; if (bsize == 3) bsize = 4;
+        uint8_t btype = (pre >> 2) & 0x03;
+        uint8_t btag  = (pre >> 4) & 0x0F;
+        if ((uint32_t)i + bsize > len) break;
+        const uint8_t *data = &d[i];
+        i = (uint16_t)(i + bsize);
+
+        if (btype == 1) {                       // global
+            switch (btag) {
+            case 0: usage_page = (uint16_t)item_uval(data, bsize); break;
+            case 1: lmin   = item_sval(data, bsize); break;
+            case 2: lmax   = item_sval(data, bsize); break;
+            case 7: rsize  = item_uval(data, bsize); break;
+            case 8: rid    = (uint8_t)item_uval(data, bsize); numbered = true; break;
+            case 9: rcount = item_uval(data, bsize); break;
+            default: break;
+            }
+        } else if (btype == 2) {                // local
+            switch (btag) {
+            case 0: if (n_usage < 16) usages[n_usage++] = (uint16_t)item_uval(data, bsize);
+                    break;
+            case 1: usage_min = item_uval(data, bsize); break;
+            case 2: usage_max = item_uval(data, bsize); break;
+            default: break;
+            }
+        } else if (btype == 0) {                // main
+            if (btag == 10) {                   // Collection
+                if (bsize && data[0] == 0x01    // ...Application
+                    && usage_page == UP_GENERIC_DESKTOP && n_usage
+                    && (usages[0] == US_JOYSTICK || usages[0] == US_GAMEPAD))
+                    is_pad = true;
+            } else if (btag == 8) {             // Input
+                bool     constant = bsize && (data[0] & 0x01);
+                uint16_t start    = bitpos[rid];
+                uint32_t bits     = rsize * rcount;
+                if (bits > 0xFFFF) bits = 0xFFFF;
+
+                if (!constant && usage_page == UP_BUTTON) {
+                    // the whole block at once; any button is the fire button
+                    field_set(&p->btn, rid, start, (uint8_t)rsize, 0, (int32_t)rcount);
+                } else if (!constant && usage_page == UP_GENERIC_DESKTOP) {
+                    for (uint32_t k = 0; k < rcount && k < 64; k++) {
+                        uint16_t off = (uint16_t)(start + k * rsize);
+                        uint16_t u;
+                        if (k < n_usage)                 u = usages[k];
+                        else if (n_usage)                u = usages[n_usage - 1];
+                        else if (usage_max >= usage_min) u = (uint16_t)(usage_min + k);
+                        else                             u = 0;
+                        switch (u) {
+                        case US_X:  field_set(&p->x,  rid, off, (uint8_t)rsize, lmin, lmax); break;
+                        case US_Y:  field_set(&p->y,  rid, off, (uint8_t)rsize, lmin, lmax); break;
+                        case US_RX: case US_Z:
+                                    field_set(&p->sx, rid, off, (uint8_t)rsize, lmin, lmax); break;
+                        case US_RY: case US_RZ:
+                                    field_set(&p->sy, rid, off, (uint8_t)rsize, lmin, lmax); break;
+                        case US_HAT:field_set(&p->hat,rid, off, (uint8_t)rsize, lmin, lmax); break;
+                        default: break;
+                        }
+                    }
+                }
+                bitpos[rid] = (uint16_t)(start + bits);
+            }
+            n_usage = 0; usage_min = usage_max = 0;   // locals reset at each main
+        }
+    }
+    p->numbered = numbered;
+    return is_pad;
+}
+
+// --- reading a report --------------------------------------------------------
+static uint32_t get_bits(const uint8_t *d, uint16_t len, uint16_t off, uint8_t n) {
+    uint32_t v = 0;
+    for (uint8_t k = 0; k < n && k < 32; k++) {
+        uint16_t b = (uint16_t)(off + k);
+        if ((uint16_t)(b >> 3) >= len) break;
+        if (d[b >> 3] & (1u << (b & 7))) v |= 1u << k;
+    }
+    return v;
+}
+
+// logical range -> 0..63, centred at 32
+static uint8_t scale_axis(const field_t *f, uint32_t raw) {
+    int32_t v = (int32_t)raw;
+    if (f->lmin < 0 && f->bit_size < 32 && (raw & (1u << (f->bit_size - 1))))
+        v = (int32_t)(raw | (0xFFFFFFFFu << f->bit_size));
+    int32_t span = f->lmax - f->lmin;
+    if (span <= 0) return 32;
+    int32_t out = ((v - f->lmin) * 63 + span / 2) / span;
+    if (out < 0)  out = 0;
+    if (out > 63) out = 63;
+    return (uint8_t)out;
+}
+
+// Hat switch, eight directions clockwise from north.  Up is 0 and left is 0
+// because that is the sense coco_joystick.v uses for its end stops.
+static const uint8_t HAT_X[8] = {32, 63, 63, 63, 32,  0,  0,  0};
+static const uint8_t HAT_Y[8] = { 0,  0, 32, 63, 63, 63, 32,  0};
+
+static void pad_decode(pad_t *p, const uint8_t *rep, uint16_t len) {
+    uint8_t        rid  = 0;
+    const uint8_t *body = rep;
+    uint16_t       blen = len;
+
+    if (p->numbered) {
+        if (!len) return;
+        rid  = rep[0];
+        body = rep + 1;
+        blen = (uint16_t)(len - 1);
+    }
+
+    if (p->x.valid  && p->x.rid  == rid)
+        p->ax  = scale_axis(&p->x,  get_bits(body, blen, p->x.bit_off,  p->x.bit_size));
+    if (p->y.valid  && p->y.rid  == rid)
+        p->ay  = scale_axis(&p->y,  get_bits(body, blen, p->y.bit_off,  p->y.bit_size));
+    if (p->sx.valid && p->sx.rid == rid)
+        p->asx = scale_axis(&p->sx, get_bits(body, blen, p->sx.bit_off, p->sx.bit_size));
+    if (p->sy.valid && p->sy.rid == rid)
+        p->asy = scale_axis(&p->sy, get_bits(body, blen, p->sy.bit_off, p->sy.bit_size));
+
+    // The hat overrides the stick only while it is actually pushed, so a pad
+    // with both keeps its analogue stick usable.
+    if (p->hat.valid && p->hat.rid == rid) {
+        uint32_t h = get_bits(body, blen, p->hat.bit_off, p->hat.bit_size);
+        int32_t  k = (int32_t)h - p->hat.lmin;
+        if (k >= 0 && k < 8) { p->ax = HAT_X[k]; p->ay = HAT_Y[k]; }
+    }
+
+    if (p->btn.valid && p->btn.rid == rid) {
+        bool    any = false;
+        int32_t n   = p->btn.lmax; if (n > 16) n = 16;
+        for (int32_t k = 0; k < n; k++)
+            if (get_bits(body, blen,
+                         (uint16_t)(p->btn.bit_off + k * p->btn.bit_size),
+                         p->btn.bit_size)) { any = true; break; }
+        p->fire = any;
+    }
+}
+
+// --- slots -------------------------------------------------------------------
+static pad_t *pad_find(uint8_t dev, uint8_t inst) {
+    for (int i = 0; i < MAX_PADS; i++)
+        if (pads[i].used && pads[i].dev == dev && pads[i].inst == inst)
+            return &pads[i];
+    return NULL;
+}
+static pad_t *pad_claim(uint8_t dev, uint8_t inst) {
+    for (int i = 0; i < MAX_PADS; i++) if (!pads[i].used) {
+        memset(&pads[i], 0, sizeof pads[i]);
+        pads[i].used = true; pads[i].dev = dev; pads[i].inst = inst;
+        pads[i].ax = pads[i].ay = pads[i].asx = pads[i].asy = 32;
+        return &pads[i];
+    }
+    return NULL;
+}
+static void pad_release(uint8_t dev, uint8_t inst) {
+    pad_t *p = pad_find(dev, inst);
+    if (p) p->used = false;
+}
+static bool pad_any(void) {
+    for (int i = 0; i < MAX_PADS; i++) if (pads[i].used) return true;
+    return false;
+}
+
+// 0xA7: four 6-bit axes, the two fire buttons, and a present flag.
+//
+// One pad per CoCo port: the first drives joystick 0/1, the RIGHT port that
+// nearly every game uses, and a second drives 2/3.  With only one pad its
+// second stick covers the left port, so a single controller still reaches
+// both -- the same arrangement the Pi Zero bridge used.
+static void send_pad_state(void) {
+    uint8_t pl[8] = {32, 32, 32, 32, 0, 0, 0, 0};
+    pad_t  *p0 = NULL, *p1 = NULL;
+    for (int i = 0; i < MAX_PADS; i++) if (pads[i].used) {
+        if (!p0)      p0 = &pads[i];
+        else if (!p1) p1 = &pads[i];
+    }
+    if (p0) {
+        pl[0] = p0->ax; pl[1] = p0->ay;
+        if (p0->fire) pl[4] |= 0x01;
+        pl[5] = 1;                                     // present
+    }
+    if (p1) {
+        pl[2] = p1->ax; pl[3] = p1->ay;
+        if (p1->fire) pl[4] |= 0x02;
+    } else if (p0 && (p0->sx.valid || p0->sy.valid)) {
+        pl[2] = p0->asx; pl[3] = p0->asy;
+    }
+    for (int i = 0; i < 4; i++) pl[i] &= 0x3F;
+    send_payload(0xA7, pl);
+}
+
+// --- TinyUSB host callbacks -------------------------------------------------
+void tuh_hid_mount_cb(uint8_t dev, uint8_t inst, uint8_t const *desc, uint16_t len) {
+    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
+        kbd_present = true;
+        tuh_hid_receive_report(dev, inst);
+        return;
+    }
+    // Anything that is not a boot keyboard gets its descriptor read.  A pad
+    // that turns out not to be one is simply not claimed, and its reports are
+    // ignored -- a slot is only taken by something that says it is a joystick
+    // or a gamepad.
+    pad_t probe;
+    memset(&probe, 0, sizeof probe);
+    if (desc && len && parse_pad_descriptor(&probe, desc, len)) {
+        pad_t *p = pad_claim(dev, inst);
+        if (p) {
+            probe.used = true; probe.dev = dev; probe.inst = inst;
+            probe.ax = probe.ay = probe.asx = probe.asy = 32;
+            *p = probe;
+            tuh_hid_receive_report(dev, inst);
+        }
+    }
+}
+
+void tuh_hid_umount_cb(uint8_t dev, uint8_t inst) {
+    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
+        memset(held, 0, sizeof held);      // release everything on unplug
+        modifiers   = 0;
+        kbd_present = false;
+        typing_reset(board_millis());
+    }
+    pad_release(dev, inst);
+}
+
+void tuh_hid_report_received_cb(uint8_t dev, uint8_t inst,
+                                uint8_t const *report, uint16_t len) {
+    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD
+        && len >= 8) {
+        typing_report(report, board_millis());   // report[1] is reserved
+    } else {
+        pad_t *p = pad_find(dev, inst);
+        if (p) pad_decode(p, report, len);
+    }
+    tuh_hid_receive_report(dev, inst);     // ask for the next one
+}
+
+int main(void) {
+    board_init();
+    uart_init(UART_ID, BAUD);
+    gpio_set_function(UART_TX_PIN, GPIO_FUNC_UART);
+    uart_set_format(UART_ID, 8, 1, UART_PARITY_NONE);
+    gpio_init(LED_PIN);
+    gpio_set_dir(LED_PIN, GPIO_OUT);
+    tuh_init(BOARD_TUH_RHPORT);
+
+    uint32_t next = board_millis(), pad_next = next, led_at = next;
+    bool led = false;
+    uint8_t sent[24] = {0};
+    typing_reset(next);
+    for (;;) {
+        tuh_task();
+
+        uint32_t now = board_millis();
+        typing_tick(now);
+
+        // At once when anything changed, so a stroke reaches the CoCo as soon
+        // as it starts rather than up to a tick later; and every REFRESH_MS
+        // regardless, because the FPGA's watchdog wants to hear from us.
+        uint8_t f[24];
+        kbd_payloads(f, now);
+        if (memcmp(f, sent, sizeof f) || now - next >= REFRESH_MS) {
+            next = now;
+            send_kbd_state(f);
+            memcpy(sent, f, sizeof f);
+        }
+        // The pad frame only goes out while there is a pad.  With none, the
+        // FPGA's own 0.5 s watchdog drops pad_ok and every axis returns to
+        // centre, which is exactly the wanted state.
+        if (now - pad_next >= REFRESH_MS) {
+            pad_next = now;
+            if (pad_any()) send_pad_state();
+        }
+
+        uint32_t period = (kbd_present || pad_any()) ? BLINK_READY : BLINK_SEARCH;
+        if (now - led_at >= period) {
+            led_at = now;
+            led    = !led;
+            gpio_put(LED_PIN, led);
+        }
+    }
+}
