@@ -151,6 +151,7 @@ module tb_coco3;
     // the instruction that made it, the interrupts the CPU takes, and every
     // 20 ms the range of instructions run -- a frozen program is a tiny one.
     integer trace = 0, gw = 0, nirq = 0, nfirq = 0, nnmi = 0, tick = 0;
+    integer n_dac = 0, n_rd0 = 0, n_cmp1 = 0, n_rd2 = 0;
     reg [15:0] t_lo = 16'hFFFF, t_hi = 0;
     initial if ($test$plusargs("trace")) trace = 1;
     always @(posedge dut.pclk) if (trace && dut.coco_rst_n && dut.e_falling) begin
@@ -160,6 +161,15 @@ module tb_coco3;
             $display("W %04X=%02X pc=%04X t=%0dus", dut.cpu_addr, dut.cpu_dout, last_pc,
                      $time / 1_000_000);
         end
+        // the joystick: DAC writes, port A reads and what bit 7 said
+        if (!dut.cpu_rnw && dut.sel_pia1 && dut.cpu_addr[1:0] == 2'b00 && dut.pia1_cra[2])
+            n_dac = n_dac + 1;
+        if (dut.cpu_rnw && dut.sel_pia0 && dut.cpu_addr[1:0] == 2'b00 && dut.pia0_cra[2]) begin
+            n_rd0 = n_rd0 + 1;
+            if (dut.cpu_din[7]) n_cmp1 = n_cmp1 + 1;
+        end
+        if (dut.cpu_rnw && dut.sel_pia0 && dut.cpu_addr[1:0] == 2'b10 && dut.pia0_crb[2])
+            n_rd2 = n_rd2 + 1;
         if (dut.cpu_rnw && dut.cpu_addr == 16'hFFF8) nirq = nirq + 1;
         if (dut.cpu_rnw && dut.cpu_addr == 16'hFFF6) nfirq = nfirq + 1;
         if (dut.cpu_rnw && dut.cpu_addr == 16'hFFFC) nnmi = nnmi + 1;
@@ -172,10 +182,13 @@ module tb_coco3;
         #(20_000_000);
         if (trace) begin
             tick = tick + 20;
-            $display("P %0dms pc=%04X..%04X irq=%0d firq=%0d nmi=%0d INIT0=%02X INIT1=%02X IRQEN=%02X FIRQEN=%02X TY=%0d tmr=%04X",
+            $display("P %0dms pc=%04X..%04X irq=%0d firq=%0d nmi=%0d INIT0=%02X INIT1=%02X IRQEN=%02X FIRQEN=%02X TY=%0d tmr=%04X joy: dacw=%0d ff00r=%0d cmp1=%0d ff02r=%0d sel=%0d%0d dac=%02X pb=%02X pa_in=%02X cra0=%02X crb0=%02X",
                      tick, t_lo, t_hi, nirq, nfirq, nnmi, dut.regs.ctrl[0], dut.regs.ctrl[1],
                      dut.regs.ctrl[2], dut.regs.ctrl[3], dut.map_ty,
-                     {dut.regs.ctrl[4], dut.regs.ctrl[5]});
+                     {dut.regs.ctrl[4], dut.regs.ctrl[5]},
+                     n_dac, n_rd0, n_cmp1, n_rd2, dut.pia0_cb2, dut.pia0_ca2,
+                     dut.pia1_pa_out, dut.pia0_pb_out, dut.pia0_pa_in, dut.pia0_cra, dut.pia0_crb);
+            n_dac = 0; n_rd0 = 0; n_cmp1 = 0; n_rd2 = 0;
             t_lo = 16'hFFFF; t_hi = 0;
             $fflush;
         end

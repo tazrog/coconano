@@ -741,6 +741,7 @@ module coco3_top (
 
     wire [5:0] pad_ax0, pad_ax1, pad_ax2, pad_ax3;
     wire       pad_btn_r, pad_btn_l, pad_ok;
+    wire       pad_b1_r, pad_b1_l, pad_b2_r, pad_b2_l, pad2_ok;
 
     kbd_bridge bridge (
         .clk(pclk), .rst_n(rst_n), .rx(kbd_serial),
@@ -751,7 +752,9 @@ module coco3_top (
         .pad_ax0(pad_ax0), .pad_ax1(pad_ax1),
         .pad_ax2(pad_ax2), .pad_ax3(pad_ax3),
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
-        .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok)
+        .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
+        .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
+        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -848,8 +851,12 @@ module coco3_top (
     // always live, and a gamepad button simply pulls the same line low.
     // Selecting on adc_valid here had the same fault as in coco_joystick --
     // a held button reading released for as long as the ADC was unhappy.
-    wire       src_br_n = adc_btn_r_n & ~(pad_ok & pad_btn_r);
-    wire       src_bl_n = adc_btn_l_n & ~(pad_ok & pad_btn_l);
+    // A CoCo 3 stick's button 1 and button 2.  A bridge that sends both splits
+    // the pad's buttons; one that does not gives button 1 for any of them.
+    wire       src_br_n = adc_btn_r_n & ~(pad_ok & (pad2_ok ? pad_b1_r : pad_btn_r));
+    wire       src_bl_n = adc_btn_l_n & ~(pad_ok & (pad2_ok ? pad_b1_l : pad_btn_l));
+    wire       b2_r_n   = ~(pad_ok & pad2_ok & pad_b2_r);
+    wire       b2_l_n   = ~(pad_ok & pad2_ok & pad_b2_l);
 
     coco_joystick joy (
         .clk(pclk), .rst_n(coco_rst_n),
@@ -869,7 +876,14 @@ module coco3_top (
     // PA7 is the joystick comparator.  The two fire buttons sit in parallel
     // with keyboard rows 0 and 1, exactly as they do on real hardware -- which
     // is why a joystick button can register as a keypress on a CoCo.
-    wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:2],
+    //
+    // A CoCo 3's two-button sticks put button 2 on PA2 (right) and PA3 (left),
+    // in parallel with rows 2 and 3 the same way (XRoar's coco3.c: the four
+    // buttons are PA0-PA3).  RAMPAGE jumps on button 2.  Only a gamepad can
+    // press it here: the board leaves the sockets' Fire 2 contact unwired.
+    wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:4],
+                             kb_rows[3] & b2_l_n,
+                             kb_rows[2] & b2_r_n,
                              kb_rows[1] & joy_fire_left_n,
                              kb_rows[0] & joy_fire_right_n};
 

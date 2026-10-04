@@ -83,6 +83,7 @@ int main(void){
   CK(p.ax==0,  "X min -> %u", p.ax);
   CK(p.ay==63, "Y max -> %u", p.ay);
   CK(p.fire,   "button 1 not seen");
+  CK(p.fire1 && !p.fire2, "button 1 is the CoCo 3's button 1, not 2");
 
   uint8_t r3[7] = {0x80,0x80,0,0,0, 0x06, 0x00};           // hat 6 = left
   pad_decode(&p, r3, sizeof r3);
@@ -116,6 +117,7 @@ int main(void){
   uint8_t s3[6] = {3, 0x02, 0x00,0x00, 0x00,0x00};          // button 2
   pad_decode(&p, s3, sizeof s3);
   CK(p.fire, "button 2 not seen");
+  CK(p.fire2 && !p.fire1, "button 2 is the CoCo 3's button 2, and only that");
   uint8_t s4[6] = {9, 0xFF, 0xFF,0xFF, 0xFF,0xFF};          // wrong report ID
   p.ax=32; pad_decode(&p, s4, sizeof s4);
   CK(p.ax==32, "wrong report ID was decoded anyway -> %u", p.ax);

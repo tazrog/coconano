@@ -77,6 +77,10 @@ module kbd_bridge #(
     // USB gamepad relayed by the same host
     output reg  [5:0]  pad_ax0, pad_ax1, pad_ax2, pad_ax3,
     output reg         pad_btn_right, pad_btn_left,
+    // A CoCo 3 stick has two buttons.  From a bridge that sends them (pad2_ok),
+    // button 1 is any pad button but the second, and button 2 the second.
+    output reg         pad_b1_right, pad_b1_left, pad_b2_right, pad_b2_left,
+    output reg         pad2_ok,
     output reg         pad_ok
 );
 
@@ -195,6 +199,8 @@ module kbd_bridge #(
             pad_ax0 <= 6'd32; pad_ax1 <= 6'd32;
             pad_ax2 <= 6'd32; pad_ax3 <= 6'd32;
             pad_btn_right <= 1'b0; pad_btn_left <= 1'b0;
+            pad_b1_right <= 1'b0; pad_b1_left <= 1'b0;
+            pad_b2_right <= 1'b0; pad_b2_left <= 1'b0; pad2_ok <= 1'b0;
         end else begin
             // if the host goes quiet for ~0.5 s, release every key rather than
             // leaving one stuck down
@@ -225,6 +231,8 @@ module kbd_bridge #(
                 pad_ax0 <= 6'd32; pad_ax1 <= 6'd32;
                 pad_ax2 <= 6'd32; pad_ax3 <= 6'd32;
                 pad_btn_right <= 1'b0; pad_btn_left <= 1'b0;
+            pad_b1_right <= 1'b0; pad_b1_left <= 1'b0;
+            pad_b2_right <= 1'b0; pad_b2_left <= 1'b0; pad2_ok <= 1'b0;
             end
 
             if (byte_stb) begin
@@ -260,6 +268,11 @@ module kbd_bridge #(
                             pad_ax3 <= buf_frame[29:24];
                             pad_btn_right <= buf_frame[32];
                             pad_btn_left  <= buf_frame[33];
+                            pad_b2_right  <= buf_frame[34];
+                            pad_b2_left   <= buf_frame[35];
+                            pad_b1_right  <= buf_frame[36];
+                            pad_b1_left   <= buf_frame[37];
+                            pad2_ok       <= buf_frame[48];
                             pad_ok        <= buf_frame[40];
                             pad_watchdog  <= 24'd13_500_000;
                         end else if (ftype == 2'd1) begin

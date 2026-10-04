@@ -503,7 +503,9 @@ typedef struct {
     bool    numbered;                  // reports carry a leading report ID
     field_t x, y, sx, sy, hat, btn;    // sx/sy are the second stick
     uint8_t ax, ay, asx, asy;          // live values, 0..63
-    bool    fire;
+    bool    fire;          // any button: the one fire button a CoCo 2 has
+    bool    fire1;         // any button but the second: a CoCo 3 stick's button 1
+    bool    fire2;         // the second button (B on most pads): its button 2
 } pad_t;
 
 static pad_t pads[MAX_PADS];
@@ -676,13 +678,17 @@ static void pad_decode(pad_t *p, const uint8_t *rep, uint16_t len) {
     }
 
     if (p->btn.valid && p->btn.rid == rid) {
-        bool    any = false;
-        int32_t n   = p->btn.lmax; if (n > 16) n = 16;
+        bool    b1 = false, b2 = false;
+        int32_t n  = p->btn.lmax; if (n > 16) n = 16;
         for (int32_t k = 0; k < n; k++)
             if (get_bits(body, blen,
                          (uint16_t)(p->btn.bit_off + k * p->btn.bit_size),
-                         p->btn.bit_size)) { any = true; break; }
-        p->fire = any;
+                         p->btn.bit_size)) {
+                if (k == 1) b2 = true; else b1 = true;
+            }
+        p->fire  = b1 || b2;
+        p->fire1 = b1;
+        p->fire2 = b2;
     }
 }
 
@@ -713,6 +719,11 @@ static bool pad_any(void) {
 
 // 0xA7: four 6-bit axes, the two fire buttons, and a present flag.
 //
+// Payload byte 4: bit 0/1 any button on pad 0/1 -- the CoCo 2's one fire
+// button, and all an FPGA built for it reads -- then for a CoCo 3's
+// two-button sticks bit 2/3 the second button and bit 4/5 any other, with
+// byte 6 bit 0 saying those four are there at all.
+//
 // One pad per CoCo port: the first drives joystick 0/1, the RIGHT port that
 // nearly every game uses, and a second drives 2/3.  With only one pad its
 // second stick covers the left port, so a single controller still reaches
@@ -726,15 +737,20 @@ static void send_pad_state(void) {
     }
     if (p0) {
         pl[0] = p0->ax; pl[1] = p0->ay;
-        if (p0->fire) pl[4] |= 0x01;
+        if (p0->fire)  pl[4] |= 0x01;
+        if (p0->fire2) pl[4] |= 0x04;
+        if (p0->fire1) pl[4] |= 0x10;
         pl[5] = 1;                                     // present
     }
     if (p1) {
         pl[2] = p1->ax; pl[3] = p1->ay;
-        if (p1->fire) pl[4] |= 0x02;
+        if (p1->fire)  pl[4] |= 0x02;
+        if (p1->fire2) pl[4] |= 0x08;
+        if (p1->fire1) pl[4] |= 0x20;
     } else if (p0 && (p0->sx.valid || p0->sy.valid)) {
         pl[2] = p0->asx; pl[3] = p0->asy;
     }
+    pl[6] = 1;                                         // bits 2-5 are valid
     for (int i = 0; i < 4; i++) pl[i] &= 0x3F;
     send_payload(0xA7, pl);
 }
