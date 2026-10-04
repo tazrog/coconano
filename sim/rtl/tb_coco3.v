@@ -91,6 +91,158 @@ module tb_coco3;
     integer kbreads = 0;
     reg [15:0] last_pc = 0;
 
+    // --- a cartridge, loaded the way the menu loads one ---------------------
+    // +cart=<ms>: at that time, ask sd_store for catalogue entry 0, which is
+    // the first thing in /CARTS.  Then watch the autostart: when CART rises,
+    // how PIA1's CB1 is set up then, and whether the CPU ever gets to $C000.
+    integer cart_ms = 0;
+    reg     cart_seen_c000 = 0, cirq_d = 0;
+    initial begin
+        if ($value$plusargs("cart=%d", cart_ms)) begin
+            #(cart_ms * 1_000_000);
+            @(posedge dut.pclk);
+            force dut.act_idx  = 7'd0;
+            force dut.act_load = 1'b1;
+            @(posedge dut.pclk);
+            force dut.act_load = 1'b0;
+            #(1_000_000);
+            release dut.act_idx; release dut.act_load;
+            $display("CART load asked at %0d ms", cart_ms);
+        end
+    end
+    // --- a disk, mounted the way the menu mounts one, and typing ------------
+    // +mount=<ms> +dsk=<catalogue index>: put that entry in drive 0.
+    // +type=<ms>: type DIR and ENTER on the matrix, a key every 100 ms.
+    // Matrix position is row*8+column: '@' then A-Z from 0, ENTER is 48.
+    integer mount_ms = 0, dsk_idx = 0, type_ms = 0;
+    task key(input integer pos);
+        begin
+            force dut.br_matrix = 56'd1 << pos;
+            #(60_000_000);
+            release dut.br_matrix;
+            #(60_000_000);
+        end
+    endtask
+    initial begin
+        if ($value$plusargs("mount=%d", mount_ms)) begin
+            if (!$value$plusargs("dsk=%d", dsk_idx)) dsk_idx = 0;
+            #(mount_ms * 1_000_000);
+            @(posedge dut.pclk);
+            force dut.act_idx   = dsk_idx;
+            force dut.act_drive = 2'd0;
+            force dut.act_mount = 1'b1;
+            @(posedge dut.pclk);
+            force dut.act_mount = 1'b0;
+            #(1_000_000);
+            release dut.act_idx; release dut.act_drive; release dut.act_mount;
+            $display("DISK mount asked at %0d ms (entry %0d)", mount_ms, dsk_idx);
+        end
+    end
+    initial begin
+        if ($value$plusargs("type=%d", type_ms)) begin
+            #(type_ms * 1_000_000);
+            $display("TYPE DIR at %0d ms", type_ms);
+            key(4); key(9); key(18); key(48);
+        end
+    end
+
+    // --- +trace: what a running program does to the GIME ----------------------
+    // Every write to $FF90-$FFDF (GIME registers, MMU, palette, SAM bits) with
+    // the instruction that made it, the interrupts the CPU takes, and every
+    // 20 ms the range of instructions run -- a frozen program is a tiny one.
+    integer trace = 0, gw = 0, nirq = 0, nfirq = 0, nnmi = 0, tick = 0;
+    reg [15:0] t_lo = 16'hFFFF, t_hi = 0;
+    initial if ($test$plusargs("trace")) trace = 1;
+    always @(posedge dut.pclk) if (trace && dut.coco_rst_n && dut.e_falling) begin
+        if (!dut.cpu_rnw && dut.cpu_addr >= 16'hFF90 && dut.cpu_addr <= 16'hFFDF && gw < 400
+            && last_pc[15:13] != 3'b010) begin
+            gw = gw + 1;
+            $display("W %04X=%02X pc=%04X t=%0dus", dut.cpu_addr, dut.cpu_dout, last_pc,
+                     $time / 1_000_000);
+        end
+        if (dut.cpu_rnw && dut.cpu_addr == 16'hFFF8) nirq = nirq + 1;
+        if (dut.cpu_rnw && dut.cpu_addr == 16'hFFF6) nfirq = nfirq + 1;
+        if (dut.cpu_rnw && dut.cpu_addr == 16'hFFFC) nnmi = nnmi + 1;
+        if (lic_d) begin
+            if (dut.cpu_addr < t_lo) t_lo = dut.cpu_addr;
+            if (dut.cpu_addr > t_hi) t_hi = dut.cpu_addr;
+        end
+    end
+    always begin
+        #(20_000_000);
+        if (trace) begin
+            tick = tick + 20;
+            $display("P %0dms pc=%04X..%04X irq=%0d firq=%0d nmi=%0d INIT0=%02X INIT1=%02X IRQEN=%02X FIRQEN=%02X TY=%0d tmr=%04X",
+                     tick, t_lo, t_hi, nirq, nfirq, nnmi, dut.regs.ctrl[0], dut.regs.ctrl[1],
+                     dut.regs.ctrl[2], dut.regs.ctrl[3], dut.map_ty,
+                     {dut.regs.ctrl[4], dut.regs.ctrl[5]});
+            t_lo = 16'hFFFF; t_hi = 0;
+            $fflush;
+        end
+    end
+
+    // --- +frame=<ms>: one frame of the picture, as HDMI would carry it -------
+    // rgb_out is three clocks behind the raster, exactly as cx_pipe/cy_pipe
+    // are, so those say which pixel each sample is.  Written as frame_<ms>.ppm
+    // in the working folder; a frame every +frames=<n> ms after that.
+    integer frame_ms = 0, frame_every = 0, fd, fx, fy;
+    reg [23:0] fb [0:720*480-1];
+    reg        grab = 0;
+    reg [9:0]  gx, gy;
+    always @(posedge dut.pclk) if (grab) begin
+        gx = dut.cx_pipe[2]; gy = dut.cy_pipe[2];
+        if (gx < 720 && gy < 480) fb[gy*720 + gx] <= dut.rgb_out;
+    end
+    task save_frame(input integer at_ms);
+        reg [8*32-1:0] name;
+        begin
+            @(posedge dut.pclk); wait (dut.vcount == 10'd0 && dut.hcount == 10'd10);
+            grab = 1;
+            @(posedge dut.pclk); wait (dut.vcount == 10'd481);
+            grab = 0;
+            $sformat(name, "frame_%0d.ppm", at_ms);
+            fd = $fopen(name, "wb");
+            $fwrite(fd, "P6\n720 480\n255\n");
+            for (fy = 0; fy < 480; fy = fy + 1)
+                for (fx = 0; fx < 720; fx = fx + 1)
+                    $fwrite(fd, "%c%c%c", fb[fy*720+fx][23:16], fb[fy*720+fx][15:8], fb[fy*720+fx][7:0]);
+            $fclose(fd);
+            $display("FRAME saved %0s", name);
+        end
+    endtask
+    initial begin
+        if ($value$plusargs("frame=%d", frame_ms)) begin
+            if (!$value$plusargs("frames=%d", frame_every)) frame_every = 0;
+            #(frame_ms * 1_000_000);
+            save_frame(frame_ms);
+            while (frame_every > 0) begin
+                #(frame_every * 1_000_000);
+                frame_ms = frame_ms + frame_every;
+                save_frame(frame_ms);
+            end
+        end
+    end
+
+    reg cl_d = 0;
+    always @(posedge dut.pclk) begin
+        cl_d <= dut.cart_loaded;
+        if (dut.cart_loaded != cl_d)
+            $display("cart_loaded -> %0d at %0t us: busy=%0d wronly=%0d nocart=%0d sd=%0d",
+                     dut.cart_loaded, $time / 1_000_000, dut.cart_busy,
+                     dut.cart_busy_wronly, dut.rom_nocart, dut.sd_status);
+    end
+    always @(posedge dut.pclk) begin
+        cirq_d <= dut.cart_irq;
+        if (dut.cart_irq && !cirq_d)
+            $display("CART rises at %0t us: PIA1 CRB=%02X cart_loaded=%0d",
+                     $time / 1_000_000, dut.pia1_crb, dut.cart_loaded);
+        if (dut.e_falling && lic_d && dut.coco_rst_n && dut.cpu_addr[15:14] == 2'b11
+            && dut.cpu_addr < 16'hFE00 && !cart_seen_c000 && dut.cart_loaded) begin
+            cart_seen_c000 = 1;
+            $display("CPU runs $%04X at %0t us", dut.cpu_addr, $time / 1_000_000);
+        end
+    end
+
     // A VDG alphanumeric code back to ASCII, so the screen dump is readable.
     function [7:0] vdg2asc;
         input [7:0] c;

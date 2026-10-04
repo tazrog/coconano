@@ -2540,7 +2540,11 @@ module sd_store #(
                 busy        <= 1'b0;
                 bytes_done  <= 32'd0;
                 phase       <= PH_NONE;
-                decb_loaded <= decb_hit;
+                // The CoCo 3's own ROM carries "DISK EXTENDED COLOR BASIC
+                // 2.0" -- it patches the disk ROM's banner -- so a load into
+                // the internal ROM is never a disk ROM, whatever it contains.
+                // Taken for one, it kept the empty cartridge slot "loaded".
+                decb_loaded <= decb_hit && !to_rom;
                 // A RESET vector into $8000-$FFFF is what makes an image a
                 // ROM the 6809 can start on.
                 if (to_rom && vec_hi[7]) bas_ok <= 1'b1;
@@ -2555,10 +2559,10 @@ module sd_store #(
                     auto_boot    <= 1'b1;
                 end
                 // out of /ROMS and not a disk ROM: not a cartridge
-                rom_nocart  <= was_rom && !decb_hit;
+                rom_nocart  <= was_rom && (to_rom || !decb_hit);
                 // Loading anything else ejects the disk: the ROM that knew how
                 // to reach it is gone.
-                if (!decb_hit) begin
+                if (to_rom || !decb_hit) begin
                     dsk_mounted <= 1'b0;
                     drv_have    <= 4'd0;
                 end

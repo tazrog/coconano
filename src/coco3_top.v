@@ -939,20 +939,25 @@ module coco3_top (
     // on what it was doing, which is why loading a second cartridge worked
     // only sometimes.
     //
-    // So: hold CART low through reset, then raise it once, about 2.4 ms later
-    // -- comfortably after $A014 has selected rising-edge sensitivity, and
-    // harmless if it lands after $80B0 since the FIRQ is then taken at once.
-    reg [15:0] cart_irq_cnt;
-    reg        cart_irq;
+    // So it is raised ONCE -- but only when the CoCo is listening.  A CoCo 2
+    // sets CRB within microseconds of reset, so the CoCo 2 core simply waited
+    // 2.4 ms.  A CoCo 3 first copies its ROM, the cartridge with it, into RAM
+    // and only then runs Color BASIC's start-up, so 2.4 ms in CRB is still
+    // $00 and that edge was lost: no cartridge ever started (seen on the
+    // board, then in sim/rtl/tb_coco3.v).  Here CART is held low until CRB
+    // has CB1's interrupt on and set for a RISING edge, and rises 256 clocks
+    // later -- the first edge a real Program Pak's toggling CART would give
+    // the machine that it could see.
+    reg [7:0] cart_irq_cnt;
+    reg       cart_irq;
 
     always @(posedge pclk) begin
         if (!coco_rst_n) begin
-            cart_irq_cnt <= 16'd0;
+            cart_irq_cnt <= 8'd0;
             cart_irq     <= 1'b0;
-        end else if (!(&cart_irq_cnt)) begin
-            cart_irq_cnt <= cart_irq_cnt + 16'd1;
-        end else begin
-            cart_irq     <= 1'b1;
+        end else if (!cart_irq && (pia1_crb[1:0] == 2'b11)) begin
+            if (&cart_irq_cnt) cart_irq     <= 1'b1;
+            else               cart_irq_cnt <= cart_irq_cnt + 8'd1;
         end
     end
 
