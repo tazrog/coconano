@@ -283,6 +283,53 @@ module tb_coco3;
         end
     end
 
+    // --- PIA control-register writes, and a raw bus dump ---------------------
+    // +busdump=<ms> +busn=<n>: n bus cycles from that time, "B addr R|W data L"
+    // (L = this cycle is an opcode fetch).  Control-register writes are always
+    // logged under +trace, with the instruction that made them.
+    integer bus_ms = 0, bus_n = 0, bus_left = 0;
+    initial begin
+        if ($value$plusargs("busdump=%d", bus_ms)) begin
+            if (!$value$plusargs("busn=%d", bus_n)) bus_n = 2000;
+            #(bus_ms * 1_000_000);
+            bus_left = bus_n;
+            $display("BUS dump from %0d ms", bus_ms);
+        end
+    end
+    always @(posedge dut.pclk) if (dut.e_falling && dut.coco_rst_n) begin
+        if (bus_left > 0) begin
+            bus_left = bus_left - 1;
+            $display("B %04X %s %02X %s", dut.cpu_addr, dut.cpu_rnw ? "R" : "W",
+                     dut.cpu_rnw ? dut.cpu_din : dut.cpu_dout, lic_d ? "L" : "");
+        end
+        if (trace && !dut.cpu_rnw && (dut.sel_pia0 || dut.sel_pia1) && dut.cpu_addr[0])
+            $display("C %04X=%02X pc=%04X t=%0dus", dut.cpu_addr, dut.cpu_dout, last_pc,
+                     $time / 1_000_000);
+    end
+
+    // --- +watch=<hex>: every CPU access to 16 logical bytes from there -------
+    // With the physical address the MMU sent it to, the task and TY: to tell
+    // "never written" from "written through another map".
+    integer watch_at = -1, wlog = 0;
+    initial if ($value$plusargs("watch=%h", watch_at)) ;
+    // +pwatch=<hex>: the same for 16 PHYSICAL bytes of RAM, whatever logical
+    // address, task or map reaches them.
+    integer pwatch_at = -1;
+    initial if ($value$plusargs("pwatch=%h", pwatch_at)) ;
+    always @(posedge dut.pclk) if (dut.e_falling && dut.coco_rst_n && wlog < 300
+            && ((watch_at >= 0 && dut.cpu_addr[15:4] == watch_at[15:4])
+                || (pwatch_at >= 0 && dut.sel_ram && dut.phys_addr[18:4] == pwatch_at[18:4]))) begin
+        if (!dut.cpu_rnw || (dut.cpu_addr == watch_at[15:0] + 6)
+            || (pwatch_at >= 0 && dut.sel_ram && dut.phys_addr[18:4] == pwatch_at[18:4]
+                && dut.phys_addr[3:0] == 4'h8)) begin
+            wlog = wlog + 1;
+            $display("M %s %04X=%02X phys=%05X ram=%0d task=%0d TY=%0d pc=%04X t=%0dus",
+                     dut.cpu_rnw ? "R" : "W", dut.cpu_addr,
+                     dut.cpu_rnw ? dut.cpu_din : dut.cpu_dout, dut.phys_addr, dut.sel_ram,
+                     dut.task_sel, dut.map_ty, last_pc, $time / 1_000_000);
+        end
+    end
+
     reg cl_d = 0;
     always @(posedge dut.pclk) begin
         cl_d <= dut.cart_loaded;

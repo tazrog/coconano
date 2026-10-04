@@ -66,6 +66,10 @@ def main():
                     help="log GIME/MMU/SAM writes, interrupts and the PC range")
     ap.add_argument("--frame", type=int, help="ms at which to save the picture as frame_<ms>.ppm")
     ap.add_argument("--frames", type=int, default=0, help="and another every this many ms")
+    ap.add_argument("--watch", help="hex address: log CPU writes to the 16 bytes there")
+    ap.add_argument("--pwatch", help="hex PHYSICAL address: the same, whatever maps to it")
+    ap.add_argument("--busdump", type=int, help="ms at which to print raw bus cycles")
+    ap.add_argument("--busn", type=int, default=2000, help="how many")
     ap.add_argument("--mount-at", type=int, default=650)
     ap.add_argument("--type-at", type=int, default=750)
     ap.add_argument("--key", action="append", default=[], metavar="MS:POS",
@@ -120,6 +124,12 @@ def main():
     plus = [f"+cart={a.cart_at}"] if a.cart else []
     if a.trace:
         plus.append("+trace")
+    if a.watch:
+        plus.append(f"+watch={a.watch}")
+    if a.pwatch:
+        plus.append(f"+pwatch={a.pwatch}")
+    if a.busdump:
+        plus += [f"+busdump={a.busdump}", f"+busn={a.busn}"]
     if a.frame:
         plus += [f"+frame={a.frame}", f"+frames={a.frames}"]
     for n, kv in enumerate(a.key):
