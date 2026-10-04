@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Program the CoCo 2 bitstream onto a Tang Nano 20K.
+# Program the CoCo 3 bitstream onto a Tang Nano 20K.
 #
 #   flash.sh sram    load into SRAM  -- volatile, gone at power off (default)
 #   flash.sh flash   write to the on-board SPI flash -- survives power cycling
 #   FS=other.fs flash.sh sram    the same, with another bitstream
 #
 # The same script runs in two places: tools/ in the project, where it programs
-# impl/pnr/coco2.fs, and the top of a firmware zip (tools/make_firmware.py),
-# where it programs the coco2.fs beside it.  So it must not assume the
+# impl/pnr/coco3.fs, and the top of a firmware zip (tools/make_firmware.py),
+# where it programs the coco3.fs beside it.  So it must not assume the
 # project, nor where Gowin is installed.
 #
 # Either programmer will do, tried in this order:
@@ -27,10 +27,10 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # FS=<file> programs another bitstream (an A/B test, an archived build)
 if [[ -z "${FS:-}" ]]; then
-    if [[ -f "$DIR/coco2.fs" ]]; then
-        FS="$DIR/coco2.fs"                     # unpacked firmware zip
+    if [[ -f "$DIR/coco3.fs" ]]; then
+        FS="$DIR/coco3.fs"                     # unpacked firmware zip
     else
-        FS="$DIR/../impl/pnr/coco2.fs"         # the project's tools/
+        FS="$DIR/../impl/pnr/coco3.fs"         # the project's tools/
     fi
 fi
 

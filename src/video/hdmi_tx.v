@@ -91,7 +91,7 @@ module hdmi_tx #(
     // A DVI sink has no idea what a guard band is: it takes those two
     // characters for pixels, so the line appears to start two early with two
     // pixels of junk -- and on a PC MONITOR, where the active line starts at
-    // 40 rather than 0 (coco2_top's de_tx), they would not even be next to it.
+    // 40 rather than 0 (coco3_top's de_tx), they would not even be next to it.
     wire video_pre   = audio_en && (cx >= VID_PRE) && (cx < VID_GUARD) && next_line_active;
     wire video_guard = audio_en && (cx >= VID_GUARD) && next_line_active;
 

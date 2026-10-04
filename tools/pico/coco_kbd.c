@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// coco_kbd.c -- USB keyboard bridge for the CoCo 2 on a Tang Nano 20K,
+// coco_kbd.c -- USB keyboard bridge for the CoCo 2 and CoCo 3 on a Tang Nano 20K,
 //               running on a Raspberry Pi Pico.
 //
 // Replaces the Pi Zero bridge.  The wire protocol is unchanged, so the FPGA
@@ -14,7 +14,8 @@
 //   0xA6  modern PC layout    -- the key does what is printed on it, so
 //         SHIFT-2 is @, wherever the CoCo happens to keep it
 //   0xA7  gamepad axes and buttons, sent only while a pad is attached
-//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- in payload byte 0
+//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- in payload byte 0,
+//         and the CoCo 3's own keys -- ALT, CTRL, F1, F2 -- in byte 1
 //
 // For 0xA5/0xA6 the payload is seven bytes of the CoCo's 7x8 matrix -- bit n
 // is matrix position row*8+column -- then one byte of menu keys.  Both layouts
@@ -184,6 +185,24 @@ static const mod_key_t EXTRA_MOD[] = {
     {0x01,3},  // left Ctrl     CARTS
     {0x88,4},  // either Super  DISKS
     {0x04,5},  // left Alt      TAPES
+};
+
+// The four keys a CoCo 3 keyboard has and a CoCo 2's does not, and the two
+// folder shortcuts that stand in for F1 and F2 once those are CoCo keys.
+// Payload byte 1 of the 0xA8 frame, which an FPGA built for the CoCo 2 never
+// reads -- it takes byte 0 and nothing else -- so one bridge serves both.
+//   bit 0 ALT (left Alt; AltGr is left out for the reason above)
+//   bit 1 CTRL (either)   bit 2 F1   bit 3 F2
+//   bit 4 F5, CARTS       bit 5 F6, DISKS
+static const menu_key_t COCO3_KEY[] = {
+    {0x3A,2},  // F1
+    {0x3B,3},  // F2
+    {0x3E,4},  // F5
+    {0x3F,5},  // F6
+};
+static const mod_key_t COCO3_MOD[] = {
+    {0x04,0},  // left Alt     ALT
+    {0x11,1},  // either Ctrl  CTRL
 };
 
 // --- current keyboard state -------------------------------------------------
@@ -389,6 +408,15 @@ static uint8_t menu_byte(void) {
     return b;
 }
 
+static uint8_t coco3_byte(void) {
+    uint8_t b = 0;
+    for (unsigned i = 0; i < sizeof COCO3_KEY / sizeof *COCO3_KEY; i++)
+        if (is_held(COCO3_KEY[i].usage)) b |= 1u << COCO3_KEY[i].bit;
+    for (unsigned i = 0; i < sizeof COCO3_MOD / sizeof *COCO3_MOD; i++)
+        if (modifiers & COCO3_MOD[i].mask) b |= 1u << COCO3_MOD[i].bit;
+    return b;
+}
+
 static uint8_t extra_byte(void) {
     uint8_t b = 0;
     for (unsigned i = 0; i < sizeof EXTRA_KEY / sizeof *EXTRA_KEY; i++)
@@ -419,6 +447,7 @@ static void kbd_payloads(uint8_t f[24], uint32_t now) {
     // Byte 0, not byte 7: the bridge shifts the first payload byte into the
     // bottom of its register, which is where `extra_keys` is taken from.
     f[16] = extra_byte();
+    f[17] = coco3_byte();
 }
 
 static void send_kbd_state(const uint8_t f[24]) {

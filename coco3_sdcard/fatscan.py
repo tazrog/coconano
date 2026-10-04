@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read a FAT32 volume's directory the way the CoCo 2 FPGA does.
+"""Read a FAT32 volume's directory the way the CoCo 3 FPGA does.
 
 This is the one part of the SD card tool that needs raw access to the card,
 so it is kept separate, imports nothing from the rest of the tool, and only
@@ -14,7 +14,7 @@ Prints JSON:
      "listing": [[dir, name, first_cluster, size, is_dir], ...],  # dir order
      "lfn": [...]}                        # clusters of dirs holding long names
 
-where each number is the file's FIRST CLUSTER -- which is what COCO2.CFG
+where each number is the file's FIRST CLUSTER -- which is what COCO3.CFG
 stores to remember the boot ROM, because it does not change when files are
 added elsewhere on the card.  The root, its subdirectories and two levels
 below them are listed, which is as deep as the FPGA menu goes, and a folder

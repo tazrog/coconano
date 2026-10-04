@@ -1,45 +1,37 @@
 // ---------------------------------------------------------------------------
-// coco2_top.v -- Tandy Color Computer 2 on a Sipeed Tang Nano 20K
+// coco3_top.v -- Tandy Color Computer 3 on a Sipeed Tang Nano 20K
 //
 // Clocking
 //   The 27 MHz crystal feeds an rPLL that produces the 135 MHz TMDS serial
 //   clock; CLKDIV divides that back to the 27 MHz pixel clock, so the pixel
 //   clock and the serialiser are phase-aligned by construction.
 //
-//   The whole machine -- CPU, SAM, PIAs, VDG -- runs in that one 27 MHz
-//   domain.  The 6809's E clock is 27 MHz / 30, stretched to exactly 57
-//   cycles a VDG line (0.897 MHz), against a real
-//   NTSC CoCo 2's 0.894886 MHz, a 0.2% error that is smaller than the
-//   spread between real machines.  Running everything from the pixel clock
-//   means the VDG is genlocked to the HDMI raster: no tearing, no clock
-//   domain crossings anywhere in the design.
+//   The whole machine -- CPU, GIME, PIAs -- runs in that one 27 MHz domain.
+//   The 6809's E is 27 MHz / 30, stretched to exactly 57 cycles a video line
+//   (0.897 MHz), or twice that at the GIME's double speed.  The only other
+//   clock is the SDRAM's: 54 MHz from the second rPLL, crossed with a toggle
+//   handshake (coco3_ram.v).
 //
-// Memory map (SAM map type 0)
-//   $0000-$7FFF  RAM
-//   $8000-$9FFF  Extended Color BASIC 1.1
-//   $A000-$BFFF  Color BASIC 1.3
-//   $C000-$FEFF  cartridge
-//   $FF00-$FF1F  PIA0   keyboard, joystick comparator, HS/FS interrupts
-//   $FF20-$FF3F  PIA1   DAC, cassette, VDG mode control
-//   $FF40-$FF5F  cartridge I/O
-//   $FFC0-$FFDF  SAM control register
-//   $FFF0-$FFFF  interrupt vectors (top of the Color BASIC ROM)
+// Memory: everything the CPU reads lives in the in-package SDRAM, 8 MB
+//   $000000-$07FFFF  the 512K, through the GIME's MMU (gime_mmu.v)
+//   $080000-$087FFF  the 32 KB internal ROM, loaded off the card
+//   $088000-$08BFFF  the cartridge, 16 KB, loaded off the card
+//
+// CPU address map: the GIME's, see gime_mmu.v.  I/O as on a CoCo 2 --
+//   $FF00 PIA0, $FF20 PIA1, $FF40 the disk controller -- plus the GIME's
+//   registers at $FF90-$FFBF and the SAM-compatibility bits at $FFC0-$FFDF.
 //
 // microSD layout
 //   /CARTS   *.CCC      cartridge images
-//   /DISKS   *.DSK      RS-DOS floppy images, mounted on drive 0
-//   /TAPES   *.CAS *.WAV   catalogued; playback not built yet
-//   /ROMS    *.ROM *.CCC   operating systems; a 16 KB image replaces the
-//                          BASIC ROM, anything smaller is a cartridge
-//   /COCO2.CFG          512 bytes of settings, rewritten in place
-//
-// Settings live in one 16-bit word held by the menu:
-//   [1:0] artifact colour  [2] 16:9  [3] MC6847T1  [4] PAL  [5] PC keyboard
+//   /DISKS   *.DSK      RS-DOS floppy images, four drives
+//   /TAPES   *.CAS *.WAV
+//   /ROMS    *.ROM      the 32 KB CoCo 3 ROM and a disk ROM
+//   /COCO3.CFG          512 bytes of settings, rewritten in place
 // ---------------------------------------------------------------------------
 
 `default_nettype none
 
-module coco2_top (
+module coco3_top (
     input  wire        clk27,        // pin 4, 27 MHz
     input  wire        btn_s1_n,     // pin 88, active low -- menu: next entry
     input  wire        btn_s2_n,     // pin 87, active low -- menu: open/select
@@ -72,7 +64,20 @@ module coco2_top (
     input  wire        joy_btn_left_n,   // JK2 fire
 
     output wire        audio_pwm,       // 1-bit sound, for a speaker
-    output wire [5:0]  led           // active low
+    output wire [5:0]  led,          // active low
+
+    // The in-package SDRAM.  No pins in the .cst: these names are what the
+    // Gowin tools bind to the device (QN88 package only).
+    output wire        O_sdram_clk,
+    output wire        O_sdram_cke,
+    output wire        O_sdram_cs_n,
+    output wire        O_sdram_cas_n,
+    output wire        O_sdram_ras_n,
+    output wire        O_sdram_wen_n,
+    output wire [3:0]  O_sdram_dqm,
+    output wire [10:0] O_sdram_addr,
+    output wire [1:0]  O_sdram_ba,
+    inout  wire [31:0] IO_sdram_dq
 );
 
     // -----------------------------------------------------------------------
@@ -112,6 +117,18 @@ module coco2_top (
         .CLKOUT(pclk), .HCLKIN(fclk), .RESETN(pll_lock), .CALIB(1'b0)
     );
 
+    // The SDRAM's 54 MHz, and a phase-shifted copy for the device pins, from
+    // the part's second rPLL.  Frequency-locked to pclk through the crystal
+    // but not phase-related to it: everything that crosses is a handshake.
+    wire sdram_clk_i, sdram_clk_ps, sdram_lock;
+
+    sdram_clk sdclk (
+        .clk27(clk27),
+        .sdram_clk(sdram_clk_i),
+        .sdram_clk_ps(sdram_clk_ps),
+        .locked(sdram_lock)
+    );
+
 
     // -----------------------------------------------------------------------
     // Reset
@@ -123,7 +140,7 @@ module coco2_top (
     reg        rst_n   = 1'b0;          // system reset: video, menu, USB
 
     always @(posedge pclk) begin
-        if (!pll_lock) begin
+        if (!pll_lock || !sdram_lock) begin
             rst_cnt <= 16'd0;
             rst_n   <= 1'b0;
         end else if (!(&rst_cnt)) begin
@@ -299,12 +316,11 @@ module coco2_top (
     wire [3:0]  sd_status, sd_err;
 
     // Machine configuration, held by the menu and saved to the card.
-    //   [1:0] artifact colour   [2] 16:9   [3] MC6847T1
+    //   [1:0] artifact colour   [2] 16:9   [3] composite monitor
     //   [4]   PAL               [5] modern keyboard layout
     wire [15:0] settings;
     wire [1:0]  art_mode  = settings[1:0];
     wire        aspect16  = settings[2];
-    wire        vdg_t1    = settings[3];
     wire        pal_mode  = settings[4];
     wire        kbd_modern= settings[5];
     wire [15:0] set_loaded;
@@ -380,7 +396,7 @@ module coco2_top (
     // computer monitor with no speakers, the sound on the headphone jack.
     // DVI carries no aspect flag, and a monitor fills its 16:9 panel with
     // whatever it is sent, so in this mode ASPECT stops being a flag and does
-    // the job itself -- 4:3 draws the picture pillarboxed (mc6847's `narrow`),
+    // the job itself -- 4:3 draws the picture pillarboxed (pillarbox.v),
     // so the stretch comes out the shape of a television; 16:9 fills the
     // screen, as before.  The monitor is also sent 640 pixels, not 720: see
     // de_tx.
@@ -394,8 +410,8 @@ module coco2_top (
     wire [7:0]  cpu_dout;
     reg  [7:0]  cpu_din;
     wire        cpu_rnw;
-    // The CPU runs on pclk and acts on sam's strobes, so E and Q are only
-    // timing references now, not clocks (cpu6809e.v).
+    // The CPU runs on pclk and acts on gime_sam's strobes, so E and Q are
+    // only timing references, not clocks (cpu6809e.v).
     wire        cpu_e, cpu_q;
     wire        e_falling, q_falling;
     wire        irq_n, firq_n;
@@ -412,193 +428,286 @@ module coco2_top (
     );
 
     // -----------------------------------------------------------------------
-    // SAM
+    // GIME -- address decode, MMU, and the CPU clock
+    //
+    // A CoCo 3 has no SAM: the GIME absorbed the address decode, the display
+    // addressing and the E/Q clock generator, and kept the SAM's control
+    // register at $FFC0-$FFDF for compatibility.  gime_mmu is the decode and
+    // the 512K map, gime_sam is the clock and that register, and gime_regs --
+    // instantiated further down, next to the video it mostly configures -- is
+    // $FF90-$FFBF.
     // -----------------------------------------------------------------------
-    wire sel_ram, sel_rom, sel_cart, sel_pia0, sel_pia1, sel_cts, sel_sam, sel_vector;
+    wire [18:0] phys_addr;
+    wire        ras;
+    wire [2:0]  sel;
+    wire        gime_reg, sam_reg;
+
+    // Every one of these is driven by gime_regs, below.  They are declared
+    // here because gime_mmu consumes them and it has to come first.
+    wire        coco_mode, mmu_en, mc3, mc2, mc1, mc0, task_sel, tins;
+    wire        gime_irq_n, gime_firq_n;
+    wire [5:0]  mmu_bank_0,  mmu_bank_1,  mmu_bank_2,  mmu_bank_3;
+    wire [5:0]  mmu_bank_4,  mmu_bank_5,  mmu_bank_6,  mmu_bank_7;
+    wire [5:0]  mmu_bank_8,  mmu_bank_9,  mmu_bank_10, mmu_bank_11;
+    wire [5:0]  mmu_bank_12, mmu_bank_13, mmu_bank_14, mmu_bank_15;
+    wire [7:0]  gime_dout;
+    wire        gime_read;
+    wire        bp_mode;
+    wire [2:0]  lpr;
+    wire [1:0]  lpf;
+    wire [2:0]  hres;
+    wire [1:0]  cres;
+    wire [5:0]  brdr;
+    wire [3:0]  vsc;
+    wire [18:0] voff;
+    wire        hven;
+    wire [7:0]  hoff;
+    wire [3:0]  pal_index;
+    wire [5:0]  pal_colour;
+
     wire [15:0] vdg_base;
     wire [2:0]  sam_v;
-    wire        map_type;
+    wire        map_ty;
+    wire [5:0]  line_cyc;
+    wire        mem_wait;
 
-    // E is locked to the VDG line: see sam.v and mc6847.v's CSS capture
-    wire       vdg_line_start;
-    wire [5:0] vdg_line_cyc;
+    // One 15.7 kHz line is two HDMI lines; it starts on the even one.
+    wire line_start = (hcount == 10'd0) && !vcount[0];
 
-    // --- boot turbo (2026-10-01) ----------------------------------------------
-    // From power-up to OK takes Color BASIC 1.3 s, and 95% of it is ONE loop:
-    // the memory-size test at $A084-$A091, which writes, complements and
-    // compares every byte of RAM at 0.89 MHz (measured with sim/coco_tb.py
-    // on the real ROMs -- a real CoCo 2 spends the same second there).  So
-    // the machine runs at double speed, the SAM's own R1 rate that SETTINGS
-    // SPEED POKE already uses, from the moment the CPU leaves reset until
-    // Color BASIC's own start-up is over:
-    //   * the first instruction fetched outside $A000-$BFFF -- Extended
-    //     BASIC's set-up at $8002, a disk ROM's warm start at $C0E7, a
-    //     cartridge's code -- or
-    //   * the first read of PIA0 port A ($FF00 and its mirrors), the keyboard
-    //     and joystick comparator, which on a machine with only Color BASIC is
-    //     the prompt itself, or
-    //   * three seconds, whatever happens.
-    // Everything a program could time -- tape, sound, a cartridge, Extended
-    // and Disk BASIC's own set-up -- runs at the normal rate.  Saves about
-    // 0.6 s, a little under half the boot.
+    // --- boot turbo -----------------------------------------------------------
+    // A CoCo 3 cold start writes and checks the whole 512K before it prints a
+    // thing, which at 0.89 MHz is most of the boot.  So the machine runs at
+    // double speed from the moment the CPU leaves reset until BASIC first
+    // reads the keyboard -- PIA0 port A, $FF00, the prompt waiting for a key
+    // -- or for three seconds, whatever happens.  Everything a program could
+    // time runs at the normal rate.
     //
-    // An opcode fetch is the cycle after one the core marks LIC.  The reset
-    // sequence ends with the vector fetch from $FFFE, which that test also
-    // catches -- so outside fetches only count once the CPU has fetched an
-    // instruction inside Color BASIC (bt_in), and $FF00-$FFFF never does:
-    // it is vectors and I/O.  Without that the turbo ended at the very first
-    // instruction (seen in simulation, 2026-10-01).
-    reg        bt_on, bt_lic_d, bt_in;
+    // The ROM's start-up code, which it copies to $4000-$5FFF and runs from
+    // RAM, reads $FF00 too, to see whether a key is held at power-up; those
+    // reads do not count.  An opcode fetch is the cycle after one the core
+    // marks LIC, and its page is all that is kept.
+    reg        bt_on, bt_lic_d;
+    reg [2:0]  bt_pg;
     reg [26:0] bt_cnt;
-    wire       bt_basic = (cpu_addr[15:13] == 3'b101);           // $A000-$BFFF
-    wire       bt_ffxx  = (cpu_addr[15:8] == 8'hFF);
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
-            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_in <= 1'b0; bt_cnt <= 27'd0;
+            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_pg <= 3'd0; bt_cnt <= 27'd0;
         end else if (!coco_rst_n) begin
-            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_in <= 1'b0; bt_cnt <= 27'd0;
+            bt_on <= 1'b1; bt_lic_d <= 1'b0; bt_pg <= 3'd0; bt_cnt <= 27'd0;
         end else if (bt_on) begin
             bt_cnt <= bt_cnt + 27'd1;
             if (bt_cnt == 27'd81_000_000) bt_on <= 1'b0;          // 3 s at 27 MHz
             if (e_falling) begin
                 bt_lic_d <= cpu_lic;
-                if (bt_lic_d && bt_basic) bt_in <= 1'b1;
-                if (bt_lic_d && bt_in && !bt_basic && !bt_ffxx) bt_on <= 1'b0;
-                if (sel_pia0 && cpu_rnw && (cpu_addr[1:0] == 2'b00)) bt_on <= 1'b0;
+                if (bt_lic_d) bt_pg <= cpu_addr[15:13];
+                if (sel_pia0 && cpu_rnw && (cpu_addr[1:0] == 2'b00)
+                    && (bt_pg != 3'b010))
+                    bt_on <= 1'b0;
             end
         end
     end
 
-    sam sam_inst (
+    gime_sam samc (
         .clk(pclk), .rst_n(rst_n), .coco_rst_n(coco_rst_n),
-        .cpu_addr(cpu_addr), .cpu_rnw(cpu_rnw), .cpu_vma(1'b1),
-        .cpu_e(cpu_e), .cpu_q(cpu_q), .e_falling(e_falling), .q_falling(q_falling),
-        .line_start(vdg_line_start), .pal(pal_mode), .line_cyc(vdg_line_cyc),
+        .cpu_addr(cpu_addr), .cpu_rnw(cpu_rnw), .sam_reg(sam_reg),
+        .cpu_e(cpu_e), .cpu_q(cpu_q),
+        .e_falling(e_falling), .q_falling(q_falling), .mem_wait(mem_wait),
+        .line_start(line_start), .pal(pal_mode), .line_cyc(line_cyc),
         // Double speed from SETTINGS, except while the cassette motor runs:
         // Colour BASIC times tape bits with CPU loops, so CLOAD and CSAVE
-        // fail at double speed on a real CoCo too -- there you would POKE it
-        // back off first.  Here it steps down by itself.  The boot turbo
-        // above is R1 as well, and steps down the same way.
+        // fail at double speed on a real machine too.  Here it steps down by
+        // itself.  The boot turbo is the same bit, and steps down the same way.
         .force_rate((settings[15:14] | {bt_on, 1'b0}) & {2{~(pia1_cra[5] & pia1_ca2)}}),
-        .sel_ram(sel_ram), .sel_rom(sel_rom), .sel_cart(sel_cart),
-        .sel_pia0(sel_pia0), .sel_pia1(sel_pia1), .sel_cts(sel_cts),
-        .sel_sam(sel_sam), .sel_vector(sel_vector),
-        .vdg_base(vdg_base), .sam_v(sam_v), .map_type(map_type)
+        .vdg_base(vdg_base), .sam_v(sam_v), .ty(map_ty)
     );
+
+    gime_mmu #(.RAM_KB(512)) mmu (
+        .cpu_addr(cpu_addr),
+        .mmu_en(mmu_en), .mc3(mc3), .mc2(mc2), .mc1(mc1), .mc0(mc0),
+        .task_sel(task_sel), .ty(map_ty),
+        .mmu_bank_0(mmu_bank_0),   .mmu_bank_1(mmu_bank_1),
+        .mmu_bank_2(mmu_bank_2),   .mmu_bank_3(mmu_bank_3),
+        .mmu_bank_4(mmu_bank_4),   .mmu_bank_5(mmu_bank_5),
+        .mmu_bank_6(mmu_bank_6),   .mmu_bank_7(mmu_bank_7),
+        .mmu_bank_8(mmu_bank_8),   .mmu_bank_9(mmu_bank_9),
+        .mmu_bank_10(mmu_bank_10), .mmu_bank_11(mmu_bank_11),
+        .mmu_bank_12(mmu_bank_12), .mmu_bank_13(mmu_bank_13),
+        .mmu_bank_14(mmu_bank_14), .mmu_bank_15(mmu_bank_15),
+        .phys_addr(phys_addr), .ras(ras), .sel(sel),
+        .gime_reg(gime_reg), .sam_reg(sam_reg)
+    );
+
+    // gime_mmu keeps XRoar's S numbering.  `ras` is NOT "the ROM did not
+    // match" -- it is a separate, higher-priority answer (corner 3 in
+    // gime_mmu.v), so every select below is gated on !ras.
+    localparam [2:0] S_ROM = 3'd0, S_CTS = 3'd1, S_PIA = 3'd2, S_SCS = 3'd6;
+
+    wire sel_ram    = ras;
+    wire sel_rom    = !ras && (sel == S_ROM);
+    wire sel_cart   = !ras && (sel == S_CTS);
+    wire sel_io     = !ras && (sel == S_PIA);
+    wire sel_pia0   = sel_io && !cpu_addr[5];       // $FF00-$FF1F
+    wire sel_pia1   = sel_io &&  cpu_addr[5];       // $FF20-$FF3F
+    wire sel_cts    = !ras && (sel == S_SCS);       // cartridge I/O, the FDC
+    // Corner 4: $FFE0-$FFFF always reads the internal ROM, from the top of
+    // the 32K image rather than through the MMU.
+    wire sel_vector = sel_rom && (cpu_addr[15:5] == 11'h7FF);
 
     // -----------------------------------------------------------------------
     // Memory
+    //
+    // One request port into the SDRAM, shared by the CPU and the card loader
+    // (gime_video has its own).  The CPU puts a new address out as E falls,
+    // so its access is asked for on the next clock, read or write alike --
+    // cpu6809e has the write data out for the whole cycle -- and if it is not
+    // back by the end of the cycle gime_sam holds E until it is.  The loader's
+    // writes take the next free turn; while it loads an image the CoCo is
+    // held in reset, and the one write it makes on a running machine -- a
+    // disk mount clearing $0982 -- just slots in between two CPU accesses.
     // -----------------------------------------------------------------------
-    wire [15:0] vram_addr;
-    wire [7:0]  vram_data;
-    wire [7:0]  ram_dout;
-
-    // Port A is shared: the cartridge loader takes it while a load is in
-    // progress, and the 6809 is held in reset for the duration.
     wire [15:0] ldr_addr;
     wire [7:0]  ldr_data;
     wire        ldr_we;
-
-    // The one write port into main RAM, named so it can be watched as well as
-    // used.  The loader owns it while the CoCo is held in reset; the CPU owns
-    // it otherwise.
-    // In map type 0 the CPU's RAM window is $0000-$7FFF and the SAM's P1 bit
-    // picks which 32K half of the array it lands on; in map type 1 all 64K is
-    // addressed linearly and P1 is don't-care.  The loader always writes flat,
-    // so it bypasses the paging -- a cartridge image is placed by absolute
-    // address, not through whatever page the machine happens to be in.
-    //
-    // The loader's write lands ONE CLOCK after it asks for it.  A RAM write
-    // hands each block back the ninth bit it is outputting -- the cartridge
-    // store, see coco_ram64k -- and that is the ninth bit at the write's own
-    // address only once the address has been presented for a clock.  sd_store
-    // raises wr_en and a new wr_addr together, so the address goes out now and
-    // the write follows; wr_addr and wr_data hold between writes, which are
-    // never on consecutive clocks.  Port A stays the loader's for that extra
-    // clock even when `busy` has already dropped.
-    //
-    // A disk mount ends with one write, clearing $0982, while the CoCo keeps
-    // RUNNING (busy_wronly).  Port A must not go to the loader for the whole
-    // of `busy` then: the 6809 owns it, and a read or write of its landing in
-    // those clocks was lost (until 20260930).  So in that case the loader owns
-    // the port only for its write's two clocks -- the address clock (ldr_we)
-    // and the write clock (ldr_we_d) -- and sd_store times the write to start
-    // right after E falls (wr_slot), when the 6809 has just finished a bus
-    // cycle and is a dozen clocks or more from its next one.
-    reg        ldr_we_d;
-    always @(posedge pclk) ldr_we_d <= ldr_we;
-    wire        ldr_owns   = (cart_busy && !cart_busy_wronly) || ldr_we || ldr_we_d;
-    // $C000-$DFFF from the loader is the cartridge store; everything else it
-    // writes -- $E000-$FFFF of a 16 KB image, $0071, $0982 -- is RAM.
-    wire        ldr_cart   = (ldr_addr[15:13] == 3'b110);
-    wire [15:0] ram_a_addr = ldr_owns ? ldr_addr : cpu_addr;
-    wire        ram_a_we   = ldr_owns ? (ldr_we_d && !ldr_cart)
-                                      : (sel_ram && !cpu_rnw && e_falling);
-    wire        ram_c_we   = ldr_owns && ldr_we_d && ldr_cart;
-    wire [7:0]  ram_a_din  = ldr_owns ? ldr_data : cpu_dout;
-    wire [7:0]  cart_dout;
-
-    // A 16 KB image keeps its top half in RAM at $E000-$FEFF, as every image
-    // did before the cartridge store existed; an 8 KB one -- any disk ROM --
-    // is mirrored there, as the 2764 on a real cartridge is by the
-    // undecoded A13.  So: which was the last image?  Its first byte clears
-    // this and a byte at $E000 or above sets it.
-    reg         cart_16k;
-    always @(posedge pclk or negedge rst_n) begin
-        if (!rst_n)                                        cart_16k <= 1'b0;
-        else if (ldr_we_d && ldr_addr == 16'hC000)         cart_16k <= 1'b0;
-        else if (ldr_we_d && ldr_addr[15:13] == 3'b111)    cart_16k <= 1'b1;
-    end
-
-    wire [13:0] ldr_rom_addr;
+    wire [14:0] ldr_rom_addr;
     wire        ldr_rom_we;
     reg         cart_loaded;
 
-    coco_ram64k ram (
-        .clk(pclk),
-        .a_addr(ram_a_addr),
-        .a_we  (ram_a_we),
-        .a_din (ram_a_din),
-        .a_dout(ram_dout),
-        .c_we  (ram_c_we),
-        .c_dout(cart_dout),
-        .b_addr(vram_addr), .b_dout(vram_data)
+    // A 16 KB image fills the cartridge window; an 8 KB one -- any disk ROM --
+    // is mirrored in its top half, as the 2764 on a real cartridge is by the
+    // undecoded A13.  Its first byte clears this and a byte at $E000 or above
+    // sets it.
+    reg         cart_16k;
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n)                                        cart_16k <= 1'b0;
+        else if (ldr_we && ldr_addr == 16'hC000)           cart_16k <= 1'b0;
+        else if (ldr_we && ldr_addr[15:13] == 3'b111)      cart_16k <= 1'b1;
+    end
+
+    // Where the CPU's access lands in the SDRAM.  The ROM and the cartridge
+    // are regions of their own, which nothing but the loader writes: the
+    // 6809 only ever writes when `ras` says RAM.
+    wire [13:0] cart_off = {cart_16k & phys_addr[13], phys_addr[12:0]};
+    wire [20:0] cpu_maddr = sel_ram    ? {2'b00, phys_addr}
+                          : sel_vector ? {6'b010000, 10'h3FF, cpu_addr[4:0]}
+                          : sel_rom    ? {6'b010000, phys_addr[14:0]}
+                          :              {6'b010001, 1'b0, cart_off};
+    wire        cpu_mem   = sel_ram || sel_rom || sel_cart;
+
+    // The loader writes flat 16-bit addresses: $C000-$FFFF is the cartridge,
+    // anything else -- $0071, $0982 -- RAM, in the last 64K of the 512K,
+    // which is where the CPU sees $0000-$FFFF before the MMU is set up and
+    // where the boot ROM's own task-0 map leaves it.
+    wire [20:0] ldr_maddr = (ldr_addr[15:14] == 2'b11)
+                          ? {6'b010001, 1'b0, ldr_addr[13:0]}
+                          : {5'b00111, ldr_addr};
+
+    reg         cyc_start;                 // the clock after E falls
+    reg         cpu_pend;                  // the CPU's access wants the port
+    reg         cpu_wait;                  // ... and is not back yet
+    reg         ldr_pend;
+    reg  [20:0] ldr_q_addr;
+    reg  [7:0]  ldr_q_data;
+    reg  [20:0] ram_addr;
+    reg  [7:0]  ram_din;
+    reg         ram_we;
+    reg         ram_req_tgl;
+    reg         rq_cpu;                    // the one outstanding is the CPU's
+    wire        ram_ack_tgl;
+    wire [7:0]  ram_dout;
+    reg  [7:0]  ram_q;                     // the CPU's read data, in pclk
+    reg         ack_s1, ack_s2;
+
+    // The CPU sees its data in the clock before E falls (cpu6809e registers
+    // D every clock), so E is held until one clock AFTER ram_q has it.
+    assign mem_wait = cpu_wait;
+
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n) begin
+            cyc_start <= 1'b0; cpu_pend <= 1'b0; cpu_wait <= 1'b0;
+            ldr_pend  <= 1'b0; ldr_q_addr <= 21'd0; ldr_q_data <= 8'd0;
+            ram_addr  <= 21'd0; ram_din <= 8'd0; ram_we <= 1'b0;
+            ram_req_tgl <= 1'b0; rq_cpu <= 1'b0; ram_q <= 8'hFF;
+            ack_s1 <= 1'b0; ack_s2 <= 1'b0;
+        end else begin
+            ack_s1    <= ram_ack_tgl;
+            ack_s2    <= ack_s1;
+            cyc_start <= e_falling;
+
+            if (ldr_rom_we) begin
+                ldr_pend   <= 1'b1;
+                ldr_q_addr <= {6'b010000, ldr_rom_addr};
+                ldr_q_data <= ldr_data;
+            end else if (ldr_we) begin
+                ldr_pend   <= 1'b1;
+                ldr_q_addr <= ldr_maddr;
+                ldr_q_data <= ldr_data;
+            end
+
+            if (cyc_start && coco_rst_n && cpu_mem) begin
+                cpu_pend <= 1'b1;
+                cpu_wait <= 1'b1;
+            end
+
+            if (ram_req_tgl == ack_s2) begin
+                // The port is free.  Collect a CPU access that just finished.
+                if (rq_cpu) begin
+                    rq_cpu   <= 1'b0;
+                    ram_q    <= ram_dout;
+                end else if (cpu_wait && !cpu_pend) begin
+                    cpu_wait <= 1'b0;          // one clock after ram_q
+                end
+                // Then start the next: the loader first, it never waits long.
+                if (ldr_pend && !(ldr_rom_we || ldr_we)) begin
+                    ldr_pend    <= 1'b0;
+                    ram_addr    <= ldr_q_addr;
+                    ram_din     <= ldr_q_data;
+                    ram_we      <= 1'b1;
+                    ram_req_tgl <= ~ram_req_tgl;
+                end else if (cpu_pend && !rq_cpu) begin
+                    cpu_pend    <= 1'b0;
+                    rq_cpu      <= 1'b1;
+                    ram_addr    <= cpu_maddr;
+                    ram_din     <= cpu_dout;
+                    ram_we      <= !cpu_rnw && sel_ram;
+                    ram_req_tgl <= ~ram_req_tgl;
+                end
+            end
+        end
+    end
+
+    wire [18:0] vid_addr;
+    wire        vid_req_tgl, vid_ack_tgl;
+    wire [31:0] vid_dout;
+
+    coco3_ram ram (
+        .clk(sdram_clk_i), .clk_sdram(sdram_clk_ps), .rst_n(rst_n),
+        .cpu_addr(ram_addr), .cpu_din(ram_din), .cpu_we(ram_we),
+        .cpu_req_tgl(ram_req_tgl), .cpu_ack_tgl(ram_ack_tgl),
+        .cpu_dout(ram_dout),
+        .vid_addr(vid_addr), .vid_req_tgl(vid_req_tgl),
+        .vid_ack_tgl(vid_ack_tgl), .vid_dout(vid_dout),
+        .O_sdram_clk(O_sdram_clk),   .O_sdram_cke(O_sdram_cke),
+        .O_sdram_cs_n(O_sdram_cs_n), .O_sdram_cas_n(O_sdram_cas_n),
+        .O_sdram_ras_n(O_sdram_ras_n), .O_sdram_wen_n(O_sdram_wen_n),
+        .O_sdram_dqm(O_sdram_dqm),   .O_sdram_addr(O_sdram_addr),
+        .O_sdram_ba(O_sdram_ba),     .IO_sdram_dq(IO_sdram_dq)
     );
 
-    // Forgetting the cartridge is all it takes to get Color BASIC back: with
-    // cart_loaded clear, sel_cart reads as open bus ($FF), so the ROM's "DK"
-    // check at $C000 finds nothing and the CART interrupt stays deasserted.
-    // The image is still in the cartridge store, but nothing can see it.
+    // Forgetting the cartridge is all it takes to get BASIC back: with
+    // cart_loaded clear, the cartridge reads as open bus ($FF), so the ROM's
+    // "DK" check at $C000 finds nothing.  The image is still in the SDRAM,
+    // but nothing can see it.
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n)                       cart_loaded <= 1'b0;
         else if (act_basic)               cart_loaded <= 1'b0;
-        // HARD RESET is meant to be a reboot, and a reboot of this machine is a
-        // machine with nothing plugged into it.  Clearing the cold-start flag
-        // alone did the opposite: it is exactly the condition under which the
-        // ROM looks at $C000 for "DK", so the cartridge that was loaded
-        // autostarted again and there was no way back to BASIC except the
-        // BASIC row.  Forget the image as well and the cold start finds an
-        // empty slot, which is what a power cycle looks like.
+        // HARD RESET is a reboot, and a reboot of this machine is a machine
+        // with nothing plugged into it.  Clearing the cold-start flag alone
+        // would autostart the loaded cartridge again.
         else if (act_hard || panel_hard)  cart_loaded <= 1'b0;
         else if (cart_busy)               cart_loaded <= 1'b1;
-        // A ROM that is not a disk ROM is not a cartridge: hold this clear and
-        // the machine comes up on its built-in BASIC instead of autostarting
-        // eight kilobytes of Extended BASIC as if it were a game cartridge.
+        // A ROM that is not a disk ROM is not a cartridge.
         else if (rom_nocart)              cart_loaded <= 1'b0;
     end
-
-    // The vector page is fetched from the top 16 bytes of the Color BASIC ROM
-    // ($3FF0 in the combined image), in both SAM map types.
-    wire [13:0] rom_addr = sel_vector ? {10'b11_1111_1111, cpu_addr[3:0]}
-                                      : cpu_addr[13:0];
-    wire [7:0]  rom_dout;
-
-    // The loader can replace the whole image with a 16 KB operating system
-    // out of /ROMS; the 6809 still has no write path here.
-    coco_rom_basic rom (
-        .clk(pclk), .addr(rom_addr), .dout(rom_dout),
-        .wr_addr(ldr_rom_addr), .wr_data(ldr_data), .we(ldr_rom_we)
-    );
 
     // -----------------------------------------------------------------------
     // PIA0 -- keyboard, joystick comparator, HS/FS interrupts
@@ -615,6 +724,7 @@ module coco2_top (
     wire [55:0] br_matrix;
     wire [7:0]  br_menu;
     wire [7:0]  br_extra;
+    wire [7:0]  br_c3;
     wire        br_ok, br_mod_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
@@ -625,6 +735,7 @@ module coco2_top (
         .clk(pclk), .rst_n(rst_n), .rx(kbd_serial),
         .use_modern(kbd_modern),
         .matrix(br_matrix), .menu_keys(br_menu), .extra_keys(br_extra),
+        .coco3_keys(br_c3),
         .link_ok(br_ok), .mod_ok(br_mod_ok),
         .pad_ax0(pad_ax0), .pad_ax1(pad_ax1),
         .pad_ax2(pad_ax2), .pad_ax3(pad_ax3),
@@ -634,7 +745,12 @@ module coco2_top (
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
     // ENTER and BREAK are all real CoCo keys, and the menu is borrowing them.
-    wire [55:0] br_active = menu_open ? 56'd0 : br_matrix;
+    //
+    // ALT, CTRL, F1 and F2 are the CoCo 3's own keys, in row 6 beside SHIFT
+    // (columns 3-6).  The bridge reports them on their own, so they are
+    // simply ORed into the matrix.
+    wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[3:0], 51'd0};
+    wire [55:0] br_active = menu_open ? 56'd0 : br_keys;
 
 
 
@@ -660,6 +776,9 @@ module coco2_top (
     reg  [7:0] br_extra_d;
     always @(posedge pclk) br_extra_d <= br_extra;
     wire [7:0] br_extra_press = br_extra & ~br_extra_d;
+    reg  [7:0] br_c3_d;
+    always @(posedge pclk) br_c3_d <= br_c3;
+    wire [7:0] br_c3_press = br_c3 & ~br_c3_d;
 
     wire [6:0]  vol_mul;
     wire [3:0]  vol_level;
@@ -801,8 +920,10 @@ module coco2_top (
         .irq(pia1_irq), .dbg_cra(pia1_cra), .dbg_crb(pia1_crb)
     );
 
-    assign irq_n  = ~pia0_irq;
-    assign firq_n = ~pia1_irq;
+    // The PIAs' interrupts reach the CPU directly, as on a CoCo 2, and the
+    // GIME's own are ORed in beside them.
+    assign irq_n  = ~pia0_irq & gime_irq_n;
+    assign firq_n = ~pia1_irq & gime_firq_n;
 
     // -----------------------------------------------------------------------
     // Cartridge autostart interrupt
@@ -880,24 +1001,89 @@ module coco2_top (
 
 
     // -----------------------------------------------------------------------
-    // VDG
+    // GIME -- registers and video
+    //
+    // gime_regs sits here rather than up with the MMU because almost
+    // everything it holds is video state, and because it needs signals the
+    // video and the PIAs produce.  The MMU's half of its output is wired back
+    // up through the declarations above.
     // -----------------------------------------------------------------------
     wire [23:0] rgb;
     wire [10:0] vdg_cg_addr, ovl_cg_addr;
     wire [7:0]  vdg_cg_data, ovl_cg_data;
+    wire        int_hbord, int_vbord;
 
-    mc6847 vdg (
+    // The timer's TINS=0 source is one tick per scanline, which is the falling
+    // edge of the same HS the PIA sees.
+    reg  hs_d;
+    always @(posedge pclk) hs_d <= vdg_hs_n;
+    wire hs_falling = hs_d && !vdg_hs_n;
+
+    // TINS=1 counts at 3.58 MHz, which is not a division of 27.  A phase
+    // accumulator gets it to 0.01% for fifteen flops.
+    reg [14:0] tmr_acc;
+    reg        tmr_tick_358;
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n) begin
+            tmr_acc      <= 15'd0;
+            tmr_tick_358 <= 1'b0;
+        end else if (tmr_acc + 15'd3580 >= 15'd27000) begin
+            tmr_acc      <= tmr_acc + 15'd3580 - 15'd27000;
+            tmr_tick_358 <= 1'b1;
+        end else begin
+            tmr_acc      <= tmr_acc + 15'd3580;
+            tmr_tick_358 <= 1'b0;
+        end
+    end
+
+    gime_regs regs (
+        .clk(pclk), .rst_n(coco_rst_n),
+        .cpu_addr(cpu_addr), .cpu_dout(cpu_dout), .cpu_rnw(cpu_rnw),
+        .reg_hit(gime_reg), .e_falling(e_falling),
+        .reg_data(gime_dout), .reg_read(gime_read),
+        .hs_falling(hs_falling), .tmr_tick_358(tmr_tick_358),
+        .int_hbord(int_hbord), .int_vbord(int_vbord),
+        // EI0 cartridge, EI1 keyboard, EI2 serial.  There is no serial port.
+        .il0(cart_loaded && !(decb_loaded || dk_sig) && cart_irq),
+        .il1(pia0_irq), .il2(1'b0),
+        .gime_irq_n(gime_irq_n), .gime_firq_n(gime_firq_n),
+        .coco_mode(coco_mode), .mmu_en(mmu_en),
+        .mc3(mc3), .mc2(mc2), .mc1(mc1), .mc0(mc0),
+        .task_sel(task_sel), .tins(tins),
+        .bp(bp_mode), .bpi(), .moch(), .h50(),
+        .lpr(lpr), .lpf(lpf), .hres(hres), .cres(cres),
+        .brdr(brdr), .vsc(vsc), .voff(voff), .hven(hven), .hoff(hoff),
+        .mmu_bank_0(mmu_bank_0),   .mmu_bank_1(mmu_bank_1),
+        .mmu_bank_2(mmu_bank_2),   .mmu_bank_3(mmu_bank_3),
+        .mmu_bank_4(mmu_bank_4),   .mmu_bank_5(mmu_bank_5),
+        .mmu_bank_6(mmu_bank_6),   .mmu_bank_7(mmu_bank_7),
+        .mmu_bank_8(mmu_bank_8),   .mmu_bank_9(mmu_bank_9),
+        .mmu_bank_10(mmu_bank_10), .mmu_bank_11(mmu_bank_11),
+        .mmu_bank_12(mmu_bank_12), .mmu_bank_13(mmu_bank_13),
+        .mmu_bank_14(mmu_bank_14), .mmu_bank_15(mmu_bank_15),
+        .pal_index(pal_index), .pal_colour(pal_colour)
+    );
+
+    // The GIME is not told the VDG mode in COCO mode -- it SNOOPS PIA1 port B,
+    // which is why these come from the PIA's output register rather than from
+    // a register of the GIME's own.  A program that only ever writes $FF22 and
+    // never touches $FF90 gets a CoCo 2 picture, which is the whole point.
+    gime_video video (
         .clk(pclk), .rst_n(rst_n),
         .hcount(hcount), .vcount(vcount),
         .h_total(h_total), .v_active(v_active), .de(de),
+        .coco_mode(coco_mode), .bp(bp_mode),
+        .lpr(lpr), .lpf(lpf), .hres(hres), .cres(cres),
+        .brdr(brdr), .vsc(vsc), .voff(voff), .hven(hven), .hoff(hoff),
+        .pal_index(pal_index), .pal_colour(pal_colour), .cmp(settings[3]),
+        .artifact(art_mode), .e_falling(e_falling), .line_cyc(line_cyc),
         .ag(pia1_pb_out[7]), .gm(pia1_pb_out[6:4]), .css(pia1_pb_out[3]),
-        .artifact(art_mode), .t1(vdg_t1), .narrow(vdg_narrow),
-        .vdg_base(vdg_base), .sam_v(sam_v),
-        .vram_addr(vram_addr), .vram_data(vram_data),
+        .vdg_base(vdg_base),
+        .vid_addr(vid_addr), .vid_req_tgl(vid_req_tgl),
+        .vid_ack_tgl(vid_ack_tgl), .vid_dout(vid_dout),
         .cg_addr(vdg_cg_addr), .cg_data(vdg_cg_data),
-        .e_falling(e_falling), .line_cyc(vdg_line_cyc),
-        .line_start(vdg_line_start),
-        .rgb(rgb), .hs_n(vdg_hs_n), .fs_n(vdg_fs_n)
+        .rgb(rgb), .hs_n(vdg_hs_n), .fs_n(vdg_fs_n),
+        .int_hbord(int_hbord), .int_vbord(int_vbord)
     );
 
     coco_charrom charrom (
@@ -943,7 +1129,17 @@ module coco2_top (
     );
 
     // The settings menu wins: it is modal, the volume indicator is transient.
-    wire [23:0] rgb_out = ovl_on ? ovl_rgb : vol_on ? vol_rgb : rgb;
+    // PC MONITOR at 4:3: the picture drawn at 3/4 width (pillarbox.v).  The
+    // menu and the volume indicator are drawn over it as they are.
+    wire [23:0] rgb_narrow;
+    pillarbox pbox (
+        .clk(pclk), .hcount(hcount), .vcount(vcount),
+        .wx(cx_pipe[VDG_LATENCY-1]), .wy(cy_pipe[VDG_LATENCY-1]),
+        .rgb_in(rgb), .rgb_out(rgb_narrow)
+    );
+    wire [23:0] rgb_pic = vdg_narrow ? rgb_narrow : rgb;
+
+    wire [23:0] rgb_out = ovl_on ? ovl_rgb : vol_on ? vol_rgb : rgb_pic;
 
     sd_store store (
         .dk_sig(dk_sig),
@@ -963,7 +1159,7 @@ module coco2_top (
         .ren_err(ren_err), .ren_why(ren_why),
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
         .act_idx(act_idx),
-        .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(e_falling),
+        .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(1'b1),
         .wr_addr(ldr_addr), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
         .decb_loaded(decb_loaded),
@@ -1050,9 +1246,14 @@ module coco2_top (
         .key_down (br_menu_press[2]),
         .key_enter(br_menu_press[3]),
         .key_esc  (br_menu_press[4]),
-        .key_carts(br_extra_press[3]),   // F1,  or right Ctrl
-        .key_disks(br_extra_press[4]),   // F2,  or Super
-        .key_tapes(br_extra_press[5]),   // F3,  or left Alt
+        // The bridge reports F1 and left Ctrl on one bit, F2 and Super on
+        // another, F3 and left Alt on a third -- the CoCo 2's shortcuts.  On
+        // a CoCo 3 F1, F2, CTRL and ALT are keys, so a shortcut is ignored
+        // while the CoCo 3 key behind it is down, and F5 and F6 take over
+        // CARTS and DISKS.
+        .key_carts((br_extra_press[3] && !(br_c3[1] || br_c3[2])) || br_c3_press[4]),
+        .key_disks((br_extra_press[4] && !br_c3[3]) || br_c3_press[5]),
+        .key_tapes( br_extra_press[5] && !br_c3[0]),
         // F4 in either layout; Tab (bit 7) only in the natural one, because
         // in the modern layout the Pico types Tab as the right arrow.
         .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
@@ -1084,19 +1285,18 @@ module coco2_top (
     // -----------------------------------------------------------------------
     // CPU read data mux
     // -----------------------------------------------------------------------
+    // RAM FIRST: gime_mmu's `ras` outranks its `sel` (corner 3).
     always @(*) begin
-        if      (sel_vector) cpu_din = rom_dout;
-        else if (sel_rom)    cpu_din = rom_dout;
-        else if (sel_ram)    cpu_din = ram_dout;
+        if      (sel_ram)    cpu_din = ram_q;
+        else if (sel_rom)    cpu_din = ram_q;       // the vector page too
         else if (sel_pia0)   cpu_din = pia0_dout;
         else if (sel_pia1)   cpu_din = pia1_dout;
         else if (sel_cts)    cpu_din = fdc_dout;
-        // The cartridge has its own store (coco_ram64k's ninth bits), as the
-        // ROM on a real cartridge is its own chip: in map type 1 this window
-        // is RAM, and a program can fill it without touching the cartridge.
-        // The top half of a 16 KB image is still in RAM at $E000-$FEFF.
-        else if (sel_cart)   cpu_din = !cart_loaded ? 8'hFF
-                                     : (cart_16k && cpu_addr[13]) ? ram_dout : cart_dout;
+        // The GIME returns six bits and leaves the top two to whatever the bus
+        // last held; this machine's open bus is $FF, so they read as ones.
+        // Only $FF92/$FF93, the MMU banks and the palette read back at all.
+        else if (gime_read)  cpu_din = {2'b11, gime_dout[5:0]};
+        else if (sel_cart)   cpu_din = cart_loaded ? ram_q : 8'hFF;
         else                 cpu_din = 8'hFF;   // open bus
     end
 

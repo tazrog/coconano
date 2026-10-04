@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Add "CoCo 2 SD Card" to the desktop's application menu, for this user only.
+# Add "CoCo 3 SD Card" to the desktop's application menu, for this user only.
 #
 #   ./install.sh            install (or update after moving this folder)
 #   ./install.sh --remove   take it out again
@@ -10,7 +10,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-DESKTOP="$APPS/coco2-sdcard.desktop"
+DESKTOP="$APPS/coco3-sdcard.desktop"
 
 if [[ "${1:-}" == "--remove" ]]; then
     rm -f "$DESKTOP"
@@ -31,23 +31,23 @@ if ((${#missing[@]})); then
     echo "On Ubuntu / Pop!_OS:  sudo apt install python3-gi gir1.2-gtk-3.0 python3-numpy udisks2 dosfstools"
 fi
 
-chmod +x "$HERE/coco2_sdcard.py" "$HERE/fatscan.py"
+chmod +x "$HERE/coco3_sdcard.py" "$HERE/fatscan.py"
 mkdir -p "$APPS"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
-Name=CoCo 2 SD Card
+Name=CoCo 3 SD Card
 GenericName=SD card builder
-Comment=Put cartridges, disks, tapes and ROMs on an SD card for the Tang Nano 20K CoCo 2
-Exec="$HERE/coco2_sdcard.py"
+Comment=Put cartridges, disks, tapes and ROMs on an SD card for the Tang Nano 20K CoCo 3
+Exec="$HERE/coco3_sdcard.py"
 Path=$HERE
 Icon=$HERE/icon.png
 Terminal=false
 Categories=Utility;
 Keywords=CoCo;Tandy;FPGA;SD;cartridge;
-StartupWMClass=coco2-sdcard
+StartupWMClass=coco3-sdcard
 EOF
 chmod +x "$DESKTOP"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true
 echo "installed $DESKTOP"
-echo "Find \"CoCo 2 SD Card\" in the application menu, or run $HERE/coco2_sdcard.py"
+echo "Find \"CoCo 3 SD Card\" in the application menu, or run $HERE/coco3_sdcard.py"

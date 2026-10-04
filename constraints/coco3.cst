@@ -1,9 +1,11 @@
 // ---------------------------------------------------------------------------
-// coco2.cst -- Tang Nano 20K physical constraints (GW2AR-LV18QN88PC8/I7)
+// coco3.cst -- Tang Nano 20K physical constraints (GW2AR-LV18QN88C8/I7)
 //
-// Pin 4 (the 27 MHz clock) sits in BANK 7, which this part's embedded SDRAM
-// locks to 1.8 V, so the clock input must be declared LVCMOS18 -- asking for
-// LVCMOS33 is rejected by the placer with "Bank 7 vccio(1.8) is locked".
+// Pin 4 (the 27 MHz clock) sits in BANK 7, which the in-package SDRAM lives
+// in.  With the SDRAM in the design its embedded ports lock bank 7 to 3.3 V,
+// so the clock input is LVCMOS33 here (the CoCo 2 core, with no SDRAM, has
+// to say LVCMOS18).  The SDRAM itself needs no lines in this file: the
+// O_sdram_* / IO_sdram_dq port names bind it, on the QN88 package only.
 // LEDs (bank 6) and the S1 button (bank 3) are 3.3 V.
 //
 // The HDMI pins are differential pairs: each IO_LOC names "P,N" and only the
@@ -11,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 IO_LOC  "clk27" 4;
-IO_PORT "clk27" IO_TYPE=LVCMOS18 PULL_MODE=UP;
+IO_PORT "clk27" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 
 IO_LOC  "btn_s1_n" 88;
 IO_PORT "btn_s1_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;

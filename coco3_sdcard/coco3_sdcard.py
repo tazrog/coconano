@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""CoCo 2 SD Card -- put cartridges, disks, tapes and ROMs on a card for the
-Tang Nano 20K CoCo 2, in the layout and names the FPGA reads.
+"""CoCo 3 SD Card -- put cartridges, disks, tapes and ROMs on a card for the
+Tang Nano 20K CoCo 3, in the layout and names the FPGA reads.
 
-    ./coco2_sdcard.py                  the window
-    ./coco2_sdcard.py --cli CARD [..]  the same thing from a terminal (--help)
+    ./coco3_sdcard.py                  the window
+    ./coco3_sdcard.py --cli CARD [..]  the same thing from a terminal (--help)
 """
 
 import argparse
@@ -17,15 +17,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sdcore  # noqa: E402
 
-APP_TITLE = "CoCo 2 SD Card"
+APP_TITLE = "CoCo 3 SD Card"
 
 
 # ==========================================================================
 # Command line
 # ==========================================================================
 def cli(argv):
-    ap = argparse.ArgumentParser(prog="coco2_sdcard.py --cli",
-                                 description="Lay out a CoCo 2 FPGA SD card.")
+    ap = argparse.ArgumentParser(prog="coco3_sdcard.py --cli",
+                                 description="Lay out a CoCo 3 FPGA SD card.")
     ap.add_argument("card", nargs="?", help="the card's mount point")
     for kind, label in sdcore.KIND_LABEL.items():
         ap.add_argument(f"--{kind}s", dest=kind, metavar="DIR",
@@ -43,9 +43,9 @@ def cli(argv):
     ap.add_argument("--prune", action="store_true",
                     help="remove card files not in the source folders "
                          "(keeps NEWnn.DSK, CSAVE.CAS, BLANK0-9.CAS)")
-    ap.add_argument("--cfg", action="store_true", help="write COCO2.CFG")
+    ap.add_argument("--cfg", action="store_true", help="write COCO3.CFG")
     ap.add_argument("--settings", type=lambda s: int(s, 0), default=None,
-                    help="settings word for COCO2.CFG (default: saved settings)")
+                    help="settings word for COCO3.CFG (default: saved settings)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--backup", metavar="DIR",
                     help="copy every file on the card into a dated .zip in DIR, "
@@ -143,7 +143,7 @@ def gui():
         ROWS = [
             ("artifact", "Artifact color", ["OFF", "PHASE A", "PHASE B"]),
             ("aspect_169", "Aspect ratio", ["4:3", "16:9"]),
-            ("vdg_t1", "VDG chip", ["MC6847", "MC6847T1 (lowercase)"]),
+            ("composite", "Monitor", ["RGB", "Composite / TV"]),
             ("pal", "Video standard", ["NTSC 60 Hz", "PAL 50 Hz"]),
             ("kbd_pc", "Keyboard layout", ["CoCo natural", "PC modern"]),
             # Named as the CoCo's own SETTINGS menu names it (menu_overlay):
@@ -151,12 +151,13 @@ def gui():
             # carries no sound -- the headphone jack still plays.
             ("dvi", "Display", ["HDMI TV", "PC monitor (DVI, sound on the jack)"]),
             ("hdmi_mute", "HDMI audio", ["On", "Off (headphones only)"]),
-            ("speed", "Speed poke", ["Off", "POKE 65495,0 (ROM at 2x)",
-                                     "POKE 65497,0 (all at 2x)"]),
+            # On a CoCo 3 both pokes give the same clean 1.79 MHz.
+            ("speed", "Speed poke", ["Off", "POKE 65495,0 (2x)",
+                                     "POKE 65497,0 (2x)"]),
         ]
 
         def __init__(self, parent, settings):
-            super().__init__(title="COCO2.CFG settings", transient_for=parent,
+            super().__init__(title="COCO3.CFG settings", transient_for=parent,
                              modal=True)
             self.add_buttons("Defaults", 1, "Cancel", Gtk.ResponseType.CANCEL,
                              "OK", Gtk.ResponseType.OK)
@@ -212,7 +213,7 @@ def gui():
             self.drop, self.keep = set(), set()
 
             hb = Gtk.HeaderBar(show_close_button=True, title=APP_TITLE,
-                               subtitle="Tang Nano 20K CoCo 2")
+                               subtitle="Tang Nano 20K CoCo 3")
             self.set_titlebar(hb)
 
             outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
@@ -247,7 +248,7 @@ def gui():
             row.pack_start(self.eject_btn, False, False, 0)
             self.flash_btn = Gtk.Button(label="Flash FPGA…")
             self.flash_btn.set_tooltip_text(
-                "Program a CoCo 2 Nano firmware zip onto the Tang Nano 20K "
+                "Program a CoCo 3 Nano firmware zip onto the Tang Nano 20K "
                 "over USB")
             self.flash_btn.connect("clicked", lambda *_: self.flash_fpga())
             row.pack_start(self.flash_btn, False, False, 0)
@@ -318,7 +319,7 @@ def gui():
                 w.connect("toggled", lambda *_: self.rescan())
                 opts.add(w)
             cfgbox = Gtk.Box(spacing=6)
-            self.opt_cfg = Gtk.CheckButton(label="Write COCO2.CFG")
+            self.opt_cfg = Gtk.CheckButton(label="Write COCO3.CFG")
             self.opt_cfg.set_active(self.conf["write_cfg"])
             self.opt_cfg.connect("toggled", lambda *_: self.rescan())
             cfgbox.pack_start(self.opt_cfg, False, False, 0)
@@ -326,7 +327,7 @@ def gui():
             b.connect("clicked", lambda *_: self.edit_settings())
             cfgbox.pack_start(b, False, False, 0)
             self.read_cfg_btn = Gtk.Button(label="Read from card")
-            self.read_cfg_btn.set_tooltip_text("Load the settings already in the card's COCO2.CFG")
+            self.read_cfg_btn.set_tooltip_text("Load the settings already in the card's COCO3.CFG")
             self.read_cfg_btn.connect("clicked", lambda *_: self.read_card_cfg())
             cfgbox.pack_start(self.read_cfg_btn, False, False, 0)
             self.cfg_label = Gtk.Label(xalign=0)
@@ -493,9 +494,9 @@ def gui():
 
         # --- cards ---------------------------------------------------------
         def refresh_cards(self, select=None):
-            # COCO2SD_SNAPSHOT_CARD: the card a snapshot shows, by device or
+            # COCO3SD_SNAPSHOT_CARD: the card a snapshot shows, by device or
             # mount point, so the manual's picture is of a staged card
-            prev = select or os.environ.get("COCO2SD_SNAPSHOT_CARD") or self.card_path()
+            prev = select or os.environ.get("COCO3SD_SNAPSHOT_CARD") or self.card_path()
             self.cards = sdcore.list_cards()
             extra = self.conf.get("last_folder")
             if extra and os.path.isdir(extra) and not any(
@@ -816,26 +817,26 @@ def gui():
             p = None
             if card and os.path.isdir(card):
                 for n in os.listdir(card):
-                    if n.upper() == "COCO2.CFG":
+                    if n.upper() == "COCO3.CFG":
                         p = os.path.join(card, n)
             if not p:
-                self.message(Gtk.MessageType.INFO, "This card has no COCO2.CFG yet.")
+                self.message(Gtk.MessageType.INFO, "This card has no COCO3.CFG yet.")
                 return
             got = sdcore.parse_cfg(sdcore.read(p))
             if not got:
-                self.message(Gtk.MessageType.WARNING, "COCO2.CFG on the card is not valid.")
+                self.message(Gtk.MessageType.WARNING, "COCO3.CFG on the card is not valid.")
                 return
             s, boot = got
             self.settings = s
             self.update_cfg_label()
-            self.log(f"read COCO2.CFG: settings ${s.word():04X}"
+            self.log(f"read COCO3.CFG: settings ${s.word():04X}"
                      + (f"; the retired boot-ROM field holds {boot}, which the "
                         "CoCo ignores" if boot else ""))
             if boot:
                 self.message(Gtk.MessageType.INFO, "Settings loaded from the card.",
                              "This card still has a boot ROM saved in it from an "
                              "older build. The CoCo ignores it, and writing "
-                             "COCO2.CFG clears it.")
+                             "COCO3.CFG clears it.")
 
         # --- preview -------------------------------------------------------
         def rescan(self):
@@ -1075,17 +1076,17 @@ def gui():
 
     class App(Gtk.Application):
         def __init__(self):
-            # A snapshot run (COCO2SD_SNAPSHOT, below) must not hand itself to
+            # A snapshot run (COCO3SD_SNAPSHOT, below) must not hand itself to
             # a copy the user already has open -- that only raises their
             # window -- so it runs as an instance of its own.
             flags = (Gio.ApplicationFlags.NON_UNIQUE
-                     if os.environ.get("COCO2SD_SNAPSHOT") else Gio.ApplicationFlags.FLAGS_NONE)
-            super().__init__(application_id="org.coco2fpga.SdCard", flags=flags)
+                     if os.environ.get("COCO3SD_SNAPSHOT") else Gio.ApplicationFlags.FLAGS_NONE)
+            super().__init__(application_id="org.coco3fpga.SdCard", flags=flags)
 
         def do_activate(self):
             win = self.get_active_window() or Window(self)
             win.present()
-            shot = os.environ.get("COCO2SD_SNAPSHOT")
+            shot = os.environ.get("COCO3SD_SNAPSHOT")
             if shot:            # for testing: render the window to a PNG and quit
                 off = Gtk.OffscreenWindow()
 
@@ -1093,9 +1094,9 @@ def gui():
                     child = win.get_child()
                     win.remove(child)
                     off.add(child)
-                    # COCO2SD_SNAPSHOT_SIZE=WxH, for the manual's picture
+                    # COCO3SD_SNAPSHOT_SIZE=WxH, for the manual's picture
                     w, h = (int(v) for v in os.environ.get(
-                        "COCO2SD_SNAPSHOT_SIZE", "980x760").split("x"))
+                        "COCO3SD_SNAPSHOT_SIZE", "980x760").split("x"))
                     off.set_size_request(w, h)
                     off.show_all()
                     win.hide()
@@ -1110,8 +1111,8 @@ def gui():
                 GLib.timeout_add(1500, move)
                 GLib.timeout_add(3500, snap)
 
-    Gdk.set_program_class("coco2-sdcard")
-    GLib.set_prgname("coco2-sdcard")
+    Gdk.set_program_class("coco3-sdcard")
+    GLib.set_prgname("coco3-sdcard")
     # The printed case, as the window's icon too, for a desktop that takes it
     # from the window rather than from the menu entry
     try:

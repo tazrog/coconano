@@ -1,5 +1,5 @@
 // tb_cartstore.v -- the cartridge store in coco_ram64k's ninth bits, through
-// the real coco2_top.
+// the real coco3_top.
 //
 // tools/cartstore_sim.py writes the two images this reads and runs it:
 //   build/simcart/rom.hex    16 KB for the BASIC window: the reference copy of
@@ -51,7 +51,7 @@ module tb_cartstore;
     wire [2:0] tmds_d_p, tmds_d_n;
     wire sd_clk, sd_mosi, sd_cs, adc_cs_n, adc_sclk, adc_mosi, audio_pwm;
 
-    coco2_top top (
+    coco3_top top (
         .clk27(clk27), .btn_s1_n(1'b1), .btn_s2_n(1'b1), .btn_reset_n(1'b1),
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
         .tmds_d_p(tmds_d_p), .tmds_d_n(tmds_d_n),

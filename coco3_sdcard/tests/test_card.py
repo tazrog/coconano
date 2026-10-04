@@ -67,7 +67,7 @@ def bare(entry):
 
 
 def main():
-    tmp = tempfile.mkdtemp(prefix="coco2sd-")
+    tmp = tempfile.mkdtemp(prefix="coco3sd-")
     img = os.path.join(tmp, "card.img")
     with open(img, "wb") as f:
         f.truncate(64 * 1024 * 1024)
@@ -153,17 +153,17 @@ def main():
         sdcore.execute(card, plan_b, log=lambda t: None)
         check(sdcore.read(saved) == bytes(kept),
               "a blank tape recorded on is never written over again")
-        cfgp = os.path.join(card, "COCO2.CFG")
+        cfgp = os.path.join(card, "COCO3.CFG")
         got = sdcore.parse_cfg(sdcore.read(cfgp))
-        check(got is not None and os.path.getsize(cfgp) == 512, "COCO2.CFG is 512 bytes with the magic")
+        check(got is not None and os.path.getsize(cfgp) == 512, "COCO3.CFG is 512 bytes with the magic")
         s, boot = got
         check(s.word() == settings.word(), f"settings word ${s.word():04X}")
         # No boot ROM is saved: the CoCo reads /ROMS at every power-up.
         check(boot == 0, f"bytes 10-13 are zero, where the boot ROM used to be ({boot})")
-        check(sdcore.read(cfgp)[:14] == b"CC2CFG01" + bytes([settings.word() & 255,
+        check(sdcore.read(cfgp)[:14] == b"CC3CFG01" + bytes([settings.word() & 255,
               settings.word() >> 8]) + bytes(4), "CFG bytes as sd_store.v reads them")
 
-        print("\nrewriting COCO2.CFG keeps the tape the CoCo remembered")
+        print("\nrewriting COCO3.CFG keeps the tape the CoCo remembered")
         with open(cfgp, "r+b") as f:
             f.seek(14); f.write((12345).to_bytes(4, "little"))
         plan_c = sdcore.make_plan(card, sdcore.scan_sources(sources), write_cfg=True,
@@ -492,7 +492,7 @@ def main():
         dest = os.path.join(tmp, "backups")
         path, n, size = sdcore.backup_card(card, dest, label="COCOTEST",
                                            log=lambda t: None)
-        check(os.path.basename(path).startswith("COCO2-COCOTEST-backup-")
+        check(os.path.basename(path).startswith("COCO3-COCOTEST-backup-")
               and path.endswith(".zip"), "the backup is a dated zip")
         check(not any(f.endswith(".partial") for f in os.listdir(dest)),
               "no half-written file is left behind")

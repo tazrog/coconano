@@ -567,7 +567,7 @@ endgenerate
 // That made NMISample2 -- a register output -- the clock of NMILatched, with
 // NMIClear as an asynchronous preset.  On the Tang Nano the latch built from
 // it MISSED THE FIRST NMI AFTER POWER-UP, every time, and caught every one
-// after that.  Measured on the board with a trace in coco2_top: the disk
+// after that.  Measured on the board with a trace in coco3_top: the disk
 // controller raised NMI at the end of the first sector Disk BASIC read, the
 // CPU fetched no $FFFC vector and stayed in RS-DOS's transfer loop, which has
 // no other exit, and the loop's STB ,X+ swept all of memory up to $FF40 --

@@ -21,18 +21,18 @@ def check(cond, what):
 
 # --- settings word matches menu.v -------------------------------------------
 check(sdcore.Settings.from_dict({"real_kbd": True, "pal": True}).pal, "an old saved config with real_kbd still loads")
-check(sdcore.Settings.from_dict({"joy_two": False, "vdg_t1": True}).vdg_t1, "and one with joy_two")
-check(sdcore.Settings().word() == 0x0001, "defaults are menu.v's SET_DEFAULT $0001")
-for field, bit in [("aspect_169", 2), ("vdg_t1", 3), ("pal", 4), ("kbd_pc", 5),
+check(sdcore.Settings.from_dict({"joy_two": False, "vdg_t1": True}).composite, "and one with joy_two and the CoCo 2's vdg_t1")
+check(sdcore.Settings().word() == 0x0009, "defaults are menu.v's SET_DEFAULT $0009")
+for field, bit in [("aspect_169", 2), ("composite", 3), ("pal", 4), ("kbd_pc", 5),
                    ("hdmi_mute", 6), ("dvi", 13)]:
-    s = sdcore.Settings(**{'artifact': 0, field: True})
+    s = sdcore.Settings(**{'artifact': 0, 'composite': False, field: True})
     check(s.word() == 1 << bit, f"{field} is settings[{bit}]")
-check(sdcore.Settings(artifact=2).word() == 2, "artifact phase B is settings[1:0]=2")
+check(sdcore.Settings(artifact=2, composite=False).word() == 2, "artifact phase B is settings[1:0]=2")
 # The bits the retired rows used must go out as zero: the FPGA masks them on
 # the way in, so a card carrying them would silently disagree with the machine.
-check(sdcore.Settings(artifact=0).word() & 0b0001_1111_1000_0000 == 0,
+check(sdcore.Settings(artifact=0, composite=False).word() & 0b0001_1111_1000_0000 == 0,
       "retired settings bits are written as zero")
-check(sdcore.Settings(artifact=0, speed=2).word() == 2 << 14, "speed poke is settings[15:14]")
+check(sdcore.Settings(artifact=0, composite=False, speed=2).word() == 2 << 14, "speed poke is settings[15:14]")
 check(sdcore.Settings.from_word(1 << 14).speed == 1, "speed poke reads back")
 RETIRED = 0b0001_1111_1000_0000     # 7 (joystick ports), 8 (real keyboard), 9-12
 for w in (0x0001, 0x2612, 0x3FFE, 0x0000, 0x8001, 0x4000, 0x0081):
@@ -41,8 +41,8 @@ for w in (0x0001, 0x2612, 0x3FFE, 0x0000, 0x8001, 0x4000, 0x0081):
     # drops them when it reads a card; everything else survives.
     check(back == w & ~RETIRED, f"word ${w:04X} round-trips, minus retired bits")
 cfg = sdcore.cfg_bytes(sdcore.Settings())
-check(len(cfg) == 512 and cfg[:8] == b"CC2CFG01", "CFG is 512 bytes with CC2CFG01")
-check(cfg[8:10] == bytes([0x01, 0x00]),
+check(len(cfg) == 512 and cfg[:8] == b"CC3CFG01", "CFG is 512 bytes with CC3CFG01")
+check(cfg[8:10] == bytes([0x09, 0x00]),
       "the settings word, little endian (sd_store.v cfg_ch)")
 # Bytes 10-13 held the boot ROM's first cluster.  Nothing is remembered any
 # more -- the CoCo builds its machine out of /ROMS at every power-up -- so the
@@ -202,64 +202,52 @@ check(not any(n.startswith(".") for _, n in plan.catalogue), "hidden folders are
 check(not any(n == "DIGDUG.CCC" for _, n in plan.catalogue), "files inside a folder are not top-level entries")
 check(os.path.exists(os.path.join(card, "CARTS/ARCADE/DIGDUG.CCC")), "and are left alone")
 
-print("\nthe card must carry a BASIC: the FPGA has none of its own")
+print("\nthe card must carry the CoCo 3 ROM: the FPGA has none of its own")
 
 
 def image(kind, size):
-    """A ROM image the way the FPGA reads one: what its ends say is what it is."""
-    body = (b"EX" if kind == "extended" else b"\x12\x34") + b"\x5a" * (size - 4)
-    return body + (b"\xa0\x27" if kind == "basic" else b"\x44\x39")
+    """A ROM image the way the FPGA reads one: its last word is what it is."""
+    body = b"\x12\x34" + b"\x5a" * (size - 4)
+    return body + (b"\x8c\x1b" if kind == "basic" else b"\x44\x39")
 
 
-for kind, size, want in [("basic", 8192, "basic"), ("basic", 16384, "basic"),
-                         ("extended", 8192, "extended"), ("cart", 8192, "cart"),
-                         ("basic", 4096, "cart")]:
+for kind, size, want in [("basic", 32768, "basic"), ("basic", 16384, "cart"),
+                         ("cart", 8192, "cart"), ("cart", 32768, "cart")]:
     got = sdcore.rom_role(data=image(kind, size))
     check(got == want, f"a {size // 1024} KB {kind} image reads as {want} (got {got})")
 WORKSPACE = os.path.dirname(sdcore.fpga_project() or os.path.dirname(HERE))
-check(sdcore.rom_role(data=open(os.path.join(WORKSPACE, "roms", "bas13.rom"),
-                                "rb").read()) == "basic",
-      "and the real bas13.rom is a BASIC")
+real = os.path.join(sdcore.fpga_project() or os.path.dirname(HERE), "roms", "coco3.rom")
+if os.path.exists(real):
+    check(sdcore.rom_role(data=open(real, "rb").read()) == "basic",
+          "and the real coco3.rom is one")
 
 card2 = os.path.join(tmp, "card2")
 os.makedirs(os.path.join(card2, "ROMS"), exist_ok=True)
 open(os.path.join(card2, "ROMS", "DISK11.ROM"), "wb").write(image("cart", 8192))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(any("no operating system" in w for w in plan.warnings),
-      "an 8 KB cartridge ROM is not a BASIC, and the preview says so")
-open(os.path.join(card2, "ROMS", "EXTBAS.ROM"), "wb").write(image("extended", 8192))
+      "an 8 KB cartridge ROM is not a CoCo 3 ROM, and the preview says so")
+open(os.path.join(card2, "ROMS", "COCOBAS.ROM"), "wb").write(image("basic", 16384))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(any("no operating system" in w for w in plan.warnings),
-      "nor is an Extended half on its own")
-open(os.path.join(card2, "ROMS", "COCOBAS.ROM"), "wb").write(image("basic", 8192))
+      "nor is a CoCo 2's 16 KB BASIC")
+open(os.path.join(card2, "ROMS", "COCO3.ROM"), "wb").write(image("basic", 32768))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(not any("no operating system" in w for w in plan.warnings),
-      "an 8 KB Color BASIC is enough, and the warning goes")
+      "a 32 KB CoCo 3 ROM is, and the warning goes")
 
-print("\nCOCOBAS.ROM is made from whatever halves you have")
+print("\ncoco3.rom goes on the card as COCO3.ROM")
 romdir = os.path.join(src, "roms")
-keep = os.path.join(src, "keep_extbas")
-os.rename(os.path.join(romdir, "extbas11.rom"), keep) if os.path.exists(
-    os.path.join(romdir, "extbas11.rom")) else None
-open(os.path.join(romdir, "bas13.rom"), "wb").write(image("basic", 8192))
+open(os.path.join(romdir, "coco3.rom"), "wb").write(image("basic", 32768))
 its = sdcore.scan_sources(sources, blank_tapes=False)
-cb = [it for it in its if it.card_name == "COCOBAS.ROM"]
-check(len(cb) == 1 and cb[0].size == 8192 and len(cb[0].content()) == 8192,
-      "with only bas13.rom it is 8 KB, Color BASIC on its own")
-check("Extended" in cb[0].note, f"and the note says what is missing ({cb[0].note})")
-open(os.path.join(romdir, "extbas11.rom"), "wb").write(image("extended", 8192))
+cb = [it for it in its if it.card_name == "COCO3.ROM"]
+check(len(cb) == 1 and cb[0].ok and cb[0].kind == "rom" and len(cb[0].content()) == 32768,
+      "coco3.rom becomes /ROMS/COCO3.ROM, as it is")
+open(os.path.join(romdir, "coco3.rom"), "wb").write(image("cart", 16384))
 its = sdcore.scan_sources(sources, blank_tapes=False)
-cb = [it for it in its if it.card_name == "COCOBAS.ROM"]
-check(len(cb) == 1 and len(cb[0].content()) == 16384,
-      "with both halves it is 16 KB")
-check(sdcore.rom_role(data=cb[0].content()) == "basic",
-      "and what comes out is a BASIC the FPGA will start on")
-os.remove(os.path.join(romdir, "bas13.rom"))
-its = sdcore.scan_sources(sources, blank_tapes=False)
-check(not any(it.card_name == "COCOBAS.ROM" for it in its)
-      and any(it.card_name == "EXTBAS.ROM" for it in its),
-      "with only the Extended half there is no COCOBAS to make, so it is "
-      "copied as itself")
+cb = [it for it in its if it.card_name == "COCO3.ROM"]
+check(len(cb) == 1 and not cb[0].ok, f"a coco3.rom that is not one is refused ({cb[0].note if cb else ''})")
+os.remove(os.path.join(romdir, "coco3.rom"))
 
 # --- the CoCo's printouts ----------------------------------------------------
 import subprocess  # noqa: E402
@@ -322,7 +310,7 @@ import json  # noqa: E402
 def fw_zip(path, fs=b"\x5a" * 5000, **over):
     """A firmware zip like tools/make_firmware.py writes, with a flash.sh that
     reports what it was asked to do instead of programming anything."""
-    m = {"format": 1, "name": "CoCo 2 Nano", "version": "20261003.01b",
+    m = {"format": 1, "name": "CoCo 3 Nano", "version": "20261003.01b",
          "board": "Sipeed Tang Nano 20K", "device": "GW2AR-18C",
          "bitstream": "coco2.fs", "size": len(fs),
          "sha256": hashlib.sha256(fs).hexdigest(), "built": "2026-10-03T09:00:00"}
@@ -344,7 +332,7 @@ def fw_refused(path):
 
 
 with tempfile.TemporaryDirectory() as d:
-    good = fw_zip(os.path.join(d, "coco2nano-firmware-20261003.01b.zip"))
+    good = fw_zip(os.path.join(d, "coco3nano-firmware-20261003.01b.zip"))
     fw = sdcore.read_firmware(good)
     check(fw.version == "20261003.01b" and fw.size == 5000,
           "a firmware zip reads: its version and bitstream size")
@@ -354,7 +342,7 @@ with tempfile.TemporaryDirectory() as d:
           "flashing runs the zip's own flash.sh on its unpacked bitstream, "
           "and returns its exit status")
     check(not [n for n in os.listdir(tempfile.gettempdir())
-               if n.startswith("coco2-firmware-")
+               if n.startswith("coco3-firmware-")
                and os.path.isfile(os.path.join(tempfile.gettempdir(), n, "coco2.fs"))],
           "and tidies the unpacked copy away")
     bad = fw_zip(os.path.join(d, "bad.zip"), sha256="0" * 64)
@@ -378,12 +366,12 @@ with tempfile.TemporaryDirectory() as d:
         f.write(b"not a zip")
     check("not a zip" in fw_refused(os.path.join(d, "x.zip")),
           "a file that is not a zip is refused")
-    fw_zip(os.path.join(d, "coco2nano-firmware-20261002.02b.zip"))
-    fw_zip(os.path.join(d, "coco2nano-firmware-20260930.08b.zip"))
+    fw_zip(os.path.join(d, "coco3nano-firmware-20261002.02b.zip"))
+    fw_zip(os.path.join(d, "coco3nano-firmware-20260930.08b.zip"))
     names = [os.path.basename(p) for p in sdcore.find_firmware(d)]
-    check(names[:3] == ["coco2nano-firmware-20261003.01b.zip",
-                        "coco2nano-firmware-20261002.02b.zip",
-                        "coco2nano-firmware-20260930.08b.zip"],
+    check(names[:3] == ["coco3nano-firmware-20261003.01b.zip",
+                        "coco3nano-firmware-20261002.02b.zip",
+                        "coco3nano-firmware-20260930.08b.zip"],
           "the newest build is offered first")
 
 # the project's own packager makes a zip this program accepts

@@ -59,6 +59,23 @@ int main(void) {
     hold(0x45); check(menu_byte() == 1, "F12 is still the menu key");
     hold(0x29); check(menu_byte() == ((1u << 0) | (1u << 4)), "and Escape still Escape");
 
+    // The CoCo 3's own keys, byte 1 of the 0xA8 frame.
+    memset(held, 0, sizeof held); modifiers = 0;
+    check(coco3_byte() == 0, "CoCo 3 byte: nothing held, nothing sent");
+    modifiers = 0x04; check(coco3_byte() == 1u << 0, "left Alt is the CoCo 3's ALT");
+    modifiers = 0x40; check(coco3_byte() == 0, "right Alt (AltGr) is not");
+    modifiers = 0x01; check(coco3_byte() == 1u << 1, "left Ctrl is CTRL");
+    modifiers = 0x10; check(coco3_byte() == 1u << 1, "and so is right Ctrl");
+    modifiers = 0;
+    hold(0x3A); check(coco3_byte() == 1u << 2, "F1 is F1");
+    memset(held, 0, sizeof held);
+    hold(0x3B); check(coco3_byte() == 1u << 3, "F2 is F2");
+    memset(held, 0, sizeof held);
+    hold(0x3E); check(coco3_byte() == 1u << 4 && extra_byte() == 0, "F5 is CARTS, CoCo 3 byte only");
+    memset(held, 0, sizeof held);
+    hold(0x3F); check(coco3_byte() == 1u << 5 && extra_byte() == 0, "F6 is DISKS, CoCo 3 byte only");
+    memset(held, 0, sizeof held);
+
     // Every shortcut bit must be one the FPGA reads, and no two different
     // things may share one.
     for (unsigned i = 0; i < sizeof EXTRA_KEY / sizeof *EXTRA_KEY; i++)

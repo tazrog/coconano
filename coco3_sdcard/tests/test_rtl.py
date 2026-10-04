@@ -5,11 +5,11 @@
 
 Builds a FAT32 image, runs a real transfer into it -- subfolders, blank
 disks, tidy -- and then lets the FPGA's own sd_store.v read it, through the
-SD card model in coco2/sim/rtl.  The simulation prints the menu it builds:
+SD card model in coco3/sim/rtl.  The simulation prints the menu it builds:
 the home page, and every folder it can open.  This compares that with the
 menu the tool predicted, entry for entry, in order.
 
-Needs iverilog and the coco2 project around it; without either it says
+Needs iverilog and the coco3 project around it; without either it says
 so and does nothing.  The tool itself never needs them.
 """
 import os
@@ -23,8 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import sdcore  # noqa: E402
 
-COCO2 = sdcore.fpga_project() or os.path.join(os.path.dirname(os.path.dirname(HERE)), "coco2")
-RTL = os.path.join(COCO2, "sim", "rtl")
+COCO3 = sdcore.fpga_project() or os.path.join(os.path.dirname(os.path.dirname(HERE)), "coco3")
+RTL = os.path.join(COCO3, "sim", "rtl")
 failures = []
 
 
@@ -87,14 +87,14 @@ def slice_of(entries, bounds, cat):
 
 
 def main():
-    if not os.path.isfile(os.path.join(COCO2, "src", "sd", "sd_store.v")):
-        print(f"no coco2 project at {COCO2}: nothing to check here")
+    if not os.path.isfile(os.path.join(COCO3, "src", "sd", "sd_store.v")):
+        print(f"no coco3 project at {COCO3}: nothing to check here")
         return 0
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         print("iverilog is not installed: nothing to check here")
         return 0
 
-    work = tempfile.mkdtemp(prefix="coco2sd-rtl-")
+    work = tempfile.mkdtemp(prefix="coco3sd-rtl-")
     img = os.path.join(work, "card.img")
     tree = os.path.join(work, "tree")
     for rel, data in TREE.items():
@@ -104,7 +104,7 @@ def main():
             f.write(data)
     with open(img, "wb") as f:
         f.truncate(40 * 1024 * 1024)
-    subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO2", img],
+    subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO3", img],
                    check=True, capture_output=True)
     loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
     try:
@@ -128,8 +128,8 @@ def main():
     subprocess.run(["iverilog", "-g2012", "-o", vvp, "-s", "tb_sdtool",
                     os.path.join(RTL, "tb_sdtool.v"),
                     os.path.join(RTL, "sd_card_model.v"),
-                    os.path.join(COCO2, "src", "sd", "sd_store.v"),
-                    os.path.join(COCO2, "src", "sd", "sd_spi.v")], check=True)
+                    os.path.join(COCO3, "src", "sd", "sd_store.v"),
+                    os.path.join(COCO3, "src", "sd", "sd_spi.v")], check=True)
     print("running the FPGA's own sd_store.v over the card...")
     sim = subprocess.run(["vvp", "-n", vvp], cwd=work, capture_output=True,
                          text=True, timeout=3600)
@@ -154,7 +154,7 @@ def main():
     ntape = sum(1 for k, _ in plan.catalogue if k == "tape")
     check(home[2] == (ncart, ncart + ndisk, ncart + ndisk + ntape),
           f"CARTS, DISKS and TAPES end where the tool says ({home[2]})")
-    # There is no boot ROM any more -- COCO2.CFG carries settings and the last
+    # There is no boot ROM any more -- COCO3.CFG carries settings and the last
     # tape, and the machine works out its ROMs from /ROMS at every power-up --
     # so there is nothing here to match against the catalogue.  The field
     # itself is checked in tests/test_units.py and tools/basic_rom_sim.py.

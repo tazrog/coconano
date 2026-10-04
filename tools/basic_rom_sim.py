@@ -8,11 +8,11 @@ the machine loads an operating system off the card instead.  This builds three
 FAT32 cards with mkfs.vfat and runs sim/rtl/tb_basic.v -- sd_store.v itself,
 talking SPI to sim/rtl/sd_card_model.v -- over each of them:
 
-  1. /ROMS has a 16 KB ROM and the card has no COCO2.CFG.  It must come up on
+  1. /ROMS has a 16 KB ROM and the card has no COCO3.CFG.  It must come up on
      that ROM: dropping one in the folder is all a user should have to do.
   2. /ROMS has nothing 16 KB.  `bas_ok` must stay low, which is what holds the
      CPU in reset and puts the menu on screen.
-  3. COCO2.CFG names a different 16 KB ROM.  The saved choice must win.
+  3. COCO3.CFG names a different 16 KB ROM.  The saved choice must win.
 
 Needs iverilog and udisksctl; no root.
 """
@@ -37,13 +37,13 @@ def check(cond, what):
 
 
 def cfg_boot_of(img):
-    """Bytes 10-13 of COCO2.CFG, which used to hold a boot ROM's first
+    """Bytes 10-13 of COCO3.CFG, which used to hold a boot ROM's first
     cluster.  Nothing is remembered any more, so this is only read to prove
     that the field is written as zero and that whatever it holds is ignored."""
     loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
     try:
         card = udisks("mount", "-b", loop).strip().split(" at ", 1)[1].rstrip(".")
-        with open(os.path.join(card, "COCO2.CFG"), "rb") as f:
+        with open(os.path.join(card, "COCO3.CFG"), "rb") as f:
             return struct.unpack("<I", f.read(14)[10:14])[0]
     finally:
         subprocess.run(["udisksctl", "unmount", "-b", loop, "--no-user-interaction"],
@@ -124,7 +124,7 @@ def make_card(img, files, boot=None):
         if boot is not None:
             # 512 bytes: "CC2CFG01", the settings word, the boot ROM's cluster
             cfg = b"CC2CFG01" + struct.pack("<HI", 0x0001, boot) + bytes(498)
-            with open(os.path.join(card, "COCO2.CFG"), "wb") as f:
+            with open(os.path.join(card, "COCO3.CFG"), "wb") as f:
                 f.write(cfg)
         os.sync()
     finally:
@@ -138,7 +138,7 @@ FATSCAN = os.path.join(ROOT, "coco2_sdcard", "fatscan.py")
 
 
 def first_cluster(img, folder, name):
-    """The file's first cluster, read the way COCO2.CFG stores it.  This is
+    """The file's first cluster, read the way COCO3.CFG stores it.  This is
     the SD card tool's reader, the same one it uses to write a boot ROM."""
     import json
     out = subprocess.run([sys.executable, FATSCAN, img],
@@ -147,11 +147,11 @@ def first_cluster(img, folder, name):
 
 
 def set_boot(img, cluster):
-    """Patch COCO2.CFG's boot cluster in place, as sd_store itself does."""
+    """Patch COCO3.CFG's boot cluster in place, as sd_store itself does."""
     loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
     try:
         card = udisks("mount", "-b", loop).strip().split(" at ", 1)[1].rstrip(".")
-        with open(os.path.join(card, "COCO2.CFG"), "r+b") as f:
+        with open(os.path.join(card, "COCO3.CFG"), "r+b") as f:
             f.seek(10)
             f.write(struct.pack("<I", cluster))
             f.flush()
@@ -203,7 +203,7 @@ def main():
     big = {"ROMS/COCOBAS.ROM": rom("BAS1", 16384),
            "ROMS/HDBDOS.ROM": rom("BAS2", 16384)}
 
-    print("a card with a 16 KB ROM and no COCO2.CFG")
+    print("a card with a 16 KB ROM and no COCO3.CFG")
     img1 = os.path.join(work, "one.img")
     make_card(img1, {**base, **big})
     g = run(vvp, work, img1)
@@ -238,7 +238,7 @@ def main():
     check(hexof(g.get("EXT", [])) != "EX",
           "the Extended half is left alone until someone chooses it")
 
-    print("\nan old COCO2.CFG naming the Extended half changes nothing")
+    print("\nan old COCO3.CFG naming the Extended half changes nothing")
     imgb = os.path.join(work, "ecbboot.img")
     make_card(imgb, {**base,
                      "ROMS/EXTBAS.ROM": rom("EX", 8192, basic=False),
@@ -309,7 +309,7 @@ def main():
     # Color BASIC: DECB is an extension OF Extended BASIC.
     check(hexof(g.get("EXT", []))[:2] == "EX",
           f"and EXTBAS11.ROM is fetched in at $8000 with it ({g.get('EXT')})")
-    # Nothing has ever been chosen on this card -- there is no COCO2.CFG at
+    # Nothing has ever been chosen on this card -- there is no COCO3.CFG at
     # all -- and the machine still comes up with drives, because /ROMS holds
     # a disk ROM and that is the whole of the question.
     check(cart_at(g) == "444b",
@@ -338,10 +338,10 @@ def main():
           "it goes to $A000, not the cartridge window")
     check(g.get("OK") == ["1"], "and the machine keeps running")
 
-    print("\n   choosing a ROM writes nothing to COCO2.CFG")
+    print("\n   choosing a ROM writes nothing to COCO3.CFG")
     # Nothing is remembered: the machine is built from /ROMS at every power-up
     # and a custom ROM is a choice for this session only.  Bytes 10-13 of
-    # COCO2.CFG, which used to hold the boot ROM's cluster, stay zero -- and a
+    # COCO3.CFG, which used to hold the boot ROM's cluster, stay zero -- and a
     # card that already has something there is not corrected, only ignored.
     imgm = os.path.join(work, "mix.img")
     make_card(imgm, three, boot=0)
@@ -409,7 +409,7 @@ def main():
             check(decb_live(g), "   live: Disk Extended Color BASIC, unasked")
 
     print("\na choice saved by an older build does not keep the disk ROM out")
-    # The user's own card, 2026-09-20: COCO2.CFG named cluster 623936, saved
+    # The user's own card, 2026-09-20: COCO3.CFG named cluster 623936, saved
     # back when picking ANY ROM saved it -- including a BASIC half.  Every
     # build after faithfully put that half back on top of the BASIC, where it
     # does nothing, and the disk ROM never loaded.  The card is asked what its
@@ -421,7 +421,7 @@ def main():
             set_boot(imgs, first_cluster(imgs, "ROMS", named))
         g = run(vvp, work, imgs)
         what = named or "a cluster that matches nothing"
-        print(f"\n   COCO2.CFG says {what}")
+        print(f"\n   COCO3.CFG says {what}")
         check(g.get("OK") == ["1"], "   the machine starts")
         check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
         check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
@@ -511,7 +511,7 @@ def main():
         run(vvp, work, step, pick=n_rom + off, keep=nxt)
         step = nxt
         check(cfg_boot_of(step) == 0,
-              f"{n + 1}. chose {name}; nothing was written to COCO2.CFG")
+              f"{n + 1}. chose {name}; nothing was written to COCO3.CFG")
         g = run(vvp, work, step, keep=nxt)
         check(g.get("OK") == ["1"] and cart_at(g) == "444b",
               "   power cycle: the whole machine is back")

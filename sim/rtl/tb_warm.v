@@ -14,7 +14,7 @@ module tb_warm;
 
     reg rst_n = 0;
 
-    // ---- CoCo reset, as coco2_top does it: any request restarts a 16-bit hold
+    // ---- CoCo reset, as coco3_top does it: any request restarts a 16-bit hold
     reg rst_req = 0;
     reg [15:0] coco_rst_cnt = 16'hFFFF;
     wire coco_rst_n = rst_n && (&coco_rst_cnt);
@@ -127,7 +127,7 @@ module tb_warm;
         .pa_in(8'd0), .pa_out(pia1_pa_out), .pa_ddr(pia1_pa_ddr),
         .ca1_in(1'b1), .ca2_out(pia1_ca2),
         .pb_in(8'b0000_0100), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
-        // Mirrors coco2_top: the cartridge line is withheld from anything
+        // Mirrors coco3_top: the cartridge line is withheld from anything
         // carrying the DK signature, so a DOS never latches PIA1's CB1 flag.
         // +dksig=1 models that guard, +nodecb=1 removes the old banner-string
         // one; with both, this is the fixed design, and with only nodecb it is
@@ -340,7 +340,7 @@ module tb_warm;
             for (i = 0; i < 65536; i = i + 1) poke(i, $fgetc(fd));
             $fclose(fd);
         end
-        // decb_loaded is what coco2_top used to guard the cartridge interrupt
+        // decb_loaded is what coco3_top used to guard the cartridge interrupt
         // with, and setting it here is what hid the first-DIR fault from every
         // simulation: the testbench was asserting the very guard it was meant
         // to be testing.  +nodecb=1 clears it, which is the state a DOS whose

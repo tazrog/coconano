@@ -1,17 +1,18 @@
-"""Card layout logic for the CoCo 2 FPGA SD card tool.
+"""Card layout logic for the CoCo 3 FPGA SD card tool.
 
 Everything here is independent of the window, so it can be driven from the
 command line and tested against a disk image.
 
-What the FPGA expects (from coco2/src/sd/sd_store.v):
+What the FPGA expects (from coco3/src/sd/sd_store.v):
 
   * FAT32.  It reads short 8.3 names only, so every file is given one: up to
     eight upper-case letters and digits, and an extension it recognises.
   * /CARTS  *.CCC   cartridges, at most 16 KB
     /DISKS  *.DSK   RS-DOS images, at most 512 sectors (256 KB)
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
-    /ROMS   *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
-    /COCO2.CFG      settings: "CC2CFG01", settings word (bytes 10-13 unused)
+    /ROMS   *.ROM *.CCC   the 32 KB CoCo 3 ROM; an 8 KB disk ROM loads on top
+                          of it as a cartridge
+    /COCO3.CFG      settings: "CC3CFG01", settings word (bytes 10-13 unused)
     Singular folder names (CART, DISK, TAPE, ROM) and COCO for ROMS also work,
     so a card that already uses them keeps them.
   * Folders inside /CARTS, /DISKS and /TAPES, two levels deep, which the menu
@@ -52,7 +53,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_ENTRIES = 128                   # 64 on FPGA builds before 260918.04a
 CART_MAX = 16384
 DISK_MAX = 512 * 512 + 255          # 512-sector table, plus a JVC header
-ROM_MAX = 16384
+ROM_MAX = 32768                     # the CoCo 3's own ROM; a cartridge is 16 KB
 BLANK_TAPE_SIZE = 262144            # same as the CSAVE.CAS scratch file
 BLANK_TAPES = [f"BLANK{i}.CAS" for i in range(10)]
 BLANK_DISK_SIZE = 161280            # 35 tracks x 18 sectors x 256, as the
@@ -93,16 +94,16 @@ ACCEPT = {                                   # extensions the FPGA lists
 KIND_LABEL = {"cart": "Cartridges", "disk": "Disks", "tape": "Tapes",
               "rom": "System ROMs", "custom": "Custom ROMs"}
 
-# The two halves of stock BASIC.  They are not copied under their own names;
-# they are joined into COCOBAS.ROM, the 16 KB image the FPGA loads into its
-# BASIC window.  **The FPGA has no BASIC of its own** (build 260920.02a on):
-# Color BASIC is Microsoft's and Tandy's and is not in the bitstream, so a
-# card with no 16 KB ROM in /ROMS leaves the machine held in reset.
-BUILTIN_ROMS = ("bas13.rom", "extbas11.rom")
-BASIC_SIZE = 16384                  # Extended and Color BASIC together
-BASIC_MIN = 8192                    # Color BASIC on its own: the minimum
-ROM_NAMES = {"disk11.rom": "DECB11", "hdbdosdw3cc2.rom": "HDBDOS",
-             "hdbdw3bck.rom": "HDBBACK"}
+# The CoCo 3's ROM: Super Extended, Extended and Color BASIC in one 32 KB
+# image, written to the card as COCO3.ROM.  **The FPGA has no BASIC of its
+# own**: it is Microsoft's and Tandy's and is not in the bitstream, so a card
+# with no 32 KB ROM in /ROMS leaves the machine held in reset.
+BUILTIN_ROMS = ("coco3.rom",)
+BASIC_SIZE = 32768
+BASIC_MIN = 32768
+ROM_NAMES = {"coco3.rom": "COCO3", "coco3p.rom": "COCO3P",
+             "disk11.rom": "DECB11", "hdbdosdw3cc3.rom": "HDBDOS",
+             "hdbdw3bc3.rom": "HDBBACK"}
 
 NEWDSK_RE = re.compile(r"^NEW[0-9][0-9]\.DSK$")
 # The CoCo's printer: one file a print job, PRINT01.TXT up, in /PRINTS
@@ -115,12 +116,9 @@ TAPENN_RE = re.compile(r"^TAPE[0-9][0-9]\.CAS$")
 def rom_role(path=None, data=None, size=None):
     """What an image in /ROMS is, read the way the FPGA reads it.
 
-    "basic"    it carries a 6809 RESET vector into $A000-$BFFF in its last two
-               bytes, so the machine can start on it.  Color BASIC 1.3 has
-               $A027 there; a 16 KB image has the same bytes at its end.
-    "extended" it begins "EX", which is how Color BASIC itself recognises
-               Extended BASIC at $8000.  Half a machine: it needs a Color
-               BASIC under it, which the FPGA fetches when this one is chosen.
+    "basic"    32 KB with a 6809 RESET vector into $8000-$FFFF in its last two
+               bytes, so the machine can start on it.  The CoCo 3 ROM has
+               $8C1B there.
     "cart"     anything else -- an 8 KB DECB or HDB-DOS is a cartridge ROM.
     """
     try:
@@ -136,10 +134,8 @@ def rom_role(path=None, data=None, size=None):
         return "cart"
     if size < BASIC_MIN:
         return "cart"
-    if 0xA0 <= tail[0] <= 0xBF:
+    if tail[0] >= 0x80:
         return "basic"
-    if head == b"EX":
-        return "extended"
     return "cart"
 
 
@@ -160,14 +156,14 @@ def protected_name(kind, name, size=None):
 
 
 # --------------------------------------------------------------------------
-# Settings (COCO2.CFG)
+# Settings (COCO3.CFG)
 # --------------------------------------------------------------------------
 @dataclasses.dataclass
 class Settings:
-    """The FPGA's settings word, bit for bit (coco2/src/io/menu.v)."""
+    """The FPGA's settings word, bit for bit (coco3/src/io/menu.v)."""
     artifact: int = 1          # bits 1:0  0 off, 1 phase A, 2 phase B
     aspect_169: bool = False   # bit 2
-    vdg_t1: bool = False       # bit 3     MC6847T1 lowercase
+    composite: bool = True     # bit 3     MONITOR: composite (1) or RGB (0)
     pal: bool = False          # bit 4     720x576p50
     kbd_pc: bool = False       # bit 5     PC MODERN layout
     hdmi_mute: bool = False    # bit 6     HDMI AUDIO off (headphones still play)
@@ -185,7 +181,7 @@ class Settings:
 
     def word(self):
         return ((self.artifact & 3)
-                | self.aspect_169 << 2 | self.vdg_t1 << 3 | self.pal << 4
+                | self.aspect_169 << 2 | self.composite << 3 | self.pal << 4
                 | self.kbd_pc << 5 | self.hdmi_mute << 6
                 | self.dvi << 13
                 | (min(self.speed, 2) & 3) << 14)
@@ -201,7 +197,7 @@ class Settings:
     @classmethod
     def from_word(cls, w):
         return cls(artifact=min(w & 3, 2), aspect_169=bool(w >> 2 & 1),
-                   vdg_t1=bool(w >> 3 & 1), pal=bool(w >> 4 & 1),
+                   composite=bool(w >> 3 & 1), pal=bool(w >> 4 & 1),
                    kbd_pc=bool(w >> 5 & 1), hdmi_mute=bool(w >> 6 & 1),
                    dvi=bool(w >> 13 & 1),
                    speed=min(w >> 14 & 3, 2))
@@ -212,18 +208,18 @@ def cfg_bytes(settings, boot_cluster=0):
     # machine out of /ROMS at every power-up and remembers no ROM, so bytes
     # 10-13 are written as zero.  The argument is kept so the field can still
     # be read back off an older card and shown to be ignored.
-    """The 512 bytes of COCO2.CFG, laid out as sd_store.v's cfg_ch().
+    """The 512 bytes of COCO3.CFG, laid out as sd_store.v's cfg_ch().
 
     Bytes 14-17 are the first cluster of the last tape mounted, written by the
     FPGA; this leaves them zero, and execute() keeps an existing card's."""
-    return (b"CC2CFG01" + struct.pack("<HI", settings.word(), boot_cluster)
+    return (b"CC3CFG01" + struct.pack("<HI", settings.word(), boot_cluster)
             ).ljust(512, b"\0")
 
 
 def parse_cfg(data):
-    """(Settings, bytes 10-13) from COCO2.CFG, or None if not valid.  The
+    """(Settings, bytes 10-13) from COCO3.CFG, or None if not valid.  The
     second value is what an older card left in the retired boot-ROM field."""
-    if len(data) < 14 or data[:8] != b"CC2CFG01":
+    if len(data) < 14 or data[:8] != b"CC3CFG01":
         return None
     word, boot = struct.unpack_from("<HI", data, 8)
     return Settings.from_word(word), boot
@@ -290,7 +286,7 @@ class Item:
     note: str = ""            # shown in the preview
     ok: bool = True           # can go on the card at all
     include: bool = True      # the user's tick
-    gen: str = ""             # "blank", "cocobas", "wavconv", "card"
+    gen: str = ""             # "blank", "wavconv", "card"
     status: str = ""          # filled in by make_plan(): new / replace / same ...
     sub: str = ""             # folder below the card folder, "" at its top
 
@@ -308,13 +304,6 @@ class Item:
         """The bytes that go on the card."""
         if self.gen == "blank":
             return bytes(BLANK_TAPE_SIZE)
-        if self.gen == "cocobas":
-            # Extended BASIC at $8000 then Color BASIC at $A000.  With no
-            # Extended half this is just Color BASIC, 8 KB, which the FPGA
-            # loads at $A000 on its own -- a plain CoCo, and the least it
-            # takes to start.
-            ext, bas = self.src.split("|")
-            return (read(ext) if ext else b"") + read(bas)
         if self.gen == "wavconv":
             return convert_wav(self.src)
         return read(self.src)             # a source file, or "card": the card's
@@ -623,7 +612,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
     if blank_tapes:
         # In a folder of their own since 2026-10-01, at the user's request, so
         # the ten cost the menu one entry.  CSAVE into one and its rename to
-        # TAPEnn both work inside a folder (coco2/sim/rtl/tb_sdfold.v).  The
+        # TAPEnn both work inside a folder (coco3/sim/rtl/tb_sdfold.v).  The
         # one thing given up: the FPGA puts the tape it remembers back on the
         # deck at power-up only if it is at the top of /TAPES.
         for name in BLANK_TAPES:
@@ -640,8 +629,8 @@ def scan_sources(sources, blank_tapes=True, folders=True):
     seen = {}
     for q, src in roms:
         seen.setdefault(os.path.basename(q).lower(), (q, src))
-    # The two halves of stock BASIC only count as such from the ROM folder:
-    # a bas13.rom put in the custom folder is a file the user wants listed.
+    # The CoCo 3 ROM only counts as such from the ROM folder: a coco3.rom
+    # put in the custom folder is a file the user wants listed.
     builtin = {b: (seen[b][0] if b in seen and seen[b][1] == "rom" else None)
                for b in BUILTIN_ROMS}
     for low, (p, src) in sorted(seen.items()):
@@ -652,31 +641,27 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         ext = "CCC" if ext.lower() == ".ccc" else "ROM"
         base = ROM_NAMES.get(low) or short_base(stem, "ROM")
         # /ROMS or /CUSTOM?  /ROMS is the machine the FPGA builds for itself
-        # at power-up: a BASIC, the Extended half, and the 8 KB disk ROM it
-        # looks for under a D name.  Anything else is a custom ROM and goes
+        # at power-up: the 32 KB ROM, and the 8 KB disk ROM it looks for
+        # under a D name.  Anything else is a custom ROM and goes
         # where the CoCo's LOAD CUSTOM ROM row can see it.  Read from the
         # file, the same way the FPGA reads it -- see rom_role().
         role = rom_role(p) if BASIC_MIN <= size <= ROM_MAX else "cart"
         system = (src == "rom"
-                  and (role in ("basic", "extended")
-                       or (role == "cart" and size < BASIC_SIZE
+                  and (role == "basic"
+                       or (role == "cart" and size < CART_MAX
                            and base.startswith("D"))))
         kind = "rom" if system else "custom"
         it = Item(kind, unique_name(base, ext, names_in(kind)), size, p)
         if size == 0:
             it.ok, it.note = False, "empty file"
         elif size > ROM_MAX:
-            it.ok, it.note = False, f"{size // 1024} KB, larger than 16 KB"
-        elif size >= BASIC_MIN:
-            it.note = {"basic": ("Extended and Color BASIC: the FPGA starts on this"
-                                 if size >= BASIC_SIZE
-                                 else "Color BASIC: the FPGA starts on this"),
-                       "extended": "Extended BASIC only -- needs a Color BASIC with it",
-                       "cart": ("a disk ROM: loaded on top of BASIC at "
-                                "every power-up"
-                                if system else
-                                "a custom ROM: load it from the CoCo's menu")
-                       }[role]
+            it.ok, it.note = False, f"{size // 1024} KB, larger than 32 KB"
+        elif role == "basic":
+            it.note = "a CoCo 3 ROM: the FPGA starts on this"
+        elif size > CART_MAX:
+            it.ok, it.note = False, f"{size // 1024} KB, not a CoCo 3 ROM and too big for a cartridge"
+        elif system:
+            it.note = "a disk ROM: loaded on top of BASIC at every power-up"
         else:
             it.note = "a custom ROM: load it from the CoCo's menu"
         items.append(it)
@@ -684,19 +669,14 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         if low == "disk11.rom" and it.ok and cart_dir is not None:
             items.append(Item("cart", unique_name("DISKBAS", "CCC", names_in("cart")),
                               size, p, note="Disk Extended BASIC as a cartridge"))
-    if builtin["bas13.rom"]:
-        whole = bool(builtin["extbas11.rom"])
-        items.append(Item("rom", unique_name("COCOBAS", "ROM", names_in("rom")),
-                          BASIC_SIZE if whole else BASIC_MIN,
-                          f"{builtin['extbas11.rom'] or ''}|{builtin['bas13.rom']}",
-                          gen="cocobas",
-                          note="stock BASIC -- the FPGA starts on this" if whole else
-                               "Color BASIC without the Extended half -- "
-                               "add extbas11.rom for the whole thing"))
-    elif builtin["extbas11.rom"]:
-        items.append(Item("rom", unique_name("EXTBAS", "ROM", names_in("rom")),
-                          BASIC_MIN, builtin["extbas11.rom"],
-                          note="Extended BASIC only -- needs a Color BASIC with it"))
+    if builtin["coco3.rom"]:
+        p = builtin["coco3.rom"]
+        size = os.path.getsize(p)
+        it = Item("rom", unique_name("COCO3", "ROM", names_in("rom")), size, p,
+                  note="the CoCo 3's ROM -- the FPGA starts on this")
+        if size != BASIC_SIZE or rom_role(p) != "basic":
+            it.ok, it.note = False, f"{size} bytes: not the 32 KB CoCo 3 ROM"
+        items.append(it)
     # A file that is byte-for-byte another one in the same folder (edtasm.rom
     # next to edtasm.ccc) would only take a second menu entry.
     digests = {}
@@ -1219,9 +1199,8 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                 (0 if kind == "cart" else len(root))
             views[f"{FOLDERS[kind][0]}/{place}"] = n
 
-    # The FPGA has no BASIC of its own from build 260920.02a: with nothing
-    # 16 KB in /ROMS it holds the CPU in reset and shows its menu instead of
-    # starting.  This is the one warning worth putting above the others.
+    # The FPGA has no BASIC of its own: with no 32 KB ROM in /ROMS it holds
+    # the CPU in reset and shows its menu instead of starting.  This is the one warning worth putting above the others.
     roms_on_card = [it for it in items if it.kind == "rom"
                     and it.status in ("new", "replace", "same", "keep", "tidy", "oncard")]
 
@@ -1240,11 +1219,10 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                                      for f in card_files(card, "rom"))
     if not got_basic:
         warnings.insert(0,
-            "Nothing in /ROMS is a BASIC, so this card carries no operating "
+            "Nothing in /ROMS is a CoCo 3 ROM, so this card carries no operating "
             "system and the CoCo will not start from it: it holds in reset and "
-            "shows its menu. The least it needs is Color BASIC, 8 KB -- put "
-            "bas13.rom in your ROMs folder and it becomes COCOBAS.ROM. With "
-            "extbas11.rom beside it you get Extended BASIC too.")
+            "shows its menu. Put coco3.rom, the 32 KB CoCo 3 ROM, in your ROMs "
+            "folder and it becomes COCO3.ROM.")
 
     hidden = catalogue[MAX_ENTRIES:]
     if hidden:
@@ -1392,7 +1370,7 @@ def execute(card, plan, log=print, progress=None, cancel=None):
             continue
 
         # --- tidy: stage everything, clear the folder(s), write in order ----
-        stage = tempfile.mkdtemp(prefix=f"coco2sd-{kind}-",
+        stage = tempfile.mkdtemp(prefix=f"coco3sd-{kind}-",
                                  dir=os.path.join(os.path.expanduser("~"), ".cache")
                                  if os.path.isdir(os.path.expanduser("~/.cache")) else None)
         staged = {}
@@ -1476,26 +1454,26 @@ def execute(card, plan, log=print, progress=None, cancel=None):
     os.sync()
 
     if plan.write_cfg:
-        progress(done[0] / total, "COCO2.CFG")
+        progress(done[0] / total, "COCO3.CFG")
         # No boot ROM: the CoCo works out what to load from /ROMS itself.
         data = cfg_bytes(plan.settings)
         cfg = next((os.path.join(card, n) for n in os.listdir(card)
-                    if n.upper() == "COCO2.CFG"), None)
+                    if n.upper() == "COCO3.CFG"), None)
         if cfg and os.path.getsize(cfg) >= 512:
             # Rewrite in place: same clusters, as the FPGA itself does.  Bytes
             # 14-17 are the last tape the CoCo mounted, which it reloads at
             # power-up; they belong to the machine, so they are kept.
             with open(cfg, "r+b") as f:
                 old = f.read(512)
-                if old[:8] == b"CC2CFG01":
+                if old[:8] == b"CC3CFG01":
                     data = data[:14] + old[14:18] + data[18:]
                 f.seek(0)
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
         else:
-            _write(os.path.join(card, "COCO2.CFG"), data)
-        log(f"write COCO2.CFG (settings ${plan.settings.word():04X})")
+            _write(os.path.join(card, "COCO3.CFG"), data)
+        log(f"write COCO3.CFG (settings ${plan.settings.word():04X})")
         os.sync()
     progress(1.0, "done")
     return problems
@@ -1602,7 +1580,7 @@ def card_tree(card):
 
 def backup_name(card, label=""):
     tag = re.sub(r"[^A-Za-z0-9_-]+", "", label or "") or "SD"
-    return f"COCO2-{tag}-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+    return f"COCO3-{tag}-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
 
 
 def backup_card(card, dest_dir, label="", log=print, progress=None, cancel=None):
@@ -1635,7 +1613,7 @@ def backup_card(card, dest_dir, label="", log=print, progress=None, cancel=None)
                 data = read(path)
                 digests[rel] = hashlib.sha256(data).hexdigest()
                 # A zip cannot hold a date before 1980.  The files the CoCo
-                # makes itself -- PRINTnn.TXT, NEWnn.DSK, COCO2.CFG -- carry
+                # makes itself -- PRINTnn.TXT, NEWnn.DSK, COCO3.CFG -- carry
                 # no date at all, which Linux shows as the first moment of
                 # 1980 in UTC: 31 December 1979 anywhere west of Greenwich.
                 # Those go in dated 1 January 1980; the bytes are unchanged.
@@ -1764,7 +1742,7 @@ def eject(card):
         pass
 
 
-def format_fat32(card, label="COCO2"):
+def format_fat32(card, label="COCO3"):
     """Erase `card` (a partition or a bare device) as FAT32."""
     if not card.removable:
         raise RuntimeError("refusing to format a device that is not removable")
@@ -1782,13 +1760,13 @@ def format_fat32(card, label="COCO2"):
 # --------------------------------------------------------------------------
 # Remembered choices
 # --------------------------------------------------------------------------
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".config", "coco2-sdcard",
+CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".config", "coco3-sdcard",
                            "config.json")
 
 
 def default_sources():
     # The folders beside the FPGA project -- fpga/cart, fpga/disks, ... --
-    # wherever this program is: inside the project (coco2/coco2_sdcard) or,
+    # wherever this program is: inside the project (coco3/coco3_sdcard) or,
     # as it was until 2026-10-02, beside it.
     proj = fpga_project()
     bases = ([os.path.dirname(proj)] if proj else []) + [os.path.dirname(HERE)]
@@ -1807,9 +1785,9 @@ def load_config():
            "blank_tapes": True, "folders": True,
            "replace": True, "tidy": False, "prune": False,
            "write_cfg": False, "settings": dataclasses.asdict(Settings()),
-           "backup_dir": os.path.join(os.path.expanduser("~"), "CoCo2 SD backups"),
+           "backup_dir": os.path.join(os.path.expanduser("~"), "CoCo3 SD backups"),
            "save_prints": True,
-           "prints_dir": os.path.join(os.path.expanduser("~"), "CoCo2 prints"),
+           "prints_dir": os.path.join(os.path.expanduser("~"), "CoCo3 prints"),
            "firmware_dir": ""}
     try:
         with open(CONFIG_PATH) as f:
@@ -1844,23 +1822,23 @@ def save_config(cfg):
 # The card and the board are two halves of the same job, so the program that
 # writes the card can also put a build on the board.  What it programs is a
 # FIRMWARE ZIP, the one portable form of a build: the FPGA project's `make`
-# writes release/coco2nano-firmware-<version>.zip (tools/make_firmware.py)
+# writes release/coco3nano-firmware-<version>.zip (tools/make_firmware.py)
 # holding the bitstream, a manifest with its SHA-256, and the project's own
 # flash.sh.  This program does NOT reimplement the programming: it checks the
 # zip and runs that flash.sh, which knows the device, both programmers and
 # what their failure modes mean, so there is one place that can be wrong --
 # and a zip can be flashed on a computer that has no FPGA project at all.
 FPGA_GUESSES = (
-    os.path.dirname(HERE),                       # coco2/coco2_sdcard
-    os.path.join(os.path.dirname(HERE), "coco2"),
-    os.path.join(HERE, "..", "coco2"),
+    os.path.dirname(HERE),                       # coco3/coco3_sdcard
+    os.path.join(os.path.dirname(HERE), "coco3"),
+    os.path.join(HERE, "..", "coco3"),
 )
 FIRMWARE_FORMAT = 1          # the newest manifest format this program reads
 FIRMWARE_DEVICE = "GW2AR-18C"
 
 
 def fpga_project(path=None):
-    """The CoCo 2 FPGA project directory: the one this program is in, or
+    """The CoCo 3 FPGA project directory: the one this program is in, or
     one beside it.  None if neither."""
     for p in ([path] if path else FPGA_GUESSES):
         if not p:
@@ -1892,7 +1870,7 @@ def read_firmware(path):
     with z:
         names = set(z.namelist())
         if "manifest.json" not in names:
-            raise ValueError(f"{os.path.basename(path)} is not a CoCo 2 Nano "
+            raise ValueError(f"{os.path.basename(path)} is not a CoCo 3 Nano "
                              "firmware zip: it has no manifest.json")
         try:
             m = json.loads(z.read("manifest.json"))
@@ -1961,7 +1939,7 @@ def flash_firmware(path, mode="flash", log=print, cancel=None):
         raise ValueError("mode must be 'flash' or 'sram'")
     cancel = cancel or (lambda: False)
     fw = read_firmware(path)
-    work = tempfile.mkdtemp(prefix="coco2-firmware-")
+    work = tempfile.mkdtemp(prefix="coco3-firmware-")
     try:
         with zipfile.ZipFile(path) as z:
             for name in (fw.bitstream, "flash.sh"):

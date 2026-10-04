@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Pack the current bitstream into one portable firmware zip.
 
-    python3 tools/make_firmware.py            -> release/coco2nano-firmware-<version>.zip
+    python3 tools/make_firmware.py            -> release/coco3nano-firmware-<version>.zip
     python3 tools/make_firmware.py --out DIR
 
 `make` runs this after every build that makes a bitstream, so the zip and the
 .fs are always the same build.  The zip needs nothing else to be flashed:
 
-    coco2.fs              the bitstream
+    coco3.fs              the bitstream
     manifest.json         what it is: version, board, device, size, SHA-256
-    flash.sh              tools/flash.sh -- programs the coco2.fs beside it,
+    flash.sh              tools/flash.sh -- programs the coco3.fs beside it,
                           with Gowin's programmer_cli or openFPGALoader
     unbind-ftdi.sh        frees the JTAG interface if programmer_cli cannot
     99-gowin-fpga.rules   the udev rule that makes that permanent
@@ -18,7 +18,7 @@
     LICENSE.txt           the GNU GPL v3, the project's licence
 
 The SD card program's Flash FPGA... takes the zip as it is, checks the
-manifest's SHA-256 against coco2.fs, and runs its flash.sh.
+manifest's SHA-256 against coco3.fs, and runs its flash.sh.
 
 There is no BASIC in the bitstream (the machine reads its ROMs from /ROMS on
 the card), so the zip holds no ROM image and can be handed to anyone.
@@ -32,14 +32,14 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FS = os.path.join(ROOT, "impl", "pnr", "coco2.fs")
+FS = os.path.join(ROOT, "impl", "pnr", "coco3.fs")
 FORMAT = 1          # bump if the manifest changes in a way readers must know
 
 README = """\
-CoCo 2 Nano firmware {version}
+CoCo 3 Nano firmware {version}
 {rule}
 
-The FPGA bitstream for the CoCo 2 Nano: a Sipeed Tang Nano 20K
+The FPGA bitstream for the CoCo 3 Nano: a Sipeed Tang Nano 20K
 ({device}).  Built {built}.
 
 Flash it with the SD card program
@@ -70,13 +70,13 @@ then unplug the board and plug it back in.
 
 Power the board off and on afterwards to start the new build.
 
-Newer builds: https://github.com/tazrog/coco2nano/releases
+Newer builds: https://github.com/tazrog/coco3nano/releases
 
 Licences
 --------
 This firmware is free software, released under the GNU General Public
-License version 3 (LICENSE.txt).  Its source is the coco2nano repository,
-https://github.com/tazrog/coco2nano, at the tag of this release.
+License version 3 (LICENSE.txt).  Its source is the coco3nano repository,
+https://github.com/tazrog/coco3nano, at the tag of this release.
 
 The 6809 CPU in it is the project's own.  It contains, from XRoar by
 Ciaran Anscomb, the MC6847T1 lowercase character set and the sound level
@@ -113,7 +113,7 @@ def main(argv=None):
 
     version, built = read("VERSION"), read(os.path.join("build", "version_built"))
     if not os.path.isfile(FS):
-        sys.exit("no bitstream at impl/pnr/coco2.fs -- run 'make' first")
+        sys.exit("no bitstream at impl/pnr/coco3.fs -- run 'make' first")
     # build/version_built is written only after a build makes a .fs, so the
     # two differing means the sources moved on and this .fs is an older build
     # than VERSION says: the zip would carry the wrong number.
@@ -125,21 +125,21 @@ def main(argv=None):
     when = datetime.datetime.fromtimestamp(st.st_mtime)
     manifest = {
         "format": FORMAT,
-        "name": "CoCo 2 Nano",
+        "name": "CoCo 3 Nano",
         "version": version,
         "board": "Sipeed Tang Nano 20K",
         "device": "GW2AR-18C",
-        "bitstream": "coco2.fs",
+        "bitstream": "coco3.fs",
         "size": st.st_size,
         "sha256": sha256(FS),
         "built": when.isoformat(timespec="seconds"),
     }
-    title = f"CoCo 2 Nano firmware {version}"
+    title = f"CoCo 3 Nano firmware {version}"
     readme = README.format(version=version, rule="=" * len(title), built=when.strftime("%-d %B %Y %H:%M"),
                            device=manifest["device"])
 
     os.makedirs(a.out, exist_ok=True)
-    out = os.path.join(a.out, f"coco2nano-firmware-{version}.zip")
+    out = os.path.join(a.out, f"coco3nano-firmware-{version}.zip")
     part = out + ".partial"
     stamp = when.timetuple()[:6]
 
@@ -156,7 +156,7 @@ def main(argv=None):
     with zipfile.ZipFile(part, "w") as z:
         add(z, "README.txt", readme)
         add(z, "manifest.json", json.dumps(manifest, indent=2) + "\n")
-        add(z, "coco2.fs", src(FS))
+        add(z, "coco3.fs", src(FS))
         add(z, "flash.sh", src("tools/flash.sh"), 0o755)
         add(z, "unbind-ftdi.sh", src("tools/unbind-ftdi.sh"), 0o755)
         add(z, "99-gowin-fpga.rules", src("tools/99-gowin-fpga.rules"))
@@ -165,7 +165,7 @@ def main(argv=None):
     # read it back before it gets its real name
     with zipfile.ZipFile(part) as z:
         if z.testzip() is not None or \
-           hashlib.sha256(z.read("coco2.fs")).hexdigest() != manifest["sha256"]:
+           hashlib.sha256(z.read("coco3.fs")).hexdigest() != manifest["sha256"]:
             os.remove(part)
             sys.exit("the zip did not read back correctly")
     os.replace(part, out)

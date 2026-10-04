@@ -11,7 +11,7 @@
 //
 // E and Q come from a 30-clock phase counter shaped like sam.v's, and
 // `e_fall` is its wrap -- the strobe the machine uses -- so the cores see
-// exactly the bus they see in coco2_top.  STIM lines are
+// exactly the bus they see in coco3_top.  STIM lines are
 // "<cycle> <irq> <firq> <nmi> <halt>", 1 = asserted, applied for that cycle
 // and after.
 `timescale 1ns/1ps

@@ -1,9 +1,13 @@
-# Headless build for the CoCo 2 core on a Tang Nano 20K
-set_device -name GW2AR-18C GW2AR-LV18QN88PC8/I7
+# Headless build for the CoCo 3 core on a Tang Nano 20K
+set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 
 add_file -type verilog ./src/cpu/cpu6809e.v
-add_file -type verilog ./src/mem/coco_memory.v
-add_file -type verilog ./src/io/sam.v
+add_file -type verilog ./src/sdram/sdram.v
+add_file -type verilog ./src/mem/sdram_clk.v
+add_file -type verilog ./src/mem/coco3_ram.v
+add_file -type verilog ./src/gime/gime_sam.v
+add_file -type verilog ./src/gime/gime_mmu.v
+add_file -type verilog ./src/gime/gime_regs.v
 add_file -type verilog ./src/io/pia6821.v
 add_file -type verilog ./src/io/kbd_bridge.v
 add_file -type verilog ./src/io/fdc1793.v
@@ -17,18 +21,20 @@ add_file -type verilog ./src/io/menu.v
 add_file -type verilog ./src/sd/sd_spi.v
 add_file -type verilog ./src/sd/sd_store.v
 add_file -type verilog ./src/video/video_timing.v
-add_file -type verilog ./src/video/mc6847.v
+add_file -type verilog ./src/gime/gime_video.v
+add_file -type verilog ./src/video/charrom.v
+add_file -type verilog ./src/video/pillarbox.v
 add_file -type verilog ./src/video/menu_overlay.v
 add_file -type verilog ./src/video/vol_osd.v
 add_file -type verilog ./src/video/hdmi_tx.v
 add_file -type verilog ./src/sound/coco_audio.v
-add_file -type verilog ./src/coco2_top.v
+add_file -type verilog ./src/coco3_top.v
 
-add_file -type cst ./constraints/coco2.cst
-add_file -type sdc ./constraints/coco2.sdc
+add_file -type cst ./constraints/coco3.cst
+add_file -type sdc ./constraints/coco3.sdc
 
-set_option -top_module coco2_top
-set_option -output_base_name coco2
+set_option -top_module coco3_top
+set_option -output_base_name coco3
 set_option -use_mspi_as_gpio 1
 set_option -use_sspi_as_gpio 1
 set_option -use_ready_as_gpio 1
@@ -51,7 +57,7 @@ set_option -include_path {./src/video}
 # inside what the part offers because it is the one clock on this board that
 # nothing else checks: a flash that cannot keep up does not give a slow boot,
 # it gives no boot at all.  (JTAG still works then -- `make flash` can always
-# put a slower bitstream back.)  The header of impl/pnr/coco2.fs shows what
+# put a slower bitstream back.)  The header of impl/pnr/coco3.fs shows what
 # went in: `//LoadingRate: 25.000MHz`.
 set_option -loading_rate 25.000
 

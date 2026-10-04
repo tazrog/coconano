@@ -153,16 +153,16 @@ module menu (
     localparam ROOT_ROWS = 8'd9;
 
     // Settings rows (after "< BACK")
-    localparam S_ART=6'd1, S_ASPECT=6'd2, S_VDG=6'd3, S_VIDEO=6'd4,
+    localparam S_ART=6'd1, S_ASPECT=6'd2, S_MON=6'd3, S_VIDEO=6'd4,
                S_KBD=6'd5,
                S_HDMIMODE=6'd6, S_HDMIAUD=6'd7, S_SPEED=6'd8;
     localparam SET_ROWS = 8'd9;
 
     // Settings word.  Bit assignments are also the on-card format, so they
-    // must not be reshuffled without bumping the COCO2.CFG magic.
+    // must not be reshuffled without bumping the COCO3.CFG magic.
     //   [1:0] artifact  0 off, 1 phase A, 2 phase B
     //   [2]   aspect    0 = 4:3, 1 = 16:9
-    //   [3]   VDG       0 = MC6847, 1 = MC6847T1 (lowercase)
+    //   [3]   monitor   0 = RGB, 1 = composite: how a GIME colour looks
     //   [4]   standard  0 = NTSC 60 Hz, 1 = PAL 50 Hz
     //   [5]   keyboard  0 = natural CoCo layout, 1 = modern PC layout
     //   [6]   HDMI audio 0 = on, 1 = muted on HDMI (headphones keep playing)
@@ -174,12 +174,12 @@ module menu (
     //   [15:14] speed poke 0 off, 1 POKE 65495,0 (R0), 2 POKE 65497,0 (R1)
     //
     // RETIRED, and held at zero by SET_KEEP below: [7] the joystick port
-    // count (both ports are always read now, see coco2_top), [8] the
-    // real-keyboard enable (the matrix pins are gone, see coco2_top), [10:9]
+    // count (both ports are always read now, see coco3_top), [8] the
+    // real-keyboard enable (the matrix pins are gone, see coco3_top), [10:9]
     // sound smoothing, [11] 1-bit sound gain, [12] sound model.  Their menu
     // rows were troubleshooting controls for sound that is now right, and the
     // audio path is wired to what they defaulted to.  The BITS stay where they
-    // are rather than being reused -- an existing COCO2.CFG keeps its meaning,
+    // are rather than being reused -- an existing COCO3.CFG keeps its meaning,
     // and the magic does not need bumping -- and a card written by an older
     // build with one of them set is masked back to the default rather than
     // being left in a state nothing can now change.
@@ -188,8 +188,9 @@ module menu (
     // reuse because the SD card in use on 2026-09-16 had it clear ($3021) while
     // bit 12 was set: taking 12 would have come up with the sound muted.
     localparam [15:0] SET_KEEP = ~16'b0001_1111_1000_0000;
-    // With no COCO2.CFG: artifact phase A, everything else at zero.
-    localparam [15:0] SET_DEFAULT = 16'h0001;
+    // With no COCO3.CFG: artifact phase A on a composite monitor, which is
+    // what most CoCo 3s were plugged into, and everything else at zero.
+    localparam [15:0] SET_DEFAULT = 16'h0009;
 
     // --- folder geometry -----------------------------------------------------
     // Every category is a contiguous run of catalogue indices because the card
@@ -477,7 +478,7 @@ module menu (
                             msg       <= MSG_SAVED;
                             msg_timer <= 27'd40_000_000;
                         end
-                        S_VDG: begin
+                        S_MON: begin
                             settings[3] <= ~settings[3];
                             set_save  <= 1'b1;
                             msg       <= MSG_SAVED;

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Prove the cartridge store survives a 64K program, on the real coco2_top.
+"""Prove the cartridge store survives a 64K program, on the real coco3_top.
 
 Written 2026-09-29 for Caladuri: Disk BASIC used to live in main RAM at
 $C000, and an all-RAM program that drew its title there wrote over it.  Now
 the cartridge is kept in the ninth bit of the 32 RAM blocks (coco_ram64k).
-This loads a pseudo-random cartridge through coco2_top's loader port, then
+This loads a pseudo-random cartridge through coco3_top's loader port, then
 runs a 6809 program out of low RAM that
 
   1. POKE 65497,0 for speed; compares $E000-$E0FF with its mirror at $C000

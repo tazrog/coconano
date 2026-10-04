@@ -69,7 +69,7 @@ module video_timing (
 
     // Combinational, for exactly the same reason `de` is.
     //
-    // coco2_top delays de, hsync, vsync AND cx down pipelines of the same
+    // coco3_top delays de, hsync, vsync AND cx down pipelines of the same
     // depth to line them up with the VDG's three-clock pixel path -- so any
     // lag they start with here survives all the way to hdmi_tx.  `de` is
     // combinational from hcount, so it arrived aligned with cx; these two were

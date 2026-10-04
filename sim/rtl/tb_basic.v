@@ -2,10 +2,10 @@
 //
 // sd_store.v against sim/rtl/sd_card_model.v and a real FAT32 image that
 // tools/basic_rom_sim.py builds three ways: a card with a 16 KB ROM and no
-// COCO2.CFG, a card with no 16 KB ROM at all, and a card whose COCO2.CFG
+// COCO3.CFG, a card with no 16 KB ROM at all, and a card whose COCO3.CFG
 // names one.  What this prints, for the Python side to check:
 //
-//   BOOT <found> <index>     the ROM COCO2.CFG remembered, if any
+//   BOOT <found> <index>     the ROM COCO3.CFG remembered, if any
 //   BAS  <found> <index>     the first 16 KB ROM in /ROMS, if any
 //   OK   <bas_ok>            a ROM reached the BASIC window
 //   ROM  <n> <8 bytes>       how much went in, and the first eight bytes

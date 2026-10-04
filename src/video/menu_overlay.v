@@ -303,7 +303,7 @@ module menu_overlay (
                 6'd0: lbl = "< BACK                  ";
                 6'd1: lbl = "ARTIFACT COLOR          ";
                 6'd2: lbl = "ASPECT RATIO            ";
-                6'd3: lbl = "VDG CHIP                ";
+                6'd3: lbl = "MONITOR                 ";
                 6'd4: lbl = "VIDEO STANDARD          ";
                 6'd5: lbl = "KEYBOARD LAYOUT         ";
                 6'd6: lbl = "DISPLAY                 ";
@@ -397,7 +397,7 @@ module menu_overlay (
                 // there is the difference between routing and not.
                 6'd2: val = {settings[2]  ? "16:9" : "4:3 ",
                              settings[13] ? " ON MONITOR " : "            "};
-                6'd3: val = settings[3] ? "MC6847T1        " : "MC6847          ";
+                6'd3: val = settings[3] ? "COMPOSITE / TV  " : "RGB             ";
                 6'd4: val = settings[4] ? "PAL 50HZ        " : "NTSC 60HZ       ";
                 6'd5: val = settings[5] ? "PC MODERN       " : "COCO NATURAL    ";
                 6'd6: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
@@ -423,25 +423,25 @@ module menu_overlay (
     // yyyymmdd.NNb -- twelve characters since the beta numbering came in.
     // It is drawn right-aligned ending at column 57, so widening it moves
     // the left edge, not the right.
-    localparam [8*12-1:0] VERSION_TEXT = `COCO2_VERSION;
+    localparam [8*12-1:0] VERSION_TEXT = `COCO3_VERSION;
 
     // title carries a breadcrumb, so you always know which folder you are in
     reg [8*24-1:0] title;
     always @(*) begin
         case (level)
-            L_CART: title = "COCO 2  >  CARTS        ";
-            L_DISK: title = "COCO 2  >  DISKS        ";
-            L_TAPE: title = "COCO 2  >  TAPES        ";
-            L_ROM:  title = "COCO 2  >  CUSTOM ROM   ";
-            L_SET:  title = "COCO 2  >  SETTINGS     ";
-            default: title = "COCO 2                  ";
+            L_CART: title = "COCO 3  >  CARTS        ";
+            L_DISK: title = "COCO 3  >  DISKS        ";
+            L_TAPE: title = "COCO 3  >  TAPES        ";
+            L_ROM:  title = "COCO 3  >  CUSTOM ROM   ";
+            L_SET:  title = "COCO 3  >  SETTINGS     ";
+            default: title = "COCO 3                  ";
         endcase
     end
 
     // Exactly 40 characters each, and it matters: a longer literal is
     // truncated from the TOP in Verilog, and the top byte is the FIRST
     // character.  All six of these were 41 long, so every notice had been
-    // rendering from its second letter -- "ETTINGS SAVED TO COCO2.C".  Only
+    // rendering from its second letter -- "ETTINGS SAVED TO COCO3.C".  Only
     // the first 24 reach the screen anyway; the guard below is tcol 2..25.
     // The no-BASIC notice shares slot 1 with "load a disk ROM first": both
     // say "the thing you want needs a ROM out of this folder", both are shown
@@ -474,15 +474,15 @@ module menu_overlay (
                 msgline[31:24]   = 8'h30 + {6'd0, act_drive};   // column 36
             end
             // Nothing persisted without the file: sd_store could rewrite
-            // COCO2.CFG's first sector in place but could not create it, so a
+            // COCO3.CFG's first sector in place but could not create it, so a
             // card without one silently dropped every save.  It creates the
             // file now, so the third message is no longer "NOT SAVED" -- it
             // says what is happening, because a creation takes a moment and
             // holds the CoCo in reset while it runs.
             3'd4: msgline = cfg_present
-                          ? (cfg_valid ? "SETTINGS SAVED TO COCO2.CFG             "
-                                       : "COCO2.CFG UNREADABLE - CHECK THE CARD   ")
-                          :              "MAKING COCO2.CFG ON THE CARD            ";
+                          ? (cfg_valid ? "SETTINGS SAVED TO COCO3.CFG             "
+                                       : "COCO3.CFG UNREADABLE - CHECK THE CARD   ")
+                          :              "MAKING COCO3.CFG ON THE CARD            ";
             3'd5: msgline = "NOTHING IN THIS FOLDER                  ";
             3'd6: msgline = "TAPE READY -- NOW TYPE CLOAD            ";
             // Names the mode S2 just landed on, and says outright when it has

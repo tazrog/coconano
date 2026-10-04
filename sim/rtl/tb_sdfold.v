@@ -56,7 +56,7 @@ module tb_sdfold;
     wire [6:0] dsk_idx, tape_idx;
     wire [7:0] buf_data;
 
-    // wr_slot as coco2_top drives it: one clock in every E cycle (about 30)
+    // wr_slot as coco3_top drives it: one clock in every E cycle (about 30)
     reg [4:0] tb_slot_cnt = 5'd0;
     always @(posedge clk) tb_slot_cnt <= (tb_slot_cnt == 5'd29) ? 5'd0 : tb_slot_cnt + 5'd1;
     wire tb_slot = (tb_slot_cnt == 5'd0);

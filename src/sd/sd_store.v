@@ -13,8 +13,8 @@
 //     work.  Entries are catalogued in that order, so each category occupies a
 //     contiguous run of indices and the menu only needs the three boundaries.
 //
-//   * streams a chosen image into the cartridge window at $C000, or -- for a
-//     16 KB image out of /ROMS -- into the BASIC ROM at $8000.
+//   * streams a chosen image into the cartridge window at $C000, or -- for
+//     the 32 KB CoCo 3 ROM out of /ROMS -- into the internal ROM.
 //
 //   * mounts one .DSK and answers the WD1793's sector requests from it.  The
 //     cluster chain is walked once at mount time into a table of 512-byte
@@ -24,7 +24,7 @@
 //   * files whatever the CoCo prints as /PRINTS/PRINTnn.TXT, one a print job
 //     (see "the virtual printer").
 //
-//   * loads and saves COCO2.CFG, a pre-allocated 512-byte file in the root.
+//   * loads and saves COCO3.CFG, a pre-allocated 512-byte file in the root.
 //     Rewriting its first sector in place needs no FAT or directory update,
 //     which is what makes persistent settings possible without a FAT32 writer.
 //
@@ -123,14 +123,14 @@ module sd_store #(
     output reg  [15:0] wr_addr,        // into main RAM
     output reg  [7:0]  wr_data,
     output reg         wr_en,
-    output reg  [13:0] rom_addr,       // into the BASIC ROM
+    output reg  [14:0] rom_addr,       // into the 32 KB internal ROM
     output reg         rom_we,
 
     output reg         decb_loaded,    // the image in the window is a disk ROM
     // "DK" in the image's first two bytes: the signature Color BASIC's cold
     // start looks for at $C000 to decide a cartridge autostarts itself.  Any
     // ROM carrying it is a DOS, whatever its banner says, and a DOS must never
-    // be given the cartridge interrupt -- see the CB1 comment in coco2_top.
+    // be given the cartridge interrupt -- see the CB1 comment in coco3_top.
     // decb_loaded cannot answer that question: it matches the literal string
     // "DISK EXTENDED", so any other DOS, or a patched or renamed Disk BASIC,
     // reads as "not a disk ROM" and loses the guard.
@@ -138,10 +138,10 @@ module sd_store #(
 
     // --- settings ----------------------------------------------------------
     input  wire [15:0] set_data,       // current settings, to be saved
-    input  wire        set_save,       // pulse: write them to COCO2.CFG
+    input  wire        set_save,       // pulse: write them to COCO3.CFG
     output reg  [15:0] set_loaded,     // settings read back at power-up
     output reg         set_valid,      // ... and they were a valid file
-    output reg         set_present,    // COCO2.CFG exists on the card
+    output reg         set_present,    // COCO3.CFG exists on the card
 
     // writing a disk sector back to the card
     input  wire        secw_req,
@@ -177,7 +177,7 @@ module sd_store #(
     // least a dozen clocks, so taking port A for the two clocks the write
     // needs cannot cost it a read or a write.  Tie high where nothing runs.
     input  wire        wr_slot,
-    output reg         bas_ok,         // a 16 KB ROM has been loaded into it
+    output reg         bas_ok,         // a 32 KB ROM has been loaded into it
 
     // --- disk service, to the WD1793 ---------------------------------------
     input  wire        sec_req,
@@ -229,7 +229,7 @@ module sd_store #(
     localparam E_NONE=4'd0, E_CMD0=4'd1, E_ACMD41=4'd2, E_R1=4'd3,
                E_TOKEN=4'd4, E_FS=4'd5, E_NOFILE=4'd6, E_WRITE=4'd7,
                E_BIG=4'd8,
-               // 9 was E_NOCFG, "no COCO2.CFG on the card", which nothing can
+               // 9 was E_NOCFG, "no COCO3.CFG on the card", which nothing can
                // report any more: a save with no file creates one.
 
                // creating a file: no run of free clusters long enough, and
@@ -437,28 +437,21 @@ module sd_store #(
     // registers, so no second read port on the name RAM is needed.
     // No boot ROM is kept.  The machine is built from /ROMS at every power-up
     // and a custom ROM is a choice for this session only, so there is nothing
-    // to remember and nothing that can go stale: bytes 10-13 of COCO2.CFG are
+    // to remember and nothing that can go stale: bytes 10-13 of COCO3.CFG are
     // written as zero and never read.
     // The last tape mounted, remembered the same way as the boot ROM -- by
-    // first cluster, in COCO2.CFG bytes 14-17 -- and put back on the deck at
+    // first cluster, in COCO3.CFG bytes 14-17 -- and put back on the deck at
     // power-up.  Zero on a card written before this existed, which is no tape.
     reg [31:0] tape_clust, cfg_tape;
     reg        tboot_found;            // the remembered tape is catalogued
     reg [6:0]  tboot_idx;
     // The best thing in /ROMS to try as an operating system.  Ranked, because
-    // "the first one in the folder" picks a cartridge ROM on a card that has
-    // one listed before the BASIC:
-    //   3  named COCOBAS -- what the SD card tool writes stock BASIC as
-    //   2  16 KB or bigger: Extended and Color BASIC together
-    //   1  8 KB: Color BASIC on its own, or the Extended half on its own
+    // "the first one in the folder" could be anything on a card that also
+    // carries a CoCo 2's ROMs:
+    //   3  named COCO3 -- what the SD card tool writes the CoCo 3 ROM as
+    //   2  32 KB or bigger: Super Extended, Extended and Color BASIC in one
     reg [1:0]  bas_rank;
     reg [6:0]  bas_idx;
-    // A Color BASIC on its own is half a machine too: Disk BASIC and much
-    // else needs Extended BASIC at $8000.  A card that keeps its halves as
-    // separate files says which is which by name, because a directory entry
-    // is all the scan has to go on -- EXTBAS11.ROM, EXTBAS.ROM, EXT*.
-    reg        ext_found;
-    reg [6:0]  ext_idx;
     reg        dk_found;               // /ROMS holds a disk ROM
     reg [6:0]  dk_idx;                 // ... and this is its catalogue entry
     reg        tape_auto;              // this mount is the power-up one
@@ -467,12 +460,8 @@ module sd_store #(
 
     reg [31:0] cur_cluster, next_cluster, file_cluster, file_size, bytes_done;
     reg [7:0]  sec_in_clust;
-    reg        to_rom;                 // this load goes to the BASIC ROM
-    reg        to_half;                // ... into its top half, $A000
-    reg [7:0]  vec_hi;                 // the high byte of this image's last word
-    reg [1:0]  ecb_sig;                // this image begins "EX": it is Extended
-    reg [1:0]  rl_mode;                // re-load this file: 1 at $8000, 2 at $A000
-    reg        ecb_ok;                 // $8000 holds Extended BASIC
+    reg        to_rom;                 // this load goes to the internal ROM
+    reg [7:0]  vec_hi;                 // the high byte of its RESET vector
     // What the boot ROM WOULD become, held until the file has streamed and
     // said what it is.  A half of the BASIC must not take the place of a
     // disk ROM: see H_COLD2.
@@ -560,7 +549,7 @@ module sd_store #(
 
     // --- creating a file -----------------------------------------------------
     // The card has been read-only in structure until now: settings are saved by
-    // rewriting COCO2.CFG's first sector in place, which needs no FAT and no
+    // rewriting COCO3.CFG's first sector in place, which needs no FAT and no
     // directory update, and that is exactly why the file had to exist already.
     // Everything the machine could not do by itself -- make a blank disk, save
     // its own settings on a fresh card -- reduces to one missing operation,
@@ -590,7 +579,7 @@ module sd_store #(
     reg [31:0] mk_dlba;                // directory sector holding the slot
     reg [8:0]  mk_doff;                // byte offset of the slot within it
     reg        mk_pending;             // a creation was asked for
-    reg        mk_cfg;                 // ... and it is COCO2.CFG, not a disk
+    reg        mk_cfg;                 // ... and it is COCO3.CFG, not a disk
     reg        mk_busy;                // one is running
     reg        rescan;                 // the scan running is a re-scan
 
@@ -625,7 +614,7 @@ module sd_store #(
     // that says it is empty, and so the next save goes on a fresh blank rather
     // than over it: a renamed tape is no longer recordable from the next
     // power-up on.  Only the 8.3 directory entry changes -- the clusters, and
-    // so the remembered-tape cluster in COCO2.CFG, stay where they are.
+    // so the remembered-tape cluster in COCO3.CFG, stay where they are.
     reg [3:0]  nt_d1, nt_d0;           // next free TAPEnn number, as digits
     reg        tape_blank;             // the mounted tape is a BLANKn
     reg        rec_any;                // something was recorded on it
@@ -1051,11 +1040,7 @@ module sd_store #(
     // anything the menu loads.
     wire hit_prints = ent_live && ent_dir &&
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
-    wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO2   ");
-    // The Extended half, by the only mark a directory entry carries.
-    // What is actually loaded is still checked for "EX" before it counts.
-    wire hit_ext = ent_live && !ent_dir && (dsize >= 32'h2000)
-                   && (name8[63:40] == "EXT");
+    wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO3   ");
     // ... and the disk ROM, which is what a card holding one should come up
     // on without being told.  8 KB and a name beginning D covers DECB and
     // DISK, which is what these files are called; anything else is a custom
@@ -1065,22 +1050,13 @@ module sd_store #(
     wire hit_dk  = ent_live && !ent_dir && (dsize >= 32'h2000)
                    && !(dsize >= 32'h4000) && (name8[63:56] == "D");
     // How good an operating system this /ROMS entry looks, on its directory
-    // entry alone.  COCOBAS is what the SD card tool writes stock BASIC as,
-    // so it beats guessing by size on a card that also carries an 8 KB
-    // cartridge ROM or a lone Extended half.
-    //
-    // **An 8 KB file already identified as something else is not a candidate
-    // at all.** Three hand-copied 8 KB ROMs -- bas13, disk11, extbas11 -- all
-    // looked equally good, so the first one in the DIRECTORY won the tie, and
-    // on a card where that was disk11 the machine loaded a cartridge as its
-    // operating system, got no BASIC and came up on the menu.  Eliminating
-    // the two that announce themselves leaves exactly one candidate, whatever
-    // order the card lists them in.
+    // entry alone.  COCO3 is what the SD card tool writes the CoCo 3 ROM as,
+    // so it beats guessing by size.  Anything smaller than 32 KB is not a
+    // CoCo 3 ROM at all -- a card shared with a CoCo 2 keeps that machine's
+    // 16 KB BASIC in the same folder, and it must never be picked here.
     wire [1:0] ent_rank = !ent_live || ent_dir  ? 2'd0 :
-                          (name8 == "COCOBAS ") ? 2'd3 :
-                          (dsize >= 32'h4000)   ? 2'd2 :
-                          (hit_ext || hit_dk)   ? 2'd0 :
-                          (dsize >= 32'h2000)   ? 2'd1 : 2'd0;
+                          (name8 == "COCO3   ") ? 2'd3 :
+                          (dsize >= 32'h8000)   ? 2'd2 : 2'd0;
 
     // How far the catalogue may be filled in THIS stage.  Everything before
     // /ROMS stops short, so /ROMS always has room: see ROM_KEEP above.
@@ -1126,8 +1102,8 @@ module sd_store #(
         end
     endfunction
 
-    // --- COCO2.CFG contents --------------------------------------------------
-    // "CC2CFG01" then the settings word, little endian.  The magic is checked
+    // --- COCO3.CFG contents --------------------------------------------------
+    // "CC3CFG01" then the settings word, little endian.  The magic is checked
     // on the way in so a card with an unrelated file of that name, or one that
     // was never initialised, falls back to defaults instead of loading noise.
     // Bytes 10-13 were zero in the original format, and cluster 0 is not a
@@ -1140,7 +1116,7 @@ module sd_store #(
         input [31:0] tc;       // bytes 14-17: the last tape mounted
         begin
             case (i)
-                9'd0: cfg_ch = "C"; 9'd1: cfg_ch = "C"; 9'd2: cfg_ch = "2";
+                9'd0: cfg_ch = "C"; 9'd1: cfg_ch = "C"; 9'd2: cfg_ch = "3";
                 9'd3: cfg_ch = "C"; 9'd4: cfg_ch = "F"; 9'd5: cfg_ch = "G";
                 9'd6: cfg_ch = "0"; 9'd7: cfg_ch = "1";
                 9'd8:  cfg_ch = s[7:0];
@@ -1239,11 +1215,8 @@ module sd_store #(
             rec_idx <= 8'd0; rec_pos <= 32'd0;
             tape_clust <= 32'd0; tboot_found <= 1'b0; tboot_idx <= 6'd0;
             bas_rank   <= 2'd0;  bas_idx    <= 7'd0;   bas_ok    <= 1'b0;
-            ext_found  <= 1'b0;  ext_idx    <= 7'd0;
             dk_found   <= 1'b0;  dk_idx     <= 7'd0;
-            to_half    <= 1'b0;  vec_hi     <= 8'd0;   rl_mode   <= 2'd0;
-            boot_after <= 1'b0;  ecb_sig    <= 2'd0;
-            ecb_ok     <= 1'b0;
+            vec_hi     <= 8'd0;  boot_after <= 1'b0;
             tape_auto <= 1'b0;
             tape_scratch <= 1'b0; meta_scr <= 1'b0; meta_blank <= 1'b0;
             tape_blank <= 1'b0; rec_any <= 1'b0; ren_want <= 1'b0;
@@ -1308,7 +1281,7 @@ module sd_store #(
             set_loaded  <= 16'd0;
             set_valid   <= 1'b0;
             set_present <= 1'b0;
-            to_rom    <= 1'b0; to_half <= 1'b0;
+            to_rom    <= 1'b0;
             rom_nocart <= 1'b0; was_rom <= 1'b0; busy_wronly <= 1'b0;
             cfg_done   <= 1'b0;
             auto_boot  <= 1'b0;
@@ -1636,10 +1609,6 @@ module sd_store #(
                             bas_idx  <= found[6:0];
                             bas_rank <= ent_rank;
                         end
-                        if ((stage == 3'd4) && hit_ext && !ext_found) begin
-                            ext_idx   <= found[6:0];
-                            ext_found <= 1'b1;
-                        end
                         if ((stage == 3'd4) && hit_dk && !dk_found) begin
                             dk_idx   <= found[6:0];
                             dk_found <= 1'b1;
@@ -1819,17 +1788,15 @@ module sd_store #(
                     if (didx == fat_off + 9'd3)   next_cluster[31:24] <= rx_data;
                 end
                 PH_FILE: if (bytes_done < file_size &&
-                             (to_rom ? (bytes_done < (to_half ? 32'h2000 : 32'h4000))
+                             (to_rom ? (bytes_done < 32'h8000)
                                      : (bytes_done < CART_MAX))) begin
                     if (to_rom) begin
                         rom_we   <= 1'b1;
-                        // $8000 for a 16 KB image or an Extended half, $A000
-                        // for a Color BASIC.  $BFFE is the 6809's RESET vector
-                        // once this window is mapped, and a BASIC's points
-                        // back into it.
-                        rom_addr <= bytes_done[13:0] | (to_half ? 14'h2000 : 14'h0000);
-                        if ((bytes_done[13:0] | (to_half ? 14'h2000 : 14'h0000))
-                            == 14'h3FFE) vec_hi <= rx_data;
+                        // $7FFE is the 6809's RESET vector, read through the
+                        // GIME's vector page, and a CoCo 3 ROM's points back
+                        // into the ROM ($8C1B).
+                        rom_addr <= bytes_done[14:0];
+                        if (bytes_done[14:0] == 15'h7FFE) vec_hi <= rx_data;
                     end else begin
                         wr_en    <= 1'b1;
                         wr_addr  <= CART_BASE + bytes_done[15:0];
@@ -1841,13 +1808,6 @@ module sd_store #(
                     // stream past rather than from anything in the catalogue.
                     if (bytes_done == 32'd0) dk_sig <= (rx_data == "D");
                     if (bytes_done == 32'd1 && rx_data != "K") dk_sig <= 1'b0;
-                    // What this image is, read as it goes past, wherever it is
-                    // going.  "EX" at the start is how Color BASIC itself
-                    // recognises Extended BASIC at $8000; the last word is the
-                    // RESET vector, and a Color BASIC's points into $A000-$BFFF.
-                    if (bytes_done == 32'd0) ecb_sig[0] <= (rx_data == "E");
-                    if (bytes_done == 32'd1) ecb_sig[1] <= (rx_data == "X");
-                    if (!to_rom && (bytes_done + 32'd2 == file_size)) vec_hi <= rx_data;
 
                     // rolling match for the disk-ROM banner
                     if (rx_data == decb_ch(decb_pos)) begin
@@ -2424,7 +2384,7 @@ module sd_store #(
                     status       <= ST_SAVE;
                     st           <= H_SAVE;
                 end else if (save_pending && !mk_busy) begin
-                    // No COCO2.CFG on the card.  This used to drop the save on
+                    // No COCO3.CFG on the card.  This used to drop the save on
                     // the floor, which is why nothing persisted on a fresh
                     // card and the video standard came back as the default
                     // every time.  Make the file instead, then save into it.
@@ -2451,7 +2411,7 @@ module sd_store #(
                     busy       <= 1'b1;
                     if (mk_cfg) begin
                         mk_name[0]<="C"; mk_name[1]<="O"; mk_name[2]<="C";
-                        mk_name[3]<="O"; mk_name[4]<="2"; mk_name[5]<=" ";
+                        mk_name[3]<="O"; mk_name[4]<="3"; mk_name[5]<=" ";
                         mk_name[6]<=" "; mk_name[7]<=" ";
                         mk_name[8]<="C"; mk_name[9]<="F"; mk_name[10]<="G";
                         mk_size <= 32'd512;
@@ -2483,22 +2443,11 @@ module sd_store #(
                 sec_in_clust <= 8'd0;
                 bytes_done   <= 32'd0;
                 phase        <= PH_FILE;
-                // A full 16 KB image out of /ROMS is a replacement operating
-                // system, so it goes where the BASIC ROM lives.
-                //
-                // An 8 KB one cannot be placed on its size: Color BASIC 1.3,
-                // Extended BASIC and an 8 KB DECB are all 8 KB files in
-                // /ROMS, and they belong at $A000, $8000 and $C000.  Only the
-                // bytes say which, and they are not read until the file
-                // streams -- so an 8 KB file goes into the cartridge window
-                // first, as it always has, and H_COLD2 puts it where it
-                // belongs afterwards if it turns out to be part of a BASIC.
-                // rl_mode is that second pass, and its destination is known.
-                to_rom       <= (rl_mode != 2'd0) ||
-                                (({1'b0, pending_idx} >= b_rom) && (ms_q >= 32'h4000));
-                to_half      <= (rl_mode == 2'd2);
+                // A 32 KB image out of /ROMS is the machine's own ROM, so it
+                // goes into the internal ROM; anything smaller -- a disk ROM,
+                // a cartridge -- goes into the cartridge window.
+                to_rom       <= ({1'b0, pending_idx} >= b_rom) && (ms_q >= 32'h8000);
                 vec_hi       <= 8'd0;
-                ecb_sig      <= 2'd0;
                 auto_boot <= 1'b0;
                 if (ms_q == 32'd0 || mc_q < 32'd2) begin
                     err <= E_NOFILE; st <= S_ERROR;
@@ -2511,7 +2460,7 @@ module sd_store #(
                 st      <= S_SEC;
             end
             H_FILENEXT: if (bytes_done >= file_size ||
-                            bytes_done >= (to_rom ? 32'h4000 : CART_MAX)) begin
+                            bytes_done >= (to_rom ? 32'h8000 : CART_MAX)) begin
                 st <= H_COLD;
             end else if (sec_in_clust + 8'd1 == spc) begin
                 sec_in_clust <= 8'd0;
@@ -2592,57 +2541,11 @@ module sd_store #(
                 bytes_done  <= 32'd0;
                 phase       <= PH_NONE;
                 decb_loaded <= decb_hit;
-                // ---- what was that, and does anything follow it? --------
-                // A reset vector into $A000-$BFFF is what makes an image an
-                // operating system the 6809 can start on.  Set only when the
-                // image went into the BASIC window: an 8 KB file passes
-                // through the cartridge window first, and only its second
-                // pass counts.
-                if (to_rom && (vec_hi[7:5] == 3'b101)) bas_ok <= 1'b1;
-                // rl_mode 1 is the Extended half going to $8000, and it only
-                // gets there because the image said "EX".
-                if (to_rom && (rl_mode == 2'd1)) ecb_ok <= 1'b1;
-                rl_mode <= 2'd0;
-                // An 8 KB file out of /ROMS has just gone into the cartridge
-                // window, because until it streamed nothing could say what it
-                // was.  Now the bytes have said:
-                //   "EX" at the start      Extended BASIC -> $8000
-                //   a reset vector at end  Color BASIC    -> $A000
-                //   neither                a cartridge ROM, and an 8 KB DECB
-                //                          is exactly that, so it stays put
-                // Either BASIC is loaded again, into the half it belongs in.
-                if (was_rom && !to_rom && (rl_mode == 2'd0)
-                    && (file_size >= 32'h2000)) begin
-                    if (ecb_sig == 2'b11) begin
-                        rl_mode      <= 2'd1;
-                        load_pending <= 1'b1;
-                        auto_boot    <= 1'b1;      // it is not a fresh choice
-                    end else if (vec_hi[7:5] == 3'b101) begin
-                        rl_mode      <= 2'd2;
-                        load_pending <= 1'b1;
-                        auto_boot    <= 1'b1;
-                    end
-                end else if ((rl_mode == 2'd1) && !bas_ok
-                             && (bas_rank != 2'd0) && (bas_idx != pending_idx)) begin
-                    // Extended BASIC is at $8000 now, and it is half a
-                    // machine: it calls into Color BASIC and has no reset
-                    // vector of its own.  So the card is asked for one.
-                    load_pending <= 1'b1;
-                    pending_idx  <= bas_idx;
-                    auto_boot    <= 1'b1;
-                end else if ((rl_mode == 2'd2) && !ecb_ok && ext_found
-                             && (ext_idx != pending_idx)) begin
-                    // The other way round: a Color BASIC has just gone in at
-                    // $A000 and $8000 is empty, so this is a plain CoCo with
-                    // no Extended BASIC -- and Disk BASIC, which is what most
-                    // people load next, is an extension OF Extended BASIC and
-                    // cannot start without it.  If the card keeps its halves
-                    // apart, the Extended one is fetched now.
-                    load_pending <= 1'b1;
-                    pending_idx  <= ext_idx;
-                    auto_boot    <= 1'b1;
-                end else if (boot_after && dk_found
-                             && (dk_idx != pending_idx)) begin
+                // A RESET vector into $8000-$FFFF is what makes an image a
+                // ROM the 6809 can start on.
+                if (to_rom && vec_hi[7]) bas_ok <= 1'b1;
+                if (boot_after && dk_found
+                    && (dk_idx != pending_idx)) begin
                     // The BASIC is in; now the card's disk ROM goes on top of
                     // it, which for an 8 KB DECB means the cartridge window
                     // exactly as it always did.
@@ -2852,7 +2755,7 @@ module sd_store #(
                     // Remember it for the next power-up -- but not when this
                     // IS the power-up mount, which would rewrite the card for
                     // nothing every time the machine is switched on, and not
-                    // on a card with no COCO2.CFG yet: creating one takes the
+                    // on a card with no COCO3.CFG yet: creating one takes the
                     // tape off the deck (it borrows the tape's buffer), which
                     // would undo the very mount being remembered.
                     if (!tape_auto && set_present && (mc_q != tape_clust)) begin
@@ -3179,7 +3082,7 @@ module sd_store #(
                 st         <= H_IDLE;
             end
 
-            // ================= saving COCO2.CFG ============================
+            // ================= saving COCO3.CFG ============================
             // CMD24 rewrites the file's first sector where it already lies, so
             // neither the FAT nor the directory entry changes and no FAT32
             // writer is needed.  The file must already exist and be at least

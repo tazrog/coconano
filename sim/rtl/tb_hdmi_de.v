@@ -1,6 +1,6 @@
 // tb_hdmi_de.v -- what the real hdmi_tx puts on the wire per line, for the
 // PC MONITOR mode.  +mon=1 is settings[13]: DVI, and the active line cut to
-// the middle 640 (the same expression as coco2_top's de_tx).  Prints, for one
+// the middle 640 (the same expression as coco3_top's de_tx).  Prints, for one
 // active line and one blank one, every run of non-control TMDS characters on
 // channel 0 as "start length" in raster pixels.  A DVI sink sees exactly those
 // runs as its pixels.

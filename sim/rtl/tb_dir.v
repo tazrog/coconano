@@ -14,7 +14,7 @@ module tb_dir;
 
     reg rst_n = 0;
 
-    // ---- CoCo reset, as coco2_top does it: any request restarts a 16-bit hold
+    // ---- CoCo reset, as coco3_top does it: any request restarts a 16-bit hold
     reg rst_req = 0;
     reg [15:0] coco_rst_cnt = 16'hFFFF;
     wire coco_rst_n = rst_n && (&coco_rst_cnt);

@@ -669,9 +669,9 @@ module cpu6809e (
 
     // ======================================================================
     // LIC: high in the last cycle of an instruction (data sheet), and -- as
-    // mc6809i drives it, which the boot turbo in coco2_top reads -- through
+    // mc6809i drives it, which the boot turbo in coco3_top reads -- through
     // an interrupt's stacking and vector fetch, while halted, in SYNC, and
-    // in the reset sequence.  coco2_top takes the cycle after one with LIC
+    // in the reset sequence.  coco3_top takes the cycle after one with LIC
     // high as an opcode fetch.
     // ======================================================================
     wire w16ld = (w16op == W_LDX) || (w16op == W_LDD) || (w16op == W_LDU) ||

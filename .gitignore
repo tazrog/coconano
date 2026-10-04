@@ -15,14 +15,12 @@ __pycache__/
 # This core ships with no BASIC in the bitstream: it reads the ROMs from
 # /ROMS on the SD card at run time, and without one it holds the CPU in
 # reset and says so on screen.  `make roms` generates the two .hex files the
-# build needs -- rom_basic.hex is generated BLANK, and charrom.hex is
-# synthesised by tools/gen_charrom.py -- so a clean checkout builds without
-# any ROM image being present.
+# build needs -- charrom.hex by tools/gen_charrom.py and palette.hex by
+# tools/gen_palette.py -- so a clean checkout builds without any ROM image
+# being present.
 # ---------------------------------------------------------------------------
-src/mem/rom_basic.hex
-src/video/charrom.hex
-rom_basic.hex
 charrom.hex
+palette.hex
 
 *.rom
 *.ROM

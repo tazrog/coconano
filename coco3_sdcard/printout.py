@@ -5,7 +5,7 @@ The FPGA's virtual printer files every print job on the card as
 after each CR.  This turns one into a PDF on continuous green-bar paper,
 tractor holes down both sides, in a dot-matrix face.  The face is the
 CoCo's own: the MC6847's 5 x 7 capitals and the MC6847T1's lowercase with
-true descenders (coco2/tools/gen_charrom.py), each dot drawn as a dot.
+true descenders (coco3/tools/gen_charrom.py), each dot drawn as a dot.
 
 Pure Python, no packages: a PDF is text plus zlib, and the face is a
 Type 3 font whose glyphs are the dots themselves.
@@ -37,7 +37,7 @@ HOLE = (0.80, 0.80, 0.78)
 # --- the face ------------------------------------------------------------------
 # Rows of a 12-scanline cell, bits 7-3 the five dot columns from the left.
 # The capitals sit on rows 2-8 and the baseline is row 8; descenders reach
-# row 10.  From coco2/tools/gen_charrom.py: GLYPHS and T1_LOWER (the lowercase
+# row 10.  From coco3/tools/gen_charrom.py: GLYPHS and T1_LOWER (the lowercase
 # from XRoar's dump of the MC6847T1, GPL v3 or later -- see its comment).
 FONT = {
     0x20: (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00),
@@ -300,7 +300,7 @@ def to_pdf(data, title="PRINT"):
                          % (pages_id, PAGE_W, PAGE_H, font, content)).encode()))
     assert obj(("<< /Type /Pages /Count %d /Kids [%s] >>" % (
         len(kids), " ".join("%d 0 R" % k for k in kids))).encode()) == pages_id
-    info = obj(("<< /Title (%s) /Producer (CoCo2 Nano SD card program) >>"
+    info = obj(("<< /Title (%s) /Producer (CoCo3 Nano SD card program) >>"
                 % _esc(title)).encode())
     catalog = obj(("<< /Type /Catalog /Pages %d 0 R >>" % pages_id).encode())
 

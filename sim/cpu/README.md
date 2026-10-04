@@ -24,7 +24,7 @@ project (GPL v3).  It replaced Greg Miller's `mc6809i.v`, which stays in
   undefined indexed postbytes, and TFR/EXG with codes that do not exist --
   behave as hoglet67 and dfffffff measured on real chips, as XRoar models them.
 - **LIC** is driven as `mc6809i` drove it, since the boot turbo in
-  `coco2_top` reads it: the last cycle of each instruction, an interrupt's
+  `coco3_top` reads it: the last cycle of each instruction, an interrupt's
   stacking and vector fetch, halted, and SYNC.
 
 ## The tests

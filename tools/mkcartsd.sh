@@ -10,9 +10,9 @@
 #   /DISKS   *.DSK   RS-DOS floppy images
 #   /TAPES   *.CAS *.WAV   catalogued but not playable yet
 #   /ROMS    *.ROM  *.CCC  operating systems: DECB, HDB-DOS, ...
-#   /COCO2.CFG       512 bytes of settings, rewritten in place by the FPGA
+#   /COCO3.CFG       512 bytes of settings, rewritten in place by the FPGA
 #
-# COCO2.CFG is no longer required up front: the FPGA creates it the first time
+# COCO3.CFG is no longer required up front: the FPGA creates it the first time
 # a setting is changed on a card that has none.  It is still made here, because
 # doing it from a PC costs nothing and saves the machine a reset.
 #
@@ -61,13 +61,13 @@ mkdir -p "$DEST/$D_CART" "$DEST/$D_DISK" "$DEST/$D_TAPE" "$DEST/$D_ROM" "$DEST/$
 # The FPGA cannot extend a file or touch the FAT, so this has to exist before
 # it can save anything: it rewrites this one 512-byte sector where it already
 # lies. Creating it here is what makes settings persistent.
-if [[ ! -f "$DEST/COCO2.CFG" ]]; then
-    python3 - "$DEST/COCO2.CFG" <<'PY'
+if [[ ! -f "$DEST/COCO3.CFG" ]]; then
+    python3 - "$DEST/COCO3.CFG" <<'PY'
 import sys
 # "CC2CFG01", then the settings word little-endian; default = artifact phase A
 open(sys.argv[1], "wb").write(b"CC2CFG01" + bytes([0x01, 0x00]) + bytes(502))
 PY
-    echo "make  COCO2.CFG  (512 bytes, settings)"
+    echo "make  COCO3.CFG  (512 bytes, settings)"
 fi
 
 # --- operating system ROMs --------------------------------------------------

@@ -487,7 +487,7 @@ class Machine:
                 out &= ~(1 << r) & 0x7F
         # The fire buttons sit in parallel with keyboard rows 0 and 1, exactly as
         # they do on real hardware -- which is why a joystick button can register
-        # as a keypress on a CoCo.  coco2_top.v composes PA the same way:
+        # as a keypress on a CoCo.  coco3_top.v composes PA the same way:
         # kb_rows[1] & joy_fire_left_n, kb_rows[0] & joy_fire_right_n.
         for b in self.fire:
             out &= ~(1 << b) & 0x7F

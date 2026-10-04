@@ -55,6 +55,10 @@ module kbd_bridge #(
     // because a new frame type is what keeps an un-updated cocokbd.py working:
     // the 0xA8 frames simply never arrive and the volume stays where it is.
     output reg  [7:0]  extra_keys,      // bit 0 = F9, 1 = F10, 2 = F11
+    // The CoCo 3's own keys, byte 1 of the same frame: bit 0 ALT, 1 CTRL,
+    // 2 F1, 3 F2, and 4 F5 / 5 F6, the folder shortcuts that stand in for F1
+    // and F2.  A bridge built before them sends zero there.
+    output reg  [7:0]  coco3_keys,
     output reg         link_ok,         // a good frame arrived recently
     output reg         mod_ok,          // the host is sending modern frames too
 
@@ -180,6 +184,7 @@ module kbd_bridge #(
             mat_mod      <= 56'd0;
             menu_keys    <= 8'd0;
             extra_keys   <= 8'd0;
+            coco3_keys   <= 8'd0;
             link_ok      <= 1'b0;
             mod_ok       <= 1'b0;
             watchdog     <= 24'd0;
@@ -207,7 +212,10 @@ module kbd_bridge #(
             // These are edge-detected upstream, so a stuck bit would be worth
             // exactly one spurious press -- but release them anyway.
             if (extra_watchdog != 24'd0) extra_watchdog <= extra_watchdog - 24'd1;
-            else                         extra_keys <= 8'd0;
+            else begin
+                extra_keys <= 8'd0;
+                coco3_keys <= 8'd0;
+            end
 
             // A gamepad unplugged mid-game must centre, not stick at full
             // deflection.
@@ -242,6 +250,7 @@ module kbd_bridge #(
                     if (byte_out == csum) begin
                         if (ftype == 2'd3) begin
                             extra_keys     <= buf_frame[7:0];
+                            coco3_keys     <= buf_frame[15:8];
                             extra_watchdog <= 24'd13_500_000;
                         end else if (ftype == 2'd2) begin
                             // axes are 6 bit, 0..63, centre 32
