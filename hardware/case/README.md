@@ -32,7 +32,7 @@ in the floor underneath) and an **icon over each connection** (since
 | keyboard | south | the Pico's micro-USB: the keyboard's OTG adapter |
 | lightning bolt | south | the Tang Nano's USB-C power slot |
 | SD card | south, beside the bolt | the same slot: the microSD card goes in here, under the module |
-| circular arrow | south | the reset hole |
+| circular arrow | south | the reset slot |
 | speaker | east | the headphone jack |
 
 They are **sunk `ICON_D` = 0.6 mm into the top**, not raised. The lid prints
@@ -65,7 +65,7 @@ follow the board if it moves.
 | North | window, 21.7 × 11.7 mm | the Tang Nano's HDMI |
 | South | slot, 14 mm wide, open up from the lid's edge | the Tang Nano's USB-C (power, and flashing the FPGA) **and its microSD card**, which goes in underneath the module at this end |
 | South | window, 12.7 × 8.7 mm | the Pico's micro-USB: the keyboard's OTG adapter |
-| South | round hole, ⌀5 | the **reset** button: press it with a pen tip or an opened paper clip -- the plunger is 4.7 mm in, at the board's edge |
+| South | round-topped slot, 5 mm, open up from the lid's edge | the **reset** button: press it with a pen tip or an opened paper clip -- the plunger is 4.7 mm in, at the board's edge; the slot lets the lid slide down over it |
 | East | round-topped slot, 6.6 mm | the headphone jack's barrel |
 | Top | five vents, 16 × 1.8 mm | over the Tang Nano's FPGA |
 | Top | seven icons, sunk 0.6 mm | one over each connection: see below |
@@ -204,4 +204,5 @@ supports** for either part:
   - The icons are the first three layers. Check in the slicer's preview that
     their lines have not closed up, and if they have, turn on elephant's-foot
     compensation.
-  - The reset hole is a 5 mm horizontal hole and prints without support.
+  - The reset slot's round top is a 5 mm arc and prints without support,
+    like the headphone jack's.

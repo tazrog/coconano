@@ -30,9 +30,10 @@ vertical corners rounded and its top and bottom edges sharp, nothing on it but
 the vents over the Tang Nano's FPGA and, since 2026-10-02, an icon sunk into
 the top over each connection (see ICONS).  Each opening is cut close round what
 passes through it -- a plug's own outline plus a little -- rather than as a
-slot up from the lid's edge.  The lid still drops straight on, because nothing
-but the headphone jack's barrel stands proud of the board edge, and that one
-opening stays a slot.  The reset button is pressed through a clear 5 mm hole
+slot up from the lid's edge.  The lid still drops straight on: the two
+openings with something at the board edge behind them -- the headphone jack's
+barrel and the reset button -- are slots up from the lid's bottom edge, so the
+lid slides down past them.  The reset button is pressed through its 5 mm slot
 in the south wall, with a pen tip or an opened paper clip: its plunger stops at
 the board's edge, 4.7 mm inside the wall's outer face.
 
@@ -354,10 +355,13 @@ BARS = bars()
 # under the DIN sockets too: a plug is pushed in there
 SUPPORTS = fill_posts(BARS, seeds=POSTS + [(x, 7.5) for x in DIN_X])
 
-# --- the reset hole ----------------------------------------------------------
-# A clear hole on the plunger's axis.  The plunger stops at the board's edge,
-# GAP_S + W_T = 4.7 mm inside the outer face, so it is pressed with a pen tip or
-# a paper clip, not a fingertip -- which also keeps it from being knocked.
+# --- the reset slot ----------------------------------------------------------
+# 5 mm wide on the plunger's axis, round-topped, and open down to the lid's
+# bottom edge so the lid slides down over the button (2026-10-04; a round hole
+# before, which a button standing at or past the board edge caught on).  The
+# plunger stops at the board's edge, GAP_S + W_T = 4.7 mm inside the outer
+# face, so it is pressed with a pen tip or a paper clip, not a fingertip --
+# which also keeps it from being knocked.
 RESET_HOLE = 5.0
 
 # --- the one screw -------------------------------------------------------------
@@ -603,9 +607,9 @@ def make_lid():
     # so this one has to be a slot up from the lid's bottom edge; round-topped
     # and only 0.3 mm clear of the barrel
     l -= slot("E", JACK_Y, 6.6, JACK_Z + 3.3, rounded=True)
-    # the reset button: a clear round hole through the south wall, on the
-    # plunger's axis
-    l -= cyl_y(SW_X, Z_SPLIT + SW_Z, RESET_HOLE / 2, Y1 - 1, Y1 + W_T + 1)
+    # the reset button: a slot up from the lid's bottom edge, round-topped on
+    # the plunger's axis, so the lid slides down over the button
+    l -= slot("S", SW_X, RESET_HOLE, SW_Z + RESET_HOLE / 2, rounded=True)
     # vents over the Tang Nano's FPGA, the one thing in here that gets warm:
     # five slots centred on the module, clear of the screw's standoff
     for k in range(VENT_N):
@@ -977,7 +981,7 @@ def main():
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))], os.path.join(HERE, "preview_north.svg"),
              az=-160, el=18, title="Closed, from the north: the two joysticks and HDMI")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))], os.path.join(HERE, "preview_south.svg"),
-             az=20, el=18, title="Closed, from the south: keyboard (OTG), USB-C power, reset hole")
+             az=20, el=18, title="Closed, from the south: keyboard (OTG), USB-C power, reset slot")
     print("FAILS", fails)
     return fails
 
