@@ -57,7 +57,7 @@ module tb_coco3;
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .adc_cs_n(adc_cs_n), .adc_sclk(adc_sclk), .adc_mosi(adc_mosi),
         .adc_miso(1'b1),
-        .joy_btn_right_n(1'b1), .joy_btn_left_n(1'b1),
+        .joy_btn_right_n(fire_n), .joy_btn_left_n(1'b1),
         .audio_pwm(audio_pwm), .led(led),
         .O_sdram_clk(O_sdram_clk), .O_sdram_cke(O_sdram_cke),
         .O_sdram_cs_n(O_sdram_cs_n), .O_sdram_cas_n(O_sdram_cas_n),
@@ -219,6 +219,53 @@ module tb_coco3;
                 #(frame_every * 1_000_000);
                 frame_ms = frame_ms + frame_every;
                 save_frame(frame_ms);
+            end
+        end
+    end
+
+    // --- +k<n>=<ms>,<pos> keys and +fire<n>=<ms> presses, n = 0..15 ----------
+    // Each key is held 60 ms on the matrix (position row*8+column, '@' then
+    // A-Z from 0, ENTER 48); each fire press holds the right joystick's
+    // button 150 ms, on the pin a real stick pulls low.
+    integer ev_ms [0:31];
+    integer ev_pos[0:31];
+    integer nev = 0, ei, ej, tmp_ms, tmp_pos;
+    reg [8*8-1:0] kname;
+    reg fire_n = 1'b1;
+    initial begin
+        for (ei = 0; ei < 16; ei = ei + 1) begin
+            $sformat(kname, "k%0d=", ei);
+            if ($value$plusargs({kname, "%d"}, tmp_ms)) begin
+                $sformat(kname, "kp%0d=", ei);
+                if (!$value$plusargs({kname, "%d"}, tmp_pos)) tmp_pos = 48;
+                ev_ms[nev] = tmp_ms; ev_pos[nev] = tmp_pos; nev = nev + 1;
+            end
+            $sformat(kname, "fire%0d=", ei);
+            if ($value$plusargs({kname, "%d"}, tmp_ms)) begin
+                ev_ms[nev] = tmp_ms; ev_pos[nev] = -1; nev = nev + 1;
+            end
+        end
+        // in time order
+        for (ei = 0; ei < nev; ei = ei + 1)
+            for (ej = ei + 1; ej < nev; ej = ej + 1)
+                if (ev_ms[ej] < ev_ms[ei]) begin
+                    tmp_ms = ev_ms[ei]; ev_ms[ei] = ev_ms[ej]; ev_ms[ej] = tmp_ms;
+                    tmp_pos = ev_pos[ei]; ev_pos[ei] = ev_pos[ej]; ev_pos[ej] = tmp_pos;
+                end
+        tmp_ms = 0;
+        for (ei = 0; ei < nev; ei = ei + 1) begin
+            #((ev_ms[ei] - tmp_ms) * 1_000_000);
+            tmp_ms = ev_ms[ei];
+            if (ev_pos[ei] < 0) begin
+                $display("FIRE at %0d ms", tmp_ms);
+                fire_n = 1'b0; #(150_000_000); fire_n = 1'b1;
+                tmp_ms = tmp_ms + 150;
+            end else begin
+                $display("KEY %0d at %0d ms", ev_pos[ei], tmp_ms);
+                force dut.br_matrix = 56'd1 << ev_pos[ei];
+                #(60_000_000);
+                release dut.br_matrix;
+                tmp_ms = tmp_ms + 60;
             end
         end
     end

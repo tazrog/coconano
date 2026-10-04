@@ -18,6 +18,7 @@ iverilog's 2.7.  Every run stops at --ms, and --limit is a hard wall-clock cap.
 import argparse
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -67,6 +68,11 @@ def main():
     ap.add_argument("--frames", type=int, default=0, help="and another every this many ms")
     ap.add_argument("--mount-at", type=int, default=650)
     ap.add_argument("--type-at", type=int, default=750)
+    ap.add_argument("--key", action="append", default=[], metavar="MS:POS",
+                    help="hold matrix position POS for 60 ms at MS (repeatable; "
+                         "A=1..Z=26, ENTER=48, SPACE=31)")
+    ap.add_argument("--fire", action="append", default=[], type=int, metavar="MS",
+                    help="press the right joystick button for 150 ms at MS (repeatable)")
     ap.add_argument("--type", dest="type_only", action="store_true",
                     help="type DIR and ENTER at --type-at, with or without a disk")
     ap.add_argument("--cart-at", type=int, default=600,
@@ -116,6 +122,11 @@ def main():
         plus.append("+trace")
     if a.frame:
         plus += [f"+frame={a.frame}", f"+frames={a.frames}"]
+    for n, kv in enumerate(a.key):
+        t, pos = kv.split(":")
+        plus += [f"+k{n}={t}", f"+kp{n}={pos}"]
+    for n, t in enumerate(a.fire):
+        plus.append(f"+fire{n}={t}")
     if a.type_only:
         plus.append(f"+type={a.type_at}")
     if a.dsk:
@@ -124,6 +135,15 @@ def main():
                  f"+type={a.type_at}"]
     p = subprocess.Popen(cmd + [f"+ms={a.ms}", f"+step={a.step}"] + plus,
                          cwd=out, stdout=subprocess.PIPE, text=True)
+    # However this script is stopped -- its own limit, `timeout`, Ctrl-C --
+    # the simulator goes with it.  A SIGTERM to this script used to leave the
+    # simulator running on its own until it reached --ms.
+    def stop(signum, frame):
+        p.kill()
+        sys.exit(f"STOPPED by signal {signum}")
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGHUP, stop)
     timer = threading.Timer(a.limit, p.kill)
     timer.start()
     try:

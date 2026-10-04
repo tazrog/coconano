@@ -7,7 +7,7 @@ What the FPGA expects (from coco3/src/sd/sd_store.v):
 
   * FAT32.  It reads short 8.3 names only, so every file is given one: up to
     eight upper-case letters and digits, and an extension it recognises.
-  * /CARTS  *.CCC   cartridges, at most 16 KB
+  * /CARTS  *.CCC   cartridges, at most 32 KB
     /DISKS  *.DSK   RS-DOS images, at most 512 sectors (256 KB)
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
     /ROMS   *.ROM *.CCC   the 32 KB CoCo 3 ROM; an 8 KB disk ROM loads on top
@@ -51,7 +51,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Card rules
 # --------------------------------------------------------------------------
 MAX_ENTRIES = 128                   # 64 on FPGA builds before 260918.04a
-CART_MAX = 16384
+CART_MAX = 32768                    # a CoCo 3 cartridge can be 32 KB (RAMPAGE)
+DISK_ROM_MAX = 16384                # a disk ROM is 8 KB; the FPGA wants it under 16
 DISK_MAX = 512 * 512 + 255          # 512-sector table, plus a JVC header
 ROM_MAX = 32768                     # the CoCo 3's own ROM; a cartridge is 16 KB
 BLANK_TAPE_SIZE = 262144            # same as the CSAVE.CAS scratch file
@@ -573,7 +574,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         if size == 0:
             it.ok, it.note = False, "empty file"
         elif size > CART_MAX:
-            it.ok, it.note = False, f"{size // 1024} KB, larger than the 16 KB cartridge window"
+            it.ok, it.note = False, f"{size // 1024} KB, larger than the 32 KB cartridge window"
         items.append(it)
 
     for p, _, rel, came in found["disk"]:
@@ -648,7 +649,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         role = rom_role(p) if BASIC_MIN <= size <= ROM_MAX else "cart"
         system = (src == "rom"
                   and (role == "basic"
-                       or (role == "cart" and size < CART_MAX
+                       or (role == "cart" and size < DISK_ROM_MAX
                            and base.startswith("D"))))
         kind = "rom" if system else "custom"
         it = Item(kind, unique_name(base, ext, names_in(kind)), size, p)

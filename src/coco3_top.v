@@ -566,40 +566,51 @@ module coco3_top (
     // disk mount clearing $0982 -- just slots in between two CPU accesses.
     // -----------------------------------------------------------------------
     wire [15:0] ldr_addr;
+    wire        ldr_cart;
     wire [7:0]  ldr_data;
     wire        ldr_we;
     wire [14:0] ldr_rom_addr;
     wire        ldr_rom_we;
     reg         cart_loaded;
 
-    // A 16 KB image fills the cartridge window; an 8 KB one -- any disk ROM --
-    // is mirrored in its top half, as the 2764 on a real cartridge is by the
-    // undecoded A13.  Its first byte clears this and a byte at $E000 or above
-    // sets it.
-    reg         cart_16k;
+    // How big the cartridge image is: 8, 16 or 32 KB.  Its first byte clears
+    // both flags and a byte past 8 or 16 KB sets one.
+    //
+    // A CoCo 3 hands the cartridge its address with A14 INVERTED (XRoar's
+    // coco3.c reads it at A ^ $4000): in the 16K + 16K mode the CoCo 3 resets
+    // into, $C000-$FEFF shows the image's FIRST 16 KB, and the 32 KB-external
+    // mode puts its second 16 KB at $8000.  A 16 KB image is mirrored in both
+    // halves, and an 8 KB one -- any disk ROM -- in every 8 KB, as the 2764 on
+    // a real cartridge is by its undecoded lines.
+    reg         cart_16k, cart_32k;
     always @(posedge pclk or negedge rst_n) begin
-        if (!rst_n)                                        cart_16k <= 1'b0;
-        else if (ldr_we && ldr_addr == 16'hC000)           cart_16k <= 1'b0;
-        else if (ldr_we && ldr_addr[15:13] == 3'b111)      cart_16k <= 1'b1;
+        if (!rst_n) begin
+            cart_16k <= 1'b0; cart_32k <= 1'b0;
+        end else if (ldr_we && ldr_cart) begin
+            if (ldr_addr[14:0] == 15'd0) begin
+                cart_16k <= 1'b0; cart_32k <= 1'b0;
+            end else if (ldr_addr[14]) cart_32k <= 1'b1;
+            else if (ldr_addr[13])     cart_16k <= 1'b1;
+        end
     end
 
     // Where the CPU's access lands in the SDRAM.  The ROM and the cartridge
     // are regions of their own, which nothing but the loader writes: the
     // 6809 only ever writes when `ras` says RAM.
-    wire [13:0] cart_off = {cart_16k & phys_addr[13], phys_addr[12:0]};
+    wire [14:0] cart_off = {cart_32k & ~phys_addr[14],
+                            (cart_16k | cart_32k) & phys_addr[13], phys_addr[12:0]};
     wire [20:0] cpu_maddr = sel_ram    ? {2'b00, phys_addr}
                           : sel_vector ? {6'b010000, 10'h3FF, cpu_addr[4:0]}
                           : sel_rom    ? {6'b010000, phys_addr[14:0]}
-                          :              {6'b010001, 1'b0, cart_off};
+                          :              {6'b010001, cart_off};
     wire        cpu_mem   = sel_ram || sel_rom || sel_cart;
 
-    // The loader writes flat 16-bit addresses: $C000-$FFFF is the cartridge,
-    // anything else -- $0071, $0982 -- RAM, in the last 64K of the 512K,
-    // which is where the CPU sees $0000-$FFFF before the MMU is set up and
-    // where the boot ROM's own task-0 map leaves it.
-    wire [20:0] ldr_maddr = (ldr_addr[15:14] == 2'b11)
-                          ? {6'b010001, 1'b0, ldr_addr[13:0]}
-                          : {5'b00111, ldr_addr};
+    // A cartridge byte comes with its offset into the image; anything else
+    // the loader writes -- $0071, $0982 -- is RAM, in the last 64K of the
+    // 512K, which is where the CPU sees $0000-$FFFF before the MMU is set up
+    // and where the boot ROM's own task-0 map leaves it.
+    wire [20:0] ldr_maddr = ldr_cart ? {6'b010001, ldr_addr[14:0]}
+                                     : {5'b00111, ldr_addr};
 
     reg         cyc_start;                 // the clock after E falls
     reg         cpu_pend;                  // the CPU's access wants the port
@@ -1050,7 +1061,11 @@ module coco3_top (
         .int_hbord(int_hbord), .int_vbord(int_vbord),
         // EI0 cartridge, EI1 keyboard, EI2 serial.  There is no serial port.
         .il0(cart_loaded && !(decb_loaded || dk_sig) && cart_irq),
-        .il1(pia0_irq), .il2(1'b0),
+        // EI1, the keyboard, is a LEVEL: any row of PIA0 port A reading low
+        // -- a key held, or a joystick button, which shares rows 0 and 1 --
+        // as XRoar's coco3.c has it.  It was PIA0's own interrupt output,
+        // which is something else entirely.
+        .il1(~&pia0_pa_in[6:0]), .il2(1'b0),
         .gime_irq_n(gime_irq_n), .gime_firq_n(gime_firq_n),
         .coco_mode(coco_mode), .mmu_en(mmu_en),
         .mc3(mc3), .mc2(mc2), .mc1(mc1), .mc0(mc0),
@@ -1165,7 +1180,7 @@ module coco3_top (
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
         .act_idx(act_idx),
         .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(1'b1),
-        .wr_addr(ldr_addr), .wr_data(ldr_data), .wr_en(ldr_we),
+        .wr_addr(ldr_addr), .wr_cart(ldr_cart), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
         .decb_loaded(decb_loaded),
         .set_data(settings), .set_save(set_save),

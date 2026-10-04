@@ -39,8 +39,9 @@
 `default_nettype none
 
 module sd_store #(
-    parameter CART_BASE = 16'hC000,
-    parameter CART_MAX  = 32'h4000,     // 16 KB cartridge window
+    // A CoCo 3 cartridge can be 32 KB -- RAMPAGE is -- and the GIME shows
+    // all of it in its 32 KB-external mode.
+    parameter CART_MAX  = 32'h8000,
     parameter MAX_ENTRY = 128,
     // The last few catalogue slots belong to /ROMS and nothing else can take
     // them.  /ROMS is scanned LAST, so on a full card the operating system
@@ -120,7 +121,8 @@ module sd_store #(
     output reg         ren_why,        // with ren_err: 0 name in use, 1 not found
 
     output reg         busy,           // a load is running; hold the 6809
-    output reg  [15:0] wr_addr,        // into main RAM
+    output reg  [15:0] wr_addr,        // into main RAM, or the cartridge's offset
+    output reg         wr_cart,        // ... this byte is the cartridge image
     output reg  [7:0]  wr_data,
     output reg         wr_en,
     output reg  [14:0] rom_addr,       // into the 32 KB internal ROM
@@ -1176,6 +1178,7 @@ module sd_store #(
             tx_start  <= 1'b0;
             busy      <= 1'b0;
             wr_en     <= 1'b0;
+            wr_cart   <= 1'b0;
             rom_we    <= 1'b0;
             nm_we     <= 1'b0;
             meta_we   <= 1'b0;
@@ -1799,7 +1802,8 @@ module sd_store #(
                         if (bytes_done[14:0] == 15'h7FFE) vec_hi <= rx_data;
                     end else begin
                         wr_en    <= 1'b1;
-                        wr_addr  <= CART_BASE + bytes_done[15:0];
+                        wr_cart  <= 1'b1;
+                        wr_addr  <= {1'b0, bytes_done[14:0]};
                     end
                     wr_data    <= rx_data;
                     bytes_done <= bytes_done + 32'd1;
@@ -2532,6 +2536,7 @@ module sd_store #(
             // while `busy` still owns port A of the RAM.
             H_COLD: begin
                 wr_en   <= 1'b1;
+                wr_cart <= 1'b0;
                 wr_addr <= 16'h0071;
                 wr_data <= 8'h00;
                 st      <= H_COLD2;
@@ -2688,6 +2693,7 @@ module sd_store #(
             // what pulses the machine reset.
             H_HARD: begin
                 wr_en   <= 1'b1;
+                wr_cart <= 1'b0;
                 wr_addr <= 16'h0071;
                 wr_data <= 8'h00;
                 st      <= H_HARD2;
@@ -2703,6 +2709,7 @@ module sd_store #(
             // machine held in reset, and go straight through.
             H_MNTRST: if (!busy_wronly || wr_slot) begin
                 wr_en   <= 1'b1;
+                wr_cart <= 1'b0;
                 wr_addr <= 16'h0982;
                 wr_data <= 8'h00;
                 st      <= H_MNTRST2;

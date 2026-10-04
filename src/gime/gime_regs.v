@@ -161,6 +161,19 @@ module gime_regs #(
         end
     end
 
+    // --- what is asserted right now, for an enable that is newly set --------
+    // Writing $FF92 or $FF93 does two things beyond storing the enables
+    // (XRoar's tcc1014.c, cases 2 and 3): a pending bit whose enable is now
+    // clear is DROPPED, and a source that is already asserted when its enable
+    // is newly SET interrupts at once.  For the timer, "asserted" is a counter
+    // at zero -- which a timer written as 0 is.  RAMPAGE runs its whole game
+    // on that: its timer FIRQ handler stops the timer and re-enables TMR,
+    // which is the next FIRQ.  With edges alone it took two FIRQs and then
+    // waited for ever, on a black screen.  HBORD and VBORD are not levels the
+    // GIME holds, so they only ever arrive as edges.
+    wire [5:0] int_lvl = {(tmr_reload == 12'd0), 2'b00, il2, il1, il0};
+    wire [5:0] wr_val  = cpu_dout[5:0];
+
     // --- register writes, edge trackers, interrupt latches ------------------
     integer i;
     always @(posedge clk or negedge rst_n) begin
@@ -188,6 +201,12 @@ module gime_regs #(
             if (e_falling && reg_hit) begin
                 if (!cpu_rnw) begin
                     if (is_ctrl) ctrl[ix] <= cpu_dout;
+                    if (is_ctrl && (ix == 4'h2))
+                        irq_pend  <= (irq_pend & wr_val) | (int_set & wr_val)
+                                   | (int_lvl & wr_val & ~ctrl[2][5:0]);
+                    if (is_ctrl && (ix == 4'h3))
+                        firq_pend <= (firq_pend & wr_val) | (int_set & wr_val)
+                                   | (int_lvl & wr_val & ~ctrl[3][5:0]);
                     if (is_mmu)  mmub[ix] <= cpu_dout[5:0];
                     if (is_pal)  pal[ix]  <= cpu_dout[5:0];
                 end else begin
