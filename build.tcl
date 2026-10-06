@@ -1,8 +1,13 @@
 # Headless build for the CoCo 2 core on a Tang Nano 20K
-set_device -name GW2AR-18C GW2AR-LV18QN88PC8/I7
+# QN88, not QN88P: only on QN88 do the tools bind the in-package SDRAM to
+# coco2_top's O_sdram_* ports (extended memory).  No signal pin differs.
+set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 
 add_file -type verilog ./src/cpu/cpu6809e.v
 add_file -type verilog ./src/mem/coco_memory.v
+add_file -type verilog ./src/mem/sdram.v
+add_file -type verilog ./src/mem/sdram_clk.v
+add_file -type verilog ./src/mem/xmem.v
 add_file -type verilog ./src/io/sam.v
 add_file -type verilog ./src/io/pia6821.v
 add_file -type verilog ./src/io/kbd_bridge.v

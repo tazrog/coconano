@@ -1,0 +1,4 @@
+#T 40
+#TAPE prog.cas
+PRINT "HELLO"
+CLOAD "TEST"

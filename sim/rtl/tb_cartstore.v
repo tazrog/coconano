@@ -20,7 +20,7 @@
 
 module rPLL #(parameter FCLKIN="27", IDIV_SEL=0, FBDIV_SEL=0, ODIV_SEL=8,
               DYN_IDIV_SEL="false", DYN_FBDIV_SEL="false", DYN_ODIV_SEL="false",
-              DYN_SDIV_SEL=2, PSDA_SEL="0000", DUTYDA_SEL="1000",
+              DYN_SDIV_SEL=2, PSDA_SEL="0000", DUTYDA_SEL="1000", DYN_DA_EN="false",
               CLKOUT_BYPASS="false", CLKOUTP_BYPASS="false", CLKOUTD_BYPASS="false",
               CLKOUTD_SRC="CLKOUT", CLKOUTD3_SRC="CLKOUT", CLKFB_SEL="internal",
               DEVICE="GW2AR-18C")

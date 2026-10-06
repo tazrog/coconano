@@ -52,3 +52,9 @@ sim/.deps/
 
 # XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
 sim/cpu/ref6809
+
+# COCO2 NANO BASIC: the book's run cache and intermediate page, and the
+# headless test machine, which is built from an XRoar source tree
+basic/docs/book/.cache/
+basic/docs/book/.book_built.html
+basic/tools/cocomini

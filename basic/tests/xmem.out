@@ -1,0 +1,16 @@
+|VALUE? 21                       |
+| 42                             |
+|SPRITE 3  2                     |
+|?OM ERROR IN 110                |
+|OK                              |
+|PRINT BIG(10000);T(3,4)         |
+| 3  34                          |
+|OK                              |
+|FOR BIG(2)=1 TO 2:NEXT          |
+|?SN ERROR                       |
+|OK                              |
+|CLEAR:DIM C(13000):C(13000)=1:PR|
+|INT C(13000)                    |
+| 1                              |
+|OK                              |
+|#                               |

@@ -1,0 +1,118 @@
+<!-- part: Inside the Computer -->
+
+<chapter id="c-memory" title="Memory: PEEK and POKE">
+<p class="lede">Everything the computer knows is kept in its memory: thousands of little boxes,
+each holding a number from 0 to 255.</p>
+<p>Each box is a <b>byte</b>, and each has a number of its own, its <b>address</b>.
+<code>PEEK(a)</code> gives the number in the byte at address a; <code>POKE a,n</code> puts n
+there.</p>
+<h3>The screen is memory too</h3>
+<p>The text screen is 512 bytes of memory, from address 1024 to 1535: one byte for each place on
+the screen, in the same order as <code>PRINT @</code>. Whatever is in those bytes is what you
+see.</p>
+<listing name="poke1" title="Poking the screen" out="screen">10 CLS
+20 PRINT @ 0,"A";
+30 PRINT PEEK(1024)
+40 FOR I=0 TO 25
+50   POKE 1024+96+I,65+I
+60 NEXT</listing>
+<p>Line 30 shows that the A at the top left is the number 65 in byte 1024. Lines 40 to 60 put the
+alphabet on the screen without using PRINT at all.</p>
+<div class="say left"><img class="who" src="img/nano-think.svg" alt=""><div class="bubble">
+Try <code>POKE 1024,1</code>. Numbers from 0 to 63 show the letters the other way round: light on
+dark. That's how I show small letters when you type them.</div></div>
+<h3>How much is free?</h3>
+<p><code>MEM</code> tells you how many bytes are free for your program and its variables.</p>
+<direct name="mem">PRINT MEM</direct>
+<h3>CLEAR</h3>
+<p>Strings are kept in a part of memory of their own, 200 bytes to start with. A program with lots
+of strings may need more: <code>CLEAR 1000</code> makes it 1000 bytes. (CLEAR also forgets all the
+variables, so put it at the very start.) If you run out, you'll see <code>?OS ERROR</code>:
+"out of string space".</p>
+<div class="say right"><img class="who" src="img/bug-oops.svg" alt=""><div class="bubble">
+POKE can change <i>anything</i> in memory &mdash; even the bytes BASIC itself is using. Poke the
+wrong place and the computer may stop answering. Nothing is broken: just press the reset button.
+But save your program first!</div></div>
+<try><p>Use POKE to draw a line of 32 blue blocks (code 175) across the middle of the screen.</p></try>
+<ans><p><code>10 CLS:FOR I=0 TO 31:POKE 1024+256+I,175:NEXT</code>, <code>20 GOTO 20</code>.</p></ans>
+</chapter>
+
+<chapter id="c-mcode" title="Machine code">
+<p class="lede">BASIC is a program too &mdash; written in the computer's own language, machine
+code. You can write some yourself.</p>
+<p>The CoCo2 Nano's processor, the 6809, understands machine code: numbers in memory that are
+instructions. Machine code is much harder to write than BASIC, but it runs hundreds of times
+faster. This is just a taste.</p>
+<h3>Making room</h3>
+<p>Machine code needs memory that BASIC won't use. <code>CLEAR 200,&amp;H7EFF</code> keeps 200
+bytes for strings and tells BASIC not to use any memory above address &amp;H7EFF. Our machine code
+goes at &amp;H7F00.</p>
+<listing name="mc1" title="Filling the screen, fast" out="none">10 CLEAR 200,&H7EFF
+20 FOR I=0 TO 12
+30   READ B$
+40   POKE &H7F00+I,VAL("&H"+B$)
+50 NEXT
+60 EXEC &H7F00
+70 GOTO 70
+100 DATA 8E,04,00   :' LDX #$0400
+110 DATA 86,AF      :' LDA #$AF
+120 DATA A7,80      :' STA ,X+
+130 DATA 8C,06,00   :' CMPX #$0600
+140 DATA 26,F9      :' BNE (to STA)
+150 DATA 39         :' RTS</listing>
+<p>The DATA lines hold the machine code, in hex. Lines 20 to 50 poke it into memory, and
+<code>EXEC</code> runs it. It fills all 512 bytes of the screen with blue blocks &mdash; so fast
+you can't see it happen. The notes at the ends of the DATA lines are the instructions in
+<b>assembly language</b>, the way programmers write machine code.</p>
+<h3>USR: machine code as a function</h3>
+<p><code>DEF USR0=&amp;H7F00</code> makes <code>USR0(x)</code> a function that runs the machine code
+at &amp;H7F00. You can have ten of them, <code>USR0</code> to <code>USR9</code>.</p>
+<h3>Saving machine code</h3>
+<p><code>CSAVEM "name",start,end,exec</code> saves the bytes from start to end on tape, and
+<code>CLOADM "name"</code> loads them back. Then <code>EXEC</code> runs them from the exec address.
+Many games for the CoCo were sold on tape this way.</p>
+<p><code>VARPTR(v)</code> gives the address where variable v's value is kept, for machine code that
+wants to read or change it.</p>
+<try><p>Change the program so it fills the screen with red blocks instead. (A red block is
+128+16&times;3+15.)</p></try>
+<ans><p>Red is 191, which is &amp;HBF: change line 110 to <code>110 DATA 86,BF</code>.</p></ans>
+</chapter>
+
+<chapter id="c-debug" title="Finding bugs">
+<div class="say right"><img class="who" src="img/bug-fix.svg" alt=""><div class="bubble">
+My favourite chapter! Every programmer makes mistakes. The good ones are just very good at
+finding them.</div></div>
+<h3>1. Read the error message</h3>
+<p>The computer tells you what went wrong, and where: <code>?SN ERROR IN 30</code> means "syntax
+error in line 30". Appendix <a href="#a-errors">B</a> lists them all. <code>LIST 30</code> and look
+closely: a missing quote, a letter O instead of a zero, a missing bracket?</p>
+<h3>2. Look at the variables</h3>
+<p>When a program goes wrong, press BREAK (or put a <code>STOP</code> in it), then use PRINT to look
+at the variables: <code>PRINT X,Y,SCORE</code>. Is any of them not what you expected? Then
+<code>CONT</code> carries on.</p>
+<listing name="bug1" title="Why doesn't it stop?" secs="3">10 N=1
+20 DO
+30   N=N+2
+40 LOOP UNTIL N=10
+50 PRINT "DONE"</listing>
+<p>This never says DONE (we stopped it). Press BREAK, then type <code>PRINT N</code>: it's
+a big odd number. N goes 1, 3, 5, 7, 9, 11 &mdash; it jumps right over 10. The fix: <code>LOOP UNTIL
+N&gt;=10</code>.</p>
+<div class="say left"><img class="who" src="img/nano-tip.svg" alt=""><div class="bubble">
+In loops, test with <code>&gt;=</code> or <code>&lt;=</code> rather than <code>=</code>, unless
+you're sure the number will land exactly on it. Numbers with fractions, like 0.1, hardly ever do!</div></div>
+<h3>3. Watch it run</h3>
+<p><code>TRON</code> prints each line number as the line runs (Chapter <a href="#c-rem">16</a>).
+With a long program, put <code>TRON</code> and <code>TRON OFF</code> around just the part you're
+wondering about.</p>
+<h3>4. Make it small</h3>
+<p>If you can't see the bug, make the program smaller: take parts out (or put REM in front of
+them) until the bug goes away. The last part you took out is where it lives.</p>
+<h3>5. Explain it to someone</h3>
+<p>Read your program out loud, line by line, to a friend &mdash; or a teddy bear. Explaining what
+each line does is the fastest way to notice the one that doesn't do it.</p>
+<try><p>This should print the numbers from 10 down to 1, but only prints 10. Why?
+<code>10 FOR I=10 TO 1:PRINT I:NEXT</code></p></try>
+<ans><p>Counting down needs <code>STEP -1</code>. Without it the loop counts up from 10, and is
+already past 1: a FOR loop always goes round once, and then stops.</p></ans>
+</chapter>

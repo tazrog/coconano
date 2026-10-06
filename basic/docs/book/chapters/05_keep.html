@@ -1,0 +1,101 @@
+<!-- part: Keeping Your Work -->
+
+<chapter id="c-tape" title="Saving programs on tape">
+<p class="lede">Switch the computer off and your program is gone. Save it first!</p>
+<div class="say left"><img class="who" src="img/nano-tape.svg" alt=""><div class="bubble">
+The first CoCos saved programs on cassette tapes. I keep my "tapes" as files on my microSD card,
+but you use them just the same way.</div></div>
+<h3>Choosing a tape</h3>
+<p>Press <kbd>F3</kbd> to open the TAPES menu, and pick a tape. To save, pick one of the blank
+tapes, <code>BLANK0</code> to <code>BLANK9</code>. (Once you have saved on a blank tape it gets a
+name of its own, <code>TAPE01</code> and so on, so you can find it again. The CoCo2 Nano manual
+tells you all about the menus.)</p>
+<h3>CSAVE and CLOAD</h3>
+<p><code>CSAVE "name"</code> saves the program in memory onto the tape. The name can be up to 8
+characters.</p>
+<listing name="csave1" title="Saving a program" keys="CSAVE &quot;HELLO&quot;\r" tapeout="hello" out="none">10 PRINT "I WAS SAVED ON TAPE!"
+20 PRINT "AND NOW I'M BACK."</listing>
+<p>After you've typed <code>RUN</code> to try it, type <code>CSAVE "HELLO"</code>. When the tape
+has stopped and <code>OK</code> comes back, the program is safe. Now you can switch off, or type
+<code>NEW</code> &mdash; and get it back with <code>CLOAD</code>:</p>
+<direct name="cload1" tapein="hello" secs="20">NEW
+CLOAD "HELLO"
+LIST
+RUN</direct>
+<p><code>CLOAD</code> clears the screen. While it looks for the program it shows <code>S</code> at
+the top, and <code>F</code> and the name once it has found it. <code>CLOAD</code> with no name loads the first
+program it comes to.</p>
+<ul>
+<li><code>SKIPF "name"</code> winds the tape on past the program called name, so the next
+<code>CSAVE</code> doesn't record over it.</li>
+<li><code>CSAVE "name",A</code> saves the program as plain text instead, which other programs (and
+people!) can read.</li>
+<li><code>MOTOR ON</code> and <code>MOTOR OFF</code> start and stop the tape by hand.</li>
+</ul>
+<div class="say right"><img class="who" src="img/bug-think.svg" alt=""><div class="bubble">
+<code>?IO ERROR</code> means the tape couldn't be read: maybe it's the wrong tape, or a different
+program is there. Check the TAPES menu and try again.</div></div>
+<try><p>Write a short program, save it, type <code>NEW</code> and <code>LIST</code> to see that it
+is gone, then load it back.</p></try>
+<ans><p><code>CSAVE "MINE"</code>, <code>NEW</code>, <code>LIST</code> (nothing is listed),
+<code>CLOAD "MINE"</code>, <code>LIST</code>.</p></ans>
+</chapter>
+
+<chapter id="c-files" title="Data files">
+<p class="lede">A program can save its own information &mdash; high scores, names, a diary &mdash;
+in a file on tape, and read it back later.</p>
+<p>The tape is device number -1. To write a file:</p>
+<ol>
+<li><code>OPEN "O",#-1,"name"</code> opens a file for <b>output</b>.</li>
+<li><code>PRINT #-1,</code> writes to it, just as PRINT writes to the screen.</li>
+<li><code>CLOSE #-1</code> finishes the file. Don't forget it, or the end of the file is lost!</li>
+</ol>
+<listing name="fwrite" title="Saving high scores" tapeout="scores">10 OPEN "O",#-1,"SCORES"
+20 FOR I=1 TO 3
+30   READ PLAYER$,SCORE
+40   PRINT #-1,PLAYER$,SCORE
+50 NEXT
+60 CLOSE #-1
+70 PRINT "SAVED!"
+80 DATA NANO,1200,PIXIE,950,BUG,3</listing>
+<p>To read it back, open it for <b>input</b> with <code>"I"</code>, and use <code>INPUT #-1</code>.
+<code>EOF(-1)</code> is true once everything in the file has been read.</p>
+<listing name="fread" title="Reading the scores" tapein="scores">10 OPEN "I",#-1,"SCORES"
+20 DO UNTIL EOF(-1)
+30   INPUT #-1,PLAYER$,SCORE
+40   PRINT PLAYER$,SCORE
+50 LOOP
+60 CLOSE #-1</listing>
+<div class="say left"><img class="who" src="img/nano-tip.svg" alt=""><div class="bubble">
+On tape, each thing a <code>PRINT #-1</code> writes goes on a line of its own, so
+<code>INPUT #-1</code> can read it back one at a time. Read things in the same order you wrote
+them!</div></div>
+<try><p>Write a program that asks for five friends' names and saves them in a file called
+FRIENDS, then another that reads them back and prints them.</p></try>
+<ans><p>Writing: <code>10 OPEN "O",#-1,"FRIENDS"</code>, <code>20 FOR I=1 TO 5:INPUT "NAME";N$:PRINT
+#-1,N$:NEXT</code>, <code>30 CLOSE #-1</code>. Reading: <code>10 OPEN "I",#-1,"FRIENDS"</code>,
+<code>20 DO UNTIL EOF(-1):INPUT #-1,N$:PRINT N$:LOOP</code>, <code>30 CLOSE #-1</code>.</p></ans>
+</chapter>
+
+<chapter id="c-printer" title="The printer">
+<p class="lede">Some things are best on paper.</p>
+<p>The printer is device number -2. <code>LLIST</code> lists your program on the printer, and
+<code>PRINT #-2,</code> prints anything you like there.</p>
+<listing name="printer" title="Printing a times table" out="none">10 FOR N=1 TO 12
+20   PRINT #-2,N;"X 7 =";N*7
+30 NEXT</listing>
+<p>The CoCo2 Nano doesn't need a real printer: it keeps each printout as a text file in the
+<code>/PRINTS</code> folder of its card, <code>PRINT01.TXT</code>, <code>PRINT02.TXT</code> and so
+on, which you can read or print on a PC. The CoCo2 Nano's SD card tool even turns them into PDFs.</p>
+<try><p>Print the high scores of the last chapter on the printer.</p></try>
+<ans><p>Change line 40 of "Reading the scores" to <code>40 PRINT #-2,PLAYER$,SCORE</code>.</p></ans>
+</chapter>
+
+<chapter id="c-disk" title="A word about disks">
+<p class="lede">Real CoCos often had disk drives, and the CoCo2 Nano can have four.</p>
+<p>Disk commands &mdash; <code>DIR</code>, <code>SAVE</code>, <code>LOAD</code>, <code>KILL</code>
+and the rest &mdash; aren't part of COCO2 NANO BASIC itself. They come from a separate program,
+<b>Disk BASIC</b>, which adds itself to BASIC when the CoCo2 Nano has a disk ROM. Making Disk BASIC
+work on top of COCO2 NANO BASIC is still being finished, so this book sticks to tapes. When it is
+ready, the CoCo2 Nano manual will tell you how to use disks.</p>
+</chapter>

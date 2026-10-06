@@ -72,7 +72,21 @@ module coco2_top (
     input  wire        joy_btn_left_n,   // JK2 fire
 
     output wire        audio_pwm,       // 1-bit sound, for a speaker
-    output wire [5:0]  led           // active low
+    output wire [5:0]  led,          // active low
+
+    // The in-package SDRAM, for extended memory (mem/xmem.v).  No pins in
+    // the .cst: the Gowin tools bind these names to the device themselves,
+    // on the QN88 package (build.tcl's set_device) and not on QN88P.
+    output wire        O_sdram_clk,
+    output wire        O_sdram_cke,
+    output wire        O_sdram_cs_n,
+    output wire        O_sdram_cas_n,
+    output wire        O_sdram_ras_n,
+    output wire        O_sdram_wen_n,
+    output wire [3:0]  O_sdram_dqm,
+    output wire [10:0] O_sdram_addr,
+    output wire [1:0]  O_sdram_ba,
+    inout  wire [31:0] IO_sdram_dq
 );
 
     // -----------------------------------------------------------------------
@@ -110,6 +124,14 @@ module coco2_top (
 
     CLKDIV #(.DIV_MODE("5"), .GSREN("false")) clkdiv_pix (
         .CLKOUT(pclk), .HCLKIN(fclk), .RESETN(pll_lock), .CALIB(1'b0)
+    );
+
+    // The SDRAM's 54 MHz and its phase-shifted copy, from the second rPLL
+    // (mem/sdram_clk.v explains why not from the first).
+    wire sdram_clk_i, sdram_clk_ps, sdram_lock;
+    sdram_clk sdclk (
+        .clk27(clk27), .sdram_clk(sdram_clk_i), .sdram_clk_ps(sdram_clk_ps),
+        .locked(sdram_lock)
     );
 
 
@@ -863,9 +885,11 @@ module coco2_top (
     wire [7:0] fdc_wbuf_addr, fdc_wbuf_data;
     wire [7:0] fdc_buf_data;
 
+    wire       sel_xmem = sel_cts && (cpu_addr[4:2] == 3'b100);  // $FF50-$FF53
+
     fdc1793 fdc (
         .clk(pclk), .rst_n(coco_rst_n),
-        .cs(sel_cts), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
+        .cs(sel_cts && !sel_xmem), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
         .din(cpu_dout), .dout(fdc_dout), .e_falling(e_falling),
         .sec_req(fdc_sec_req), .sec_track(fdc_sec_track),
         .sec_sector(fdc_sec_sector), .sec_drive(fdc_sec_drive),
@@ -876,6 +900,34 @@ module coco2_top (
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
         .irq(fdc_irq), .drq(fdc_drq),
         .halt_req(fdc_halt), .nmi_req(fdc_nmi)
+    );
+
+    // -----------------------------------------------------------------------
+    // Extended memory: 1 MB of the SDRAM through a port at $FF50-$FF53, for
+    // COCO2 NANO BASIC's arrays (mem/xmem.v).  It is carved out of the
+    // cartridge I/O window above the disk controller's registers.
+    // -----------------------------------------------------------------------
+    wire [7:0]  xmem_dout, xmem_rdata, xmem_wdata;
+    wire [19:0] xmem_addr;
+    wire        xmem_we, xmem_req, xmem_ack;
+
+    xmem_port xport (
+        .clk(pclk), .rst_n(rst_n),
+        .sel(sel_xmem), .a(cpu_addr[1:0]), .rnw(cpu_rnw), .din(cpu_dout),
+        .e_falling(e_falling), .dout(xmem_dout),
+        .ram_addr(xmem_addr), .ram_din(xmem_wdata), .ram_we(xmem_we),
+        .req_tgl(xmem_req), .ack_tgl(xmem_ack), .ram_dout(xmem_rdata)
+    );
+
+    xmem_ram xram (
+        .clk(sdram_clk_i), .clk_sdram(sdram_clk_ps), .rst_n(rst_n && sdram_lock),
+        .addr(xmem_addr), .din(xmem_wdata), .we(xmem_we),
+        .req_tgl(xmem_req), .ack_tgl(xmem_ack), .dout(xmem_rdata),
+        .O_sdram_clk(O_sdram_clk),     .O_sdram_cke(O_sdram_cke),
+        .O_sdram_cs_n(O_sdram_cs_n),   .O_sdram_cas_n(O_sdram_cas_n),
+        .O_sdram_ras_n(O_sdram_ras_n), .O_sdram_wen_n(O_sdram_wen_n),
+        .O_sdram_dqm(O_sdram_dqm),     .O_sdram_addr(O_sdram_addr),
+        .O_sdram_ba(O_sdram_ba),       .IO_sdram_dq(IO_sdram_dq)
     );
 
 
@@ -1090,6 +1142,7 @@ module coco2_top (
         else if (sel_ram)    cpu_din = ram_dout;
         else if (sel_pia0)   cpu_din = pia0_dout;
         else if (sel_pia1)   cpu_din = pia1_dout;
+        else if (sel_xmem)   cpu_din = xmem_dout;
         else if (sel_cts)    cpu_din = fdc_dout;
         // The cartridge has its own store (coco_ram64k's ninth bits), as the
         // ROM on a real cartridge is its own chip: in map type 1 this window

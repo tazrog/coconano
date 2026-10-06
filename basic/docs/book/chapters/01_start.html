@@ -1,0 +1,278 @@
+<!-- part: Hello, Computer -->
+
+<chapter id="c-meet" title="Meet your CoCo2 Nano">
+<p class="lede">A computer only does what it is told. In this chapter you will tell it your first
+things, and find out how to fix it when your fingers slip.</p>
+
+<h3>The OK and the cursor</h3>
+<p>When the Nano is switched on it shows its name, then <code>OK</code>. <code>OK</code> means
+"I'm ready &mdash; what would you like me to do?" Under it a little block flashes on and off. That
+is the <b>cursor</b>: it shows where the next thing you type will appear.</p>
+<div class="say left"><img class="who" src="img/nano-point.svg" alt=""><div class="bubble">
+Type anything you like &mdash; your name, say. It appears where the cursor was, and the cursor
+moves along. Nothing happens yet: I'm waiting for you to press <kbd>ENTER</kbd>.</div></div>
+
+<h3>ENTER: "I've finished, now do it"</h3>
+<p>Type this and press <kbd>ENTER</kbd>:</p>
+<direct name="first">PRINT "HELLO"</direct>
+<p><code>PRINT</code> tells the computer to put something on the screen. Everything between the
+quote marks (<kbd>SHIFT</kbd> and <kbd>2</kbd>) is printed exactly as it is. Then <code>OK</code>
+comes back: done, ready for more.</p>
+
+<h3>The keys you will use most</h3>
+<table>
+<tr><th>Key</th><th>What it does</th></tr>
+<tr><td><kbd>ENTER</kbd></td><td>Finishes a line. The computer reads it and does it.</td></tr>
+<tr><td><kbd>&larr;</kbd> or <kbd>Backspace</kbd></td><td>Rubs out the letter just before the cursor.</td></tr>
+<tr><td><kbd>SHIFT</kbd> + <kbd>&larr;</kbd>, <kbd>&rarr;</kbd></td><td>Move the cursor left or right along the line without rubbing anything out. Whatever you type then goes in at the cursor.</td></tr>
+<tr><td><kbd>Home</kbd> (the CoCo's <kbd>CLEAR</kbd>), <kbd>&darr;</kbd></td><td>Jump to the start or the end of the line.</td></tr>
+<tr><td><kbd>Esc</kbd> (the CoCo's <kbd>BREAK</kbd>)</td><td>Forget the line you are typing &mdash; or stop a program that is running.</td></tr>
+<tr><td><kbd>SHIFT</kbd></td><td>Hold it down for the top symbol on a key: <code>"</code> <code>$</code> <code>(</code> <code>+</code> <code>*</code>.</td></tr>
+</table>
+<p>You can fix a line any way you like <i>until</i> you press <kbd>ENTER</kbd>. After that the
+computer has it.</p>
+
+<h3>Upper and lower case</h3>
+<p>The Nano writes in CAPITAL LETTERS, just as the CoCo did. You can type small letters too; in
+the parts of a line BASIC reads as commands, it treats them as capitals, so <code>print</code>
+works just as well as <code>PRINT</code>. Inside quote marks, what you type is kept as it is.</p>
+
+<try><p>Use <code>PRINT</code> to put your name on the screen. Then make a mistake on purpose,
+and before pressing <kbd>ENTER</kbd>, use <kbd>&larr;</kbd> and <kbd>SHIFT</kbd>+<kbd>&larr;</kbd>
+to mend it.</p></try>
+<ans><p>Anything like <code>PRINT "ALICE"</code>. Backspace rubs out what is before the cursor;
+SHIFT+&larr; moves back without rubbing out, and typing then goes in where the cursor is.</p></ans>
+</chapter>
+
+<chapter id="c-calc" title="The computer is a calculator">
+<p class="lede">Before it is anything else, a computer is very, very good at sums.</p>
+<p>Leave off the quote marks and <code>PRINT</code> works out what you give it:</p>
+<direct name="sum1">PRINT 2+3
+PRINT 100-1
+PRINT 6*7
+PRINT 22/7</direct>
+<p>Computers write <code>*</code> for "times" (it is <kbd>SHIFT</kbd> and <kbd>:</kbd>), and
+<code>/</code> for "divided by". A positive number is printed with a space in front of it &mdash;
+that is where the minus sign goes when there is one.</p>
+<div class="say left"><img class="who" src="img/nano-tip.svg" alt=""><div class="bubble">
+Quote marks or not makes all the difference: <code>PRINT "2+3"</code> prints the three characters
+<code>2+3</code>, but <code>PRINT 2+3</code> prints the answer, <code>5</code>.</div></div>
+
+<h3>Powers</h3>
+<p>The <code>^</code> sign means "to the power of": <code>2^3</code> is 2&times;2&times;2. On the
+Nano's keyboard <code>^</code> is the <kbd>&uarr;</kbd> key.</p>
+<direct name="pow">PRINT 2^3
+PRINT 10^6
+PRINT 2^0.5</direct>
+<p>Big and small numbers are shown with an <code>E</code>: <code>1E+09</code> means 1 followed by
+nine zeros, and <code>1E-05</code> means 0.00001.</p>
+<direct name="enot">PRINT 1000000*1000
+PRINT 1/100000</direct>
+
+<h3>Which goes first?</h3>
+<p>The computer does sums in the same order as you learned at school: powers first, then
+<code>*</code> and <code>/</code>, then <code>+</code> and <code>-</code>, and left to right
+otherwise. Brackets change the order: whatever is in them is done first.</p>
+<direct name="order">PRINT 3+4*2
+PRINT (3+4)*2
+PRINT 10-4-3
+PRINT 2*3^2</direct>
+
+<h3>Several things at once</h3>
+<p>A semicolon <code>;</code> between things prints them one after another; a comma
+<code>,</code> moves to the next half of the screen.</p>
+<direct name="several">PRINT "6 TIMES 7 IS";6*7
+PRINT 1,2,3,4</direct>
+
+<try><p>How many seconds are there in a day? (There are 60 seconds in a minute, 60 minutes in an
+hour, and 24 hours in a day.) Make the computer work it out, and print
+<code>SECONDS IN A DAY</code> in front of the answer.</p></try>
+<ans><p><code>PRINT "SECONDS IN A DAY";60*60*24</code> prints <code>SECONDS IN A DAY 86400</code>.</p></ans>
+</chapter>
+
+<chapter id="c-errors" title="When things go wrong">
+<p class="lede">Everybody makes mistakes. The computer is very fussy, but it always tells you when
+it doesn't understand.</p>
+<div class="say right"><img class="who" src="img/bug-oops.svg" alt=""><div class="bubble">
+That's my cue! When the computer can't make sense of what you typed, it prints a question mark,
+two letters, and <code>ERROR</code>.</div></div>
+<direct name="err1" expect="?SN ERROR">PRINT 5+
+PRIMT 5</direct>
+<p><code>SN</code> stands for <b>syntax</b>: the grammar of the language. <code>5+</code> is
+missing a number after the <code>+</code>, and <code>PRIMT</code> is not a word BASIC knows.
+Nothing is broken: just type the line again, correctly.</p>
+<direct name="err2" expect="?/0 ERROR">PRINT 1/0</direct>
+<p><code>/0</code> means you tried to divide by nought, which nobody can do. There is a list of
+every error message, and what it means, in Appendix B.</p>
+<div class="say right"><img class="who" src="img/bug-fix.svg" alt=""><div class="bubble">
+When an error turns up in a program, the computer also tells you the line it was on, like
+<code>?SN ERROR IN 20</code>. That's where to look first.</div></div>
+
+<try><p>Type <code>PRINT "HELLO</code> (with no closing quote mark). Does the computer mind? What
+happens if you type <code>PRINT HELLO</code> with no quote marks at all? (The answer will make
+sense after Chapter 6.)</p></try>
+<ans><p>A missing closing quote is allowed at the end of a line: it prints <code>HELLO</code>.
+Without any quotes, <code>HELLO</code> is the name of a variable, a box that holds a number, and
+it starts out holding 0 &mdash; so it prints <code>0</code>.</p></ans>
+</chapter>
+
+<chapter id="c-first" title="Your first program">
+<p class="lede">Everything so far was done the moment you pressed ENTER. A program is a list of
+instructions the computer keeps, and does later, when you say so.</p>
+<p>A line that starts with a number is not done straight away: it is <b>stored</b>, as part of the
+program. Type <code>NEW</code> first to wipe out any old program, then these three lines:</p>
+<listing name="first" title="My first program">10 PRINT "HELLO, I AM YOUR COCO2 NANO"
+20 PRINT "I CAN COUNT:"
+30 PRINT 1;2;3;4;5</listing>
+<p>Nothing happened when you typed them &mdash; they were stored. Now type <code>RUN</code> and press
+<kbd>ENTER</kbd>: the computer does the lines, in order of their numbers, and the green box above
+shows what it prints.</p>
+<div class="say left"><img class="who" src="img/nano-tip.svg" alt=""><div class="bubble">
+Number your lines in tens: 10, 20, 30. Then when you want to put a line in between later, there
+is room for 15!</div></div>
+
+<h3>LIST: what is in there?</h3>
+<p><code>LIST</code> shows the program the computer is keeping. You can list one line
+(<code>LIST 20</code>), a range (<code>LIST 10-20</code>), from a line on (<code>LIST 20-</code>)
+or up to one (<code>LIST -20</code>).</p>
+<direct name="list1">10 PRINT "ONE"
+20 PRINT "TWO"
+30 PRINT "THREE"
+LIST
+LIST 20</direct>
+
+<h3>NEW and END</h3>
+<p><code>NEW</code> throws the whole program away, ready for a new one. Be sure before you type it!
+<code>END</code> in a program stops it there:</p>
+<listing name="end1" title="Stopping early">10 PRINT "YOU SEE THIS"
+20 END
+30 PRINT "BUT NOT THIS"</listing>
+<p>Line numbers can be anything from 0 to 63999, and the lines are kept in order of their numbers
+whatever order you type them in.</p>
+
+<try><p>Write a program that prints your name, then your age, then your favourite food, on three
+lines. RUN it, then LIST it.</p></try>
+<ans><p>For example: <code>10 PRINT "MY NAME IS SAM"</code>, <code>20 PRINT "I AM";9</code>,
+<code>30 PRINT "I LIKE PIZZA"</code>, then <code>RUN</code> and <code>LIST</code>.</p></ans>
+</chapter>
+
+<chapter id="c-change" title="Changing a program">
+<p class="lede">Programs are never right first time. Here are all the ways to change one.</p>
+<h3>Type the line again</h3>
+<p>Typing a line with a number that is already in the program replaces the old line. Typing a
+number on its own, and <kbd>ENTER</kbd>, deletes that line.</p>
+<direct name="change1">10 PRINT "CAT"
+20 PRINT "DOG"
+10 PRINT "LION"
+20
+LIST</direct>
+
+<h3>EDIT: change a line where it is</h3>
+<p><code>EDIT 10</code> puts line 10 on the screen with the cursor at its end, just as if you had
+typed it yourself. Move along it with <kbd>SHIFT</kbd>+<kbd>&larr;</kbd> and <kbd>&rarr;</kbd>,
+<kbd>Home</kbd> and <kbd>&darr;</kbd>; rub out with <kbd>&larr;</kbd>; type to put letters in.
+When it is right, press <kbd>ENTER</kbd> and the changed line goes back into the program.
+<kbd>Esc</kbd> leaves the line as it was.</p>
+<div class="say left"><img class="who" src="img/nano-tip.svg" alt=""><div class="bubble">
+Here's a trick: <code>EDIT</code> a line, change its <i>number</i>, and press <kbd>ENTER</kbd>. You
+get a copy of the line under the new number, and the old one is still there too.</div></div>
+
+<h3>DEL: delete several lines</h3>
+<p><code>DEL 20-50</code> deletes lines 20 to 50; <code>DEL 30</code> deletes just line 30.</p>
+<direct name="del1">10 PRINT 1
+20 PRINT 2
+30 PRINT 3
+40 PRINT 4
+DEL 20-30
+LIST</direct>
+<try><p>Type in a program of four lines, numbered 10 to 40. Use <code>EDIT</code> to copy line 10
+to line 50, then <code>DEL</code> to delete lines 20 and 30 together.</p></try>
+<ans><p><code>EDIT 10</code>, <kbd>Home</kbd>, rub out the <code>1</code> and type <code>5</code>,
+<kbd>ENTER</kbd>. Then <code>DEL 20-30</code>, and <code>LIST</code> to check.</p></ans>
+</chapter>
+
+<chapter id="c-vars" title="Variables: boxes with names">
+<p class="lede">A variable is a box with a name on it, that keeps a number for you until you need it.</p>
+<direct name="var1">APPLES=5
+PRINT APPLES
+APPLES=APPLES+3
+PRINT APPLES</direct>
+<p><code>APPLES=5</code> puts 5 in a box called <code>APPLES</code>. It does not mean "equals" the
+way it does in a sum: read it as "<code>APPLES</code> becomes 5". So <code>APPLES=APPLES+3</code>
+means "<code>APPLES</code> becomes what it was, plus 3".</p>
+<div class="say left"><img class="who" src="img/nano-point.svg" alt=""><div class="bubble">
+A box you have never put anything in holds 0. And you can write <code>LET APPLES=5</code> if you
+like: <code>LET</code> is the old way, and it means the same.</div></div>
+
+<h3>Names</h3>
+<p>A name starts with a letter, and can go on with more letters and digits: <code>SCORE</code>,
+<code>LIVES</code>, <code>X2</code>, <code>PLAYERSCORE</code>. Every letter counts, so
+<code>SCORE</code> and <code>SCORES</code> are two different boxes. A name cannot be a BASIC word
+on its own, like <code>PRINT</code> or <code>TO</code>, but it may have one inside it:
+<code>TOTAL</code> and <code>DONE</code> are fine.</p>
+<listing name="vars2" title="Pocket money">10 SAVED=12
+20 WEEKLY=3
+30 WEEKS=4
+40 TOTAL=SAVED+WEEKLY*WEEKS
+50 PRINT "AFTER";WEEKS;"WEEKS YOU WILL HAVE";TOTAL</listing>
+<div class="say right"><img class="who" src="img/bug-think.svg" alt=""><div class="bubble">
+Put a space between a BASIC word and a name: <code>PRINT TOTAL</code>, not
+<code>PRINTTOTAL</code>. Run together, the computer reads it all as one long name!</div></div>
+<try><p>Change the pocket money program so that it works out how long it takes to save 50.
+(Hint: you need <code>(50-SAVED)/WEEKLY</code>.)</p></try>
+<ans><p>Add <code>60 PRINT "WEEKS TO SAVE 50:";(50-SAVED)/WEEKLY</code>, which prints
+<code>12.6666667</code> &mdash; so 13 weeks.</p></ans>
+</chapter>
+
+<chapter id="c-strings" title="Strings: words in a box">
+<p class="lede">Variables can hold words too. Computer people call a piece of text a <b>string</b>
+&mdash; a string of characters.</p>
+<p>A string variable's name ends in a dollar sign, <code>$</code>:</p>
+<direct name="str1">NAME$="ADA"
+PRINT "HELLO ";NAME$
+GREETING$="GOOD "+"MORNING"
+PRINT GREETING$</direct>
+<p><code>+</code> between two strings joins them end to end. Strings can be up to 255 characters
+long, and an empty string, <code>""</code>, has none at all.</p>
+<listing name="str2" title="Name badge">10 FIRST$="GRACE"
+20 LAST$="HOPPER"
+30 BADGE$=FIRST$+" "+LAST$
+40 PRINT "*** ";BADGE$;" ***"</listing>
+<div class="say right"><img class="who" src="img/bug-oops.svg" alt=""><div class="bubble">
+You can't put words in a number box, or a number in a string box. Try <code>A="HELLO"</code> and
+you get <code>?TM ERROR</code> &mdash; a "type mismatch".</div></div>
+<direct name="tm" expect="?TM ERROR">A="HELLO"</direct>
+<try><p>Make a program with three string variables holding an animal, a colour and a place, and
+print a silly sentence using all three.</p></try>
+<ans><p><code>10 A$="ELEPHANT"</code>, <code>20 C$="PURPLE"</code>, <code>30 P$="THE MOON"</code>,
+<code>40 PRINT "A ";C$;" ";A$;" LIVES ON ";P$</code>.</p></ans>
+</chapter>
+
+<chapter id="c-input" title="Talking to the computer">
+<p class="lede">So far the program has done all the talking. INPUT lets it ask you something.</p>
+<listing name="inp1" title="What's your name?" keys="\wSAM\r">10 INPUT "WHAT IS YOUR NAME";N$
+20 PRINT "HELLO, ";N$;"!"</listing>
+<p><code>INPUT</code> prints its question with a question mark, waits for you to type an answer and
+press <kbd>ENTER</kbd>, and puts the answer in the variable. With a number variable you must
+answer with a number:</p>
+<listing name="inp2" title="Birthday sums" keys="\w11\r">10 INPUT "HOW OLD ARE YOU";AGE
+20 PRINT "NEXT YEAR YOU WILL BE";AGE+1
+30 PRINT "YOU HAVE BEEN ALIVE ABOUT";AGE*365;"DAYS"</listing>
+<div class="say right"><img class="who" src="img/bug-think.svg" alt=""><div class="bubble">
+Type a word when it wants a number and you get <code>?REDO</code>: the computer asks the question
+again. Nothing to worry about!</div></div>
+<h3>More than one answer</h3>
+<p>One <code>INPUT</code> can ask for several things: type them with commas between them. If you
+press <kbd>ENTER</kbd> too soon, it asks for the rest with <code>??</code>.</p>
+<listing name="inp3" title="Adding machine" keys="\w12,30\r">10 INPUT "TWO NUMBERS";A,B
+20 PRINT A;"+";B;"=";A+B</listing>
+<h3>LINE INPUT</h3>
+<p><code>INPUT</code> stops a string at a comma. <code>LINE INPUT</code> takes the whole line,
+commas, quote marks and all, and adds no question mark of its own:</p>
+<listing name="inp4" title="Whole lines" keys="\wHI, IT'S ME\r">10 LINE INPUT "SAY SOMETHING: ";S$
+20 PRINT "YOU SAID: ";S$</listing>
+<try><p>Write a program that asks for the length and the width of a room and prints its area
+(length times width).</p></try>
+<ans><p><code>10 INPUT "LENGTH";L</code>, <code>20 INPUT "WIDTH";W</code>,
+<code>30 PRINT "THE AREA IS";L*W</code>.</p></ans>
+</chapter>

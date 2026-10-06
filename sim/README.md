@@ -104,6 +104,12 @@ RAM, ROM, both PIAs, the WD1793 and the VDG.  The testbench stands in for
 - `tb_hdmi_de.v` -- the real `hdmi_tx` with `+mon=1` as PC MONITOR: prints each
   run of non-control TMDS characters on a line, which is what a DVI sink takes
   for pixels.  Monitor mode must be one run, 640 long, starting at 40.
+- `tb_xmem.v` -- the extended-memory port end to end: `xmem_port`, `xmem_ram`,
+  nand2mario's `sdram.v` and the behavioural `sdram_device.v` (copied from the
+  CoCo 3 tree).  Runs of bytes, a read straight after an address change, the
+  wrap at 1 MB, every bank, and the data held across 2 ms of refresh, with
+  accesses 15 pclk apart (the ROM's closest are 195):
+  `iverilog -o /tmp/x.vvp sim/rtl/tb_xmem.v sim/rtl/sdram_device.v src/mem/xmem.v src/mem/sdram.v && vvp /tmp/x.vvp`
 - `tb_secfail.v` -- the real `sd_store` against a card that answers one read's
   command and then withholds its data token (`card.deadarm`, set from the
   testbench).  The token wait expires and the failure must be ANSWERED and
