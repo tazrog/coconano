@@ -359,27 +359,27 @@ XWR     lda     ,x+
         rts
 
 ; UMUL: V40 = V40 x D, unsigned, ?OM past 16 bits.  X, Y, U kept.
-UMUL    pshs    x
-        std     V42
-        ldx     #0
-        ldb     #16
+UMUL    std     V42                     ; (with MUL: aH:aL x bH:bL)
+        lda     V40
+        beq     um1
+        tst     V42                     ; both high bytes: past 16 bits
+        lbne    OMERR
+        ldb     V43
+        mul                             ; aH x bL
+        bra     um2
+um1     lda     V41
+        ldb     V42
+        mul                             ; aL x bH
+um2     tsta                            ; the middle term must fit a byte
+        lbne    OMERR
         stb     V44
-um1     tfr     x,d
-        aslb
-        rola
+        lda     V41
+        ldb     V43
+        mul                             ; aL x bL
+        adda    V44
         lbcs    OMERR
-        tfr     d,x
-        asl     V43
-        rol     V42
-        lbcc    um2
-        tfr     x,d
-        addd    V40
-        lbcs    OMERR
-        tfr     d,x
-um2     dec     V44
-        lbne    um1
-        stx     V40
-        puls    x,pc
+        std     V40
+        rts
 
 ; LET var = expression  (the LET itself is Extended BASIC's keyword)
 LET     lbsr    PTRGET

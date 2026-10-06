@@ -90,7 +90,7 @@ def chain(lst, out):
     return True
 
 DATA = re.compile(r'^\s*(fcb|fdb|fcc|fcs|zmb|rmb|fill|equ|include|org|if|else|endc|error|pragma|setdp)\b', re.I)
-def trampolines(lst, out, margin=100):
+def trampolines(lst, out, margin=124):
     """Put a jump where the code never falls through to (after an rts or a
     jump), near a crowd of long branches to one place, and send them to it
     with short ones: a 3-byte jump buys a byte for each call made short and

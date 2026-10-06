@@ -2,7 +2,6 @@
 FPPI2   fcb     $81,$49,$0F,$DA,$A2     ; pi/2
 FPL2E   fcb     $81,$38,$AA,$3B,$29     ; 1/ln 2
 FPLN2   fcb     $80,$31,$72,$17,$F8     ; ln 2
-FPSQ2   fcb     $81,$35,$04,$F3,$34     ; sqrt 2
 FPPI6   fcb     $80,$06,$0A,$91,$C1     ; pi/6
 FPSQ3   fcb     $81,$5D,$B3,$D7,$43     ; sqrt 3
 FPT12   fcb     $7F,$09,$30,$A2,$F5     ; tan(pi/12) = 2 - sqrt 3

@@ -95,7 +95,18 @@ clr1    sta     ,x+
 POLCAT  pshs    b,x
         leas    -2,s            ; 0,s column  1,s SHIFT
         ldx     #KEYBUF
-        ldb     #$FE            ; column 0 low
+        clr     PIA0B           ; first every column at once: with nothing
+        lda     PIA0A           ; down -- nearly always, and BASIC asks
+        ora     #$80            ; before every statement -- every key is
+        inca                    ; up, and that is the whole answer
+        bne     pol0
+        deca
+        ldb     #8
+pol0a   sta     ,x+
+        decb
+        bne     pol0a
+        bra     polnil
+pol0    ldb     #$FE            ; column 0 low
 pol1    stb     PIA0B
         lda     PIA0A
         ora     #$80            ; bit 7 is the joystick, not a key
@@ -113,7 +124,7 @@ pol1    stb     PIA0B
         rolb                    ; next column
         lbcs    pol1
         ; nothing
-        lbsr    KBOFF
+polnil  lbsr    KBOFF
         clra
         leas    2,s
         puls    b,x,pc

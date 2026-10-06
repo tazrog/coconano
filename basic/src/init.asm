@@ -101,12 +101,23 @@ cold5   lda     ,y+
         cmpx    #GETNCH+chrlen
         blo     cold5
         lbsr    CLRSCN
-        ldx     #ecbdp                  ; Extended BASIC's graphics and PLAY
-        ldu     #FORCOL
-cold6   lda     ,x+
-        sta     ,u+
-        cmpu    #FORCOL+ECBDPN
+        ldx     #FORCOL                 ; the graphics' and PLAY's direct
+        clra                            ; page, $B2-$E7: all 0 but these
+cold6   sta     ,x+
+        cmpx    #$E8
         blo     cold6
+        lda     #3
+        sta     FORCOL                  ; the colour drawn with
+        lda     #6
+        sta     <GRPRAM                  ; graphics pages from $0600
+        ldd     #$02BA                  ; PLAY: octave 2, volume
+        std     <OCTAVE
+        ldd     #$4204                  ; ... note length 4
+        std     <VOLLOW
+        lda     #2                      ; ... tempo 2
+        sta     <TEMPO
+        ldd     #$2C05                  ; Extended BASIC's DLOAD speed, as it
+        std     $E6                     ; leaves it
         lda     #$A5                    ; the Nano's extended memory port?
         sta     XMEM+2                  ; (after that image: it covers FARNO)
         suba    XMEM+2                  ; 0 if it is there
@@ -175,20 +186,6 @@ hw1     sta     ,x++                    ; clears V0-V2, F0-F6
 pg1img  jmp     IRQSVC                  ; IRQ
         jmp     FIRQSV                  ; FIRQ
 
-; Extended BASIC's direct page from FORCOL: colours, PMODE 0 on page 1,
-; the last point in the middle of the screen, PLAY's octave, volume, note
-; length and tempo, DLOAD's speed
-ecbdp   fcb     3,0,0,0,0               ; FORCOL BAKCOL WCOLOR ALLCOL PMODE
-        fdb     $0C00                   ; ENDGRP
-        fcb     16                      ; HORBYT
-        fdb     $0600                   ; BEGGRP
-        fcb     $06                     ; GRPRAM
-        fdb     0,0                     ; HORBEG VERBEG
-        fcb     0,0                     ; CSSVAL SETFLG
-        fdb     0,0,128,96              ; HOREND VEREND HORDEF VERDEF
-        fcb     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-        fcb     2,$BA,$42,4,2,0,0,0,$2C,5 ; $DE: octave, volume, length, tempo...
-ECBDPN  equ     *-ecbdp
 
 ; the console's print fields: field width, last field, column, line width
 dvimg   fcb     16,16,0,32
@@ -252,10 +249,10 @@ IRQSVC  lda     PIA0BC
         beq     irq1
         leax    -1,x
         stx     SNDDUR
-irq1    ldx     PLYTMR                  ; and PLAY's note
+irq1    ldx     <PLYTMR                  ; and PLAY's note
         beq     irq9
         leax    -1,x
-        stx     PLYTMR
+        stx     <PLYTMR
 irq9    rti
 
 ; FIRQ: the cartridge slot's CART line.  A Program Pak starts itself this way.
@@ -277,9 +274,9 @@ OKLOOP  ldx     FRETOP
         stx     BOTSTK
 OKKEEP  jsr     RVEC12                  ; hook: a DOS gets in first
         clr     DEVNUM
-        tst     SMODE                   ; back to the text screen
+        tst     <SMODE                   ; back to the text screen
         beq     okl0
-        clr     SMODE
+        clr     <SMODE
         lbsr    TXTMOD
 okl0
         lds     BOTSTK
@@ -360,19 +357,13 @@ FDERR   ldb     #34
         fcb     $8C
 AOERR   ldb     #36
         fcb     $8C
-DNERR   ldb     #38
-        fcb     $8C
 IOERR   ldb     #40
         fcb     $8C
 FMERR   ldb     #42
         fcb     $8C
-NOERR   ldb     #44
-        fcb     $8C
 IEERR   ldb     #46
         fcb     $8C
 UFERR   ldb     #50
-        fcb     $8C
-NEERR   ldb     #52
 ERROR   jsr     RVEC16                  ; hook
         clr     DEVNUM
         clr     DIMFLG                  ; (an error inside DIM)

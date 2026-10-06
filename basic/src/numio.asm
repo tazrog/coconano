@@ -270,13 +270,15 @@ andig   tst     1,s
         inc     ,s
 an2     suba    #'0'
         pshs    a
-        ; FPA0 = FPA0 * 10 + digit
+        ; FPA0 = FPA0 * 10 + digit (the first digit: no multiplying 0)
         lbsr    FA0TA1
+        tst     FP0EXP
+        beq     an2a
         ldx     #FPTEN
         lbsr    LDFPA0
         lbsr    FMUL
         lbsr    FA0TA1
-        puls    b
+an2a    puls    b
         clra
         lbsr    GIVABF
         lbsr    FADD

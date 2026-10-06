@@ -79,17 +79,18 @@ FA1TA0  ldd     FP1EXP
         std     FPA0+3
         clr     FPSBYT
         rts
-FSWAP   ldx     #FP0EXP
-        ldu     #FP1EXP
-        ldb     #6
-fsw1    lda     ,x
-        pshs    a
-        lda     ,u
-        sta     ,x+
-        puls    a
-        sta     ,u+
-        decb
-        bne     fsw1
+FSWAP   ldd     FP0EXP                  ; (unrolled: it is in every add)
+        ldx     FP1EXP
+        std     FP1EXP
+        stx     FP0EXP
+        ldd     FPA0+1
+        ldx     FPA1+1
+        std     FPA1+1
+        stx     FPA0+1
+        ldd     FPA0+3
+        ldx     FPA1+3
+        std     FPA1+3
+        stx     FPA0+3
         rts
 
 ; FZERO: FPA0 = 0
@@ -382,40 +383,43 @@ FDIVG   tst     FP0EXP
         lbhs    OVERR
         stb     V4C                     ; hold the exponent
         ; remainder in V40..V45 (a spare top byte for the carry, and the
-        ; dividend's guard below)
+        ; dividend's guard below); the quotient's 40 bits a byte at a time
+        ; into V46..V4A, each byte gathered in V4A (no further: V4B is
+        ; VAL's sign, kept across ASCFP, which divides)
         clr     V40
         ldd     FPA1
         std     V41
         ldd     FPA1+2
         std     V43
-        ldb     #40
-        stb     V4E
-fd1     ; remainder - divisor
+        ldx     #V46
+fd0     lda     #8
+        sta     V4E
+fd1     ; does the divisor go?  The top bytes nearly always say; only when
+        ; they are equal does the low half decide
+        lda     V40
+        bne     fd2
+        ldd     V41
+        cmpd    FPA0
+        bhi     fd2
+        blo     fd4
         ldd     V43
+        cmpd    FPA0+2
+        blo     fd4
+fd2     ldd     V43                     ; it goes: take it off, quotient bit 1
         subd    FPA0+2
-        std     V48
+        std     V43
         ldd     V41
         sbcb    FPA0+1
         sbca    FPA0
-        std     V46
+        std     V41
         lda     V40
         sbca    #0
-        bcs     fd2                     ; would go negative: quotient bit 0
         sta     V40
-        ldd     V46
-        std     V41
-        ldd     V48
-        std     V43
         orcc    #1
-        bra     fd3
-fd2     andcc   #$FE
-fd3     ; shift the bit into the quotient (FPA2..FPA2+3, then V4A)
-        rol     V4A
-        rol     FPA2+3
-        rol     FPA2+2
-        rol     FPA2+1
-        rol     FPA2
-        ; and the remainder left
+        bra     fd5
+fd4     andcc   #$FE                    ; it does not: quotient bit 0
+fd5     rol     V4A
+        ; the remainder left
         lsl     V45
         rol     V44
         rol     V43
@@ -424,9 +428,13 @@ fd3     ; shift the bit into the quotient (FPA2..FPA2+3, then V4A)
         rol     V40
         dec     V4E
         bne     fd1
-        ldd     FPA2
+        lda     V4A                     ; a quotient byte done
+        sta     ,x+
+        cmpx    #V4B
+        bne     fd0
+        ldd     V46
         std     FPA0
-        ldd     FPA2+2
+        ldd     V48
         std     FPA0+2
         lda     V4A
         sta     FPSBYT
@@ -477,16 +485,29 @@ GIVABF  clr     FP0SGN
         tsta
         bpl     gv1
         com     FP0SGN
-        coma                            ; D = -D
-        comb
-        addd    #1
-gv1     std     FPA0
-        clr     FPA0+2
+        lbsr    NEGD                    ; D = -D
+gv1     clr     FPA0+2
         clr     FPA0+3
         clr     FPSBYT
-        lda     #$90                    ; 16 binary places
-        sta     FP0EXP
-        lbra    NORM
+        ; normalised here in D rather than by NORM: a 16-bit whole number
+        ; is exact, and small ones (digits, 1, true and false) are common
+        ldx     #$90                    ; 16 binary places
+        tsta
+        bne     gv2
+        tstb
+        lbeq    FZERO
+        exg     a,b                     ; a byte at once
+        leax    -8,x
+gv2     tsta
+        bmi     gv3
+        lslb
+        rola
+        leax    -1,x
+        bra     gv2
+gv3     std     FPA0
+        tfr     x,d
+        stb     FP0EXP
+        rts
 ; GIVUBF: the unsigned 16-bit D into FPA0
 GIVUBF  clr     FP0SGN
         bra     gv1
@@ -510,6 +531,15 @@ fxbig   lda     #1
         sta     V40
         rts
 
+PROMPT  lbsr    STRLIT                  ; "prompt"; printed
+        lbsr    FRESTR
+        lbsr    STRPRT
+        lda     #';'
+        lbra    SYNCHR
+INCGX   ldd     <GX                      ; GX one on
+        addd    #1
+        std     <GX
+        rts
 INTM1   bsr     INTA0                   ; Z if the number is -1 (the tape)
         cmpd    #-1
         rts

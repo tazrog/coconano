@@ -242,8 +242,10 @@ ISALN   cmpa    #'0'
         lbls    isa8
         anda    #$DF
         lbra    ISLET
-isa8    lbra    SECRTS
-isa9    lbra    CLCRTS
+isa8    orcc    #1                      ; (not the shared returns: they are
+        rts                             ; in the other half, no shorter, and
+isa9    andcc   #$FE                    ; this is on every name's every
+        rts                             ; character)
 
 ; --- LINNUM: the line number at CHARAD into BINVAL --------------------------
 ; Stops at the first non-digit, CHARAD on it.  ?SN past 63999.
@@ -397,7 +399,7 @@ EXECLP  jsr     RVEC20                  ; hook
         lbne    SNERR                   ; junk after a statement
         leax    -1,x
         stx     CHARAD
-        clr     FSTFLG
+        clr     <FSTFLG
         lbra    NEWSTT
 nextln  sts     BOTSTK                  ; what a STOP or END keeps
         cmpx    #LINBUF                 ; the end of a direct line?
@@ -414,7 +416,7 @@ nl1     ldd     ,x++                    ; the next line's link
         lbeq    nl2
         lbsr    TRACE
 nl2     lda     #$FF                    ; a line's first statement
-        sta     FSTFLG
+        sta     <FSTFLG
 NEWSTT  sts     BOTSTK
         jsr     GETNCH
         lbsr    EXSTMT
@@ -438,8 +440,15 @@ EXSTMT  lbeq    exs9                    ; an empty statement
 exs2    jmp     [COMVE2+3]              ; the next stub's, A the token
 exs9    rts
 
-; BRKCHK: BREAK stops the program; SHIFT-@ pauses it until another key
+; BRKCHK: BREAK stops the program; SHIFT-@ pauses it until another key.
+; The keyboard is looked at once a tick of TIMER (60 a second), not before
+; every statement: a key is down far longer than that, and a scan costs
+; more than a short statement does.
 BRKCHK  jsr     RVEC11                  ; hook
+        lda     TIMVAL+1
+        cmpa    BRKTIM
+        lbeq    brk9
+        sta     BRKTIM
         jsr     [$A000]
         lbeq    brk9
         cmpa    #3

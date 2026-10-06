@@ -256,7 +256,7 @@ ulchr   lbsr    ulput
         lbra    ul1
 ul9     rts
 ; ulput: A out -- or for EDIT, into the line at U
-ulput   tst     EDFLG
+ulput   tst     <EDFLG
         lbeq    CHROUT
         sta     ,u+
         rts

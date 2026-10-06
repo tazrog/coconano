@@ -324,8 +324,21 @@ static void print_screen(void) {
  * time an instruction at ADDR starts; at most 40 reports */
 static unsigned bps[8]; static int nbp, hist, nrep, nskip, endpcs;
 static uint16_t ring[64]; static unsigned rpos;
+/* -p FILE: the cycles spent in each instruction, by its address, from the
+ * first time the PC reaches -q ADDR (default: from the start) until it
+ * first reaches -Q ADDR */
+static const char *proff; static unsigned long long *prof, prof_last;
+static int prof_on, prof_pc = -1; static unsigned prof_start = 0x10000, prof_stop = 0x10000;
 static void ihook(void *sptr, uint32_t pc) {
 	(void)sptr;
+	if (prof) {
+		if (!prof_on && (prof_start == 0x10000 || pc == prof_start)) { prof_on = 1; prof_last = cycles; }
+		if (prof_on == 1) {
+			if (prof_pc >= 0) prof[prof_pc] += cycles - prof_last;
+			if (pc == prof_stop) prof_on = 2;          /* -Q: and no more */
+			prof_pc = pc & 0xffff; prof_last = cycles;
+		}
+	}
 	if (chrlog && pc == chrout_pc && ram[0x6f] == 0) fputc(MC6809_REG_A(cpu), chrlog);
 	ring[rpos++ & 63] = pc;
 	for (int i = 0; i < nbp; i++) if (bps[i] == pc && nskip > 0) nskip--; else if (bps[i] == pc && nrep < 40) {
@@ -348,7 +361,7 @@ int main(int argc, char **argv) {
 	int show = 1, opt;
 	char *dumps[16]; int ndump = 0;
 	const char *cartf = NULL, *recf = NULL;
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EX")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:")) != -1) {
 		switch (opt) {
 		case 't': secs = atof(optarg); break;
 		case 'k': unescape(optarg); break;
@@ -364,6 +377,9 @@ int main(int argc, char **argv) {
 		case 'L': dac_log = 1; break;
 		case 'V': vid_log = 1; break;
 		case 'X': xram = calloc(XMASK + 1, 1); break;
+		case 'p': proff = optarg; prof = calloc(0x10000, sizeof *prof); break;
+		case 'q': prof_start = strtoul(optarg, NULL, 16); break;
+		case 'Q': prof_stop = strtoul(optarg, NULL, 16); break;
 		case 'F': hold = 9000; gap = 9000; crgap = 200000; break;
 		case 'C': { char fn[256]; if (sscanf(optarg, "%x:%255s", &chrout_pc, fn) == 2) chrlog = fopen(fn, "wb"); break; }
 		case 'T': { FILE *tf = fopen(optarg, "rb"); if (!tf) { perror(optarg); return 2; }
@@ -398,7 +414,7 @@ int main(int argc, char **argv) {
 	cpu = (struct MC6809 *)p;
 	mc6809_part.funcs->initialise(p, NULL);
 	cpu->mem_cycle = DELEGATE_AS2(void, bool, uint16, mem_cycle, NULL);
-	if (nbp || chrlog || endpcs) cpu->instruction_hook = DELEGATE_AS1(void, uint32, ihook, NULL);
+	if (nbp || chrlog || endpcs || prof) cpu->instruction_hook = DELEGATE_AS1(void, uint32, ihook, NULL);
 	unsigned long long limit = (unsigned long long)(secs * 894886);
 	/* the cartridge's CART line: an edge a few ms in, as a Program Pak gives */
 	while (cycles < limit) {
@@ -408,6 +424,10 @@ int main(int argc, char **argv) {
 		pia_c1(&pia1, 1, have_cart && cycles > 20000 ? (int)((cycles / 400) & 1) : 1);
 	}
 	if (chrlog) fclose(chrlog);
+	if (prof) {
+		FILE *pf = fopen(proff, "w");
+		if (pf) { for (int a = 0; a < 0x10000; a++) if (prof[a]) fprintf(pf, "%04x %llu\n", a, prof[a]); fclose(pf); }
+	}
 	if (endpcs) { printf("last PCs:"); for (int k = 48; k > 0; k--) printf(" %04x", ring[(rpos - k) & 63]); putchar('\n'); }
 	if (show) print_screen();
 	if (recf) { FILE *wf = fopen(recf, "wb"); if (wf) { fwrite(rec, 1, rec_len, wf); fclose(wf); } }

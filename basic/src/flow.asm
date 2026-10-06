@@ -299,7 +299,7 @@ inp1    cmpa    #'"'
 inp2    ldx     #QPRMPT
         lbsr    STROUT
 inp3    lbsr    INLINE
-inp4    stx     INPPTR
+inp4    stx     <INPPTR
         ; the variables, from the line
 inp5    lbsr    PTRGET
         pshs    x
@@ -307,7 +307,7 @@ inp5    lbsr    PTRGET
         pshs    a
         ldd     CHARAD
         pshs    d
-        ldx     INPPTR
+        ldx     <INPPTR
         stx     CHARAD
         clr     ENDCHR                  ; colons are data here
         lbsr    DATUM
@@ -316,7 +316,7 @@ inp5    lbsr    PTRGET
         cmpa    #','
         bne     inredo
 inp6    ldx     CHARAD
-        stx     INPPTR
+        stx     <INPPTR
         puls    d
         std     CHARAD
         puls    a
@@ -326,7 +326,7 @@ inp6    ldx     CHARAD
         bne     inp8
         jsr     GETNCH
         ; more variables: the rest of this line, or ?? and another line
-        ldx     INPPTR
+        ldx     <INPPTR
         lda     ,x
         bne     inp5
         tst     DEVNUM
@@ -334,9 +334,9 @@ inp6    ldx     CHARAD
         ldx     #QQPRMT
         lbsr    STROUT
 inp6a   lbsr    INLINE
-        stx     INPPTR
+        stx     <INPPTR
         bra     inp5
-inp8    ldx     INPPTR
+inp8    ldx     <INPPTR
         lda     ,x
         beq     inp9
         tst     DEVNUM

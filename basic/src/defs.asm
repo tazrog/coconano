@@ -137,6 +137,9 @@ FARTOP  equ $D0                 ; ... the next free byte of it (3)
 FARCEL  equ $D3                 ; ... an element, copied out (5)
 FARADR  equ $D8                 ; ... where it came from (3)
 FARFLG  equ $DB                 ; ... GET/BLIT's array is out there
+BRKTIM  equ $DB                 ; BRKCHK: the TIMER tick it last looked at
+                                ; (shared: FARFLG lives only inside one
+                                ; GET or BLIT, BRKCHK only between statements)
 FARLEN  equ $DC                 ; ... and its bytes (2)
 FORCOL  equ $B2                 ; graphics foreground colour (Extended)
 BAKCOL  equ $B3

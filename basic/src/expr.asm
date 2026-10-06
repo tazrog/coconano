@@ -47,9 +47,11 @@ POPVS   puls    u
         jmp     ,u
 
 ; --- OR / AND, on 16-bit integers ------------------------------------------
+; Each level returns with A the character after it (each ends by reading
+; it), so the level above need not read it again; only round its own loop
+; does it.  NOT, which ends in GIVABF, reads it again itself.
 eor     bsr     eand
-eor1    jsr     GETCCH
-        cmpa    #TOKOR
+eor1    cmpa    #TOKOR
         bne     eor9
         lbsr    CHKNUM
         lbsr    INTA0
@@ -61,11 +63,11 @@ eor1    jsr     GETCCH
         ora     ,s+
         orb     ,s+
         lbsr    GIVABF
+        jsr     GETCCH
         bra     eor1
 eor9    rts
 eand    bsr     enot
-ean1    jsr     GETCCH
-        cmpa    #TOKAND
+ean1    cmpa    #TOKAND
         bne     eor9
         lbsr    CHKNUM
         lbsr    INTA0
@@ -77,6 +79,7 @@ ean1    jsr     GETCCH
         anda    ,s+
         andb    ,s+
         lbsr    GIVABF
+        jsr     GETCCH
         bra     ean1
 enot    jsr     GETCCH
         cmpa    #TOKNOT
@@ -87,13 +90,13 @@ enot    jsr     GETCCH
         lbsr    INTA0
         coma
         comb
-        lbra    GIVABF
+        lbsr    GIVABF
+        jmp     GETCCH
 
 ; --- relations: < = > and their combinations, numbers or strings ----------
 ; True is -1, false 0, as on the real machine.
 erel    lbsr    eadd
-erl1    jsr     GETCCH
-        clr     RELFLG
+erl1    clr     RELFLG
 erl2    cmpa    #TOKGT
         blo     erl9
         cmpa    #TOKLT
@@ -140,12 +143,12 @@ erl6    clra
         clrb
 erl7    clr     VALTYP
         lbsr    GIVABF
+        jsr     GETCCH
         bra     erl1
 
 ; --- + and - (and string concatenation) -------------------------------------
 eadd    lbsr    emul
-ead1    jsr     GETCCH
-        cmpa    #TOKPLS
+ead0    cmpa    #TOKPLS
         beq     ead2
         cmpa    #TOKMIN
         lbne    eor9
@@ -172,12 +175,12 @@ eadst   lbsr    PUSHV
         lbsr    CHKSTR
         lbsr    POPVS
         lbsr    STRCAT
-        bra     ead1
+ead1    jsr     GETCCH
+        bra     ead0
 
 ; --- * and / ----------------------------------------------------------------
 emul    lbsr    eneg
-emu1    jsr     GETCCH
-        cmpa    #TOKMUL
+emu0    cmpa    #TOKMUL
         beq     emu2
         cmpa    #TOKDIV
         bne     emu9
@@ -194,7 +197,8 @@ emu2    pshs    a
         lbsr    FMUL
         bra     emu1
 emu3    lbsr    FDIV
-        bra     emu1
+emu1    jsr     GETCCH
+        bra     emu0
 emu9    rts
 
 ; --- unary minus, then ^ --------------------------------------------------
@@ -305,15 +309,6 @@ CCHCOM  jsr     GETCCH                  ; Z if the character is a comma
         rts
 INDIR   ldd     CURLIN                  ; Z in direct mode
         cmpd    #$FFFF
-        rts
-PROMPT  lbsr    STRLIT                  ; "prompt"; printed
-        lbsr    FRESTR
-        lbsr    STRPRT
-        lda     #';'
-        lbra    SYNCHR
-INCGX   ldd     GX                      ; GX one on
-        addd    #1
-        std     GX
         rts
 KBOFF   lda     #$FF                    ; no keyboard column driven
         sta     PIA0B
