@@ -536,10 +536,6 @@ PROMPT  lbsr    STRLIT                  ; "prompt"; printed
         lbsr    STRPRT
         lda     #';'
         lbra    SYNCHR
-INCGX   ldd     <GX                      ; GX one on
-        addd    #1
-        std     <GX
-        rts
 INTM1   bsr     INTA0                   ; Z if the number is -1 (the tape)
         cmpd    #-1
         rts

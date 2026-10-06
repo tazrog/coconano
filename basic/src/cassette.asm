@@ -388,7 +388,8 @@ csvasc  ; LIST it to the tape as a data file
         lda     #2
         sta     FILSTA
         clr     CINCTR
-        ldd     #0
+        clra
+        clrb
         std     BINVAL
         lbsr    LISTAL
         lbra    CLOSE1

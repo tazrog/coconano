@@ -123,6 +123,7 @@ def trampolines(lst, out, margin=124):
         if DATA.match(' ' + ' '.join(nxt.split()[1:2])):
             continue
         spots.append((addr + len(code) // 2, f, ln))
+    rts_at = set(a for a, c, f, ln, text in rows if re.match(r'^\s*\S*\s+rts\b', text.split(';')[0], re.I))
     sites = {}
     for addr, code, f, ln, text in rows:
         if not LONG.match(text) or ISTRAMP.match(text):
@@ -154,7 +155,9 @@ def trampolines(lst, out, margin=124):
         lab = 'T%04d' % NTRAMP
         usedspot.add((sf, sln))
         L = lines_of(sf)
-        L.insert(sln, '%-8slbra    %s' % (lab, name))     # after the transfer
+        # a jump to an RTS might as well be the RTS: 1 byte, not 3
+        ins = 'rts' if t in rts_at else 'lbra    %s' % name
+        L.insert(sln, '%-8s%s' % (lab, ins))           # after the transfer
         # (line numbers below it in that file move by one: fix the sites)
         for s in near:
             taken.add((s[1], s[2]))

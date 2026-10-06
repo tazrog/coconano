@@ -217,7 +217,7 @@ pd2     subd    ,s
         leax    1,x
         lbra    pd2
 pd3     leas    2,s
-        cmpx    #0
+        leax    ,x
         lbne    pd4
         leax    1,x                     ; at least one
 pd4     stx     PLYTMR

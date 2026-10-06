@@ -57,7 +57,7 @@ for3    sta     10,s
 FNDFOR  lda     ,y
         cmpa    #TOKFOR
         bne     fnf9                    ; Z clear: none
-        cmpx    #0
+        leax    ,x                      ; (X = 0: any loop)
         beq     fnf9
         cmpx    1,y
         beq     fnf9

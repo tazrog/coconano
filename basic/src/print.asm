@@ -167,7 +167,8 @@ LIST    lbsr    LRANGE
 ; LRANGE: [from][-[to]]: BINVAL from (0), D to ($FFFF)
 LRANGE  ldd     #$FFFF
         pshs    d
-        ldd     #0
+        clra
+        clrb
         std     BINVAL
         jsr     GETCCH
         lbeq    lr9
@@ -260,7 +261,8 @@ ulput   tst     <EDFLG
         lbeq    CHROUT
         sta     ,u+
         rts
-EDFLG   equ     DATTMP+1
+EDFLG   equ     FARLEN                  ; (shared: FARLEN lives only inside one
+                                        ; GET or BLIT, EDFLG only inside EDIT)
 
 ; TOKSTM / TOKFUN: Y = the keyword for statement token A / function A
 TOKSTM  pshs    a,b,x

@@ -629,8 +629,7 @@ STKCHK  pshs    d
 ; CLS: the screen to spaces
 
 ; IF expr THEN statements|line [ELSE ...]   (also IF expr GOTO line)
-IF      lbsr    FRMNUM
-        jsr     GETCCH
+IF      lbsr    FRMNUM                  ; (A: the character after it)
         cmpa    #TOKGO
         lbeq    if1
         cmpa    #TOKTHN

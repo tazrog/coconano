@@ -28,8 +28,7 @@ PUSHV   puls    x                       ; our return address
         tst     VALTYP
         bne     pv1
         leax    2,s
-        lbsr    STFPA0
-        rts
+        lbra    STFPA0
 pv1     ldd     FPA0+2
         std     2,s
         rts
@@ -312,6 +311,10 @@ INDIR   ldd     CURLIN                  ; Z in direct mode
         rts
 KBOFF   lda     #$FF                    ; no keyboard column driven
         sta     PIA0B
+        rts
+INCGX   ldd     <GX                      ; GX one on
+        addd    #1
+        std     <GX
         rts
 CBFSET  ldx     #CASBUF                 ; the cassette buffer is the block's
         stx     CBUFAD

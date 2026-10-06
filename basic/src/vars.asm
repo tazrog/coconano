@@ -23,8 +23,10 @@
 ; in FARADR, and a store to FARCEL goes back there (ASSIGN).  So VARPTR of
 ; such an element is FARCEL's address.  With no port -- a real CoCo -- the
 ; cold start leaves FARNO non-zero and every array stays in main memory.
-VARK    equ     DATTMP                  ; the name being looked for: its byte
-                                        ; (and VARNAM: where its letters are)
+VARK    equ     DATTMP                  ; the name being looked for: its byte,
+                                        ; and at VARK+1 its first letter, so
+                                        ; one CMPD tests both (VARNAM: where
+                                        ; its letters are)
 
 ; ISLET: C set if A is a letter
 ISLET   cmpa    #'A'
@@ -36,11 +38,13 @@ isl9    lbra    CLCRTS
 ; GETNAM: a variable's name at CHARAD: VARNAM where it is, VARK its length
 ; and type, VALTYP the type; A the character after it, CHARAD on that
 GETNAM  jsr     GETCCH
+        sta     VARK+1                  ; the first letter
         lbsr    ISLET
         lbcc    SNERR
         ldx     CHARAD
         stx     VARNAM
-        clrb
+        ldb     #1                      ; the first is a letter: on from the
+        leax    1,x                     ; second
         clr     VALTYP
 gn1     lda     ,x                      ; letters and digits
         lbsr    ISALN
@@ -104,13 +108,19 @@ pg4a    jsr     GETCCH
         cmpa    #'('
         lbeq    ARYGET
 pg4b    ldx     VARTAB                  ; a simple variable
-pg5     cmpx    ARYTAB
-        lbeq    pgnew
-        lbsr    NAMEQ
-        lbeq    pgfnd
-        addb    #6                      ; the next: name byte, name, value
-        abx
-        lbra    pg5
+        bra     pg7
+pg8     lbsr    NAMEQ                   ; (the rest of the name)
+        beq     pgfnd
+        lda     ,x
+pg6     anda    #$3F                    ; the next: name byte, name, value
+        adda    #6
+        leax    a,x
+pg7     cmpx    ARYTAB
+        beq     pgnew
+        ldd     ,x                      ; its name byte and first letter: most
+        cmpd    VARK                    ; that are not it fail here
+        bne     pg6
+        bra     pg8
 pgfnd   lda     ,x                      ; past the name
         anda    #$3F
         inca

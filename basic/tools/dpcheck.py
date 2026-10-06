@@ -12,6 +12,8 @@ for l in open(lst):
     if not m:
         continue
     hx, op, arg = m[2], m[5], m[6]
+    if op.lower() in ('fcb', 'fcc', 'fdb', 'fcs', 'zmb', 'rmb', 'fill', 'equ'):
+        continue                        # data, not an instruction
     if arg.startswith(('#', '[', '<', '>')) or ',' in arg or op in ('jsr', 'jmp') or op.startswith('lb'):
         continue
     if len(hx) in (6, 8) and hx[-4:-2] == '00':

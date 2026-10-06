@@ -573,7 +573,8 @@ CIRCLE  lbsr    GETXY
         std     V46
         ldd     GY
         std     V48
-        ldd     #0
+        clra
+        clrb
         std     V42
         ldd     #1
         subd    V44
