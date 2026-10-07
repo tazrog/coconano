@@ -52,7 +52,7 @@ DFCB    equ     $F2                     ; the file being worked on (2)
 DTMP    equ     $F4                     ; scratch (4)
 DTRY    equ     $F8                     ; DSKCON's tries left
 
-; --- RAM, $0600-$0CFF (the graphics pages and the program start above it) ------------
+; --- RAM, $0600-$0DFF (the graphics pages and the program start above it) ------------
 DBUF0   equ     $0600                   ; directory and general sector buffer
 FATBUF  equ     $0700                   ; a drive's FAT sector
 FATDRV  equ     $0800                   ; which drive FATBUF holds, $FF none
@@ -72,7 +72,13 @@ DWILD   equ     $082E                   ; DFNAMW: 1 "*" "?" allowed, 2 an empty
                                         ; name too; bit 7 set if one was used
 DSHOW   equ     $082F                   ; COPY, KILL: name each file (bit 7)
 DCSRC   equ     $0C78                   ; COPY: the source's name and drive (12)
-DOSTOP  equ     $0D00                   ; the end of NANO DOS's RAM
+DOSTOP  equ     $0E00                   ; the end of NANO DOS's RAM, and where
+                                        ; the graphics pages start, as in Disk
+                                        ; BASIC: the SAM shows a screen only
+                                        ; from a multiple of 512 bytes
+        ifne    DOSTOP&$1FF
+        error   "the graphics pages must start on a 512-byte boundary"
+        endc
 
 ; a file control block: 16 bytes, then its sector buffer
 FC_MODE equ     0                       ; 0 closed, 1 input, 2 output

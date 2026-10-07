@@ -147,8 +147,9 @@ cartridge-slot ROM with "DK" at `$C000` and "ND" at `$C004`), puts its
 keywords in the third command table (`$0134`), and takes files #1 and #2 on
 the BASIC's RAM hooks -- OPEN, DEVSEL, PRTPRM, CHROUT, CASIN (`RVEC4`), CLOSE,
 EOF -- plus ERROR for its own messages, RUN for `RUN "f"`, and CRUNCH for
-`DSKINI0`.  It takes `$0600-$0CFF` for its buffers, so the graphics pages
-start at `$0D00` and programs at `$2501`.  It is assembled against the
+`DSKINI0`.  It takes `$0600-$0DFF` for its buffers, so the graphics pages
+start at `$0E00` (as in Disk BASIC: the SAM shows a screen only from a
+multiple of 512 bytes) and programs at `$2601`.  It is assembled against the
 BASIC's symbols (`build/nbsyms.asm`, from `tools/nbsyms.py`) and checks the
 BASIC's checksum at start-up, so a mismatched pair says so.  It drives the
 WD1793 by polling (no HALT, no NMI).  `tools/cocomini -D file.dsk` gives the

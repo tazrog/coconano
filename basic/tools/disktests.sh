@@ -50,6 +50,18 @@ run copynone $NB $ND $C,$E 60 'COPY "Q*" TO ":1"\r' '?NE ERROR'
 run more $NB $ND $C,$E 120 'FOR I=1 TO 20:OPEN "O",#1,"F"+MID$(STR$(I),2):CLOSE:NEXT\r'"$W"'CLS:DIR\r' 'MORE...'
 run morekey $NB $ND $C,$E 120 'CLS:DIR\r'"$W"'\w\w\w\w \w\w\w' 'F20      DAT' '44 GRANULES FREE'
 run morebrk $NB $ND $C,$E 120 'CLS:DIR\r'"$W"'\w\w\w\w\x03\w\w\w' 'BREAK'
+# a cold start on RAM that still holds the last program's leftovers: TRON's
+# flag was never cleared, and every program after it was traced ([10]HI)
+run coldstart $NB $ND $D 30 'POKE &HAF,255:POKE 113,0:EXEC PEEK(&HBFFE)*256+PEEK(&HBFFF)\r\w\w\w10 PRINT "HI"\rRUN\r' '|HI '
+# graphics under NANO DOS: the SAM shows a screen only from a multiple of
+# 512 bytes, so the page it is told to show must be the page BASIC drew on
+# (with the pages at $0D00 it showed from $0C00: the bottom half on top)
+gv=$(timeout 120 tools/cocomini -X -V -S -c $ND -D $D -t 12 -d 00CB:2 \
+     -k '10 SCREEN 4,0,2:FOR I=1 TO 3:FLIP:NEXT\r20 GOTO 20\rRUN\r' $NB 2>&1)
+sam=$(grep '^sam V=4' <<<"$gv" | tail -1 | sed 's/.*F=\$//')
+view=$(grep '^00cb:' <<<"$gv" | awk '{print $2 $3}')
+if [ -n "$sam" ] && [ "$sam" = "$view" ]; then pass=$((pass+1)); echo "PASS graphics (SAM and BASIC both at \$$sam)"
+else fail=$((fail+1)); echo "FAIL graphics: the SAM shows \$$sam, BASIC drew at \$$view"; fi
 if [ -f build/disk11.rom ] && [ -f build/ref16k.rom ]; then
   run decb-dir build/ref16k.rom build/disk11.rom $D 60 'DIR\r' 'TEXT     BAS  0 A 1' 'NAMES    DAT  1 A 3' 'STAR     BIN  2 B 1'
   run decb-load build/ref16k.rom build/disk11.rom $D 120 'LOAD "TEXT"\r'"$W"'LIST\r' '20 FOR I=1 TO 3:PRINT I:NEXT'

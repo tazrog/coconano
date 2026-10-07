@@ -20,6 +20,14 @@ RESET   orcc    #$50
         jmp     ,x
 
 COLD    lbsr    HWINIT
+        ; the direct page to $E7 all 0 before anything is set in it: RAM
+        ; holds whatever ran last (a reset keeps it), and a stray TRCFLG
+        ; traced every program.  $E8 up is the disk ROM's, which sets its own.
+        ldx     #0
+        clra
+cold6   sta     ,x+
+        cmpx    #$E8
+        blo     cold6
         ; size the RAM: write and read back the top of each 16K
         ldx     #$7FFF
         lda     #$55
@@ -101,11 +109,6 @@ cold5   lda     ,y+
         cmpx    #GETNCH+chrlen
         blo     cold5
         lbsr    CLRSCN
-        ldx     #FORCOL                 ; the graphics' and PLAY's direct
-        clra                            ; page, $B2-$E7: all 0 but these
-cold6   sta     ,x+
-        cmpx    #$E8
-        blo     cold6
         lda     #3
         sta     FORCOL                  ; the colour drawn with
         lda     #6
