@@ -536,6 +536,9 @@ PROMPT  lbsr    STRLIT                  ; "prompt"; printed
         lbsr    STRPRT
         lda     #';'
         lbra    SYNCHR
+CCHCOM  jsr     GETCCH                  ; Z if the character is a comma
+        cmpa    #','
+        rts
 INTM1   bsr     INTA0                   ; Z if the number is -1 (the tape)
         cmpd    #-1
         rts

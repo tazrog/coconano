@@ -164,10 +164,96 @@ static uint8_t *xram;
 static uint32_t xaddr;
 #define XMASK 0xfffff
 
+/* -D FILE (up to four times, drives 0-3): a .DSK image (35 tracks of 18
+   256-byte sectors, single sided) on a WD1793 at $FF40/$FF48-$FF4B, as the
+   CoCo2 Nano's src/io/fdc1793.v has it -- including what Disk BASIC relies
+   on: with halt enable ($FF40 bit 7) the CPU is held while a read has no byte
+   ready, and the end of a sector read or write is an NMI.  INTRQ comes a
+   little after the last byte, as on the real part (its CRC bytes go past
+   first), so the byte is stored before the NMI.  Images are written back on
+   exit. */
+#define DSK_SIZE (35 * 18 * 256)
+static uint8_t *dsk[4]; static const char *dsk_path[4]; static int ndsk, dsk_dirty[4];
+static uint8_t dskreg, fd_cmd, fd_track, fd_sector, fd_data, fd_status;
+static int fd_type2, fd_busy, fd_drq, fd_intrq, fd_reading, fd_writing, fd_fmt, fd_idx;
+static int fd_rnf, fd_wp, fd_intrq_at, fd_nmi_cnt;
+static uint8_t fd_buf[256];
+static int fd_drive(void) { return (dskreg & 1) ? 0 : (dskreg & 2) ? 1 : (dskreg & 4) ? 2 : 3; }
+static uint8_t *fd_sec(void) {
+	int d = fd_drive();
+	if (!dsk[d] || fd_track > 34 || fd_sector < 1 || fd_sector > 18) return NULL;
+	return dsk[d] + (fd_track * 18 + fd_sector - 1) * 256;
+}
+static void fd_end(int delay) { fd_drq = 0; fd_intrq = 0; fd_intrq_at = delay; }
+static void fd_command(uint8_t v) {
+	int c = v >> 4;
+	fd_cmd = v; fd_rnf = fd_wp = 0; fd_intrq = 0; fd_intrq_at = 0;
+	if (c == 0xD) {                                /* force interrupt */
+		fd_busy = fd_drq = fd_reading = fd_writing = fd_fmt = 0;
+		if (v & 0x0F) fd_intrq = 1;
+		return;
+	}
+	if (c < 8) {                                   /* type I: restore, seek, step */
+		fd_type2 = 0; fd_busy = 0;
+		if (c == 0) fd_track = 0;
+		else if (c == 1) fd_track = fd_data;
+		else if (c >= 4 && c < 6 && fd_track < 79) fd_track++;
+		else if (c >= 6 && fd_track) fd_track--;
+		fd_intrq = 1;
+		return;
+	}
+	fd_type2 = 1; fd_idx = 0;
+	if (c == 8 || c == 9) {                        /* read sector */
+		uint8_t *s = fd_sec();
+		if (!s) { fd_rnf = 1; fd_busy = 0; fd_end(40); return; }
+		memcpy(fd_buf, s, 256); fd_reading = 1; fd_busy = 1; fd_drq = 1;
+	} else if (c == 0xA || c == 0xB) {             /* write sector */
+		if (!fd_sec()) { fd_rnf = 1; fd_busy = 0; fd_end(40); return; }
+		fd_writing = 1; fd_busy = 1; fd_drq = 1;
+	} else if (c == 0xF) {                         /* write track: the sectors become $FF */
+		int d = fd_drive();
+		if (!dsk[d] || fd_track > 34) { fd_rnf = 1; fd_end(40); return; }
+		memset(dsk[d] + fd_track * 18 * 256, 0xFF, 18 * 256); dsk_dirty[d] = 1;
+		fd_fmt = 1; fd_busy = 1; fd_drq = 1;
+	} else { fd_busy = 0; fd_end(40); }            /* read address / track: not here */
+}
+static uint8_t fd_read_data(void) {
+	if (!fd_reading || !fd_drq) return fd_data;
+	fd_data = fd_buf[fd_idx++];
+	if (fd_idx == 256) { fd_reading = 0; fd_busy = 0; fd_end(40); }
+	return fd_data;
+}
+static void fd_write_data(uint8_t v) {
+	fd_data = v;
+	if (fd_writing && fd_drq) {
+		fd_buf[fd_idx++] = v;
+		if (fd_idx == 256) {
+			uint8_t *s = fd_sec();
+			memcpy(s, fd_buf, 256); dsk_dirty[fd_drive()] = 1;
+			fd_writing = 0; fd_busy = 0; fd_end(1);
+		}
+	} else if (fd_fmt && fd_drq && ++fd_idx >= 6250) { fd_fmt = 0; fd_busy = 0; fd_end(1); }
+}
+static uint8_t fd_status_read(void) {
+	uint8_t s;
+	if (fd_type2) s = (dsk[fd_drive()] ? 0 : 0x80) | (fd_wp ? 0x40 : 0) | (fd_rnf ? 0x10 : 0)
+	                  | (fd_drq ? 2 : 0) | (fd_busy ? 1 : 0);
+	else s = (dsk[fd_drive()] ? 0 : 0x80) | 0x20 | (fd_track == 0 ? 4 : 0) | (fd_busy ? 1 : 0);
+	fd_intrq = 0;                                  /* reading status clears INTRQ */
+	return s;
+}
+
 static uint8_t rd(uint16_t a) {
 	if (a >= 0xff00) {
 		if (a < 0xff20) return pia_read(&pia0, a & 3, 1);
 		if (a < 0xff40) return pia_read(&pia1, a & 3, 0);
+		if (ndsk && a >= 0xff40 && a <= 0xff4b) {
+			if (a == 0xff48) return fd_status_read();
+			if (a == 0xff49) return fd_track;
+			if (a == 0xff4a) return fd_sector;
+			if (a == 0xff4b) return fd_read_data();
+			return 0xff;
+		}
 		if (xram && a >= 0xff50 && a <= 0xff53) {
 			if (a == 0xff53) { uint8_t v = xram[xaddr]; xaddr = (xaddr + 1) & XMASK; return v; }
 			return xaddr >> (8 * (0xff52 - a));
@@ -187,6 +273,11 @@ static void wr(uint16_t a, uint8_t v) {
 	if (a >= 0xff00) {
 		if (a < 0xff20) pia_write(&pia0, a & 3, v);
 		else if (a < 0xff40) pia_write(&pia1, a & 3, v);
+		else if (ndsk && a == 0xff40) dskreg = v;
+		else if (ndsk && a == 0xff48) fd_command(v);
+		else if (ndsk && a == 0xff49) fd_track = v;
+		else if (ndsk && a == 0xff4a) fd_sector = v;
+		else if (ndsk && a == 0xff4b) fd_write_data(v);
 		else if (xram && a >= 0xff50 && a <= 0xff53) {
 			if (a == 0xff53) { xram[xaddr] = v; xaddr = (xaddr + 1) & XMASK; }
 			else { int sh = 8 * (0xff52 - a); xaddr = ((xaddr & ~(0xffu << sh)) | ((uint32_t)v << sh)) & XMASK; }
@@ -217,6 +308,16 @@ static void tick(void) {
 	}
 	cpu->irq = pia_irq(&pia0);
 	cpu->firq = pia_irq(&pia1);
+	if (ndsk) {
+		if (fd_intrq_at && --fd_intrq_at == 0) {
+			fd_intrq = 1;
+			if ((dskreg & 0x80) && fd_type2) fd_nmi_cnt = 12;   /* NMI = halt enable AND INTRQ */
+		}
+		cpu->nmi = fd_nmi_cnt > 0;
+		if (fd_nmi_cnt) fd_nmi_cnt--;
+		/* HALT: a read in progress with no byte ready, not yet ended */
+		cpu->halt = (dskreg & 0x80) && fd_type2 && !fd_drq && !fd_intrq && fd_intrq_at;
+	}
 	if ((cycles & 255) == 0) cpu->running = 0;   /* back to main() now and then */
 }
 
@@ -361,7 +462,7 @@ int main(int argc, char **argv) {
 	int show = 1, opt;
 	char *dumps[16]; int ndump = 0;
 	const char *cartf = NULL, *recf = NULL;
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:D:")) != -1) {
 		switch (opt) {
 		case 't': secs = atof(optarg); break;
 		case 'k': unescape(optarg); break;
@@ -377,6 +478,13 @@ int main(int argc, char **argv) {
 		case 'L': dac_log = 1; break;
 		case 'V': vid_log = 1; break;
 		case 'X': xram = calloc(XMASK + 1, 1); break;
+		case 'D': if (ndsk < 4) {
+				FILE *df = fopen(optarg, "rb");
+				dsk[ndsk] = calloc(DSK_SIZE, 1);
+				if (df) { if (fread(dsk[ndsk], 1, DSK_SIZE, df) == 0) {} fclose(df); }
+				else memset(dsk[ndsk], 0xFF, DSK_SIZE);
+				dsk_path[ndsk++] = optarg;
+			} break;
 		case 'p': proff = optarg; prof = calloc(0x10000, sizeof *prof); break;
 		case 'q': prof_start = strtoul(optarg, NULL, 16); break;
 		case 'Q': prof_stop = strtoul(optarg, NULL, 16); break;
@@ -421,9 +529,16 @@ int main(int argc, char **argv) {
 		cpu->running = 1;
 		cpu->run(cpu);
 		typing();
-		pia_c1(&pia1, 1, have_cart && cycles > 20000 ? (int)((cycles / 400) & 1) : 1);
+		/* a disk ROM ("DK") does not drive CART, as on the Nano and on a
+		   real disk controller cartridge: BASIC starts it itself */
+		pia_c1(&pia1, 1, have_cart && !(cart[0] == 'D' && cart[1] == 'K') && cycles > 20000
+		                 ? (int)((cycles / 400) & 1) : 1);
 	}
 	if (chrlog) fclose(chrlog);
+	for (int d = 0; d < ndsk; d++) if (dsk_dirty[d]) {
+		FILE *df = fopen(dsk_path[d], "wb");
+		if (df) { fwrite(dsk[d], 1, DSK_SIZE, df); fclose(df); }
+	}
 	if (prof) {
 		FILE *pf = fopen(proff, "w");
 		if (pf) { for (int a = 0; a < 0x10000; a++) if (prof[a]) fprintf(pf, "%04x %llu\n", a, prof[a]); fclose(pf); }

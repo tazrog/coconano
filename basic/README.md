@@ -6,8 +6,8 @@ is a 16 KB ROM for `$8000-$BFFF`; a BASIC in `/ROMS` on the card still takes
 over, as before.
 
 It keeps Color BASIC's language and everything other software relies on --
-so Color BASIC programs, cartridges, tapes and the real Disk Extended Color
-BASIC 1.1 all work -- and modernises the rest:
+so Color BASIC programs, cartridges and tapes work -- and modernises the
+rest:
 
 - **graphics in the style of pygame**: screens in their own pixels and
   colours, drawing commands that take the colour last, sprites that blit to
@@ -97,16 +97,69 @@ depends on, and that is a set of facts, not code: the vector table at
 `$A000` and the hardware vectors; the RAM map (the direct page, the `$0100`
 vectors and RAM hooks, the command-table stubs, the buffers); the data
 formats (program lines, variables, strings, floating point, cassette
-blocks); token and error numbers; and the addresses inside BASIC that Disk
-BASIC calls.  Disk BASIC also fixes the keyword numbering (its own start at
-`$CE`), which is why the new keywords sit where Extended BASIC's graphics
-were.
+blocks); and token and error numbers.  Disk BASIC's keyword numbering
+(its own start at `$CE`) is kept, which is why the new keywords sit where
+Extended BASIC's graphics were.
+
+## Disks: NANO DOS
+
+Tandy's Disk Extended Color BASIC does not run on this ROM: it calls 145
+addresses inside Microsoft's Color and Extended BASIC (285 call sites) and
+was written for their two-letter variables.  With it in `/ROMS` the machine
+comes up in COCO2 NANO BASIC without starting it.
+
+Disks come instead from **NANO DOS** (`dos/nanodos.asm`, built as
+`build/disknano.rom`, 8 KB): put it in `/ROMS` in Disk BASIC's place, with
+`nanobasic.rom` from the same build.  Keep the name: the Nano's FPGA takes
+the first 8 KB file in `/ROMS` whose name begins with `D` for the disk ROM
+(so take any `DECB11.ROM` or `DISK11.ROM` out), and keeps it only if it
+carries the words `DISK EXTENDED`, which NANO DOS does.  It reads and writes the same RS-DOS
+disks -- the same FAT and directory, the same program, ASCII, data and
+machine-code file layouts -- and Disk BASIC and NANO DOS read each other's
+files (`tools/disktests.sh` checks both ways).  It has Disk BASIC's keyword
+numbers, so a program saved by either lists the same in both.
+
+| | |
+|---|---|
+| `DIR [d \| "pattern"]`, `DRIVE d`, `FREE(d)` | the directory, with sizes and the space left; the default drive; free granules |
+| `SAVE "f"[,A]`, `LOAD "f"[,R]`, `RUN "f"`, `MERGE "f"` | programs, binary or ASCII |
+| `SAVEM "f",start,end,run`, `LOADM "f"[,offset]` | machine code (`EXEC` runs it) |
+| `COPY "a" TO "b"`, `KILL "f"`, `RENAME "a" TO "b"`, `DSKINI d`, `UNLOAD [d]` | files and disks |
+| `OPEN "I"/"O",#n,"f"`, `PRINT #n`, `WRITE #n`, `INPUT #n`, `LINE INPUT #n`, `EOF(n)`, `CLOSE [#n]` | sequential files #1 and #2 |
+
+A name is up to 8 characters, `.` or `/` and an extension (`BAS`, `BIN` or
+`DAT` by default), and `:d` for a drive.  `DSKINI0`, `DRIVE1` and `DIR1` may
+be typed without the space, as in Disk BASIC.
+
+Past Disk BASIC, and still the same disks: `DIR` shows each file's size in
+bytes and ends with the space left, and on the screen it waits at `MORE...`
+each screenful.  `DIR`, `KILL` and `COPY` take patterns -- `?` any one
+character, `*` the rest of the name or extension: `DIR "*.BAS"`,
+`DIR "G*:1"`, `KILL "*.BAK"`.  `COPY` works within a drive or across two; in
+its second name `*` (or no name at all) keeps that part of each file's own,
+so `COPY "*.BAS" TO "*.BAK"` and `COPY "*.*" TO ":1"` do what they look
+like.  KILL and COPY with a pattern name each file.  Not yet: random-access
+files (`FIELD`, `GET`/`PUT`, `LSET`/`RSET`, `CVN`/`MKN$`, `LOC`/`LOF`),
+`FILES`, `DSKI$`/`DSKO$`, `BACKUP`, `DOS`.
+
+How it fits: NANO DOS starts like Disk BASIC (the BASIC's cold start runs a
+cartridge-slot ROM with "DK" at `$C000` and "ND" at `$C004`), puts its
+keywords in the third command table (`$0134`), and takes files #1 and #2 on
+the BASIC's RAM hooks -- OPEN, DEVSEL, PRTPRM, CHROUT, CASIN (`RVEC4`), CLOSE,
+EOF -- plus ERROR for its own messages, RUN for `RUN "f"`, and CRUNCH for
+`DSKINI0`.  It takes `$0600-$0CFF` for its buffers, so the graphics pages
+start at `$0D00` and programs at `$2501`.  It is assembled against the
+BASIC's symbols (`build/nbsyms.asm`, from `tools/nbsyms.py`) and checks the
+BASIC's checksum at start-up, so a mismatched pair says so.  It drives the
+WD1793 by polling (no HALT, no NMI).  `tools/cocomini -D file.dsk` gives the
+emulator a disk drive, as the Nano's `fdc1793.v` behaves, HALT and NMI
+included -- Disk BASIC itself runs on it.
 
 ## Building and testing
 
 ```bash
-make            # build/nanobasic.rom, 16 KB
-make test       # every program in tests/
+make            # build/nanobasic.rom (16 KB) and build/disknano.rom (8 KB)
+make test       # every program in tests/, the tape check, the disk tests
 ```
 
 Needs `lwasm` (lwtools).  The sources use long branches throughout;
@@ -127,5 +180,5 @@ some transcendental results (ours is the more accurate one) and `MEM`.
 
 ## Still to do
 
-`RENUM`, `DLOAD`; the Disk BASIC entry points and RAM-hook call
-sites; then building it into the bitstream.
+NANO DOS's random-access files and the rest of Disk BASIC's commands (see
+above); `RENUM`, `DLOAD`.

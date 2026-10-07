@@ -132,9 +132,13 @@ cold6   sta     ,x+
         sta     RSTFLG
         ldx     #BANNER
         lbsr    STROUT
-        ; a disk ROM in the cartridge slot starts itself
-        ldd     $C000
-        cmpd    #$444B                  ; "DK"
+        ; NANO DOS, this BASIC's own disk ROM, in the cartridge slot starts
+        ; itself: "DK" at $C000 (so the Nano does not autostart it as a
+        ; cartridge), a branch, and "ND" at $C004.  Disk Extended Color BASIC
+        ; is NOT started: it calls 145 places inside Microsoft's ROMs, which
+        ; this one does not have, and it fails at once.
+        ldd     $C004
+        cmpd    #$4E44                  ; "ND"
         bne     cold9
         jmp     $C002
 cold9   andcc   #$AF

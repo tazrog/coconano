@@ -561,8 +561,10 @@ casout  ldb     FILSTA
         beq     cflush
         rts
 
-; CASIN: the next character from the input file in A; C set at the end
-CASIN   lda     FILSTA
+; CASIN: the next character from the input file in A; C set at the end.
+; B and X are not kept.  A disk ROM reads its own files through the hook.
+CASIN   jsr     RVEC4                   ; hook
+        lda     FILSTA
         cmpa    #1
         lbne    FMERR
         tst     CINBFL

@@ -46,9 +46,14 @@ def chrout_addr():
 def unesc(k):
     return k.replace('\\n', '\\r')
 
-def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None):
+NANODOS = os.path.join(BASIC, 'build', 'disknano.rom')
+
+def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None, disk=None):
     """Type it all in and run it.  Returns (screen lines, transcript).
-    tapeout records the cassette as .cache/tape-NAME.cas; tapein plays one."""
+    tapeout records the cassette as .cache/tape-NAME.cas; tapein plays one.
+    disk: NANO DOS in the cartridge slot and .cache/disk-NAME.dsk in drive 0,
+    which carries on from one listing to the next (and is cached with the
+    result, so a cached run leaves the disk as the real one did)."""
     rom = open(ROM, 'rb').read()
     os.makedirs(CACHE, exist_ok=True)
     tin = os.path.join(CACHE, 'tape-%s.cas' % tapein) if tapein else None
@@ -56,19 +61,24 @@ def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None):
     if tin and not os.path.exists(tin):
         sys.exit('%s: tape %s has not been recorded' % (name, tapein))
     tdata = open(tin, 'rb').read() if tin else b''
+    dpath = os.path.join(CACHE, 'disk-%s.dsk' % disk) if disk else None
+    if dpath:
+        tdata += open(NANODOS, 'rb').read() + (open(dpath, 'rb').read() if os.path.exists(dpath) else b'none')
     typed = 'CLS\\r'
     if direct:
         # the keyboard is not read while the tape runs: wait for it
         # (and a big DIM clears its array in extended memory first)
         typed += ''.join(l + '\\r' + ('\\w' * 12 if re.match(r'(CLOAD|CSAVE|SKIPF)', l) else
-                                       '\\w' * 3 if re.match(r'DIM', l) else '')
+                                       '\\w' * 3 if re.match(r'(DIM|DSKINI|SAVE|LOAD|RUN "|KILL|RENAME|DIR|MERGE)', l) else '')
                          for l in lines)
     else:
         typed += 'NEW\\r' + ''.join(l + '\\r' for l in lines) + 'CLS:PRINT "@@@"\\rRUN\\r'
     typed += keys
     h = hashlib.sha1(rom + tdata + repr((typed, secs, tapeout, 'X', 'slow')).encode()).hexdigest()
     cf = os.path.join(CACHE, h + '.json')
-    if os.path.exists(cf) and (not tout or os.path.exists(tout)):
+    if os.path.exists(cf) and (not tout or os.path.exists(tout)) and (not dpath or os.path.exists(cf + '.dsk')):
+        if dpath:
+            shutil.copy(cf + '.dsk', dpath)
         return json.load(open(cf))
     tr = os.path.join(CACHE, h + '.tr')
     # secs is the time it runs for once typed in; typing takes its own time.
@@ -80,6 +90,7 @@ def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None):
     cmd = [COCO, '-X', '-t', '%.1f' % total, '-C', chrout_addr() + ':' + tr, '-k', typed]
     cmd += ['-T', tin] if tin else []
     cmd += ['-W', tout] if tout else []
+    cmd += ['-c', NANODOS, '-D', dpath] if dpath else []
     cmd.append(ROM)
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     screen = [l[1:33].rstrip() for l in r.stdout.split('\n') if l.startswith('|')]
@@ -87,6 +98,8 @@ def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None):
     os.remove(tr)
     res = [screen, trans]
     json.dump(res, open(cf, 'w'))
+    if dpath:
+        shutil.copy(dpath, cf + '.dsk')
     return res
 
 def answers(keys):
@@ -165,7 +178,7 @@ def render_programs(body, stats):
         keys = html.unescape(a.get('keys', ''))
         secs = float(a.get('secs', 10 if not direct else 3))
         screen, trans = run_basic(lines, keys, secs, direct, a.get('name', '?'),
-                                  a.get('tapein'), a.get('tapeout'))
+                                  a.get('tapein'), a.get('tapeout'), a.get('disk'))
         if direct:
             out = direct_output(screen)
             text = '\n'.join(out)
@@ -197,9 +210,12 @@ def render_programs(body, stats):
         else:
             h += '<pre class="coco">%s</pre>' % esc(text)
         return h + '</div>'
-    body = re.sub(r'<listing([^>]*)>(.*?)</listing>', lambda m: listing(m, False), body, flags=re.S)
-    body = re.sub(r'<direct([^>]*)>(.*?)</direct>', lambda m: listing(m, True), body, flags=re.S)
-    return body
+    # in the order they come: a disk or tape carries on from one to the next
+    def either(m):
+        if m[1] is not None:
+            return listing(re.match(r'(?s)<listing([^>]*)>(.*)</listing>', m[0]), False)
+        return listing(re.match(r'(?s)<direct([^>]*)>(.*)</direct>', m[0]), True)
+    return re.sub(r'<listing([^>]*)>.*?</listing>|<direct([^>]*)>.*?</direct>', either, body, flags=re.S)
 
 def render_helpers(body, imgext):
     def say(m):
@@ -216,6 +232,12 @@ def render_helpers(body, imgext):
 def build(fmt):
     """The book's chapters as HTML pieces for fmt 'pdf' or 'epub'."""
     imgext = 'svg' if fmt == 'pdf' else 'png'
+    # every build starts with blank disks: the listings that use one run in
+    # book order and each finds what the last left
+    if os.path.isdir(CACHE):
+        for f in os.listdir(CACHE):
+            if f.startswith('disk-') and f.endswith('.dsk'):
+                os.remove(os.path.join(CACHE, f))
     book = load_chapters()
     stats = []
     pieces = []
@@ -340,9 +362,27 @@ def to_xhtml(s):
          .replace('&darr;', '&#8595;').replace('&le;', '&#8804;').replace('&ge;', '&#8805;')
     return s
 
+def cover_jpeg():
+    """The PDF's front cover, title and all, as the EPUB's cover picture: a
+    JPEG 1600 pixels wide, the size Kindle asks for.  Taken from the PDF so
+    the two covers cannot differ -- build the PDF first."""
+    if not os.path.exists(PDF) or os.path.getmtime(PDF) < os.path.getmtime(os.path.join(HERE, 'cover.html')):
+        sys.exit('the EPUB\'s cover is the PDF\'s first page: build the PDF first (build_book.py pdf epub)')
+    out = os.path.join(CACHE, 'cover')
+    subprocess.run(['pdftoppm', '-f', '1', '-l', '1', '-singlefile', '-jpeg', '-jpegopt', 'quality=90',
+                    '-scale-to-x', '1600', '-scale-to-y', '-1', PDF, out], check=True)
+    return out + '.jpg'
+
 def make_epub(pieces, toc, answers_html):
     pngdir = png_images()
+    cover = cover_jpeg()
     files = []          # (id, href, title)
+    files.append(('cover', 'cover.xhtml', 'Cover',
+                  '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
+                  '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">'
+                  '<head><meta charset="utf-8"/><title>Cover</title><style>html, body { margin: 0; padding: 0; height: 100%%; } '
+                  'section { height: 100%%; text-align: center; } img { height: 100%%; max-width: 100%%; object-fit: contain; }</style>'
+                  '</head><body><section epub:type="cover"><img src="cover.jpg" alt="%s"/></section></body></html>' % esc(TITLE)))
     def add(fid, title, body):
         body = re.sub(r'href="#([\w-]+)"', r'href="\1.xhtml"', body)    # a chapter is a file
         body = re.sub(r'(img/[\w-]+)\.svg', r'\1.png', body)
@@ -368,7 +408,8 @@ def make_epub(pieces, toc, answers_html):
     imgs = [i for i in imgs if i.endswith('.png')]
     manifest = ''.join('<item id="%s" href="%s" media-type="application/xhtml+xml"/>' % (f[0], f[1]) for f in files)
     manifest += ''.join('<item id="img-%s" href="img/%s" media-type="image/png"%s/>'
-                        % (i[:-4], i, ' properties="cover-image"' if i == 'nano-wave.png' else '') for i in imgs)
+                        % (i[:-4], i, '') for i in imgs)
+    manifest += '<item id="cover-image" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>'
     manifest += '<item id="css" href="book.css" media-type="text/css"/>'
     manifest += '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
     fonts = epub_fonts()
@@ -385,7 +426,7 @@ def make_epub(pieces, toc, answers_html):
     opf = ('<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">'
            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">%s</dc:identifier>'
            '<dc:title>%s</dc:title><dc:creator>The CoCo2 Nano Project</dc:creator><dc:language>en</dc:language>'
-           '<meta property="dcterms:modified">%s</meta><meta name="cover" content="img-nano-wave"/></metadata>'
+           '<meta property="dcterms:modified">%s</meta><meta name="cover" content="cover-image"/></metadata>'
            '<manifest>%s</manifest><spine>%s</spine></package>' % (uid, TITLE, now, manifest, spine))
     nav = ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '
            'xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><meta charset="utf-8"/><title>Contents</title></head><body>'
@@ -404,6 +445,7 @@ def make_epub(pieces, toc, answers_html):
             z.writestr('OEBPS/' + f[1], f[3], compress_type=zipfile.ZIP_DEFLATED)
         for i in imgs:
             z.write(os.path.join(pngdir, i), 'OEBPS/img/' + i, compress_type=zipfile.ZIP_DEFLATED)
+        z.write(cover, 'OEBPS/cover.jpg', compress_type=zipfile.ZIP_STORED)
         for f in fonts:
             z.write(f, 'OEBPS/fonts/' + os.path.basename(f), compress_type=zipfile.ZIP_DEFLATED)
     print('EPUB:', EPUB, '%d files' % len(files))

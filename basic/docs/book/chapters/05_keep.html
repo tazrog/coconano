@@ -33,7 +33,7 @@ people!) can read.</li>
 <li><code>MOTOR ON</code> and <code>MOTOR OFF</code> start and stop the tape by hand.</li>
 </ul>
 <div class="say right"><img class="who" src="img/bug-think.svg" alt=""><div class="bubble">
-<code>?IO ERROR</code> means the tape couldn't be read: maybe it's the wrong tape, or a different
+<code style="white-space:nowrap">?IO ERROR</code> means the tape couldn't be read: maybe it's the wrong tape, or a different
 program is there. Check the TAPES menu and try again.</div></div>
 <try><p>Write a short program, save it, type <code>NEW</code> and <code>LIST</code> to see that it
 is gone, then load it back.</p></try>
@@ -91,11 +91,113 @@ on, which you can read or print on a PC. The CoCo2 Nano's SD card tool even turn
 <ans><p>Change line 40 of "Reading the scores" to <code>40 PRINT #-2,PLAYER$,SCORE</code>.</p></ans>
 </chapter>
 
-<chapter id="c-disk" title="A word about disks">
-<p class="lede">Real CoCos often had disk drives, and the CoCo2 Nano can have four.</p>
-<p>Disk commands &mdash; <code>DIR</code>, <code>SAVE</code>, <code>LOAD</code>, <code>KILL</code>
-and the rest &mdash; aren't part of COCO2 NANO BASIC itself. They come from a separate program,
-<b>Disk BASIC</b>, which adds itself to BASIC when the CoCo2 Nano has a disk ROM. Making Disk BASIC
-work on top of COCO2 NANO BASIC is still being finished, so this book sticks to tapes. When it is
-ready, the CoCo2 Nano manual will tell you how to use disks.</p>
+<chapter id="c-disk" title="Disks">
+<p class="lede">A disk holds dozens of programs and finds any one of them in a moment, by its
+name. No winding!</p>
+<div class="say left"><img class="who" src="img/nano-tape.svg" alt=""><div class="bubble">
+Like my tapes, my disks are files on my microSD card. Press <kbd>F2</kbd> for the DISKS menu to
+choose one; <b>NEW BLANK DISK</b> there makes a fresh one.</div></div>
+<p>The disk commands come from <b>NANO DOS</b>, COCO2 NANO BASIC's disk program. If it is on your
+CoCo2 Nano's card &mdash; the file <code>DISKNANO.ROM</code> in the <code>ROMS</code> folder, next to
+the BASIC &mdash; it says <code>NANO DOS 1.0</code> under the BASIC's name when it starts.</p>
+<h3>A new disk</h3>
+<p><code>DSKINI 0</code> makes the disk in drive 0 empty, ready to use. (It wipes everything on it,
+so only use it on a new disk!) <code>DIR</code> lists what is on a disk, and <code>FREE(0)</code>
+tells you how much room is left, in <b>granules</b> &mdash; 68 on an empty disk, each a little over
+2,000 bytes.</p>
+<direct name="dsk1" disk="d1">DSKINI 0
+DIR
+PRINT FREE(0)</direct>
+<h3>SAVE and LOAD</h3>
+<p><code>SAVE "name"</code> saves the program in memory on the disk. <code>LOAD "name"</code> loads
+it back, and <code>RUN "name"</code> loads it and runs it, all in one go.</p>
+<listing name="dsk2" title="A program for the disk" disk="d1" keys="SAVE &quot;HELLO&quot;\r\w\w">10 PRINT "HELLO FROM THE DISK!"
+20 FOR I=1 TO 3:PRINT I;:NEXT</listing>
+<direct name="dsk3" disk="d1">DIR
+NEW
+RUN "HELLO"</direct>
+<p>Each line of <code>DIR</code> shows a file's name, its <b>extension</b> (<code>BAS</code> for
+a BASIC program), its type (0 a program, 1 data, 2 machine code), <code>B</code> or <code>A</code>
+(binary, or ASCII: plain text), how many granules it uses, and its size in bytes. The last line
+says how much room is left. When the list is longer than the screen, <code>DIR</code> stops at
+<code>MORE...</code> until you press a key (<kbd>BREAK</kbd> stops it there).</p>
+<h3>Names</h3>
+<p>A name is up to 8 letters and digits. A dot and up to three more make the extension:
+<code>"GAME.BAS"</code>. Leave it off, and <code>BAS</code> is used. Add <code>:1</code> for a disk in
+drive 1: <code>LOAD "GAME:1"</code>. <code>DRIVE 1</code> makes drive 1 the one used when no drive is
+given.</p>
+<table>
+<tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>SAVE "name",A</code></td><td>saves the program as plain text (ASCII)</td></tr>
+<tr><td><code>MERGE "name"</code></td><td>adds an ASCII program's lines to the one in memory</td></tr>
+<tr><td><code>KILL "name"</code></td><td>deletes a file</td></tr>
+<tr><td><code>RENAME "old" TO "new"</code></td><td>gives a file a new name</td></tr>
+<tr><td><code>LOAD "name",R</code></td><td>the same as <code>RUN "name"</code></td></tr>
+</table>
+<direct name="dsk4" disk="d1">LOAD "HELLO"
+SAVE "HELLO2",A
+RENAME "HELLO2" TO "TEXTCOPY"
+KILL "HELLO"
+DIR</direct>
+<h3>Copies and patterns</h3>
+<p><code>COPY "old" TO "new"</code> makes a second copy of a file, under a new name or on another
+drive: <code>COPY "GAME" TO "GAME:1"</code>, or just <code>COPY "GAME" TO ":1"</code> to keep its
+name.</p>
+<p>A <b>pattern</b> is a name with <code>*</code> or <code>?</code> in it, and it stands for every
+name that fits: <code>?</code> fits any one letter, and <code>*</code> fits the rest of the name or
+extension. <code>"*.BAS"</code> is every BASIC program, <code>"G*"</code> every program starting
+with G, <code>"*.*"</code> everything. <code>DIR</code>, <code>KILL</code> and <code>COPY</code> all
+take one, and <code>KILL</code> and <code>COPY</code> name each file as they go.</p>
+<direct name="dsk4b" disk="d1">COPY "*.BAS" TO "*.OLD"
+DIR "*.OLD"
+KILL "*.OLD"</direct>
+<p>In <code>COPY</code>'s second name, <code>*</code> keeps that part of each file's own name
+&mdash; so <code>COPY "*.BAS" TO "*.OLD"</code> copies every program to one with the same name and
+the extension <code>OLD</code>, and <code>COPY "*.*" TO ":1"</code> copies a whole disk to drive 1.
+Careful with <code>KILL "*.*"</code>: it really does delete everything.</p>
+<div class="say right"><img class="who" src="img/bug-think.svg" alt=""><div class="bubble">
+<code style="white-space:nowrap">?NE ERROR</code>: no file of that name &mdash; check it with <code>DIR</code>.
+<code style="white-space:nowrap">?FN ERROR</code>: not a good name. <code style="white-space:nowrap">?AE ERROR</code>: a copy onto itself.
+<code style="white-space:nowrap">?DF ERROR</code>: the disk is full.
+<code style="white-space:nowrap">?IO ERROR</code>: no disk in that drive, or one that can't be read.</div></div>
+<p>Disks written by NANO DOS work with Tandy's Disk BASIC too, and the other way round.</p>
+<try><p>Save two versions of a program as <code>V1</code> and <code>V2</code>, list the disk, then
+delete <code>V1</code>.</p></try>
+<ans><p><code>SAVE "V1"</code>, change the program, <code>SAVE "V2"</code>, <code>DIR</code>,
+<code>KILL "V1"</code>.</p></ans>
+</chapter>
+
+<chapter id="c-diskfiles" title="Data files on disk">
+<p class="lede">Data files on disk work just like the ones on tape &mdash; with file numbers
+<code>#1</code> and <code>#2</code> instead of <code>#-1</code>, and two can be open at once.</p>
+<p><code>WRITE #</code> is the best way to put data in a file: it puts strings in quotes and commas
+between items, so <code>INPUT #</code> can read each item back exactly as it was.</p>
+<listing name="dsk5" title="A high-score table on disk" disk="d1">10 OPEN "O",#1,"SCORES"
+20 FOR I=1 TO 3
+30   READ PLAYER$,SCORE
+40   WRITE #1,PLAYER$,SCORE
+50 NEXT
+60 CLOSE #1
+70 OPEN "I",#1,"SCORES"
+80 DO UNTIL EOF(1)
+90   INPUT #1,PLAYER$,SCORE
+100   PRINT PLAYER$;TAB(12);SCORE
+110 LOOP
+120 CLOSE #1
+130 DATA "NANO, THE GREAT",1200,PIXIE,950,BUG,3</listing>
+<p>The comma in <code>"NANO, THE GREAT"</code> would split it in two if it were written with
+<code>PRINT #</code>; <code>WRITE #</code>'s quotes keep it together.</p>
+<p>Leaving a file open loses whatever is still waiting to be written, so always
+<code>CLOSE</code> it. <code>CLOSE</code> on its own closes every file. The address book of
+Chapter <a href="#c-address">47</a> works on disk by changing <code>#-1</code> to <code>#1</code> in
+lines 510 to 640.</p>
+<h3>Machine code on disk</h3>
+<p><code>SAVEM "name",start,end,run</code> and <code>LOADM "name"</code> save and load machine code, as
+<code>CSAVEM</code> and <code>CLOADM</code> do on tape (Chapter <a href="#c-mcode">41</a>); the extension
+is <code>BIN</code>.</p>
+<try><p>Add a new score to the table: open <code>SCORES</code> for input, read the three scores
+into arrays, add a fourth, and write all four back out.</p></try>
+<ans><p>Read them with <code>INPUT #1</code> into <code>N$(I)</code> and <code>S(I)</code>,
+<code>CLOSE #1</code>, set <code>N$(4)</code> and <code>S(4)</code>, then <code>OPEN "O",#1,"SCORES"</code>
+and <code>WRITE #1,N$(I),S(I)</code> for I from 1 to 4, and <code>CLOSE #1</code>.</p></ans>
 </chapter>

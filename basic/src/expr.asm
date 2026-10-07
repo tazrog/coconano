@@ -303,9 +303,6 @@ NXTNUM  jsr     GETNCH                  ; past this character, a number
         lbra    FRMNUM
 GETUIN  lbsr    FRMNUM                  ; a number 0-65535 in D
         lbra    UINTA0
-CCHCOM  jsr     GETCCH                  ; Z if the character is a comma
-        cmpa    #','
-        rts
 INDIR   ldd     CURLIN                  ; Z in direct mode
         cmpd    #$FFFF
         rts
