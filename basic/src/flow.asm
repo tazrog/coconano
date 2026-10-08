@@ -183,27 +183,28 @@ RESTOR  ldx     #0
 ; --- READ var [, var ...] -------------------------------------------------------
 ; DATPTR is on the comma or end after the last item read.
 READ    lbsr    PTRGET
-        pshs    x
         lda     VALTYP
-        pshs    a
+        pshs    a,x
         ; the next item: after this comma, or in the next DATA statement
         ldx     DATPTR
         lda     ,x
         cmpa    #','
-        beq     rd3
+        beq     rd4a                    ; (the item is after the comma at X)
 rd1     lda     ,x+
         beq     rd2
         cmpa    #TOKDAT
-        bne     rd1
-        bra     rd4
+        beq     rd4
+        inca                            ; $FF: a function, whose second byte
+        bne     rd1                     ; is not DATA (PEEK is $FF $86, and
+        leax    1,x                     ; $86 alone is DATA)
+        bra     rd1
 rd2     ldd     ,x++                    ; the next line
         lbeq    ODERR
         ldd     ,x++
         std     DATTXT
         bra     rd1
-rd3     leax    1,x
 rd4     leax    -1,x                    ; the item is after X
-        ldd     CHARAD
+rd4a    ldd     CHARAD
         pshs    d
         stx     CHARAD
         lda     #':'
@@ -222,8 +223,7 @@ rd5     ldx     CHARAD
         stx     DATPTR
         puls    d
         std     CHARAD
-        puls    a
-        puls    x
+        puls    a,x
         lbsr    ASSIGN
         lbsr    CCHCOM
         bne     rd9

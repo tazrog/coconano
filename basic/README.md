@@ -156,6 +156,39 @@ WD1793 by polling (no HALT, no NMI).  `tools/cocomini -D file.dsk` gives the
 emulator a disk drive, as the Nano's `fdc1793.v` behaves, HALT and NMI
 included -- Disk BASIC itself runs on it.
 
+## XGFX: game screens in the extra memory
+
+`xgfx/xgfx.asm` (built as `build/xgfx.bin`, 456 bytes at `$7E00`) is a
+machine-code library for games that keeps whole graphics screens in the
+Nano's 1 MB of extra memory and copies them back, two bytes at a time
+through the `$FF50-$FF53` port -- as fast as a copy inside the 64K.
+
+```
+10 CLEAR 200,&H7DFF:LOADM "XGFX"
+20 DEF USR0=&H7E00:DEF USR1=&H7E03:DEF USR2=&H7E06
+```
+
+| | |
+|---|---|
+| `A=USR0(s)` | the screen being drawn on to slot `s` (0-127, 8 KB each) |
+| `A=USR1(s)` | slot `s` back onto the screen being drawn on |
+| `A=USR2(x)` | slots 0, 1, 2 ... side by side as one wide world, seen from `x` bytes in |
+
+"The screen being drawn on" is BASIC's own, so with `SCREEN n,s,2` they
+work on the hidden buffer and `FLIP` shows it.  Slots run down from the top
+of the megabyte, away from BASIC's arrays, which fill it from the bottom.
+It calls nothing in the ROM (the argument is read from FPA0), so it does not
+depend on a BASIC build.
+
+Measured on `cocomini -X` at the normal speed: putting back a city
+background of 48 rectangles each frame runs at 13.2 frames a second, against
+0.5 drawing it again (and 10 with a bare `CLS`, no background at all); the
+side-scroller `CITY` scrolls the whole screen at 6.1.  `python3
+xgfx/make_disk.py` makes `build/XGFX.DSK` with `XGFX.BIN`, `CITY` (fly
+through a city three screens wide, up and down arrows) and `XBENCH` (the
+measurement); `xgfx/test_xgfx.py` (in `make test`) checks a slot comes back
+byte for byte and the scrolled view at six offsets.
+
 ## Building and testing
 
 ```bash

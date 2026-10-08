@@ -229,6 +229,17 @@ def render_helpers(body, imgext):
     body = re.sub(r'<warn>(.*?)</warn>', r'<div class="box warn"><div class="boxt">WATCH OUT</div>\1</div>', body, flags=re.S)
     return body
 
+XGFX = os.path.join(BASIC, 'build', 'xgfx.bin')
+
+def seed_disks():
+    """disk="xgfx" starts with the XGFX library on it (build/xgfx.bin, from
+    make), as the book's own disk has it, so its listings can LOADM it."""
+    import make_disks
+    os.makedirs(CACHE, exist_ok=True)
+    d = make_disks.blank()
+    make_disks.put_file(d, 'XGFX', 'BIN', open(XGFX, 'rb').read(), ftype=2, ascii_=False)
+    open(os.path.join(CACHE, 'disk-xgfx.dsk'), 'wb').write(d)
+
 def build(fmt):
     """The book's chapters as HTML pieces for fmt 'pdf' or 'epub'."""
     imgext = 'svg' if fmt == 'pdf' else 'png'
@@ -238,6 +249,7 @@ def build(fmt):
         for f in os.listdir(CACHE):
             if f.startswith('disk-') and f.endswith('.dsk'):
                 os.remove(os.path.join(CACHE, f))
+    seed_disks()
     book = load_chapters()
     stats = []
     pieces = []

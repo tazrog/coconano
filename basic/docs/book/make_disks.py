@@ -64,6 +64,8 @@ def put_file(d, name, ext, data, ftype=0, ascii_=True):
     sys.exit('%s: the directory is full' % name)
 
 # --- the book's programs ----------------------------------------------------------------
+NEEDX = set()       # the programs that LOADM the XGFX library (disk="xgfx")
+
 def programs():
     """(chapter number, file name, title, lines) for every <listing>, in order."""
     out, ch = [], 0
@@ -75,6 +77,8 @@ def programs():
             a = dict(b.ATTR.findall(m[1]))
             lines = [l.rstrip() for l in html.unescape(m[2].strip('\n')).split('\n') if l.strip()]
             out.append((ch, a['name'].upper(), html.unescape(a.get('title', '')), lines))
+            if a.get('disk') == 'xgfx':
+                NEEDX.add(a['name'].upper())
     names = [p[1] for p in out]
     dup = {n for n in names if names.count(n) > 1}
     if dup or any(len(n) > 8 for n in names):
@@ -151,6 +155,8 @@ def main():
         allp = [(0, 'CONTENTS', 'What is on this disk', contents(i, ps))] + ps
         for _, f, _, lines in allp:
             put_file(d, f, 'BAS', ascii_of(lines))
+        if NEEDX & {p[1] for p in ps}:           # the library its programs load
+            put_file(d, 'XGFX', 'BIN', open(b.XGFX, 'rb').read(), ftype=2, ascii_=False)
         open(path, 'wb').write(d)
         for _, f, t, lines in allp:
             got = through_basic(path, f, lines)
@@ -164,7 +170,8 @@ def main():
                     if a != g:
                         sys.exit('%s line %d:\n  book: %s\n  disk: %s' % (f, k + 1, a, g))
             print('  %-8s %3d lines  %s' % (f, len(lines), t))
-        print('%s: chapters %d-%d, %d programs and CONTENTS' % (path, ps[0][0], ps[-1][0], len(ps)))
+        print('%s: chapters %d-%d, %d programs and CONTENTS%s' % (path, ps[0][0], ps[-1][0], len(ps),
+              ' and XGFX.BIN' if NEEDX & {p[1] for p in ps} else ''))
 
 if __name__ == '__main__':
     main()

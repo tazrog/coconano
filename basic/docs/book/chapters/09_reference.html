@@ -27,3 +27,79 @@
 <p>Octave 2 holds middle C. Lengths: <code>L1</code> whole, <code>L2</code> half, <code>L4</code> quarter, <code>L8</code> eighth, <code>L16</code> sixteenth; a <code>.</code> after the length (<code>L4.</code>) makes the notes half as long again. <code>T</code> sets the tempo, <code>V</code> the volume and <code>P</code> a rest. <code>XA$;</code> plays the string in A$ as part of the tune.</p></appendix>
 <appendix id="a-diff" title="For Color BASIC programmers">
 <p>COCO2 NANO BASIC is a new BASIC, written from scratch, that runs Color BASIC programs and keeps everything other software relies on. What is different:</p><ul><li><b>Graphics</b>: Extended BASIC's <code>PMODE</code>, <code>PCLS</code>, <code>PSET</code>, <code>PRESET</code>, <code>PCLEAR</code>, <code>PCOPY</code>, <code>DRAW</code>, <code>PUT</code> and the old forms of <code>LINE</code>, <code>CIRCLE</code>, <code>PAINT</code> and <code>GET</code> are replaced by <code>SCREEN</code>, <code>PLOT</code>, <code>LINE</code>, <code>RECT</code>, <code>CIRCLE</code>, <code>PAINT</code>, <code>GET</code>, <code>BLIT</code>, <code>FLIP</code>: the screen's own pixels and colours, colour last.</li><li><b>New statements</b>: <code>DO</code>/<code>LOOP</code> with <code>WHILE</code> and <code>UNTIL</code>, <code>WHILE</code> loops, block <code>IF</code>/<code>ELSE</code>/<code>END IF</code>, <code>WAIT</code>, <code>KEY()</code>, <code>JOYSTK(4)</code> and <code>JOYSTK(5)</code>.</li><li><b>Long names</b>: every letter of a variable's name counts, so <code>PLAYER</code> and <code>PLANET</code> are two variables.</li><li><b>Keywords are whole words</b>: <code>TOTAL</code> is a name, not <code>TO</code> + <code>TAL</code>. So keywords need spaces round them: <code>IF A&gt;B THEN</code>, not <code>IFA&gt;BTHEN</code>. Programs loaded from tape are not affected.</li><li><b>Editing</b>: every line can be edited before ENTER, and <code>EDIT</code> puts a line in the same editor, instead of Extended BASIC's letter commands.</li><li><code>TRON OFF</code> instead of <code>TROFF</code>.</li><li><b>Extended memory</b>: on the CoCo2 Nano, number arrays live in 1 MB of memory of their own (Chapter <a href="#c-xmem">44</a>), so <code>MEM</code> hardly changes when one is made. <code>VARPTR</code> of such an element gives the address of a copy. On any other CoCo, arrays stay in main memory as before.</li><li>Not (yet) in it: <code>RENUM</code>, <code>DLOAD</code>, and <code>MID$</code> on the left of an <code>=</code>.</li><li>Variables are stored with their whole names, so machine code that walked Microsoft's seven-byte variable entries needs changing; <code>VARPTR</code> still gives the value's address.</li></ul></appendix>
+<appendix id="a-memory" title="Memory map">
+<p>Where everything is, for machine code. Addresses are in hex, as assemblers write them:
+<code>$0400</code> is <code>&amp;H0400</code> in BASIC.</p>
+<h3>The CoCo's 64K</h3>
+<table>
+<tr><th>Address</th><th>What is there</th></tr>
+<tr><td><code>$0000-$00FF</code></td><td>the direct page: BASIC's own variables (below); <code>$E8-$FF</code> are the disk's</td></tr>
+<tr><td><code>$0100-$011F</code></td><td>interrupt vectors (JMPs): SWI3, SWI2, SWI, NMI, IRQ, FIRQ at <code>$0100</code>, <code>$0103</code> ... <code>$010F</code>; <code>TIMER</code> at <code>$0112</code></td></tr>
+<tr><td><code>$0120-$01D9</code></td><td>the keyword tables, the <code>USR0-9</code> addresses (<code>$013E</code>), the keyboard (<code>$0152</code>), the RAM hooks (<code>$015E</code>)</td></tr>
+<tr><td><code>$01DA-$03FF</code></td><td>the tape buffer, then the line typed in (<code>$02DC</code>)</td></tr>
+<tr><td><code>$0400-$05FF</code></td><td>the text screen: 32 &times; 16 characters</td></tr>
+<tr><td><code>$0600-$1DFF</code></td><td>graphics screens (<code>SCREEN</code> moves the program up if it needs more)</td></tr>
+<tr><td><code>$1E01-</code></td><td>your program, then its variables and arrays; free memory; the stack</td></tr>
+<tr><td><code>... $7FFE</code></td><td>string space, 200 bytes unless <code>CLEAR</code> says otherwise; <code>CLEAR s,top</code> keeps everything above top for machine code</td></tr>
+<tr><td><code>$8000-$BFFF</code></td><td>COCO2 NANO BASIC</td></tr>
+<tr><td><code>$C000-$DFFF</code></td><td>a cartridge, or NANO DOS</td></tr>
+<tr><td><code>$FF00-$FFFF</code></td><td>input and output (below)</td></tr>
+</table>
+<p>With NANO DOS, its buffers take <code>$0600-$0DFF</code>, so the graphics screens start at
+<code>$0E00</code> and programs at <code>$2601</code>. A graphics screen must always start at a
+multiple of 512 bytes (<code>$0200</code>): that is the only kind of address the display can be
+told.</p>
+<h3>Useful direct-page addresses</h3>
+<table>
+<tr><th>Address</th><th>What it holds</th></tr>
+<tr><td><code>$19</code></td><td>where the program starts (2 bytes)</td></tr>
+<tr><td><code>$1B</code>, <code>$1D</code>, <code>$1F</code></td><td>where the variables, the arrays, and the free memory start</td></tr>
+<tr><td><code>$21</code></td><td>the bottom of string space</td></tr>
+<tr><td><code>$27</code></td><td>the top of BASIC's memory (set by <code>CLEAR s,top</code>)</td></tr>
+<tr><td><code>$71</code>, <code>$72</code></td><td>the reset flag ($55) and where the reset button goes, as on every CoCo</td></tr>
+<tr><td><code>$88</code></td><td>the cursor's address on the text screen (2 bytes)</td></tr>
+<tr><td><code>$CF</code></td><td>0 if there is extra memory</td></tr>
+<tr><td><code>$D0-$D2</code></td><td>the first free byte of the extra memory (3 bytes)</td></tr>
+</table>
+<h3>Input and output</h3>
+<table>
+<tr><th>Address</th><th>What it is</th></tr>
+<tr><td><code>$FF00-$FF03</code></td><td>PIA 0: the keyboard and joysticks, the 60-a-second interrupt</td></tr>
+<tr><td><code>$FF20-$FF23</code></td><td>PIA 1: the sound, the tape, the printer, and the screen mode at <code>$FF22</code></td></tr>
+<tr><td><code>$FF40</code>, <code>$FF48-$FF4B</code></td><td>the disk drives and their controller</td></tr>
+<tr><td><code>$FF50-$FF53</code></td><td>the door to the extra memory (below)</td></tr>
+<tr><td><code>$FFC0-$FFDF</code></td><td>the SAM: the display mode (<code>$FFC0-$FFC5</code>), where the screen starts (<code>$FFC6-$FFD3</code>), the speed (<code>$FFD6-$FFD9</code>), ROM or all RAM (<code>$FFDE</code>/<code>$FFDF</code>). Each pair of addresses clears or sets one bit when written.</td></tr>
+<tr><td><code>$FFF2-$FFFF</code></td><td>the 6809's vectors, out of the top of the BASIC ROM</td></tr>
+</table>
+<h3>The extra memory</h3>
+<p>The CoCo2 Nano's megabyte (Chapter <a href="#c-xmem">44</a>) is outside the 64K, so it has
+addresses of its own, from <code>$000000</code> to <code>$0FFFFF</code>, reached through four
+addresses:</p>
+<table>
+<tr><th>Address</th><th>What it is</th></tr>
+<tr><td><code>$FF50</code></td><td>bits 19-16 of the address: which 64K, 0 to 15</td></tr>
+<tr><td><code>$FF51</code></td><td>bits 15-8</td></tr>
+<tr><td><code>$FF52</code></td><td>bits 7-0. Writing it fetches the byte there, so write it last.</td></tr>
+<tr><td><code>$FF53</code></td><td>the byte at the address. A read gives the byte fetched; a write stores one. Either way the address steps on by one and the next byte is fetched.</td></tr>
+</table>
+<table>
+<tr><th>Extra memory</th><th>What is there</th></tr>
+<tr><td><code>$000000-</code></td><td>BASIC's number arrays, 5 bytes a number, filling upward; the first free byte is at <code>$D0-$D2</code>. <code>CLEAR</code>, <code>RUN</code> and <code>NEW</code> empty it.</td></tr>
+<tr><td><code>... $0FFFFF</code></td><td>free: start machine code's things at the top, such as the last 64K at <code>$0F0000</code>, and BASIC's arrays will not reach them unless they fill nearly all of it</td></tr>
+</table>
+<p>In assembly, a block copy is a loop of loads and stores, and the 6809 never has to wait:</p>
+<pre class="code">        lda     #$0F            ; extra memory address $0F0000
+        sta     $FF50
+        clr     $FF51
+        clr     $FF52           ; last: fetches the first byte
+        ldx     #$0400          ; the text screen...
+loop    lda     ,x+
+        sta     $FF53           ; ...out, one byte at a time
+        cmpx    #$0600
+        bne     loop
+        rts</pre>
+<p>Code cannot run in the extra memory: copy it into the 64K first. To tell whether the extra
+memory is there, write a number to <code>$FF52</code> and read it back; on any other CoCo it will
+not come back. Nothing but your program and BASIC's arrays uses it, so under other operating
+systems all of it is yours.</p></appendix>
+

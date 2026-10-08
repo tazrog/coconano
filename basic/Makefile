@@ -11,7 +11,7 @@
 SRC   := $(wildcard src/*.asm)
 DOS   := $(wildcard dos/*.asm)
 
-all: build/nanobasic.rom build/disknano.rom
+all: build/nanobasic.rom build/disknano.rom build/xgfx.bin
 
 build/nanobasic.rom: $(SRC) tools/relax.py
 	@mkdir -p build
@@ -19,6 +19,9 @@ build/nanobasic.rom: $(SRC) tools/relax.py
 	@test `stat -c %s $@` -eq 16384 || (echo "not 16K"; rm -f $@; exit 1)
 	@grep -E "(LOWEND|HIGH) +equ" build/nanobasic.lst
 	@python3 tools/dpcheck.py || { rm -f $@; exit 1; }
+
+build/xgfx.bin: xgfx/xgfx.asm
+	lwasm --format=decb -o $@ --list=build/xgfx.lst xgfx/xgfx.asm
 
 build/nbsyms.asm: build/nanobasic.rom tools/nbsyms.py
 	python3 tools/nbsyms.py build/nanobasic.lst build/nanobasic.rom $@
@@ -28,8 +31,8 @@ build/disknano.rom: $(DOS) build/nbsyms.asm
 	@python3 -c "import sys;d=open('$@','rb').read();print('NANO DOS: %d bytes of 8192' % len(d));open('$@','wb').write(d+b'\xff'*(8192-len(d)))"
 
 test: all
-	tools/runtests.sh; tools/tapeprint.sh; tools/disktests.sh
+	tools/runtests.sh; tools/tapeprint.sh; tools/disktests.sh; python3 xgfx/test_xgfx.py
 
 clean:
-	rm -rf build/relax build/nanobasic.* build/nanodos.* build/disknano.rom build/nbsyms.asm
+	rm -rf build/relax build/nanobasic.* build/nanodos.* build/disknano.rom build/xgfx.bin build/xgfx.lst build/nbsyms.asm
 .PHONY: all clean test
