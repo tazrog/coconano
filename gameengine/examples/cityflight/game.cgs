@@ -1,0 +1,41 @@
+' CITY FLIGHT -- fly through a city eight screens long
+' Up and down arrows; don't touch the buildings.
+' The city is drawn once into 9 screen slots (8 screens and the first one
+' again, so it wraps round) -- 72 KB, kept in the CoCo2 Nano's extra memory
+' (memory model NANO).  VIEW shows a screen's width of it, from X pixels in.
+MODE CG3, 0, 2
+CONST SCREENS = 8
+SLOTS 9
+
+FOR S = 0 TO SCREENS
+  CLS 2
+  C = S MOD SCREENS
+  FOR B = 0 TO 7
+    H = 22 + ((C * 8 + B) * 37 AND 47)
+    RECT B * 16 + 2, 96 - H, 12, H, 1 + (B AND 1) * 2
+    FOR W = 96 - H + 4 TO 92 STEP 8
+      RECT B * 16 + 5, W, 2, 3, 0 : RECT B * 16 + 9, W, 2, 3, 0
+    NEXT
+  NEXT
+  SAVESCREEN S
+NEXT
+
+X = 0 : Y = 20 : D = 0
+TEXTCOLOR 1, 2
+DO
+  VIEW X
+  IF KEY(UP) AND Y > 2 THEN Y = Y - 2
+  IF KEY(DOWN) AND Y < 88 THEN Y = Y + 2
+  CRASH = POINT(27, Y + 2) <> 2
+  SPRITE PLANE, 18, Y
+  TEXT 2, 2, "DISTANCE ", D
+  FLIP
+  X = X + 4 : D = D + 1
+  IF X >= SCREENS * 128 THEN X = 0
+LOOP UNTIL CRASH
+
+SOUND 30, 10
+TEXT 40, 40, "CRASH!"
+FLIP
+WAIT 180
+END

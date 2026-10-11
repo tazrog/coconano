@@ -1,0 +1,75 @@
+' SPACE RAID -- shoot the aliens before they land
+' Left and right arrows to move, SPACE to fire.
+MODE CG6, 0, 2
+CONST N = 8, SHOTS = 3
+DIM AX(7), AY(7), AL(7), SX(2), SY(2)
+
+' the starfield, kept in slot 0
+CLS 2
+FOR I = 1 TO 60 : PLOT RND(128), RND(192), 1 : NEXT
+RECT 0, 188, 128, 4, 0
+SAVESCREEN 0
+
+RANDOMIZE
+PX = 60 : SCORE = 0 : WAVE = 0 : COOL = 0
+TEXTCOLOR 1
+CALL NEWWAVE
+DO
+  LOADSCREEN 0
+  ' you
+  IF KEY(LEFT) AND PX > 0 THEN PX = PX - 3
+  IF KEY(RIGHT) AND PX < 128 - WIDTH(SHIP) THEN PX = PX + 3
+  IF COOL > 0 THEN COOL = COOL - 1
+  IF KEY(SPACE) AND COOL = 0 THEN
+    FOR I = 0 TO SHOTS - 1
+      IF SY(I) < 0 THEN SX(I) = PX + 4 : SY(I) = 172 : COOL = 8 : SOUND 240, 1 : EXIT FOR
+    NEXT
+  END IF
+  ' the shots
+  FOR I = 0 TO SHOTS - 1
+    IF SY(I) >= 0 THEN
+      SY(I) = SY(I) - 5
+      RECT SX(I), SY(I), 1, 4, 1
+      FOR A = 0 TO N - 1
+        IF AL(A) THEN
+          IF HIT(SX(I), SY(I), 1, 4, AX(A) + OX, AY(A), 8, 6) THEN
+            AL(A) = 0 : SY(I) = -1 : SCORE = SCORE + 10 : LEFT = LEFT - 1
+            SOUND 60, 2
+          END IF
+        END IF
+      NEXT
+    END IF
+  NEXT
+  ' the aliens: side to side, down at each edge
+  OX = OX + DIR
+  IF OX < 0 OR OX > 24 THEN
+    DIR = -DIR
+    FOR A = 0 TO N - 1 : AY(A) = AY(A) + 6 : NEXT
+  END IF
+  FOR A = 0 TO N - 1
+    IF AL(A) THEN
+      SPRITE ALIEN, AX(A) + OX, AY(A), (FRAMES / 10) MOD 2
+      IF AY(A) > 164 THEN LANDED = 1
+    END IF
+  NEXT
+  SPRITE SHIP, PX, 176
+  TEXT 2, 2, "SCORE ", SCORE
+  TEXT 100, 2, "WAVE ", WAVE
+  FLIP
+  IF LEFT = 0 THEN CALL NEWWAVE
+LOOP UNTIL LANDED
+
+LOADSCREEN 0
+TEXT 42, 90, "GAME OVER"
+TEXT 34, 100, "SCORE ", SCORE
+FLIP
+WAIT 240
+END
+
+SUB NEWWAVE
+  WAVE = WAVE + 1 : LEFT = N : OX = 0 : DIR = 1
+  FOR A = 0 TO N - 1
+    AX(A) = (A MOD 4) * 22 + 6 : AY(A) = 20 + (A / 4) * 14 + WAVE * 4 : AL(A) = 1
+  NEXT
+  FOR I = 0 TO SHOTS - 1 : SY(I) = -1 : NEXT
+END SUB

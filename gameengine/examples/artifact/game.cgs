@@ -1,0 +1,31 @@
+' ARTIFACT COLOURS -- PMODE 4 the way a television shows it
+' Black, blue, orange and white from a 2-colour screen.  A machine of the
+' other phase swaps blue and orange, so first ask which box is blue.
+MODE RG6A, 1, 2
+CLS 0
+TEXTCOLOR 3
+TEXT 26, 20, "WHICH BOX IS BLUE?"
+RECT 16, 50, 40, 40, 1
+RECT 72, 50, 40, 40, 2
+TEXT 26, 100, "PRESS L OR R"
+FLIP
+DO
+LOOP UNTIL KEY("L") OR KEY("R")
+IF KEY("R") THEN ARTIFACT 1
+
+' a sunny scene, and a ball bouncing across it
+CLS 1
+RECT 0, 150, 128, 42, 3
+RECT 90, 20, 20, 20, 2
+FOR I = 0 TO 4 : RECT 10 + I * 22, 40 + (I AND 1) * 10, 16, 6, 3 : NEXT
+SAVESCREEN 0
+X = 10 : Y = 40 : DX = 2 : DY = 1
+DO
+  LOADSCREEN 0
+  X = X + DX : Y = Y + DY
+  IF X < 0 OR X > 120 THEN DX = -DX
+  IF Y < 0 OR Y > 140 THEN DY = -DY
+  SPRITE BALL, X, Y
+  FLIP
+LOOP UNTIL KEY(BREAK)
+END

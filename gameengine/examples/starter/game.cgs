@@ -1,0 +1,48 @@
+' COSMIC CATCH -- the CoCo2 Game Engine's starter game
+' Move the ship with the left and right arrows and catch the falling stars.
+MODE CG6, 0, 2
+
+' The background is drawn once and kept in slot 0; every frame puts it back
+' (much faster than drawing it again), then the sprites go on top.
+CLS 2
+FOR I = 1 TO 40
+  PLOT RND(128), RND(168), 1
+NEXT
+RECT 0, 182, 128, 10, 0
+SAVESCREEN 0
+
+RANDOMIZE
+X = 60 : SCORE = 0 : LIVES = 3
+CALL NEWSTAR
+TEXTCOLOR 1
+DO
+  LOADSCREEN 0
+  IF KEY(LEFT) AND X > 0 THEN X = X - 3
+  IF KEY(RIGHT) AND X < 128 - WIDTH(SHIP) THEN X = X + 3
+  SY = SY + SPEED
+  IF HIT(X, 172, WIDTH(SHIP), HEIGHT(SHIP), SX, SY, WIDTH(STAR), HEIGHT(STAR)) THEN
+    SCORE = SCORE + 1
+    SOUND 200, 1
+    CALL NEWSTAR
+  ELSEIF SY > 182 THEN
+    LIVES = LIVES - 1
+    SOUND 40, 4
+    CALL NEWSTAR
+  END IF
+  SPRITE STAR, SX, SY, (FRAMES / 8) MOD 2
+  SPRITE SHIP, X, 172
+  TEXT 2, 2, "SCORE ", SCORE
+  TEXT 94, 2, "LIVES ", LIVES
+  FLIP
+LOOP UNTIL LIVES = 0
+
+LOADSCREEN 0
+TEXT 46, 90, "GAME OVER"
+FLIP
+WAIT 180
+END
+
+SUB NEWSTAR
+  SX = RND(122) : SY = 10
+  SPEED = 1 + SCORE / 5
+END SUB

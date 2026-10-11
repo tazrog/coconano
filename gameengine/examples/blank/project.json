@@ -1,0 +1,10 @@
+{
+ "name": "BLANK",
+ "memory": "32K",
+ "script": "game.cgs",
+ "sprites": "sprites.json",
+ "template": {
+  "title": "Blank game",
+  "about": "An empty game in CG6 with two pages: a saved background, a loop, keys and a score.  Start here for anything."
+ }
+}

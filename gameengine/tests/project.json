@@ -1,0 +1,6 @@
+{
+ "name": "TEST",
+ "memory": "64K",
+ "script": "game.cgs",
+ "sprites": "sprites.json"
+}

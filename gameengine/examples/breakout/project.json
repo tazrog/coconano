@@ -1,0 +1,10 @@
+{
+ "name": "BREAKOUT",
+ "memory": "32K",
+ "script": "game.cgs",
+ "sprites": "sprites.json",
+ "template": {
+  "title": "Breakout",
+  "about": "Bat a ball at a wall of bricks (CG6).  Arrays, collisions by arithmetic, drawing only what changes."
+ }
+}
