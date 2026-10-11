@@ -264,7 +264,7 @@
     hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
     breadboard,</b> built and tested in three stages, before you order a board at all.
   </div>
-  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261002.02b &nbsp;·&nbsp; board rev 3 2026-09-28 &nbsp;·&nbsp; manual 2 October 2026</span></div>
+  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261002.02b &nbsp;·&nbsp; board rev 4 2026-10-10 &nbsp;·&nbsp; manual 10 October 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -333,7 +333,7 @@ says so plainly.</p>
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, or a USB gamepad through the bridge</td></tr>
   <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
-  <tr><td>Board</td><td>100 × 55 mm (REV 3), two layers, 1.6 mm, entirely through-hole, one M3 mounting hole</td></tr>
+  <tr><td>Board</td><td>100 × 55 mm (REV 5), two layers, 1.6 mm, entirely through-hole, one M3 mounting hole</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
 </table>
 
@@ -347,7 +347,7 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
 <h4>The board</h4>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
-  <tr><td>1</td><td>—</td><td>Printed circuit board, 100 × 55 mm, 2 layer, REV 3</td><td>Gerbers ship with the project; see <a class="xref" href="#s-fab"></a></td></tr>
+  <tr><td>1</td><td>—</td><td>Printed circuit board, 100 × 55 mm, 2 layer, REV 5</td><td>Gerbers ship with the project; see <a class="xref" href="#s-fab"></a></td></tr>
 </table>
 
 <h4>Modules — these are not soldered down</h4>
@@ -459,8 +459,8 @@ and every picture in this manual is traced from the same files.</p>
 reach a board edge — so the board is as tall as the module and no taller.
 Everything else is arranged around that: the Pico to its west with its
 micro-USB overhanging the south edge, and the converter, the sockets, the
-headphone network and the reset button to its east. REV 3 adds J4, a two-pin
-header for an external reset button. REV 2 added one M3
+headphone network and the reset button to its east. REV 5 marks which end of
+the Pico the micro-USB goes; REV 3 added J4, a two-pin header for an external reset button. REV 2 added one M3
 mounting hole on the centre line, in the gap between the Nano and the
 converter — the true centre is the Nano's header row, and every corner is
 taken — and carries the name and revision on the silkscreen, under the
@@ -470,7 +470,7 @@ hole's ground pad, and a washer would reach the parts either side.</p>
 <h4>What the numbers say</h4>
 <table class="keep two">
   <tr><td>Nets</td><td>19, every one routed</td></tr>
-  <tr><td>Tracks and vias</td><td>208 tracks, 15 vias</td></tr>
+  <tr><td>Tracks and vias</td><td>226 tracks, 24 vias</td></tr>
   <tr><td>Design rule check</td><td><b>0 violations, 0 unconnected items</b></td></tr>
   <tr><td>Smallest feature</td><td>0.3 mm track with 0.2 mm clearance — a plain iron and ordinary solder are the whole tool list</td></tr>
   <tr><td>Checked against the netlist</td><td><code>check_pcb.py</code> compares the finished board with <code>netlist.json</code> pad by pad</td></tr>
@@ -497,8 +497,8 @@ routed first for exactly that reason; left until last they simply failed.</p>
 
 <figure>
   <img src="img/board_map.svg" alt="">
-  <figcaption>What is where, with both modules seated. HDMI leaves the north
-  edge, both USB sockets the south; the joystick sockets are flush with the
+  <figcaption>What is where, with both modules seated. HDMI leaves the
+  north edge, the Nano's USB-C and the Pico's micro-USB the south; the joystick sockets are flush with the
   north edge and the reset button's plunger faces out of the south, with J4
   beside it.</figcaption>
 </figure>
@@ -668,7 +668,7 @@ still fires.</p>
     parallel with it, for a reset button mounted somewhere else, on a pair of
     wires with a Dupont housing. Either pin order works for a plain push
     button; the square pad is reset, the other ground. The printed case does
-    not need it: SW1 is pressed through a hole in the case's front.</p>
+    not need it: SW1 is in reach through the opening in its top.</p>
   </div>
   <figure><img src="img/asm_step8.svg" alt=""><figcaption>Every part fitted. Only the three chips and modules are left to drop in.</figcaption></figure>
 </div>
@@ -684,8 +684,10 @@ still fires.</p>
 <p>Then fit U3 into its socket — notch to the silkscreen — and drop the two
 modules onto their headers. The Tang Nano goes <b>HDMI to the north edge, USB-C
 to the south</b>. The Pico goes with its <b>micro-USB overhanging the south
-edge</b>. Match each module's outline on the silkscreen; the Nano's is marked
-<code>USB-C this end</code>.</p>
+edge</b>, the same edge as the Nano's USB-C. Match each module's outline on
+the silkscreen; the Nano's is marked <code>USB-C this end</code> and the
+Pico's <code>micro-USB this end</code>. Fitted backwards, the Pico puts 5 V
+on GP0.</p>
 
 <h3 class="sec" id="s-power">Power, and the one thing not to do</h3>
 
@@ -726,72 +728,79 @@ Nano's 3.3 V.</p>
 
 <h3 class="sec" id="s-case">The printed case</h3>
 
-<p>The project includes a two-part case to print: a plain box with rounded
-corners, the vents over the Tang Nano's FPGA, an opening cut close round each
-connector, and <b>an icon on the top over each connection</b>, so you can tell
-where things plug in without turning the case round. The files are <code>hardware/case/case_base.stl</code> and
-<code>case_lid.stl</code>; the lid file is already turned over, top down, the
-way it prints. PETG or PLA, 0.2 mm layers, <b>no supports</b> for either part.</p>
+<p>The project includes a case to print, the size of a Color Computer
+Program Pak: <b>108 × 76 × 23.5 mm</b>, in two halves. The board with both
+modules on it is taller than that inside, so the Tang Nano's HDMI socket and
+the two joystick sockets stand up through openings in the top. It has no cartridge
+connector and no opening for one.
+The board lies flat in the bottom half, along the case as a Program Pak's own
+board does, with its joystick end at the <b>label end</b>, the end that
+stands out of the computer. The joystick sockets and HDMI come out of one
+long side, the joysticks at the label end's corner, and the headphone jack
+out of the label end. The keyboard's OTG adapter and the USB-C power plug go
+in through the other long side. A wide opening in the top gives the microSD
+card, and a small one the reset button. There are vent slots over the Tang
+Nano's FPGA and under the Nano.</p>
+
+<table class="keep two">
+  <tr><td><code>hardware/case/case_base.stl</code></td><td>The bottom half, 12.7 mm deep. Print it floor down</td></tr>
+  <tr><td><code>hardware/case/case_lid.stl</code></td><td>The top half, 10.8 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
+</table>
+<p>PETG or PLA, 0.2 mm layers, <b>no supports</b>.</p>
 
 <figure>
   <img src="../hardware/case/preview_top.svg" alt="">
-  <figcaption>The top of the lid. HDMI, J1 and J2 are over the openings in the
-  back wall. The keyboard, the lightning bolt and SD card (USB-C power, and
-  the microSD card, which go in at the same slot) and the reset arrow are over
-  the front wall, and the speaker is over the
-  headphone jack on the right.</figcaption>
+  <figcaption>The case from above, to scale, the label end on the right. The
+  board (dashed) lies along the case against the north side. The vents are
+  over the Tang Nano's FPGA, its HDMI socket and the joystick sockets stand
+  up through their openings, the wide one at the Nano's USB-C end is for the
+  microSD card, the small one for the reset button, and the gold rings are the four screws, all from
+  underneath.</figcaption>
 </figure>
 
-<p>The icons are <b>sunk 0.6 mm into the top</b>, not raised. The lid prints
-top down, so the top is the first layer and still lies flat on the bed. The
-icons are gaps in the first three layers, and the fourth layer bridges over
-them. Every line and every gap between lines is at least 0.9 mm wide, so a
-0.4 mm nozzle draws them. If they come out filled in, turn on your slicer's
-elephant's-foot compensation. A dab of paint wiped across the top
-fills them in a contrasting color.</p>
+<p><b>What goes where.</b></p>
+<table class="keep two">
+  <tr><td>North side</td><td>Joysticks J2 and J1 (nearest the label end, in one opening that runs up into the top), HDMI (a notch: the plug is taller than the case)</td></tr>
+  <tr><td>Label end</td><td>Headphones</td></tr>
+  <tr><td>South side</td><td>The keyboard's OTG adapter, into the Pico's micro-USB; the USB-C power plug, into the Tang Nano. Both reach 17 mm in from the outside, so a very short USB-C plug may not</td></tr>
+  <tr><td>The top</td><td>Vent slots over the Tang Nano's FPGA. The Nano's HDMI socket and the joystick sockets stand up through it. A wide opening for the microSD card, which goes in under the Nano at its USB-C end; a small one for the reset button, whose plunger points out of the board's edge</td></tr>
+</table>
 
-<p><b>One M3 screw holds everything.</b> There are no clips. The screw goes in
-from underneath: through a counterbored hole in the base, through the board's
-centre mounting hole, and into a standoff that comes down from the inside of
-the lid. It clamps the board between the base and the lid, and holds the lid
-on at the same time.</p>
+<p><b>Four M3 screws from underneath</b> hold it together, each head in a
+counterbore so the case sits flat. One goes up through the board's mounting
+hole into a standoff that comes down from the top onto the hole's ground pad,
+clamping the board between it and a boss in the bottom half. The other three
+go into bosses along the south side, clear of the board. A tongue along the
+bottom half's wall top fits a groove in the top half's, which lines the
+halves up.</p>
 
 <figure>
   <img src="../hardware/case/preview_section.svg" alt="">
-  <figcaption>The case cut through the screw. The base (dark) carries the board
-  on posts and ribs; the lid (light) comes down over it, and its standoff lands
-  on the board's ground pad round the centre hole.</figcaption>
+  <figcaption>The case cut through the board's screw. Posts and ribs carry
+  the board clear of every solder joint, and the screw goes up through it into
+  the top half's standoff.</figcaption>
 </figure>
 
 <ol>
-  <li>Drop the finished board, with both modules fitted, into the base.</li>
-  <li>Put the lid on. Its skirt slides over a band round the top of the base,
-      which lines the two halves up.</li>
-  <li>Turn the case over and fit an <b>M3 × 12 pan-head screw</b> up through
-      the hole in the middle of the base. A self-tapping screw for plastic is
-      best; an ordinary M3 machine screw cuts its own thread too. Snug it up and
-      stop.</li>
-  <li>Optional: four stick-on feet, up to 8 mm across, in the recesses under
-      the base.</li>
+  <li>Fit both modules to the finished board.</li>
+  <li>Lay the board in the bottom half, joystick sockets against the north
+      side, the headphone jack in its hole in the label end.</li>
+  <li>Put the top half on, its groove over the bottom half's tongue.</li>
+  <li>Turn the case over. Fit an <b>M3 × 12 pan-head screw</b> through the
+      hole under the board, and <b>M3 × 10</b> in the three along the south
+      side. Self-tapping screws for plastic are best; ordinary M3 machine
+      screws cut their own thread too. Snug them up and stop.</li>
+  <li>Optional: four stick-on feet, up to 8 mm across, in the recesses
+      underneath.</li>
 </ol>
 
-<table class="keep two">
-  <tr><th>Side</th><th>What comes out there</th></tr>
-  <tr><td>North (back)</td><td>Both joysticks and HDMI</td></tr>
-  <tr><td>South (front)</td><td>The keyboard's OTG adapter, USB-C power, and a slot in front of the reset button, open at the bottom so the lid slides down over it — press the button with a pen tip or an opened paper clip</td></tr>
-  <tr><td>East (right)</td><td>Headphones</td></tr>
-</table>
-
-<p>The HDMI and OTG openings are only a fraction of a millimetre bigger than
-the plugs, so check one thing before printing: the height of the modules'
-underside above the board, with a module plugged in. The case assumes
-11.0 mm; if yours differs, change <code>MODULE_Z</code> at the top of
-<code>hardware/case/gen_case.py</code> and run it again. The Tang Nano's USB-C
-end is a wider slot open from the bottom edge, so the microSD card, which goes
-in under the module at that end, can be reached from outside.</p>
-
-<p>The Tang Nano's own S1 and S2 buttons, and lifting the Pico out to reflash
-it, need the lid off: one screw.</p>
+<p><b>The one number to measure before printing</b> is how far the Tang Nano
+and the Pico stand above the board: 11 mm with 8.5 mm female headers and the
+modules' own 2.5 mm header plastic. It sets the HDMI, keyboard and USB-C
+openings and the room under the vents over the Nano (0.8 mm, if no part on
+the Nano but its HDMI socket is taller than its 3.3 mm USB-C socket), and the
+Pico's top is 1.3 mm under the top. Change <code>MODULE_Z</code> in <code>hardware/case/gen_case.py</code>
+and run it again if yours differ.</p>
 
 <!-- ============================ PART FIVE ============================ -->
 <h2 class="part" data-hue="green" data-part="Part five · Programming" id="s-fpga">Programming the FPGA</h2>
@@ -878,7 +887,8 @@ through the OTG adapter.</p>
   <span class="h">Reflash the bridge if the extra keys do nothing</span>
   <p>Volume (<kbd>F9</kbd>–<kbd>F11</kbd>) and the menu shortcuts
   (<kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Super</kbd>, <kbd>F4</kbd>, <kbd>Tab</kbd>) travel in
-  a frame type older bridge firmware never sends. The keyboard keeps working
+  a frame type older bridge firmware never sends, and <kbd>F6</kbd>, the tape
+  rewind, only from bridge firmware of 2026-10-11 on. The keyboard keeps working
   either way — the keys simply do nothing until the Pico is reflashed.</p>
 </div>
 
@@ -897,6 +907,7 @@ route is:</p>
 /TAPES/*.CAS *.WAV    tapes
 /ROMS/*.ROM  *.CCC    the machine itself — see below
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
+/CUSTOM/&lt;SET&gt;/      a ROM set: another whole machine, picked in the menu
 /PRINTS/PRINTnn.TXT   what the CoCo printed, one file a print job
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
 
@@ -907,18 +918,37 @@ route is:</p>
   <tr><td>Color BASIC, 8 KB</td><td>Color BASIC. The minimum</td></tr>
   <tr><td>+ Extended Color BASIC</td><td>Extended Color BASIC</td></tr>
   <tr><td>+ a disk ROM</td><td>Disk Extended Color BASIC, with drives</td></tr>
+  <tr><td>One 24 KB file: a BASIC, then its disk ROM</td><td>That BASIC, with drives. <code>NANOBDOS.ROM</code> is NANO BASIC and NANO DOS made this way</td></tr>
   <tr><td>Nothing usable</td><td>The CPU is held in reset and the menu says so</td></tr>
 </table>
 
-<p><b>Nothing has to be chosen and nothing is remembered.</b> The machine reads
-<code>/ROMS</code> at every power-up and rebuilds itself, so it comes up the
-same way every time and there is no saved choice that can go stale or point at
-a moved file.</p>
+<p><b>Nothing has to be chosen.</b> The machine reads <code>/ROMS</code> at
+every power-up and rebuilds itself, so it comes up the same way every time,
+unless you pick a ROM set.</p>
 
 <p><code>/CUSTOM</code> is for everything else — an HDB-DOS, a second BASIC,
-EDTASM. Those load for <b>the current session only</b>; the next power cycle
-goes back to what the card describes. Keeping them out of <code>/ROMS</code> is
-what stops them being mistaken for part of the machine.</p>
+EDTASM. A loose file there loads for <b>the current session only</b>; the next
+power cycle goes back to what the card describes. Keeping them out of
+<code>/ROMS</code> is what stops them being mistaken for part of the
+machine.</p>
+
+<h4>ROM sets</h4>
+<p>A <b>folder in <code>/CUSTOM</code></b> is a ROM set: a whole machine of its
+own, read exactly as <code>/ROMS</code> is. Give it a Color BASIC and an
+Extended half (or one 16 KB <code>COCOBAS.ROM</code>), and a disk ROM whose name
+begins <code>D</code> if you want drives:</p>
+<pre>/ROMS/COCOBAS.ROM             the standard machine
+/ROMS/DISK11.ROM
+/CUSTOM/NANO/COCOBAS.ROM      a second machine: NANO BASIC
+/CUSTOM/NANO/DOS.ROM          and its disk ROM
+/CUSTOM/EDTASM.ROM            a loose ROM: this session only</pre>
+<p>Pick it from <b>ROM SETS / CUSTOM ROMS</b> on the menu's home page. The
+machine switches to it at once, cold, and <b>remembers it</b>: every power-up
+comes up on that set until you pick <b>STANDARD</b>, the first row of that list,
+which goes back to <code>/ROMS</code>. The set in use is marked <code>*</code>.
+If the set's folder is deleted, the machine comes up on <code>/ROMS</code>
+instead. Make the set folders by hand on the card: the SD card tool does not
+copy them from your PC yet, but it leaves them alone.</p>
 
 <h4>Names and the catalogue</h4>
 <p>The FPGA reads FAT32 <i>short</i> names, so
@@ -1534,6 +1564,7 @@ whatever the CoCo is doing — <b>and the machine keeps running underneath it.</
   <tr><td>Arrow keys, or <kbd>S1</kbd></td><td>Move</td></tr>
   <tr><td><kbd>Enter</kbd> or <kbd>S2</kbd></td><td>Activate</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Back one level; closes the menu at the top</td></tr>
+  <tr><td><kbd>F6</kbd></td><td>In TAPES: rewind the tape on the deck. Its <code>&lt;&lt;&lt;</code> turns back into <code>*</code> and the menu stays open</td></tr>
 </table>
 
 <h4>Colors</h4>
@@ -1547,7 +1578,7 @@ in cyan and yellow. In SETTINGS each value is green beside its name. The
 selected row is always white on the blue bar.</p>
 
 <h4>Files as a tree</h4>
-<p>Every file list — CARTS, DISKS, TAPES and LOAD CUSTOM ROM — is drawn as a
+<p>Every file list — CARTS, DISKS, TAPES and CUSTOM ROMS — is drawn as a
 directory tree. A dotted line separates the files from the rows above them, each
 file hangs from a branch, and the last one closes the tree. Inside a subfolder
 the names move two columns to the right for each level, with a guide line for
@@ -1564,7 +1595,7 @@ each folder above, and the title bar names the folders open:</p>
 CARTS      &gt;      /CARTS                    F1   or left Ctrl
 DISKS      &gt;      /DISKS                    F2   or the Super key
 TAPES      &gt;      /TAPES                    F3   or left Alt
-LOAD CUSTOM ROM &gt; /CUSTOM  (for this session only)
+ROM SETS / CUSTOM ROMS &gt;  sets (remembered), loose ROMs (this session)
 SETTINGS   &gt;                                F4   or Tab (COCO NATURAL)
 RESET             reset, keeping whatever is loaded
 HARD RESET        reboot: nothing loaded, every drive empty
@@ -1590,7 +1621,7 @@ out on purpose: on a European layout AltGr types symbols, and those keystrokes
 belong to the machine.</p>
 
 <h4>Renaming a file</h4>
-<p>On a file in CARTS, DISKS, TAPES or CUSTOM ROM, press <kbd>Right</kbd> — or
+<p>On a file in CARTS, DISKS, TAPES or CUSTOM ROMS, press <kbd>Right</kbd> — or
 just start typing the new name. The message row becomes an editor:</p>
 <table class="keep keys">
   <tr><td>Letters and digits</td><td>Type, eight characters at most</td></tr>
@@ -1602,8 +1633,9 @@ just start typing the new name. The message row becomes an editor:</p>
 everything pointing at it stay as they were, so a mounted disk and the tape on
 the deck both carry on playing. <code>RENAME FAILED: NAME USED</code> means
 another file in that folder already has the name, and nothing was written.</p>
-<p>A renamed blank or <code>CSAVE</code> tape becomes an ordinary tape rather
-than a spare to record over. Folders are never renamed.</p>
+<p>A blank, <code>CSAVE</code> or <code>TAPEnn</code> tape renamed to anything
+else becomes an ordinary tape rather than one to record on. Folders are never
+renamed.</p>
 
 <h3 class="sec" id="s-keyboard">The keyboard</h3>
 
@@ -1647,11 +1679,11 @@ card tools rather than half-loaded.</p>
 
 <h3 class="sec" id="s-disks">Disks</h3>
 
-<p><b>A disk operating system has to be in the cartridge window first.</b>
-Without one there is nothing on the CoCo side that could read an image. Either
-put a disk ROM in <code>/ROMS</code> so the machine boots with drives, or load
-one from CARTS or LOAD CUSTOM ROM. Until one is loaded the menu refuses the
-mount and says <code>LOAD A DISK ROM FIRST</code>.</p>
+<p><b>Reading a disk takes a disk operating system in the cartridge
+window.</b> Put a disk ROM in <code>/ROMS</code> so the machine boots with
+drives, or load one from CARTS or ROM SETS / CUSTOM ROMS. Any disk ROM works,
+your own included: the menu mounts the disk whatever is loaded, and with no
+disk ROM <code>DIR</code> answers <code>?SN ERROR</code>.</p>
 
 <p>The DISKS folder has three rows of its own above the file list:</p>
 <pre class="menu">&lt; BACK
@@ -1720,8 +1752,8 @@ sector, exactly as a real drive would. Every disk command is in
 <h3 class="sec" id="s-tapes">Tapes</h3>
 
 <p>The TAPES folder loads <code>.CAS</code> and <code>.WAV</code> images.
-Selecting one mounts and rewinds it. <b>Nothing plays until the CoCo starts the
-motor</b>, so you then type <code>CLOAD</code> — or <code>CLOADM</code>, or
+Selecting one puts it on the deck at its beginning. <b>Nothing plays until the
+CoCo starts the motor</b>, so you then type <code>CLOAD</code> — or <code>CLOADM</code>, or
 whatever the program wants — exactly as on the real machine.</p>
 
 <table class="keep two">
@@ -1732,15 +1764,26 @@ whatever the program wants — exactly as on the real machine.</p>
 <p>The format is detected from the file itself, so the extension does not have
 to be right.</p>
 
-<p><b>A tape rewinds itself</b> three seconds after the motor stops, so every
-<code>CLOAD</code> and <code>CSAVE</code> starts at the top. The tape you last
-loaded is remembered across power cycles and marked <code>*</code> in the
-list.</p>
+<p><b>A tape stays where it stopped, like a cassette.</b> The next
+<code>CLOAD</code> carries on from there, and a <code>CSAVE</code> records there
+and leaves the tape after the recording, so one tape holds several programs one
+after another. It goes back to its beginning only when you pick it again in the
+TAPES list, press <kbd>F6</kbd> in the TAPES list, switch on, or reset (the
+reset button, RESET, HARD RESET or the ROM row). The tape you last loaded is
+remembered across power cycles.</p>
+
+<p>The TAPES list shows where the tape on the deck is:</p>
+<table class="keep two">
+  <tr><td><code>* TAPE01</code></td><td>On the deck, at its beginning</td></tr>
+  <tr><td><code>&nbsp;&nbsp;TAPE01&nbsp;&nbsp;&lt;&lt;&lt;</code></td><td>On the deck, played or recorded part of the way. Pick it again to rewind it</td></tr>
+</table>
 
 <h4>Saving</h4>
-<p><code>CSAVE</code> records into a pre-made scratch tape — <code>CSAVE.CAS</code>,
-or any of the ten blanks the card tool writes in <code>/TAPES/BLANK</code>.
-<b>It cannot name its own
+<p><code>CSAVE</code> records onto a tape made for it — <code>CSAVE.CAS</code>,
+any of the ten blanks the card tool writes in <code>/TAPES/BLANK</code>, or a
+<code>TAPEnn</code> one of those became. It records at the point the tape has
+reached, so to add a program to a tape, play to its end or simply
+<code>CSAVE</code> again after the last one. <b>It cannot name its own
 tape</b>, so rename it from the menu afterwards. The program's own name is
 inside the file anyway, since a cassette file begins with a filename block.</p>
 
@@ -1946,7 +1989,8 @@ machine does the switching for you.</p>
   <tr><td>Start the cartridge again</td><td>Tap the reset button, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
   <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
   <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge, no disks, no tape</td></tr>
-  <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>LOAD CUSTOM ROM</b> — from <code>/CUSTOM</code>, for this session only</td></tr>
+  <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>ROM SETS / CUSTOM ROMS</b> — a loose file in <code>/CUSTOM</code>, for this session only</td></tr>
+  <tr><td>Switch to another machine and keep it</td><td><b>ROM SETS / CUSTOM ROMS</b> — a folder in <code>/CUSTOM</code>. <b>STANDARD</b> goes back to <code>/ROMS</code></td></tr>
 </table>
 
 <div class="box">
@@ -2031,17 +2075,21 @@ often, the wrong tape is on the deck.</p>
 
 <h4>How this deck differs from a cassette recorder</h4>
 <ul>
-  <li><b>It rewinds itself</b> three seconds after the motor stops, so every
-      <code>CLOAD</code> and <code>CSAVE</code> starts at the beginning of the
-      tape. A tape holding several programs still works: <code>CLOAD "NAME"</code>
-      reads past the others to find the one you asked for.</li>
-  <li><b>To save, a recordable tape has to be on the deck</b>: <code>CSAVE.CAS</code>
-      or one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>, in the
-      TAPES menu's <code>BLANK</code> folder. A real tape
-      is never recorded over.</li>
+  <li><b>Rewinding is <kbd>F6</kbd> in the TAPES list</b>, or picking the tape
+      again there; a reset or switching on rewinds it too. It never rewinds by itself. <code>CLOAD "NAME"</code>
+      reads forward past other programs to find the one you asked for, so to load
+      one that is behind the tape's position, rewind first: the list shows
+      <code>&lt;&lt;&lt;</code> after the tape's name when it is not at its
+      beginning.</li>
+  <li><b>To save, a recordable tape has to be on the deck</b>: <code>CSAVE.CAS</code>,
+      one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>, in the
+      TAPES menu's <code>BLANK</code> folder, or a <code>TAPEnn</code>. A game's
+      tape is never recorded over.</li>
   <li><b>A blank is renamed once something is saved on it</b> — <code>BLANK3</code>
-      becomes <code>TAPE03</code> — and from then on it is an ordinary tape to load
-      from. <code>CSAVE.CAS</code> keeps its name and is simply recorded over.</li>
+      becomes <code>TAPE01</code>, the next number free — and stays where it is,
+      so the next <code>CSAVE</code> goes on after the first. Recording over the
+      middle of a tape leaves the rest of the old program after the new one,
+      as on a real cassette.</li>
   <li><b>A speed poke drops back</b> to normal speed while the motor runs, because
       the CPU does the tape timing.</li>
 </ul>
@@ -2238,9 +2286,9 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
   <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
   <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
-  <tr><td><b>The menu refuses to mount a disk</b></td><td>No disk operating system is loaded, and the menu says <code>LOAD A DISK ROM FIRST</code>. Put a disk ROM in <code>/ROMS</code> or load one from CARTS — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROMS</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
-  <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code>. See <a class="xref" href="#s-tapecmd"></a></td></tr>
+  <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>The socket numbering. Buzz it out — <a class="xref" href="#s-before"></a> — then correct the <code>NETS</code> table and re-run the board generator</td></tr>
   <tr><td><b>The stick works from cold, then X and Y stick at 31 after some play, and come back only once it has cooled</b></td><td>A contact opening as the board warms — most often a stamped DIP socket under the MCP3008, sometimes a module pin in its female header. 31 is the centred reading the machine falls back to when the converter stops answering. Fit a machined (turned-pin) socket, reseat the chip and modules, and reflow any dull joints</td></tr>
   <tr><td><b>The MCP3008 gets hot</b></td><td>Power off at once. A healthy one stays at room temperature; hot means a wiring mistake, or the chip in backwards. One that has been hot may work afterwards and then fail — first only when warm, then for good — so replace it rather than trust it</td></tr>

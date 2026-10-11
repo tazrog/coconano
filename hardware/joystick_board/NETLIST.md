@@ -20,17 +20,18 @@ widest common M3) plus 0.2 mm, instead of the library's washer-sized 6.9 mm
 circle. So use **no washer on top**: the head bears on the ground pad. Four
 corner holes were tried first; every corner is taken, which made the board
 114 mm wide, and the owner chose to stay at 100 mm to save cost. The
-silkscreen carries `CoCo2 Nano by tazrog` and `PCB REV 3  2026-09-28`
+silkscreen carries `CoCo2 Nano by tazrog` and `PCB REV 5  2026-10-11`
 (`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`).
 
-Left to right: **Pico**, micro-USB overhanging the south edge; **Tang Nano**,
+Left to right: **Pico**, micro-USB overhanging the **south** edge (silk
+`micro-USB this end`); **Tang Nano**,
 HDMI overhanging the north edge and USB-C the south; then the **MCP3008** with
 the two **DIN sockets** flush on the north edge above it. The **reset button**
 is a right-angle tactile at the south-east corner with its plunger out of the
 south edge, and **J4**, a 1x2 2.54 mm header just west of it, takes an
 optional off-board reset button in parallel. (REV 3, 2026-09-28: J4 added.
-The modules and SW1 were turned round and back again the same day; the layout
-is REV 2's.) The board is powered from the **Tang Nano's
+REV 5, 2026-10-11: the silk `micro-USB this end` inside the Pico's outline,
+because a Pico fitted the wrong way round puts 5 V on GP0.) The board is powered from the **Tang Nano's
 own USB-C**; there is no separate inlet. Both modules are on
 1x20 female headers and lift out; nothing is soldered to either.
 
@@ -483,12 +484,12 @@ them either.
 100 x 55 mm, two layers, 1.6 mm, hand-solderable throughout: every part is
 through-hole and the smallest feature is a 0.3 mm trace with 0.2 mm clearance.
 
-- West: U2 (Pico), micro-USB flush south
+- West: U2 (Pico), micro-USB flush north
 - Centre: U1 (Tang Nano), HDMI flush north and USB-C flush south
 - North-east: J1 and J2, connector faces flush with the board edge
 - East: U3 and the six capacitors
 - South-east: SW1, plunger out of the south edge; J4 just west of it
-- GND is a pour on both layers; nothing else is on the back but the tracks of a few crossings and 24 vias (226 tracks, REV 3)
+- GND is a pour on both layers; nothing else is on the back but the tracks of a few crossings and 24 vias (226 tracks, REV 5)
 
 ### Two things the pour could not do
 

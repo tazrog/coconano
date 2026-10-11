@@ -286,8 +286,12 @@ def render_map():
     nx = fps["U1"]["at"][0]
     px_ = (fps["U2"]["bbox"][0] + fps["U2"]["bbox"][2] / 2)
     usb_n = abs(fps["U1"].get("rot", 0)) % 360 == 180
+    # the Pico is drawn micro-USB north: 0 degrees puts it beside the HDMI,
+    # 180 (the board's way) at the south edge
+    pico_n = abs(fps["U2"].get("rot", 0)) % 360 == 0
     top_y, bot_y = -2.2, 52.8
     usb_y, hdmi_y = (top_y, bot_y) if usb_n else (bot_y, top_y)
+    micro_y = top_y if pico_n else bot_y
     lab = lambda y: Y(-2.2) - 6 if y == top_y else Y(58.6)
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#c9cdd3" stroke="#6d7178"/>'
           % (X(nx - 7.5), Y(hdmi_y), 15.0 * S, 4.2 * S))
@@ -295,9 +299,9 @@ def render_map():
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#c9cdd3" stroke="#6d7178"/>'
           % (X(nx - 4.2), Y(usb_y), 8.4 * S, 3.4 * S))
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#c9cdd3" stroke="#6d7178"/>'
-          % (X(px_ - 3.9), Y(usb_y), 7.8 * S, 3.6 * S))
+          % (X(px_ - 3.9), Y(micro_y), 7.8 * S, 3.6 * S))
     s.text(X(nx) + (0 if usb_n else 20), lab(usb_y), "USB-C: power", 13, "#1c1a17", 900, "middle")
-    s.text(X(px_) - (0 if usb_n else 10), lab(usb_y), "micro-USB: keyboard", 13, "#1c1a17", 900, "middle")
+    s.text(X(px_) - (0 if micro_y == top_y else 10), lab(micro_y), "micro-USB: keyboard", 13, "#1c1a17", 900, "middle")
     for ref, name, what, col in MAP:
         bx, by, bw, bh = fps[ref]["bbox"]
         cx, cy = X(bx + bw / 2), Y(max(by, 0) + min(bh, 55) / 2)

@@ -423,13 +423,18 @@ for J in (J1,J2):
 BOARD_NAME = 'CoCo2 Nano by tazrog'
 # REV 3, 2026-09-28: J4 external reset header added beside SW1.  (The same
 # day the modules and SW1 were turned round and then put back as in REV 2.)
-BOARD_REV  = 'PCB REV 3  2026-09-28'
+# REV 5, 2026-10-11: the REV 3 layout again (REV 4's Pico turned back,
+# micro-USB south), with REV 4's label saying which end the USB goes.
+BOARD_REV  = 'PCB REV 5  2026-10-11'
 for x,y,txt,sz,th in [(62.0,48.9,BOARD_NAME,1.3,0.2),
                       (62.0,50.9,BOARD_REV,0.9,0.14),
                       (62.0,52.6,'BUZZ J1/J2 PINS',0.8,0.12),
                       # J4's pins, west of it: square pad 1 is reset
                       (80.3,50.2,'EXT RESET',0.8,0.12),
-                      (80.3,51.5,'SQ=RST',0.8,0.12)]:
+                      (80.3,51.5,'SQ=RST',0.8,0.12),
+                      # a Pico pushed in the wrong way round puts 5 V on
+                      # GP0: say which end, as the Nano's own outline does
+                      (12.5,47.1,'micro-USB this end',0.9,0.14)]:
     t=pcbnew.PCB_TEXT(b); t.SetText(txt)
     t.SetPosition(pcbnew.VECTOR2I(MM(x),MM(y)))
     t.SetLayer(pcbnew.F_SilkS); t.SetTextSize(pcbnew.VECTOR2I(MM(sz),MM(sz)))

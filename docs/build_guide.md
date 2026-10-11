@@ -217,7 +217,8 @@ With no modules fitted, put the meter on continuity and check:
 Then fit U3 into its socket (notch to the silkscreen), and drop the Tang Nano
 and the Pico onto their headers. The Nano goes HDMI to the **north** edge,
 USB-C to the **south**. The Pico goes micro-USB overhanging the **south**
-edge.
+edge, where the silkscreen says `micro-USB this end`. Fitted backwards, it
+puts 5 V on GP0.
 
 ---
 
@@ -428,7 +429,7 @@ them either.
 | The headphone filter, measured | [`headphones.md`](headphones.md) |
 | The keyboard bridge | [`../tools/pico/README.md`](../tools/pico/README.md) |
 | The SD card program | [`../coco2_sdcard/README.md`](../coco2_sdcard/README.md) |
-| A printed case: two STLs, and what to measure first | [`../hardware/case/README.md`](../hardware/case/README.md) |
+| A printed case the size of a CoCo Program Pak | [`../hardware/case/README.md`](../hardware/case/README.md) |
 | Operating the finished machine | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part seven |
 | Building it on a breadboard instead | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part six |
 | Everything else | [the main README](../README.md) |
