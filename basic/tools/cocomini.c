@@ -10,6 +10,24 @@
  *     -d ADDR:LEN    dump memory as hex at the end (hex), more than once
  *     -s             print the 32x16 text screen at the end (the default)
  *     -S             do not print the screen
+ *     -G CHARROM     live: run in real time until told to stop, writing each
+ *                    field to stdout as 320 x 240 RGB (the picture as the
+ *                    CoCo2 Nano draws it, border and all, from its character
+ *                    ROM file src/video/charrom.hex), and reading keys,
+ *                    sticks and buttons from stdin, a command a line:
+ *                      k COL ROW 0|1   a key up or down      j AXIS 0-63  a stick
+ *                      b N 0|1         fire button 0 right, 1 left
+ *                      a 0|1|2         artifact colours off, phase A, phase B
+ *                      m 0|1           sound on, or muted
+ *                      r               the reset button      q  stop
+ *     -A "COMMAND"   live: the sound, 16-bit 22050 Hz mono, piped to COMMAND
+ *     -u             live, unpaced: as fast as it goes, not 60 fields a second
+ *                    (for tests reading the frames); stdin also takes
+ *                      d ADDR LEN      memory as hex to stderr, "d ADDR: .."
+ *                      w ADDR B B ...  write bytes (hex) into memory
+ *     -x FILE        the extended memory (-X) preloaded from FILE, at 0
+ *     -o FILE        at the end, the picture as a 320 x 240 PPM
+ *     -Y FILE        at the end, the extended memory (-X) to FILE, 1 MB
  *
  * The 6809 is XRoar's (GPL v3+, Ciaran Anscomb), built from an XRoar source
  * tree as sim/cpu/ref6809 is.  Around it: 64K of RAM, the 16 KB BASIC ROM at
@@ -29,6 +47,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <time.h>
+#include <sys/select.h>
 #include "delegate.h"
 #include "part.h"
 #include "mc6809/mc6809.h"
@@ -51,7 +73,15 @@ struct pia {
 static struct pia pia0, pia1;
 
 static uint8_t keys[8];
-static unsigned long long cycles;
+static unsigned long long cycles;        /* TIME, in 0.894886 MHz cycles */
+static unsigned long long hcyc;          /* the same in half cycles, 1.79 MHz */
+static int turbo;                        /* SAM R1 ($FFD9): the CPU at 1.79 MHz */
+
+/* -G live: sticks, buttons, sound */
+static int live, unpaced, joy[4] = {32, 32, 32, 32}, fire_btn, artifact = 1, muted;
+static FILE *audio_out;
+static int alevel;                            /* the sound's level now */
+static void audio_level(void);
 
 /* --- the cassette ------------------------------------------------------ */
 static uint8_t *tape; static long tape_len, tape_bit;   /* bit position */
@@ -105,7 +135,13 @@ static uint8_t pia0_porta_in(void) {
 	uint8_t rows = 0x7f;
 	for (int c = 0; c < 8; c++)
 		if (!(cols & (1 << c))) rows &= ~keys[c];
-	return rows | 0x80;                          /* comparator high: centred stick */
+	if (!live) return rows | 0x80;               /* comparator high: centred stick */
+	rows &= ~fire_btn;                           /* the buttons pull PA0/PA1 low */
+	int sel = ((pia0.cr[0] & 0x38) == 0x38) | (((pia0.cr[1] & 0x38) == 0x38) << 1);
+	int dac = (pia1.out[0] >> 2) & 63;
+	/* as coco_joystick.v: a 7-bit stick 2v+1 against {dac,0}, so the stick
+	   at v reads back v, 63 included */
+	return rows | (joy[sel] >= dac ? 0x80 : 0);
 }
 
 static uint8_t pia_read(struct pia *p, int reg, int is0) {
@@ -123,6 +159,7 @@ static uint8_t pia_read(struct pia *p, int reg, int is0) {
 }
 
 static int dac_log, ndaclog, vid_log; static unsigned sam_vf;
+static int vid_line(void);       /* the scan line now, for -V */
 static int motor(void) { return (pia1.cr[0] & 0x38) == 0x38; }
 static void pia_write(struct pia *p, int reg, uint8_t v) {
 	int port = reg >> 1;
@@ -135,6 +172,7 @@ static void pia_write(struct pia *p, int reg, uint8_t v) {
 		static unsigned long long part;      /* the tape stops where it is */
 		int was = motor();
 		p->cr[port] = v & 0x3f;
+		if (audio_out) audio_level();
 		if (p == &pia1 && was != motor()) {
 			if (was) { tape_tick(cycles); part = cycles - bit_start; }
 			else { bit_start = cycles; part = 0; lead_bits = 256 * 8; }
@@ -142,6 +180,7 @@ static void pia_write(struct pia *p, int reg, uint8_t v) {
 		return;
 	}
 	if (p->cr[port] & 4) p->out[port] = v; else p->ddr[port] = v;
+	if (audio_out) audio_level();
 }
 
 /* an edge on C1: bit 1 of the control register picks rising (1) or falling */
@@ -283,9 +322,10 @@ static void wr(uint16_t a, uint8_t v) {
 			else { int sh = 8 * (0xff52 - a); xaddr = ((xaddr & ~(0xffu << sh)) | ((uint32_t)v << sh)) & XMASK; }
 		}
 		else if (a >= 0xffc0 && a < 0xffe0) {
-			if (vid_log && a < 0xffd4) { sam_vf = (sam_vf & ~(1 << ((a - 0xffc0) >> 1))) | ((a & 1) << ((a - 0xffc0) >> 1));
-				fprintf(stderr, "sam V=%d F=$%04x\n", sam_vf & 7, (sam_vf >> 3) << 9); }
+			if (a < 0xffd4) { sam_vf = (sam_vf & ~(1 << ((a - 0xffc0) >> 1))) | ((a & 1) << ((a - 0xffc0) >> 1));
+				if (vid_log) fprintf(stderr, "sam V=%d F=$%04x line %d\n", sam_vf & 7, (sam_vf >> 3) << 9, vid_line()); }
 			if ((a & 0x1e) == 0x1e) ty = a & 1;   /* $FFDE/$FFDF */
+			if ((a & 0x1e) == 0x18) turbo = a & 1; /* $FFD8/$FFD9: R1 */
 		}
 		return;
 	}
@@ -293,14 +333,34 @@ static void wr(uint16_t a, uint8_t v) {
 }
 
 /* --- time: 0.894886 MHz, 57 cycles a line, 262 lines a field ------------ */
+/* With SAM R1 set the CPU runs at 1.79 MHz and a line is 114 of its cycles,
+   as on the CoCo2 Nano, whose picture keeps its timing at double speed (its
+   VDG reads the RAM through a port of its own).  So time is counted in half
+   cycles: a CPU cycle is two of them at the normal rate and one in turbo. */
 #define CYC_PER_LINE 57
 #define LINES 262
 static int line_cyc, line;
+static int vid_line(void) { return line; }
 
+static long long aacc; static int acnt; static unsigned aphase;
+static int16_t abuf[2048]; static int alen;
+static double axp, ayp;                        /* the DC blocker */
 static void tick(void) {
-	cycles++;
-	if (++line_cyc == CYC_PER_LINE) {
-		line_cyc = 0;
+	int step = turbo ? 1 : 2;
+	hcyc += step;
+	cycles = hcyc >> 1;
+	if (audio_out) {
+		aacc += alevel; acnt++; aphase += 22050 * step;
+		if (aphase >= 2 * 894886) {
+			aphase -= 2 * 894886;
+			double x = (double)aacc / acnt, y = x - axp + 0.995 * ayp;
+			axp = x; ayp = y; aacc = 0; acnt = 0;
+			if (alen < 2048) abuf[alen++] = y > 32767 ? 32767 : y < -32768 ? -32768 : (int16_t)y;
+		}
+	}
+	line_cyc += step;
+	if (line_cyc >= 2 * CYC_PER_LINE) {
+		line_cyc -= 2 * CYC_PER_LINE;
 		pia_c1(&pia0, 0, 0);                 /* HS: a short low pulse */
 		pia_c1(&pia0, 0, 1);
 		if (++line == LINES) line = 0;
@@ -457,13 +517,157 @@ static void ihook(void *sptr, uint32_t pc) {
 	}
 }
 
+/* --- live: sound, picture, input ----------------------------------------- */
+/* The sound: the 6-bit DAC when sound is on (PIA1 CB2) and the analogue
+   switch (PIA0 CA2, CB2) has it, plus the single-bit sound on PIA1 PB1. */
+static void audio_level(void) {
+	int en = (pia1.cr[1] & 0x38) == 0x38;
+	int sel = ((pia0.cr[0] & 0x38) == 0x38) | (((pia0.cr[1] & 0x38) == 0x38) << 1);
+	int l = 0;
+	if (en && sel == 0) l = ((pia1.out[0] >> 2) & 63) * 360;
+	if ((pia1.ddr[1] & 2) && (pia1.out[1] & 2)) l += 4000;
+	alevel = muted ? 0 : l;
+}
+
+/* The picture, as src/video/mc6847.v draws it: the active 256 x 192 in a
+   border, the SAM's V bits deciding which byte each line takes (V even: rows
+   of 32 bytes held 12/3/2/1 lines; V odd: rows of the VDG's own width held
+   3/2/1/1), the character row counted apart, text the colour set's colour
+   against black (INV, bit 6, flipping it), SG4 blocks in the 8 colours, and
+   RG6 in the white set through the artifact filter. */
+static uint8_t cgrom[2048];
+static const uint8_t PAL[8][3] = {{0x07,0xFF,0x00},{0xFF,0xFF,0x00},{0x3B,0x08,0xFF},{0xCC,0x00,0x3B},
+	{0xFF,0xFF,0xFF},{0x07,0xE3,0x99},{0xFF,0x1C,0xFF},{0xFF,0x81,0x00}};
+static const uint8_t BLACK[3] = {0, 0, 0}, GREEN[3] = {0x07,0xFF,0x00}, BUFF[3] = {0xFF,0xFF,0xFF},
+	ORANGE[3] = {0xFF,0x81,0x00};
+#define FW 320
+#define FH 240
+static uint8_t frame[FW * FH * 3];
+static void px(int x, int y, const uint8_t *c) { uint8_t *p = frame + (y * FW + x) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; }
+static int clamp8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static void render(void) {
+	uint8_t ff22 = pia1.out[1];
+	int ag = ff22 >> 7, gm = (ff22 >> 4) & 7, css = (ff22 >> 3) & 1;
+	int v = sam_vf & 7, base = (sam_vf >> 3) << 9;
+	int bpr = (!ag || gm == 2 || gm == 4 || gm == 6 || gm == 7) ? 32 : 16;
+	static const int even_l[4] = {12, 3, 2, 1}, odd_l[4] = {3, 2, 1, 1};
+	const uint8_t *bord = ag ? (css ? BUFF : GREEN) : BLACK;
+	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) px(x, y, bord);
+	for (int y = 0; y < 192; y++) {
+		int row_base = (v & 1) ? (y / odd_l[v >> 1]) * bpr : (y / even_l[v >> 1]) * 32;
+		int line = y % 12;
+		const uint8_t *src = ram + ((base + row_base) & 0xffff);
+		int bits[256];
+		for (int x = 0; x < 256; x++) {
+			const uint8_t *c = BLACK;
+			if (!ag) {
+				uint8_t b = src[x >> 3];
+				if (b & 0x80) {
+					int q = ((line >= 6) << 1) | ((x & 7) >= 4);
+					if (b & (8 >> q)) c = PAL[(b >> 4) & 7];
+				} else {
+					int on = ((cgrom[(b & 0x3f) * 16 + line] >> (7 - (x & 7))) & 1) ^ ((b >> 6) & 1);
+					c = on ? (css ? ORANGE : GREEN) : BLACK;
+				}
+				px(32 + x, 24 + y, c);
+			} else {
+				int two = (gm & 1) != 0;                    /* GM odd: 2 colours */
+				int dots = 256 / (bpr * (two ? 8 : 4));     /* dots a pixel */
+				int p = x / dots, b = src[two ? p >> 3 : p >> 2];
+				if (two) {
+					int on = (b >> (7 - (p & 7))) & 1;
+					bits[x] = on;
+					c = on ? (css ? BUFF : GREEN) : BLACK;
+				} else {
+					c = PAL[(css << 2) | ((b >> (6 - 2 * (p & 3))) & 3)];
+				}
+				px(32 + x, 24 + y, c);
+			}
+		}
+		if (ag && gm == 7 && css && artifact) {             /* the artifact filter */
+			static const int yt[5] = {0, 64, 128, 191, 255};
+			for (int x = 0; x < 256; x++) {
+				int d2 = x >= 2 ? bits[x - 2] : 0, d1 = x >= 1 ? bits[x - 1] : 0, on = bits[x];
+				int p1 = x < 255 ? bits[x + 1] : 0, p2 = x < 254 ? bits[x + 2] : 0;
+				int l = yt[d1 + 2 * on + p1], t = (d2 + 2 * on + p2) - (2 * d1 + 2 * p1);
+				int flip = (x & 1) ^ (artifact == 1);
+				int a = flip ? -t : t;
+				uint8_t c[3] = {clamp8(l - 32 * a), l, clamp8(l + 32 * a)};
+				px(32 + x, 24 + y, c);
+			}
+		}
+	}
+}
+
+static int load_charrom(const char *path) {
+	FILE *f = fopen(path, "r");
+	if (!f) { perror(path); return 0; }
+	char ln[64]; int n = 0;
+	while (n < 2048 && fgets(ln, sizeof ln, f)) {
+		if (ln[0] == '/' || ln[0] == '\n') continue;
+		cgrom[n++] = strtoul(ln, NULL, 16);
+	}
+	fclose(f);
+	return n >= 1024;
+}
+
+/* the commands from stdin; 0 to stop */
+static int live_input(void) {
+	static char buf[16384]; static int len;
+	for (;;) {
+		if (len >= (int)sizeof buf - 1) break;      /* full: use what is here first */
+		ssize_t r = read(0, buf + len, sizeof buf - 1 - len);
+		if (r == 0) return 0;                       /* the window went: stop */
+		if (r < 0) break;
+		len += r;
+	}
+	buf[len] = 0;
+	char *nl;
+	while ((nl = strchr(buf, '\n'))) {
+		*nl = 0;
+		int a = 0, b = 0, c = 0;
+		if (buf[0] == 'k' && sscanf(buf + 1, "%d %d %d", &a, &b, &c) == 3 && a >= 0 && a < 8 && b >= 0 && b < 7) {
+			if (c) keys[a] |= 1 << b; else keys[a] &= ~(1 << b);
+		} else if (buf[0] == 'j' && sscanf(buf + 1, "%d %d", &a, &b) == 2 && a >= 0 && a < 4) {
+			joy[a] = b < 0 ? 0 : b > 63 ? 63 : b;
+		} else if (buf[0] == 'b' && sscanf(buf + 1, "%d %d", &a, &b) == 2 && a >= 0 && a < 2) {
+			if (b) fire_btn |= 1 << a; else fire_btn &= ~(1 << a);
+		} else if (buf[0] == 'a' && sscanf(buf + 1, "%d", &a) == 1) {
+			artifact = a;
+		} else if (buf[0] == 'm' && sscanf(buf + 1, "%d", &a) == 1) {
+			muted = a; audio_level();
+		} else if (buf[0] == 'r') {
+			cpu->reset(cpu);
+		} else if (buf[0] == 'w' && sscanf(buf + 1, "%x", &a) == 1) {
+			char *q = buf + 1;
+			strtoul(q, &q, 16);
+			for (;;) { char *e; unsigned long v = strtoul(q, &e, 16); if (e == q) break; ram[a++ & 0xffff] = v; q = e; }
+		} else if (buf[0] == 'd' && sscanf(buf + 1, "%x %x", &a, &b) == 2) {
+			fprintf(stderr, "d %04x:", a);
+			for (int i = 0; i < b && i < 4096; i++) fprintf(stderr, " %02x", ram[(a + i) & 0xffff]);
+			fputc('\n', stderr); fflush(stderr);
+		} else if (buf[0] == 'q') return 0;
+		len -= (nl + 1 - buf);
+		memmove(buf, nl + 1, len + 1);
+	}
+	return 1;
+}
+
+static double now_us(void) {
+	struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1e6 + t.tv_nsec / 1e3;
+}
+
 int main(int argc, char **argv) {
 	double secs = 3.0;
 	int show = 1, opt;
 	char *dumps[16]; int ndump = 0;
-	const char *cartf = NULL, *recf = NULL;
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:D:")) != -1) {
+	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
+	const char *charromf = NULL, *audiocmd = NULL;
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:")) != -1) {
 		switch (opt) {
+		case 'G': live = 1; charromf = optarg; break;
+		case 'A': audiocmd = optarg; break;
 		case 't': secs = atof(optarg); break;
 		case 'k': unescape(optarg); break;
 		case 'K': type_from = atof(optarg); break;
@@ -477,7 +681,11 @@ int main(int argc, char **argv) {
 		case 'n': nskip = atoi(optarg); break;
 		case 'L': dac_log = 1; break;
 		case 'V': vid_log = 1; break;
-		case 'X': xram = calloc(XMASK + 1, 1); break;
+		case 'X': if (!xram) xram = calloc(XMASK + 1, 1); break;
+		case 'x': xfile = optarg; if (!xram) xram = calloc(XMASK + 1, 1); break;
+		case 'o': ofile = optarg; break;
+		case 'Y': yfile = optarg; break;
+		case 'u': unpaced = 1; break;
 		case 'D': if (ndsk < 4) {
 				FILE *df = fopen(optarg, "rb");
 				dsk[ndsk] = calloc(DSK_SIZE, 1);
@@ -501,6 +709,12 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (optind >= argc) { fprintf(stderr, "usage: cocomini [options] ROM16K\n"); return 2; }
+	if (xfile) {
+		FILE *xf = fopen(xfile, "rb");
+		if (!xf) { perror(xfile); return 2; }
+		size_t n = fread(xram, 1, XMASK + 1, xf); fclose(xf);
+		fprintf(stderr, "xmem: %zu bytes from %s\n", n, xfile);
+	}
 	FILE *f = fopen(argv[optind], "rb");
 	if (!f) { perror(argv[optind]); return 2; }
 	size_t n = fread(rom, 1, sizeof rom, f);
@@ -524,6 +738,18 @@ int main(int argc, char **argv) {
 	cpu->mem_cycle = DELEGATE_AS2(void, bool, uint16, mem_cycle, NULL);
 	if (nbp || chrlog || endpcs || prof) cpu->instruction_hook = DELEGATE_AS1(void, uint32, ihook, NULL);
 	unsigned long long limit = (unsigned long long)(secs * 894886);
+	if (live) {
+		if (!load_charrom(charromf)) return 2;
+		/* a sound player that stops (or never starts) must not stop the
+		   picture: no SIGPIPE, and a failed write just ends the sound */
+		signal(SIGPIPE, SIG_IGN);
+		if (audiocmd) { audio_out = popen(audiocmd, "w"); if (audio_out) audio_level(); }
+		fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
+		limit = ~0ULL;
+		show = 0;
+	}
+	unsigned long long field_len = CYC_PER_LINE * LINES, last_field = 0;
+	double next_us = now_us();
 	/* the cartridge's CART line: an edge a few ms in, as a Program Pak gives */
 	while (cycles < limit) {
 		cpu->running = 1;
@@ -533,6 +759,37 @@ int main(int argc, char **argv) {
 		   real disk controller cartridge: BASIC starts it itself */
 		pia_c1(&pia1, 1, have_cart && !(cart[0] == 'D' && cart[1] == 'K') && cycles > 20000
 		                 ? (int)((cycles / 400) & 1) : 1);
+		if (live && cycles / field_len != last_field) {
+			/* a field: the picture out, the sound out, the keys in, and wait
+			   for the wall clock (59.94 fields a second) */
+			last_field = cycles / field_len;
+			render();
+			if (fwrite(frame, 1, sizeof frame, stdout) != sizeof frame) break;
+			fflush(stdout);
+			if (audio_out && alen && (fwrite(abuf, 2, alen, audio_out) != (size_t)alen
+			                          || fflush(audio_out))) {
+				pclose(audio_out);
+				audio_out = NULL;
+				fprintf(stderr, "cocomini: the sound player stopped; going on without sound\n");
+			}
+			alen = 0;
+			if (!live_input()) break;
+			next_us += 1e6 / 59.94;
+			double t = now_us();
+			if (unpaced) next_us = t;
+			else if (next_us > t) usleep((useconds_t)(next_us - t));
+			else if (t - next_us > 200000) next_us = t;     /* fell behind: start again */
+		}
+	}
+	if (audio_out) pclose(audio_out);
+	if (yfile && xram) {
+		FILE *yf = fopen(yfile, "wb");
+		if (yf) { fwrite(xram, 1, XMASK + 1, yf); fclose(yf); }
+	}
+	if (ofile) {
+		render();
+		FILE *of = fopen(ofile, "wb");
+		if (of) { fprintf(of, "P6\n%d %d\n255\n", FW, FH); fwrite(frame, 1, sizeof frame, of); fclose(of); }
 	}
 	if (chrlog) fclose(chrlog);
 	for (int d = 0; d < ndsk; d++) if (dsk_dirty[d]) {

@@ -109,11 +109,21 @@ was written for their two-letter variables.  With it in `/ROMS` the machine
 comes up in COCO2 NANO BASIC without starting it.
 
 Disks come instead from **NANO DOS** (`dos/nanodos.asm`, built as
-`build/disknano.rom`, 8 KB): put it in `/ROMS` in Disk BASIC's place, with
+`build/disknano.rom`, 8 KB).
+
+**The easy way is one file:** `build/nanobdos.rom` (24 KB) is the BASIC and
+NANO DOS from the same build, back to back. Put it in `/ROMS`, or alone in a
+ROM-set folder such as `/CUSTOM/NANO`. FPGA builds from 20261011 on put its
+first 16 KB at `$8000` and the last 8 KB in the cartridge window as the disk
+ROM, and HARD RESET and the menu's ROM row load both again. If `/ROMS` also
+holds a `D…` disk ROM, that one goes on top instead, as it would over any
+BASIC, so take any `DECB11.ROM` or `DISK11.ROM` out.
+
+Or as two files: put `disknano.rom` in `/ROMS` in Disk BASIC's place, with
 `nanobasic.rom` from the same build.  Keep the name: the Nano's FPGA takes
 the first 8 KB file in `/ROMS` whose name begins with `D` for the disk ROM
-(so take any `DECB11.ROM` or `DISK11.ROM` out), and keeps it only if it
-carries the words `DISK EXTENDED`, which NANO DOS does.  It reads and writes the same RS-DOS
+(so take any `DECB11.ROM` or `DISK11.ROM` out).  NANO DOS carries the words
+`DISK EXTENDED`, which keeps the drives mounted when it is loaded.  It reads and writes the same RS-DOS
 disks -- the same FAT and directory, the same program, ASCII, data and
 machine-code file layouts -- and Disk BASIC and NANO DOS read each other's
 files (`tools/disktests.sh` checks both ways).  It has Disk BASIC's keyword
@@ -192,7 +202,8 @@ byte for byte and the scrolled view at six offsets.
 ## Building and testing
 
 ```bash
-make            # build/nanobasic.rom (16 KB) and build/disknano.rom (8 KB)
+make            # build/nanobasic.rom (16 KB), build/disknano.rom (8 KB),
+                # and both in one file, build/nanobdos.rom (24 KB)
 make test       # every program in tests/, the tape check, the disk tests
 ```
 
