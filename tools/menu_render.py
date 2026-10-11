@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the menu overlay's colours without a build.
 
-    python3 tools/menu_render.py            # writes sim/menu_scene{0..4}.png
+    python3 tools/menu_render.py            # writes sim/menu_scene{0..7}.png
 
 Runs sim/rtl/tb_menu_colours.v -- the real menu_overlay.v and character ROM
 -- once per screen (root, DISKS, SETTINGS, TAPES) and writes each frame as a
@@ -18,7 +18,7 @@ def png(path, w, h, px):
                            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 exe = os.path.join(tempfile.mkdtemp(), "tb")
 subprocess.check_call(["iverilog", "-g2012", "-I", "src", "-I", "src/video", "-o", exe] + SRC, cwd=ROOT)
-for scene in range(5):
+for scene in range(8):
     subprocess.check_call(["vvp", "-n", exe, "+scene=%d" % scene], cwd=ROOT, stdout=subprocess.DEVNULL)
     W, H = 720, 480
     px = bytearray(W * H * 3)

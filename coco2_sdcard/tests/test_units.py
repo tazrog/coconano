@@ -48,8 +48,8 @@ check(cfg[8:10] == bytes([0x01, 0x00]),
 # more -- the CoCo builds its machine out of /ROMS at every power-up -- so the
 # field is written as zero, and an older card's value is read back only to be
 # ignored.
-check(cfg[10:14] == bytes(4), "and zero where the boot ROM used to be")
-check(sdcore.parse_cfg(cfg)[1] == 0, "which parses back as no boot ROM")
+check(cfg[10:14] == bytes(4), "and zero for the ROM set: /ROMS")
+check(sdcore.parse_cfg(cfg)[1] == 0, "which parses back as no ROM set")
 check(sdcore.parse_cfg(sdcore.cfg_bytes(sdcore.Settings(), 0x12345678))[1]
       == 0x12345678, "an older card's value can still be read off it")
 check(sdcore.parse_cfg(b"junk" * 200) is None, "a file without the magic is refused")
@@ -216,6 +216,19 @@ for kind, size, want in [("basic", 8192, "basic"), ("basic", 16384, "basic"),
                          ("basic", 4096, "cart")]:
     got = sdcore.rom_role(data=image(kind, size))
     check(got == want, f"a {size // 1024} KB {kind} image reads as {want} (got {got})")
+# 24 KB: a BASIC, then its disk ROM -- the vector is at the BASIC's end
+both = image("basic", 16384) + b"DK" + b"\x00" * 8190
+check(sdcore.rom_role(data=both) == "basic", "a 24 KB BASIC + disk ROM reads as basic")
+check(sdcore.rom_role(data=image("cart", 16384) + image("basic", 8192)) == "cart",
+      "and one whose first 16 KB has no reset vector does not")
+with tempfile.TemporaryDirectory() as t:
+    pth = os.path.join(t, "nanobdos.rom")
+    open(pth, "wb").write(both)
+    check(sdcore.rom_role(pth) == "basic", "the same, read from a file")
+    its = sdcore.scan_sources({"rom": t})
+    it = [i for i in its if i.src == pth]
+    check(it and it[0].ok and it[0].kind == "rom",
+          f"and it is copied to /ROMS ({[(i.kind, i.ok, i.note) for i in it]})")
 WORKSPACE = os.path.dirname(sdcore.fpga_project() or os.path.dirname(HERE))
 check(sdcore.rom_role(data=open(os.path.join(WORKSPACE, "roms", "bas13.rom"),
                                 "rb").read()) == "basic",

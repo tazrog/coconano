@@ -150,6 +150,7 @@ static const menu_key_t MENU_KEY[] = {
     {0x29,4},  // Esc
     {0x50,5},  // Left
     {0x4F,6},  // Right
+    {0x3F,7},  // F6    in the TAPES list: rewind the tape on the deck
 };
 
 // Volume and the folder shortcuts: neither CoCo keys nor menu keys.  Their own

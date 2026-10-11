@@ -18,7 +18,11 @@
 //   (a folder inside CARTS, DISKS or TAPES is listed with a ">" and Enter
 //    opens it, two levels deep; row 0 reads "< UP" inside one, and Escape
 //    goes up too.  The title bar names the folders open.)
-//   COCO ROMS  >   /ROMS      operating-system ROMs: DECB, HDB-DOS, ...
+//   ROM SETS   >   /CUSTOM    row 1 STANDARD is the card's /ROMS; each folder
+//                             of /CUSTOM is a ROM set -- a whole machine, as
+//                             /ROMS is -- and Enter on one builds the machine
+//                             from it now and at every power-up after
+//                             (COCO2.CFG keeps it); a loose file loads once
 //   SETTINGS   >              machine configuration, saved to the card
 //   RESET                     reset, keeping whatever is loaded
 //   EXIT                      close the menu, change nothing
@@ -61,6 +65,7 @@ module menu (
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3,  or left Alt
     input  wire        key_setts,        // Tab: settings
+    input  wire        key_rew,          // F6: in TAPES, rewind the tape
     // No BASIC has been loaded off the card, so the CPU is held in reset and
     // there is nothing else on screen.  The menu opens itself then, and only
     // then: a machine that found its ROM boots straight into it and never
@@ -91,7 +96,6 @@ module menu (
     input  wire [1:0]  fold_depth,
     input  wire        cd_busy,
 
-    input  wire        decb_loaded,      // a disk ROM is in the cartridge window
     input  wire        dsk_mounted,
 
     // settings restored from the card at power-up
@@ -122,6 +126,7 @@ module menu (
     output reg         act_load,
     output reg         act_mount,
     output reg         act_tape,
+    output reg         act_trew,         // pulse: wind the tape on the deck back
     output reg         act_eject,
     output reg         act_cd,           // enter the folder at act_idx
     output reg         act_cdup,         // leave the folder the list is in
@@ -130,6 +135,8 @@ module menu (
     output reg         act_reset,
     output reg         act_hard,
     output reg         act_basic,
+    output reg         act_rset,         // pulse: use the ROM set at act_idx ...
+    output reg         act_rstd,         // ... or, with this, the card's /ROMS
 
     output reg         act_ren,          // rename act_idx to ren_keys
     output wire [47:0] ren_keys,         // eight matrix positions, 0 = blank
@@ -142,7 +149,8 @@ module menu (
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
                L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
 
-    localparam MSG_NONE=3'd0, MSG_NEEDDECB=3'd1, MSG_RENAME=3'd2,
+    // 1 is only ever shown for no_basic (msg_eff in the overlay)
+    localparam MSG_NONE=3'd0, MSG_RENAME=3'd2,
                MSG_MOUNTED=3'd3, MSG_SAVED=3'd4, MSG_EMPTY=3'd5,
                MSG_TAPE=3'd6, MSG_VIDMODE=3'd7;
 
@@ -219,7 +227,8 @@ module menu (
     // The disks folder carries a DRIVE selector, an EJECT row and NEW BLANK
     // DISK between "< BACK" and the files.
     localparam D_DRIVE=6'd1, D_EJECT=6'd2, D_NEW=6'd3;
-    assign first_file = (level == L_DISK) ? 8'd4 : 8'd1;
+    // ... and the ROM list has STANDARD, the card's own /ROMS, as row 1.
+    assign first_file = (level == L_DISK) ? 8'd4 : (level == L_ROM) ? 8'd2 : 8'd1;
 
     // An empty folder still gets one row, so it can say so rather than showing
     // nothing but "< BACK".
@@ -283,7 +292,8 @@ module menu (
     wire [5:0]  ren_wch  = ren_bs ? 6'd0 : key_pos;
     // Files only, in a list that has some: CARTS, DISKS, TAPES and ROMS.
     // Not a folder: the card side matches files only.
-    wire        can_ren  = on_file && (folder_files != 8'd0) && !sel_dir;
+    wire        any_dir  = on_file && (folder_files != 8'd0) && dir_bits[file_ix[6:0]];
+    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir;
 
     // F1 / F2 / F3 / Tab.  Deliberately unconditional on menu_open: the point
     // of a shortcut is that it lands in the same place whatever the menu was
@@ -309,6 +319,7 @@ module menu (
             act_load    <= 1'b0;
             act_mount   <= 1'b0;
             act_tape    <= 1'b0;
+            act_trew    <= 1'b0;
             act_eject   <= 1'b0;
             act_ren     <= 1'b0;
             act_cd      <= 1'b0;
@@ -321,6 +332,8 @@ module menu (
             act_reset   <= 1'b0;
             act_hard    <= 1'b0;
             act_basic   <= 1'b0;
+            act_rset    <= 1'b0;
+            act_rstd    <= 1'b0;
             msg         <= MSG_NONE;
             msg_timer   <= 27'd0;
             boot_hold   <= BOOT_N;
@@ -330,6 +343,7 @@ module menu (
             act_load  <= 1'b0;
             act_mount <= 1'b0;
             act_tape  <= 1'b0;
+            act_trew  <= 1'b0;
             act_eject <= 1'b0;
             act_mkdisk <= 1'b0;
             act_ren   <= 1'b0;
@@ -339,6 +353,7 @@ module menu (
             act_reset <= 1'b0;
             act_hard  <= 1'b0;
             act_basic <= 1'b0;
+            act_rset  <= 1'b0;
             set_save  <= 1'b0;
 
             if (msg_timer != 27'd0) msg_timer <= msg_timer - 27'd1;
@@ -424,6 +439,12 @@ module menu (
                     level      <= L_ROOT;
                     sel        <= 8'd0;
                     if (fold_depth != 2'd0) act_cdhome <= 1'b1;
+                // F6 in TAPES: the tape on the deck back to its beginning,
+                // as picking it again would, without closing the menu.  The
+                // other tapes have no place to be wound from: each starts at
+                // its beginning whenever it is picked.
+                end else if (key_rew && (level == L_TAPE)) begin
+                    act_trew <= 1'b1;
                 end else if (key_down || btn_next_press) begin
                     sel <= ((sel + 8'd1) >= total_rows) ? 8'd0 : sel + 8'd1;
                 end else if (key_up) begin
@@ -548,6 +569,11 @@ module menu (
                                  (level == L_DISK) ? R_DISK :
                                  (level == L_TAPE) ? R_TAPE : R_ROM;
                         level <= L_ROOT;
+                    end else if ((level == L_ROM) && (sel == 8'd1)) begin
+                        // STANDARD: the machine the card's /ROMS describes
+                        act_rset  <= 1'b1;
+                        act_rstd  <= 1'b1;
+                        menu_open <= 1'b0;
                     end else if ((level == L_DISK) && (sel == D_DRIVE)) begin
                         // Which drive the next mount goes into, and which one
                         // EJECT empties.  Not persisted: a machine that came
@@ -568,6 +594,12 @@ module menu (
                     end else if (!on_file || folder_files == 8'd0) begin
                         msg       <= MSG_EMPTY;
                         msg_timer <= 27'd40_000_000;
+                    end else if ((level == L_ROM) && any_dir) begin
+                        // a ROM set: the machine is built again from it
+                        act_idx   <= file_ix[6:0];
+                        act_rset  <= 1'b1;
+                        act_rstd  <= 1'b0;
+                        menu_open <= 1'b0;
                     end else if (sel_dir) begin
                         // A folder: read it in place of its category's own,
                         // cursor at the top of what comes back.
@@ -582,20 +614,15 @@ module menu (
                             menu_open <= 1'b0;
                         end
                         L_DISK: begin
-                            // The drive only exists while a disk ROM is in the
-                            // cartridge window; without one there is nothing on
-                            // the CoCo side that could read the image.
-                            if (decb_loaded) begin
-                                // The machine restarts as the disk goes in, so
-                                // close the menu and let it come back up.
-                                act_mount <= 1'b1;
-                                menu_open <= 1'b0;
-                                msg       <= MSG_MOUNTED;
-                                msg_timer <= 27'd60_000_000;
-                            end else begin
-                                msg       <= MSG_NEEDDECB;
-                                msg_timer <= 27'd80_000_000;
-                            end
+                            // Mounted whatever ROM is in: a disk ROM of any
+                            // make reads it, and without one the CoCo's own
+                            // ?SN ERROR on DIR says so.  The machine restarts
+                            // as the disk goes in, so close the menu and let
+                            // it come back up.
+                            act_mount <= 1'b1;
+                            menu_open <= 1'b0;
+                            msg       <= MSG_MOUNTED;
+                            msg_timer <= 27'd60_000_000;
                         end
                         L_TAPE: begin
                             // Mounting only rewinds and waits.  Nothing plays

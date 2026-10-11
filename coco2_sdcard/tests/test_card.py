@@ -158,18 +158,20 @@ def main():
         check(got is not None and os.path.getsize(cfgp) == 512, "COCO2.CFG is 512 bytes with the magic")
         s, boot = got
         check(s.word() == settings.word(), f"settings word ${s.word():04X}")
-        # No boot ROM is saved: the CoCo reads /ROMS at every power-up.
-        check(boot == 0, f"bytes 10-13 are zero, where the boot ROM used to be ({boot})")
+        # A fresh card has no ROM set: the CoCo builds its machine from /ROMS.
+        check(boot == 0, f"bytes 10-13 are zero: no ROM set, so /ROMS ({boot})")
         check(sdcore.read(cfgp)[:14] == b"CC2CFG01" + bytes([settings.word() & 255,
               settings.word() >> 8]) + bytes(4), "CFG bytes as sd_store.v reads them")
 
-        print("\nrewriting COCO2.CFG keeps the tape the CoCo remembered")
+        print("\nrewriting COCO2.CFG keeps the ROM set and the tape the CoCo remembered")
         with open(cfgp, "r+b") as f:
+            f.seek(10); f.write((678).to_bytes(4, "little"))
             f.seek(14); f.write((12345).to_bytes(4, "little"))
         plan_c = sdcore.make_plan(card, sdcore.scan_sources(sources), write_cfg=True,
                                   settings=sdcore.Settings(pal=True))
         sdcore.execute(card, plan_c, log=lambda t: None)
         cfgb = sdcore.read(cfgp)
+        check(cfgb[10:14] == (678).to_bytes(4, "little"), "ROM set bytes 10-13 kept")
         check(cfgb[14:18] == (12345).to_bytes(4, "little"), "tape cluster bytes 14-17 kept")
         check(sdcore.parse_cfg(cfgb)[0].pal, "new settings written")
 

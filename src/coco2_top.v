@@ -166,7 +166,7 @@ module coco2_top (
     // putting a disk in no longer warm-restarts the machine.
     wire       cart_busy_wronly;
     wire       cart_busy_rst = cart_busy && !cart_busy_wronly;
-    wire       act_tape, act_hard;
+    wire       act_tape, act_hard, act_trew;
     wire [1:0] act_drive;              // DISKS: which drive to mount into
     wire [3:0] drv_have;               // which of the four drives hold a disk
     wire [27:0] drv_idxs;              // and which catalogue entry each one holds
@@ -177,6 +177,13 @@ module coco2_top (
     wire       rom_nocart;
     wire       bas_ok;            // a BASIC ROM has come off the card
     wire       no_basic = !bas_ok;
+    // ROM sets: the menu's pick, and sd_store's answer -- which set is in
+    // use, and whether the machine is being built from one right now.  While
+    // it is, the CPU is held and the menu does not count the window, emptied
+    // for the rebuild, as a card with no BASIC.
+    wire       act_rset, act_rstd, rs_seen, rs_std, rs_busy;
+    wire [6:0] rs_idx;
+    wire       menu_nobas = no_basic && !rs_busy;
     wire [6:0] act_idx;
     wire       decb_loaded;
     wire       dk_sig;
@@ -191,7 +198,7 @@ module coco2_top (
     always @(posedge pclk) begin
         if (!rst_n)                        coco_rst_cnt <= 16'd0;
         else if (act_reset || act_basic || cart_busy_rst || panel_reset || panel_hard
-                 || no_basic)
+                 || no_basic || rs_busy)
                                            coco_rst_cnt <= 16'd0;
         else if (!(&coco_rst_cnt))         coco_rst_cnt <= coco_rst_cnt + 16'd1;
     end
@@ -601,7 +608,7 @@ module coco2_top (
         // autostarted again and there was no way back to BASIC except the
         // BASIC row.  Forget the image as well and the cold start finds an
         // empty slot, which is what a power cycle looks like.
-        else if (act_hard || panel_hard)  cart_loaded <= 1'b0;
+        else if (act_hard || panel_hard || act_rset) cart_loaded <= 1'b0;
         else if (cart_busy)               cart_loaded <= 1'b1;
         // A ROM that is not a disk ROM is not a cartridge: hold this clear and
         // the machine comes up on its built-in BASIC instead of autostarting
@@ -963,6 +970,13 @@ module coco2_top (
     wire        ovl_on;
     wire [23:0] ovl_rgb;
 
+    // The tape stays where it is, like a cassette: no rewinding by itself.
+    // A reset winds it back (a mount and the power-up do already).
+    wire [31:0] tape_head, tape_seek_pos;
+    wire        tape_moved, tape_seek, tape_home;
+    wire        tape_rew = act_reset || act_basic || act_hard || panel_reset || panel_hard
+                        || act_trew;
+
     menu_overlay overlay (
         .clk(pclk), .rst_n(rst_n),
         .hcount(hcount), .vcount(vcount), .v_active(v_active),
@@ -975,9 +989,10 @@ module coco2_top (
         .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_keys(ren_keys),
         .ren_idx(act_idx), .ren_fail(ren_fail), .ren_why(ren_why),
         .drv_have(drv_have), .drv_idxs(drv_idxs), .act_drive(act_drive), .mk_stat(mk_stat), .new_num(new_num),
-        .msg(menu_msg), .no_basic(no_basic),
+        .msg(menu_msg), .no_basic(menu_nobas),
+        .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
-        .tape_mounted(tape_mounted), .tape_idx(tape_idx),
+        .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_home(tape_home),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .cg_addr(ovl_cg_addr), .cg_data(ovl_cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb)
@@ -1014,6 +1029,8 @@ module coco2_top (
         .ren_req(act_ren), .ren_keys(ren_keys), .ren_ok(ren_ok),
         .ren_err(ren_err), .ren_why(ren_why),
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
+        .rset_req(act_rset), .rset_std(act_rstd), .rs_idx(rs_idx), .rs_seen(rs_seen),
+        .rs_std(rs_std), .rs_busy(rs_busy),
         .act_idx(act_idx),
         .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(e_falling),
         .wr_addr(ldr_addr), .wr_data(ldr_data), .wr_en(ldr_we),
@@ -1035,6 +1052,8 @@ module coco2_top (
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(tape_size),
         .tape_need(tape_need), .tape_pos(tape_pos), .tape_ready(tape_ready),
+        .tape_head(tape_head), .tape_moved(tape_moved),
+        .tape_rew_req(tape_rew), .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr),
         .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
         .status(sd_status), .err(sd_err)
@@ -1079,7 +1098,9 @@ module coco2_top (
         .cas_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
         .need_data(tape_need), .pos(tape_pos), .data_ready(tape_ready),
         .buf_addr(tape_addr), .buf_data(fdc_buf_data), .file_size(tape_size),
-        .cas_in(cas_in), .at_end(tape_end)
+        .cas_in(cas_in), .at_end(tape_end),
+        .seek(tape_seek), .seek_pos(tape_seek_pos),
+        .head_up(tape_head), .moved(tape_moved), .home(tape_home)
     );
 
     // The virtual printer.  What BASIC sends to the serial printer comes back
@@ -1108,7 +1129,8 @@ module coco2_top (
         // F4 in either layout; Tab (bit 7) only in the natural one, because
         // in the modern layout the Pico types Tab as the right arrow.
         .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
-        .no_basic(no_basic),
+        .key_rew  (br_menu_press[7]),    // F6: rewind, in TAPES
+        .no_basic(menu_nobas),
         .key_right(br_menu_press[6]),    // Right: rename
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
         .ren_ok(ren_ok), .ren_err(ren_err),
@@ -1116,7 +1138,7 @@ module coco2_top (
         .ren_pos(ren_pos), .ren_fail(ren_fail),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
-        .decb_loaded(decb_loaded), .dsk_mounted(dsk_mounted),
+        .dsk_mounted(dsk_mounted),
         .set_loaded(set_loaded), .set_valid(set_valid),
         .menu_open(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
@@ -1124,12 +1146,13 @@ module coco2_top (
         .settings(settings), .set_save(set_save),
         .act_idx(act_idx), .act_load(act_load), .act_drive(act_drive),
         .act_mkdisk(act_mkdisk),
-        .act_mount(act_mount), .act_tape(act_tape),
+        .act_mount(act_mount), .act_tape(act_tape), .act_trew(act_trew),
         .act_eject(act_eject),
         .dir_bits(cat_dir_bits), .fold_cat(fold_cat), .fold_depth(fold_depth),
         .cd_busy(cd_busy),
         .act_cd(act_cd), .act_cdup(act_cdup), .act_cdhome(act_cdhome), .act_cat(act_cat),
         .act_reset(act_reset), .act_hard(act_hard), .act_basic(act_basic),
+        .act_rset(act_rset), .act_rstd(act_rstd),
         .msg(menu_msg)
     );
 

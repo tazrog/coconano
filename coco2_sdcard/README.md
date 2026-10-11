@@ -26,7 +26,7 @@ every time it is switched on.
 
 **`/ROMS` is the machine; `/CUSTOM` is everything else.** The two are separate
 folders, and only `/CUSTOM` is listed by the
-CoCo's `LOAD CUSTOM ROM` row. This program sorts them for you — a Color BASIC,
+CoCo's `ROM SETS / CUSTOM ROMS` row. This program sorts them for you — a Color BASIC,
 the Extended half and an 8 KB disk ROM named `DECB11`/`DISK11` go to `/ROMS`;
 an HDB-DOS, an EDTASM, anything else goes to `/CUSTOM`, whichever source
 folder you kept it in. The preview shows where each file is going before
@@ -141,10 +141,14 @@ copies are left where they are; delete them on the card when you are done.
 
 **The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS` at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
-disk ROM named `DECB11.ROM` or `DISK11.ROM` on top — and remembers nothing.
-Anything else — an HDB-DOS, a second BASIC — is loaded from **LOAD CUSTOM
-ROM** on the CoCo's own menu, for that session. Writing `COCO2.CFG` never asks
-for your password.
+disk ROM named `DECB11.ROM` or `DISK11.ROM` on top. Anything else — an
+HDB-DOS, a second BASIC — is loaded from **ROM SETS / CUSTOM ROMS** on the
+CoCo's own menu, for that session. A **folder** in `/CUSTOM` is a ROM set, a
+second machine. Picking one there is remembered in `COCO2.CFG` bytes 10-13,
+which this program keeps as they are whenever it writes the file. It does not
+yet copy sets from your PC (a subfolder of your custom folder goes loose into
+`/CUSTOM`), so make them on the card by hand. It never touches the folders
+inside `/CUSTOM`. Writing `COCO2.CFG` never asks for your password.
 
 ### Flash FPGA…
 

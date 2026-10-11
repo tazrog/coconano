@@ -217,7 +217,8 @@ That builds the layout the FPGA scans:
 /DISKS/*.DSK          RS-DOS floppy images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS and BLANK0-9.CAS
 /ROMS/*.ROM  *.CCC    the machine: Color BASIC, the Extended half, the disk ROM
-/CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ... (LOAD CUSTOM ROM)
+/CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ... (ROM SETS / CUSTOM ROMS)
+/CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, picked and remembered
 /PRINTS/              the printer files each print job here as PRINTnn.TXT
 /COCO2.CFG            512 bytes of settings
 ```
@@ -231,7 +232,9 @@ the menu stays readable, de-duplicates collisions, and skips anything over the
 16 KB cartridge window.
 
 A file in `/ROMS` that is 16 KB or bigger fills the whole BASIC window at
-`$8000`. An 8 KB one is read to find out what it is: Color BASIC goes to
+`$8000`. One of 24 KB is a BASIC with its disk ROM after it: the first 16 KB
+go to `$8000` and the last 8 KB into the cartridge window, as a disk ROM
+(`basic/build/nanobdos.rom` is NANO BASIC and NANO DOS made this way). An 8 KB one is read to find out what it is: Color BASIC goes to
 `$A000`, Extended BASIC to `$8000`, and anything else stays in the cartridge
 window, which is what an 8 KB DECB actually wants. **`/ROMS` is where the
 machine's operating system comes from, not an extra**: the bitstream has no
@@ -246,13 +249,17 @@ begins **`D`**, which is what `DECB11.ROM` and `DISK11.ROM` are. So a card
 carrying `bas13.rom`, `extbas11.rom` and `disk11.rom` comes up as a CoCo with
 drives, first time, with no `COCO2.CFG` on it at all.
 
-**Nothing is remembered, either.** `COCO2.CFG` holds the settings and the last
-tape, and nothing about the ROMs. The machine is rebuilt from `/ROMS` at every
-power-up, so it comes up the same way every time.
+**Nothing is remembered, unless you pick a ROM set.** `COCO2.CFG` holds the
+settings, the last tape, and the ROM set if one was picked. Without a set, the
+machine is rebuilt from `/ROMS` at every power-up, so it comes up the same way
+every time. See [ROM sets](#rom-sets).
 
-**LOAD CUSTOM ROM** lists **`/CUSTOM`**, a folder of its own: an HDB-DOS, a
-second BASIC, anything the rules above do not cover. It loads for **this
-session**, and the next power cycle goes back to what the card describes.
+**ROM SETS / CUSTOM ROMS** lists **`/CUSTOM`**, a folder of its own. Its
+**subfolders are ROM sets**: each one is a machine of its own, built by the
+same rules as `/ROMS`. Picking one switches to it at once and is remembered.
+Its **loose files** are single ROMs: an HDB-DOS, a second BASIC, anything the
+rules above do not cover. A loose file loads for **this session**, and the next
+power cycle goes back to the machine the card describes.
 Keeping it out of `/ROMS` is what stops it being taken for part of the
 machine — nothing in `/CUSTOM` is ever a candidate for the BASIC, the Extended
 half or the disk ROM, however it is named. (If the card gives the machine no
@@ -265,11 +272,12 @@ cartridge and puts the card's own machine back, cold, as a power cycle would.
 
 **F12** or **S2** opens it. Arrows or **S1** move, **Enter** or **S2**
 activates, **Escape** goes back one level and closes the menu at the top.
+**F6** in TAPES rewinds the tape on the deck.
 **F12** inside the menu goes straight back to the home page (the list below), and closes any
 folder that was open, so CARTS, DISKS and TAPES start at their tops again.
 
 **File lists are drawn as a tree** (20261001). In CARTS, DISKS, TAPES and
-CUSTOM ROM a dotted line separates the files from the rows above them (in DISKS,
+CUSTOM ROMS a dotted line separates the files from the rows above them (in DISKS,
 DRIVE / EJECT DISK / NEW BLANK DISK), each file hangs from a branch and the last
 one closes it, and inside a subfolder the names indent two columns a level with
 a guide line per folder above. The lines are pixels drawn by `menu_overlay`
@@ -277,7 +285,7 @@ a guide line per folder above. The lines are pixels drawn by `menu_overlay`
 line sits on the first file row's top scanline, so it costs no list row.
 `tools/menu_render.py` scene 4 shows a list two folders deep.
 
-**Renaming a file.** On a file in CARTS, DISKS, TAPES or CUSTOM ROM, press
+**Renaming a file.** On a file in CARTS, DISKS, TAPES or CUSTOM ROMS, press
 **Right** -- or just start typing the new name. The message row turns into
 `RENAME GALAGA   TO MYGAME..` with a cursor, and the help line says what the
 keys do: letters and digits type (eight at most), **Backspace** or **Left**
@@ -285,8 +293,8 @@ deletes, **Enter** saves, **Escape** cancels. Only the eight-character name
 changes; the extension, the file's data and everything pointing at it stay the
 same, so a mounted disk and the tape on the deck both carry on. The result shows for three seconds: `RENAMED`, or `RENAME FAILED: NAME
 USED` if another file in the same folder already has that name (nothing is
-written then). A renamed BLANKn or CSAVE tape becomes an ordinary tape, not a
-spare to record over.
+written then). A BLANKn, CSAVE or TAPEnn tape renamed to anything else becomes
+an ordinary tape, not one to record on.
 
 The rename waits for half a second of quiet from the disk drive first, because
 the CoCo keeps running under the menu and a rename borrows the drive's sector
@@ -313,7 +321,7 @@ ROM               drop the cartridge, back to the ROM the card boots on
 CARTS      >      /CARTS                    F1   or left Ctrl
 DISKS      >      /DISKS                    F2   or the Super key
 TAPES      >      /TAPES                    F3   or left Alt
-LOAD CUSTOM ROM > /CUSTOM  (for this session only)
+ROM SETS / CUSTOM ROMS >  /CUSTOM: sets (remembered) and single ROMs (this session)
 SETTINGS   >                                F4   or Tab (COCO NATURAL)
 RESET             reset, keeping whatever is loaded
 HARD RESET        reboot: nothing loaded, every drive empty
@@ -442,15 +450,19 @@ real cartridge is by the undecoded A13.
 ## Disks
 
 The DISKS folder mounts a `.DSK` on **whichever of the four drives the DRIVE
-row is pointing at**. It only works with a disk
-operating system in the cartridge window, because without one there is nothing
-on the CoCo side that could read the image — so load `DISKBAS` from CARTS (or
-`DECB11` from LOAD CUSTOM ROM) first. Until one is loaded the menu refuses the
-mount and says `LOAD A DISK ROM FIRST`.
+row is pointing at**, whatever ROM is loaded. Reading it takes a disk
+operating system in the cartridge window: Disk BASIC from `/ROMS`, `DISKBAS`
+from CARTS, or any disk ROM of your own from ROM SETS / CUSTOM ROMS. The menu
+does not check for one any more, so a disk ROM of any make works. Without one,
+`DIR` gives BASIC's own `?SN ERROR`, which is the answer.
 
-Detection is not a guess about the filename: the loader watches the bytes going
-into the cartridge window and looks for the string `DISK EXTENDED`, which
-Disk Extended Color BASIC 1.1 and both HDB-DOS builds all carry in their banner.
+Any 8 KB ROM that is not a BASIC is kept as a cartridge, whatever it says
+inside. Until 20261011 one out of `/ROMS` or `/CUSTOM` was kept only if it
+carried the words `DISK EXTENDED`, which is in Disk Extended Color BASIC 1.1's
+banner, HDB-DOS's and NANO DOS's but not necessarily in a ROM of your own. The
+banner still matters for two things: a ROM carrying it keeps the drives mounted
+when it is loaded (loading any other ROM empties them), and it, like a ROM
+beginning `DK`, stops the cartridge interrupt from autostarting it.
 
 Then, in BASIC:
 
@@ -547,8 +559,8 @@ the tape signal rather than silence — so a program that deliberately selects
 it to listen through the speaker gets what the hardware would give it.
 
 
-The TAPES folder loads `.CAS` and `.WAV` images. Selecting one mounts and
-rewinds it; nothing plays until the CoCo starts the motor, so you then type
+The TAPES folder loads `.CAS` and `.WAV` images. Selecting one puts it on the
+deck at its beginning; nothing plays until the CoCo starts the motor, so you then type
 `CLOAD` (or `CLOADM`, or whatever the program uses) exactly as on the real
 machine.
 
@@ -578,10 +590,48 @@ The motor line gates everything, which is what lets Colour BASIC hunt for a
 named file: it starts and stops the tape between blocks, and the tape stops
 where it is rather than running on.
 
-**A tape rewinds itself** after the motor has been off for three seconds, so
-every CLOAD and CSAVE starts at the top of the tape. The tape you last loaded is
-remembered in `COCO2.CFG`, loaded again at power-up, and marked `*` in the
-TAPES list.
+**A tape behaves like a cassette: it stays where it stopped.** A second
+`CLOAD` carries on from where the first one left the tape, and a `CSAVE` records
+at that point and leaves the tape after the recording. So one tape can hold
+several programs, one after another, as a real cassette does, and `CLOAD "TWO"`
+finds TWO behind ONE. The tape goes back to its beginning only when you:
+
+- press **F6** in the TAPES list (the menu stays open, and `<<<` turns back
+  into `*`),
+- pick it again in the TAPES list (or pick another tape),
+- switch the machine on (the last tape is put back, at its beginning),
+- reset: the reset button, **RESET**, **HARD RESET** or the **ROM** row.
+
+The TAPES list shows where the tape on the deck is. `*` before the name means
+it is at its beginning; `<<<` after the name means it has been played or
+recorded part of the way, so a `CLOAD` of an earlier program needs it picked
+again first. The tape you last loaded is remembered in `COCO2.CFG` and loaded
+again at power-up.
+
+```
+  TAPES
+  > * TAPE01           at the beginning
+  >   TAPE01   <<<     somewhere along it
+```
+
+Until 20261011 a tape rewound itself after the motor had been off for three
+seconds, so every `CLOAD` and `CSAVE` started at the top of the tape and a tape
+held one program.
+
+**Where a recording goes.** The card holds a tape in 256-byte windows, and a
+recording starts at the beginning of one. Straight after another recording that
+is exactly where the last one ended. After playing, it is the window after the
+point the tape stopped, so up to 255 bytes of what was there stay in front of
+the new recording, the way a few inches of old tape would. Recording over the
+middle of an older program leaves the rest of that program after the new one,
+as on a real cassette. The end of each recording's last window is filled with
+leader (`$55`), never with whatever the buffer held before: stale block bytes
+there are what made a second program on one tape fail with `?IO ERROR` in an
+earlier attempt at this. `tools/tape_multi_sim.py` runs the whole sequence on
+the real `sd_store.v` and `tape_player.v` against a FAT32 card image.
+
+Recording only goes onto a tape meant for it: `CSAVE.CAS`, `BLANK0`-`BLANK9`
+and `TAPEnn`. A game's tape is never written to.
 
 **Programs that pause between blocks save correctly.** Personal Finance
 writes its data file with BASIC's own leader and block routines, but between
@@ -635,9 +685,10 @@ load.
 **A blank tape is renamed once something is saved on it.** `CSAVE` into
 `BLANK3.CAS` and, half a second after the save finishes, the file becomes
 `TAPE01.CAS` (the next number not already on the card) -- only its directory
-entry changes. A renamed tape is no longer recordable from the next power-up,
-so a saved program is not saved over by accident; use another BLANK for the
-next program. The SD card tool puts back any missing BLANK tapes.
+entry changes, and the tape stays where it is. A `TAPEnn` can still be recorded
+on, so the next `CSAVE` goes on after the first. To keep a program safe from
+being recorded over, give the tape another name (Right on it in the TAPES
+list). The SD card tool puts back any missing BLANK tapes.
 
 ## 64K, and what a 64K CoCo 2 actually gives you
 
@@ -890,7 +941,7 @@ would mean an SD write per keypress, and the settings file is not the place for
 something you tap ten times in a row.
 
 F9-F11 are not CoCo keys and the bridge's menu byte had one spare bit for three
-keys, so they travel in their own frame type -- `0xA8`, the same ten-byte shape
+keys (that bit is now F6, the TAPES list's rewind), so they travel in their own frame type -- `0xA8`, the same ten-byte shape
 as the others, with the key bits in payload byte 0.
 
 **The keyboard bridge firmware has to be reflashed for them to do anything.**
@@ -1330,8 +1381,7 @@ rather than breaking the keyboard — but update the bridge to get the choice.
 
 `sd_store` keeps a stage and an error code (`status`, `err`, listed in
 `src/sd/sd_store.v` as `ST_*` and `E_*`); the stage decides when settings are
-applied at power-up. What a user needs shows in the menu: a refused mount says
-`LOAD A DISK ROM FIRST`, a settings file that cannot be read says
+applied at power-up. What a user needs shows in the menu: a settings file that cannot be read says
 `COCO2.CFG UNREADABLE - CHECK THE CARD`, and a card that cannot be read leaves
 the lists `(EMPTY)`. There is no other card-failure message, so a card problem
 beyond that is diagnosed on the PC side.
@@ -1608,12 +1658,13 @@ CoCo itself uses:
 | **a lone Extended half, by name** | `EXT…` in `/ROMS`, when the machine has ended up with a Color BASIC and an empty `$8000` | fetched in at `$8000` |
 | **a cartridge ROM** | neither — an 8 KB DECB begins `DK` and ends in ordinary code | `$C000`, as it always has |
 | **16 KB or bigger** | by size: it is both halves | `$8000-$BFFF` |
+| **more than 16 KB** | by size: both halves, then its own disk ROM (24 KB at most) | `$8000-$BFFF`, and the next 8 KB at `$C000` |
 
 Those marks are read as the file streams off the card, which is after it has
 been written somewhere. So an 8 KB file goes into the cartridge window first,
 exactly as it always did, and **if it turns out to be part of a BASIC it is
 loaded a second time into the half it belongs in**. That second pass is what
-makes picking any of them off the CUSTOM ROM list do the right thing, and it is
+makes picking any of them off the CUSTOM ROMS list do the right thing, and it is
 why a DECB is still a cartridge no matter how it is reached.
 
 ### Which one it starts on
@@ -1669,17 +1720,86 @@ with nothing chosen on any of them, and in any directory order. Cartridges out
 of `/CARTS` load over the top and play as they always did; the ROM row, a
 reset or a power cycle puts the disk ROM back.
 
-**Nothing is remembered.** Every power-up rebuilds the machine from `/ROMS`,
-so it comes back identical every time. The thing that gives up is worth
-naming: **a custom ROM does not survive a power cycle.** Pick an HDB-DOS off
-**LOAD CUSTOM ROM** and it runs until the machine is switched off, then the
-card's own machine comes back.
+**Nothing is remembered, unless a ROM set is picked.** Every power-up rebuilds
+the machine from `/ROMS`, or from the set's folder, so it comes back identical
+every time. **A single custom ROM does not survive a power cycle.** Pick an
+HDB-DOS file off **ROM SETS / CUSTOM ROMS** and it runs until the machine is
+switched off, then the card's own machine comes back. To keep one, put it in a
+set.
+
+### ROM sets
+
+A ROM set is a **folder in `/CUSTOM`** holding a whole machine: a Color BASIC,
+an Extended half if you want one, and a disk ROM if you want drives. The set is
+read **exactly as `/ROMS` is**, by the same rules and the same names: a 16 KB
+`COCOBAS.ROM`, or two 8 KB halves with the Extended one named `EXT…`, and a
+disk ROM whose name begins `D`. So a card can carry several machines:
+
+```
+/ROMS/COCOBAS.ROM               the standard machine
+/ROMS/DISK11.ROM
+/CUSTOM/NANO/COCOBAS.ROM        NANO BASIC and NANO DOS
+/CUSTOM/NANO/DOS.ROM
+/CUSTOM/HDBDOS/COCOBAS.ROM      the same BASIC with HDB-DOS on top
+/CUSTOM/HDBDOS/DHDB.ROM
+/CUSTOM/EDTASM.ROM              a loose file: one session only
+```
+
+**ROM SETS / CUSTOM ROMS** on the home page lists them:
+
+```
+< BACK
+STANDARD           the machine in /ROMS
+--------------------
+  NANO        >    a set: Enter switches to it
+* HDBDOS      >    the set in use is starred
+  EDTASM           a loose ROM file
+```
+
+**Enter on a set** closes the menu, rebuilds the machine from that folder
+**straight away**, cold, as a power cycle would (the cartridge is dropped and
+every drive emptied), and saves the choice in `COCO2.CFG`. A set's folder is
+not opened in the menu, so its files are not listed. **Every power-up
+from then on comes up on that set**, until **STANDARD** is picked, which puts
+the `/ROMS` machine back and forgets the set. The set in use carries a `*`, or
+STANDARD does when there is none.
+
+The set's folder must hold a whole BASIC. One holding only a disk ROM or only
+the Extended half leaves the machine with no BASIC, and the menu comes up as it
+does on a card with none. One holding only a Color BASIC keeps whatever
+Extended half the machine had before at `$8000`, so give a set both halves or
+neither.
+
+**A set that has gone is not a dead machine.** The saved set is the folder's
+first cluster on the card. At power-up the machine checks that the cluster
+still starts a folder (its first entry must be `.`), and if it does not (the
+folder was deleted, or the card was rebuilt) it builds the machine from
+`/ROMS` instead and stars STANDARD. The next save writes the set as none.
+
+`COCO2.CFG` bytes 10-13 hold the set's cluster, 0 for STANDARD. Those bytes
+used to hold a boot-ROM choice that no build reads any more, and builds since
+then wrote them as zero, so an old card comes up on STANDARD. (A card whose
+bytes still hold an old file's cluster fails the `.` check and comes up on
+STANDARD too.) The SD
+card tool keeps them when it rewrites the file.
+
+`tools/basic_rom_sim.py` runs the sets on the real `sd_store.v` against FAT32
+images (`ROMSETS_ONLY=1` runs only those): the list, picking a set and the
+machine it makes, the power-up after it, STANDARD again, a set of two halves,
+a set with no BASIC, a set whose folder has gone, and a set picked on a card
+with no `COCO2.CFG`.
+
+Make the set folders by hand on the card for now. The [SD card
+tool](coco2_sdcard/README.md) does not yet copy a set from your PC: it puts
+the files from a subfolder of the custom source loose in `/CUSTOM`. It never
+touches the subfolders already in `/CUSTOM` on the card, not even when it tidies
+the card, so a set made by hand survives it.
 
 ### With no BASIC at all
 
 **The machine does not start.** The CPU is held in reset — not let loose on an
 empty window, where it would take `$0000` as its reset vector and run whatever
-the RAM powered up holding — and the menu opens itself on the **CUSTOM ROM**
+the RAM powered up holding — and the menu opens itself on the **ROM SETS**
 list with `THERE IS NO BASIC ROM -- CUSTOM ROM` on the message row. The menu is
 drawn by the FPGA and does not need the CPU, so it works with no operating
 system at all: put a ROM on the card, and either reset or pick it from that
@@ -1700,7 +1820,7 @@ The one-line version: **drop a Color BASIC into `/ROMS` and it works.** The
 `tools/basic_rom_sim.py` proves all of this on the real `sd_store.v` against
 real FAT32 cards (`sim/rtl/tb_basic.v`) — twenty-odd arrangements, including
 **a card with `BAS13.ROM`, `DISK11.ROM` and `EXTBAS11.ROM` side by side** in
-all three directory orders, each of the three picked off the CUSTOM ROM list
+all three directory orders, each of the three picked off the CUSTOM ROMS list
 in turn, and four choices with two power cycles each to show the machine comes
 back identical. What the 6809 would read out of both halves of the window and
 out of `$C000` is checked every time, along with `COCO2.CFG`'s bytes as the
@@ -1709,9 +1829,8 @@ machine left them.
 **It uses your own ROM images when it can find them** — `roms/bas13.rom`,
 `disk11.rom` and `extbas11.rom`, or the same three in `roms/Backup/` — and
 falls back to stand-ins otherwise. That matters: only a real `disk11.rom`
-carries the `DISK EXTENDED` banner that decides whether the cartridge is kept,
-and a stand-in without it passes every byte check while the machine quietly
-drops the disk ROM.
+carries the `DISK EXTENDED` banner that keeps the drives mounted across a
+load, which a stand-in without it cannot show.
 
 The character generator is a different matter and stays in the bitstream: its
 glyphs come from `tools/gen_charrom.py`: the MC6847 uppercase set drawn
@@ -1828,7 +1947,9 @@ shifted letter still sends no shortcut.
 It clears the cold-start flag at $0071, forgets the cartridge, ejects every
 drive and takes the tape off, so the cold start finds an empty machine -- a
 cartridge with "DK" at $C000 would otherwise autostart again. It then reloads
-the card's disk ROM, because a power cycle would.
+the card's disk ROM, because a power cycle would. When the disk ROM came
+inside a 24 KB BASIC file, that whole file is loaded again; the menu's ROM row
+does the same.
 
 ## Dragonfire's colours
 

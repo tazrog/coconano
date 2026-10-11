@@ -58,6 +58,9 @@ int main(void) {
     check(extra_byte() == 0 && menu_byte() == 0, "shifted A sends no shortcut");
     hold(0x45); check(menu_byte() == 1, "F12 is still the menu key");
     hold(0x29); check(menu_byte() == ((1u << 0) | (1u << 4)), "and Escape still Escape");
+    clear();
+    hold(0x3F); check(menu_byte() == 1u << 7 && extra_byte() == 0,
+                      "F6 is the menu's rewind key, on the last bit");
 
     // Every shortcut bit must be one the FPGA reads, and no two different
     // things may share one.

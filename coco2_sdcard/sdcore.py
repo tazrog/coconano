@@ -11,7 +11,7 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
     /DISKS  *.DSK   RS-DOS images, at most 512 sectors (256 KB)
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
     /ROMS   *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
-    /COCO2.CFG      settings: "CC2CFG01", settings word (bytes 10-13 unused)
+    /COCO2.CFG      settings: "CC2CFG01", settings word, the ROM set (10-13)
     Singular folder names (CART, DISK, TAPE, ROM) and COCO for ROMS also work,
     so a card that already uses them keeps them.
   * Folders inside /CARTS, /DISKS and /TAPES, two levels deep, which the menu
@@ -52,7 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_ENTRIES = 128                   # 64 on FPGA builds before 260918.04a
 CART_MAX = 16384
 DISK_MAX = 512 * 512 + 255          # 512-sector table, plus a JVC header
-ROM_MAX = 16384
+ROM_MAX = 24576                     # a 16 KB BASIC with its 8 KB disk ROM after it
 BLANK_TAPE_SIZE = 262144            # same as the CSAVE.CAS scratch file
 BLANK_TAPES = [f"BLANK{i}.CAS" for i in range(10)]
 BLANK_DISK_SIZE = 161280            # 35 tracks x 18 sectors x 256, as the
@@ -72,7 +72,7 @@ MAX_DEPTH = 2
 # folder kind -> (preferred card folder, accepted alternative names)
 # /ROMS holds the machine itself -- Color BASIC, the Extended half, the disk
 # ROM -- which the FPGA loads at power-up without being asked.  /CUSTOM holds
-# everything else, and is the only one the CoCo's LOAD CUSTOM ROM row lists.
+# everything else, and is the only one the CoCo's ROM SETS / CUSTOM ROMS row lists.
 # Keeping them apart is what stops an HDB-DOS being mistaken for part of the
 # machine (FPGA build 260921.04a on).
 FOLDERS = {
@@ -122,16 +122,22 @@ def rom_role(path=None, data=None, size=None):
                Extended BASIC at $8000.  Half a machine: it needs a Color
                BASIC under it, which the FPGA fetches when this one is chosen.
     "cart"     anything else -- an 8 KB DECB or HDB-DOS is a cartridge ROM.
+
+    A file longer than 16 KB is a BASIC with its disk ROM after it: the FPGA
+    puts the first 16 KB at $8000 and the rest in the cartridge window, so
+    the reset vector it checks is the 16 KB part's last two bytes.
     """
     try:
         if data is None:
             size = os.path.getsize(path)
             with open(path, "rb") as f:
                 head = f.read(2)
-                f.seek(-2, os.SEEK_END)
+                f.seek(BASIC_SIZE - 2 if size > BASIC_SIZE else -2,
+                       os.SEEK_SET if size > BASIC_SIZE else os.SEEK_END)
                 tail = f.read(2)
         else:
-            size, head, tail = len(data), data[:2], data[-2:]
+            size, head = len(data), data[:2]
+            tail = data[BASIC_SIZE - 2:BASIC_SIZE] if size > BASIC_SIZE else data[-2:]
     except OSError:
         return "cart"
     if size < BASIC_MIN:
@@ -208,14 +214,14 @@ class Settings:
 
 
 def cfg_bytes(settings, boot_cluster=0):
-    # boot_cluster is dead: from FPGA build 260921.03a the CoCo builds its
-    # machine out of /ROMS at every power-up and remembers no ROM, so bytes
-    # 10-13 are written as zero.  The argument is kept so the field can still
-    # be read back off an older card and shown to be ignored.
     """The 512 bytes of COCO2.CFG, laid out as sd_store.v's cfg_ch().
 
-    Bytes 14-17 are the first cluster of the last tape mounted, written by the
-    FPGA; this leaves them zero, and execute() keeps an existing card's."""
+    Bytes 10-13 are the ROM set: the first cluster of the folder of /CUSTOM
+    the CoCo builds its machine from, picked in its menu, or 0 for /ROMS.
+    (They held a boot ROM's cluster before FPGA build 260921.03a, and were
+    zero from then until ROM sets.)  Bytes 14-17 are the first cluster of the
+    last tape mounted.  Both are the FPGA's to write: this leaves them zero,
+    and execute() keeps an existing card's."""
     return (b"CC2CFG01" + struct.pack("<HI", settings.word(), boot_cluster)
             ).ljust(512, b"\0")
 
@@ -654,7 +660,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         # /ROMS or /CUSTOM?  /ROMS is the machine the FPGA builds for itself
         # at power-up: a BASIC, the Extended half, and the 8 KB disk ROM it
         # looks for under a D name.  Anything else is a custom ROM and goes
-        # where the CoCo's LOAD CUSTOM ROM row can see it.  Read from the
+        # where the CoCo's ROM SETS / CUSTOM ROMS row can see it.  Read from the
         # file, the same way the FPGA reads it -- see rom_role().
         role = rom_role(p) if BASIC_MIN <= size <= ROM_MAX else "cart"
         system = (src == "rom"
@@ -666,9 +672,14 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         if size == 0:
             it.ok, it.note = False, "empty file"
         elif size > ROM_MAX:
-            it.ok, it.note = False, f"{size // 1024} KB, larger than 16 KB"
+            it.ok, it.note = False, f"{size // 1024} KB, larger than 24 KB"
+        elif size > BASIC_SIZE and role != "basic":
+            it.ok, it.note = False, (f"{size // 1024} KB, and its first 16 KB "
+                                     "is not a BASIC")
         elif size >= BASIC_MIN:
-            it.note = {"basic": ("Extended and Color BASIC: the FPGA starts on this"
+            it.note = {"basic": ("a BASIC with its own disk ROM: the FPGA starts on this"
+                                 if size > BASIC_SIZE else
+                                 "Extended and Color BASIC: the FPGA starts on this"
                                  if size >= BASIC_SIZE
                                  else "Color BASIC: the FPGA starts on this"),
                        "extended": "Extended BASIC only -- needs a Color BASIC with it",
@@ -1483,12 +1494,13 @@ def execute(card, plan, log=print, progress=None, cancel=None):
                     if n.upper() == "COCO2.CFG"), None)
         if cfg and os.path.getsize(cfg) >= 512:
             # Rewrite in place: same clusters, as the FPGA itself does.  Bytes
-            # 14-17 are the last tape the CoCo mounted, which it reloads at
-            # power-up; they belong to the machine, so they are kept.
+            # 10-13 are the ROM set the CoCo was told to use and 14-17 the
+            # last tape it mounted, both put back at power-up; they belong to
+            # the machine, so they are kept.
             with open(cfg, "r+b") as f:
                 old = f.read(512)
                 if old[:8] == b"CC2CFG01":
-                    data = data[:14] + old[14:18] + data[18:]
+                    data = data[:10] + old[10:18] + data[18:]
                 f.seek(0)
                 f.write(data)
                 f.flush()

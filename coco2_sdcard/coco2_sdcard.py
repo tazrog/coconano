@@ -178,8 +178,9 @@ def gui():
                 "<small>There is no boot ROM to set: the CoCo builds its machine "
                 "from what is in /ROMS at every power-up -- Color BASIC, the "
                 "Extended half if the card has it, and a disk ROM named DECB11 "
-                "or DISK11 on top. LOAD CUSTOM ROM on the CoCo loads anything "
-                "else, for that session.</small>")
+                "or DISK11 on top. ROM SETS / CUSTOM ROMS on the CoCo loads "
+                "anything else, for that session, or switches to a ROM set (a "
+                "folder in /CUSTOM) and remembers it.</small>")
             grid.attach(note, 0, r, 2, 1)
             self.load(settings)
             self.show_all()

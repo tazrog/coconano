@@ -25,6 +25,13 @@
 // The motor line (PIA1 CA2) gates everything: with the motor off the tape
 // stops where it is, exactly as the real thing does, which is what lets
 // Colour BASIC find a named file by starting and stopping between blocks.
+//
+// And it stays there.  Like a cassette, the tape does not rewind by itself:
+// a second CLOAD carries on from where the first one stopped, which is what
+// lets one tape hold several programs.  It goes back to the start only when
+// it is mounted again (picked in the menu, or at power-up) or when sd_store
+// seeks it -- to the start on a reset, or to the end of what CSAVE has just
+// recorded, which is where a real tape would be.
 // ---------------------------------------------------------------------------
 
 `default_nettype none
@@ -52,7 +59,17 @@ module tape_player #(
 
     output reg         cas_in,         // -> PIA1 PA0
     output reg         at_end,
-    output reg  [1:0]  fmt             // 0 = idle, 1 = CAS, 2 = WAV, 3 = bad
+    output reg  [1:0]  fmt,            // 0 = idle, 1 = CAS, 2 = WAV, 3 = bad
+
+    // Where the tape is.  `head_up` is the play position rounded up to a
+    // whole 256-byte window, which is where a recording made now would
+    // start; `moved` pulses each time a byte of the file plays; `home` says
+    // the tape is at its beginning.
+    input  wire        seek,           // pulse: wind the tape to seek_pos
+    input  wire [31:0] seek_pos,       // a multiple of 256
+    output wire [31:0] head_up,
+    output reg         moved,
+    output wire        home
 );
 
     localparam HALF_1200 = CLK_HZ / 2400;   // 11250
@@ -135,22 +152,6 @@ module tape_player #(
     reg [15:0] tick;
     reg        phase;
 
-    // --- rewind ---------------------------------------------------------------
-    // Colour BASIC stops the motor for a moment between the filename block and
-    // the data, so a motor-off cannot mean "rewind" on its own.  A long stop
-    // does: it means the last operation finished or failed, and whatever comes
-    // next is a fresh CLOAD that expects the tape at the start.
-    reg [26:0] off_time;
-    reg        rewind;
-
-    // Three seconds, not half.  Colour BASIC stops the motor between reading
-    // the namefile block and reading the data blocks, and a rewind inside that
-    // pause moves the tape out from under it -- which loses a whole block
-    // without any checksum failing, because a block that is never seen is
-    // never checked.  Nobody types CLOAD again in under three seconds, so the
-    // "start from the beginning each time" behaviour is unaffected.
-    localparam OFF_REWIND = 27'd81_000_000;      // three seconds
-
     localparam S_IDLE=0, S_FILL=1, S_FILLW=2, S_COPY=3, S_COPY2=4,
                S_SNIFF=5, S_PLAY=6, S_CAS=7, S_WAV=8, S_END=9,
                S_SNIFF1=10, S_SNIFF2=11;
@@ -170,6 +171,12 @@ module tape_player #(
     // the cursor stopped mid-blink.
     wire        at_eof = (play_base + {24'd0, play_idx}) >= file_size;
 
+    // play_base is always a whole window, so the position is its top 24 bits
+    // and play_idx; a WAV's first 44 bytes are its header, not tape.
+    assign head_up = {play_base[31:8] + {23'd0, (play_idx != 8'd0)}, 8'd0};
+    assign home    = (play_base == 32'd0) && !at_end
+                  && ((play_idx == 8'd0) || ((fmt == F_WAV) && (play_idx == 8'd44)));
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             st <= S_IDLE; need_data <= 1'b0; pos <= 32'd0;
@@ -179,12 +186,12 @@ module tape_player #(
             wav_rate_div <= 16'd612; tb_we <= 1'b0;
             play_base <= 32'd0; lead_left <= 9'd0;
             in_lead <= 1'b0; tail_done <= 1'b0; motor_d <= 1'b0;
-            rd_run <= 6'd0; listening <= 1'b0;
-            off_time <= 27'd0; rewind <= 1'b0;
+            rd_run <= 6'd0; listening <= 1'b0; moved <= 1'b0;
             copy_run <= 1'b0; copy_done <= 1'b0; copy_ph <= 1'b0;
         end else begin
             need_data <= 1'b0;
             tb_we     <= 1'b0;
+            moved     <= 1'b0;
 
             if (data_ready) have <= 1'b1;
 
@@ -222,18 +229,11 @@ module tape_player #(
                 end
             end
 
-            // watch how long the motor has been stopped
-            if (motor) off_time <= 27'd0;
-            else if (off_time != OFF_REWIND) begin
-                off_time <= off_time + 27'd1;
-                if (off_time == OFF_REWIND - 27'd1) rewind <= 1'b1;
-            end
-
             case (st)
             S_IDLE: if (mounted) begin
                 pos <= 32'd0; play_base <= 32'd0;
                 have <= 1'b0; at_end <= 1'b0;
-                fmt <= F_NONE; rewind <= 1'b0;
+                fmt <= F_NONE;
                 st  <= S_FILL;
             end
 
@@ -353,8 +353,8 @@ module tape_player #(
             end
 
             // --- CAS: one byte becomes eight tone cycles ---------------------
+            // with the motor off the tape simply stands where it is
             S_CAS: if (!motor) begin
-                if (rewind) begin rewind <= 1'b0; st <= S_IDLE; end
             end else if (tick + 16'd1 >= half) begin
                 tick <= 16'd0;
                 if (!phase) begin
@@ -365,6 +365,7 @@ module tape_player #(
                     cas_in <= 1'b1;
                     cur_byte <= {1'b0, cur_byte[7:1]};   // LSB first
                     if (bit_no == 3'd7) begin
+                        moved <= !in_lead;
                         // run-in bytes are not part of the window
                         if (in_lead) st <= S_PLAY;
                         else if (play_idx == 8'hFF) begin
@@ -390,9 +391,9 @@ module tape_player #(
 
             // --- WAV: stream samples and square them up ----------------------
             S_WAV: if (!motor) begin
-                if (rewind) begin rewind <= 1'b0; st <= S_IDLE; end
             end else if (tick >= wav_rate_div) begin
                 tick   <= 16'd0;
+                moved  <= 1'b1;
                 cas_in <= (tb_q >= 8'd128);      // 8-bit PCM, silence at 128
                 if (play_idx == 8'hFF) begin
                     copy_done <= 1'b0;
@@ -408,14 +409,31 @@ module tape_player #(
                 end
             end else tick <= tick + 16'd1;
 
+            // the end of the tape, until it is wound back
             S_END: begin
                 at_end <= 1'b1;
                 cas_in <= 1'b0;
-                if (!mounted || rewind) begin rewind <= 1'b0; st <= S_IDLE; end
             end
 
             default: st <= S_IDLE;
             endcase
+
+            // Winding: to the start is a fresh mount, sniff and all; anywhere
+            // else is the window there, fetched as the first one is.  A copy
+            // still running belongs to the old place, so it is stopped.
+            if (seek && mounted) begin
+                play_base <= seek_pos;
+                play_idx  <= 8'd0;
+                pos       <= seek_pos;
+                at_end    <= 1'b0;
+                copy_run  <= 1'b0;
+                copy_done <= 1'b0;
+                if (seek_pos == 32'd0) st <= S_IDLE;
+                else begin
+                    if (fmt == F_NONE) fmt <= F_CAS;    // only CAS is recorded
+                    st <= S_FILL;
+                end
+            end
 
             if (!mounted && st != S_IDLE) st <= S_IDLE;
         end
