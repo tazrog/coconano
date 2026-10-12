@@ -54,4 +54,41 @@ module button_debounce #(
 
 endmodule
 
+// ---------------------------------------------------------------------------
+// button_tap -- a debounced button as a tap or a hold
+//
+// tap:  one clock as the button is let go, if it was down less than HOLD_N
+//       clocks.  The menu acts on these, not on the press, so that a hold
+//       does nothing but its own job.
+// hold: one clock as the button has been down HOLD_N clocks, then nothing
+//       until it is let go -- holding it down must not repeat.
+// ---------------------------------------------------------------------------
+module button_tap #(
+    parameter HOLD_N = 40_500_000             // 1.5 s at 27 MHz
+) (
+    input  wire clk,
+    input  wire rst_n,
+    input  wire level,                        // debounced, active high
+    output reg  tap,
+    output reg  hold
+);
+    localparam W = $clog2(HOLD_N + 1);
+    reg [W-1:0] n;
+    reg         was;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            n    <= {W{1'b0}};
+            was  <= 1'b0;
+            tap  <= 1'b0;
+            hold <= 1'b0;
+        end else begin
+            was  <= level;
+            tap  <= was && !level && n != HOLD_N[W-1:0];
+            hold <= level && n == HOLD_N[W-1:0] - {{(W-1){1'b0}}, 1'b1};
+            if (!level)                    n <= {W{1'b0}};
+            else if (n != HOLD_N[W-1:0])   n <= n + {{(W-1){1'b0}}, 1'b1};
+        end
+    end
+endmodule
+
 `default_nettype wire

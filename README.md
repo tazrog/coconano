@@ -272,6 +272,9 @@ cartridge and puts the card's own machine back, cold, as a power cycle would.
 
 **F12** or **S2** opens it. Arrows or **S1** move, **Enter** or **S2**
 activates, **Escape** goes back one level and closes the menu at the top.
+S1 and S2 act as they are let go, and only if they were let go within 1.5 s:
+held longer, **S2 switches HDMI TV / PC MONITOR (DVI)** and **S1 switches
+480p NTSC / 576p PAL**, each saved, and the press does nothing else.
 **F6** in TAPES rewinds the tape on the deck.
 **F12** inside the menu goes straight back to the home page (the list below), and closes any
 folder that was open, so CARTS, DISKS and TAPES start at their tops again.
@@ -1220,14 +1223,15 @@ So "works on this TV, not that one" is the expected behaviour of this board,
 not a fault in the core, and **no amount of RTL will fix it.** What follows is
 ordered by how likely it is to help.
 
-**Hold S2 for a second and a half.** That steps the output through all four
-combinations of {480p, 576p} x {HDMI, DVI} and saves each one, so a blank
-display can be recovered without seeing anything. It also closes the menu,
-since the press that began the hold will have opened it — and a menu nobody can
-see, taking keystrokes, is its own problem.
+**Hold S2 for a second and a half** to switch the output between HDMI TV and
+PC MONITOR (DVI), and **hold S1 for a second and a half** to switch the video
+standard between 480p NTSC and 576p PAL. Each is saved, so a blank display can
+be recovered without seeing anything, and each hold switches again: the press
+that begins it does nothing else. The menu is left open on the row that
+changed, saying which mode it landed on and whether it has sound.
 
-Four presses covers every mode this core can emit. If none of them shows a
-picture, the list below is what is left.
+A few holds cover all four modes. If none shows a picture, the list below is
+what is left.
 
 1. **A powered HDMI splitter or repeater**, the £10 kind, between the Nano and
    the display. It re-clocks the signal to compliant levels, and after it any
@@ -1360,9 +1364,9 @@ moment you change it and restored at power-up.
 | Aspect ratio | 4:3 / 16:9 | On an HDMI TV it is sent to the display in the AVI InfoFrame, the same mechanism a DVD player uses for anamorphic video: the pixels are unchanged and the television does the scaling. **On a PC MONITOR** nothing can be sent -- InfoFrames travel in data islands and DVI has none -- so the setting shapes the picture instead and the row adds `ON MONITOR`: 4:3 draws the picture pillarboxed, 3/4 of its width in a black-edged 4:3 frame, so a monitor that stretches everything to fill its 16:9 panel shows it the right shape (each VDG pixel is one and a half HDMI pixels there, the shared half blended, so glyph columns stay even rather than alternately fat and thin); 16:9 sends it full width, for a monitor that keeps the shape itself or a wide picture. |
 | VDG chip | MC6847 / MC6847T1 | A T1 behaves like the real part in a CoCo 2B: it looks exactly like a 6847 until a program switches lowercase on with `POKE 65314,16` (PIA1 PB4, the T1's GM0). Then Color BASIC's SHIFT-0 lowercase shows as true lowercase, from the T1's own character ROM, descenders included. GM1 inverts all text and GM2 gives a coloured text border, as on the part. |
 | Speed poke | OFF / POKE 65495,0 / POKE 65497,0 | Runs the machine as if the speed poke had been typed: 65495 doubles the CPU except on RAM, 65497 doubles it everywhere. The picture is unaffected here, unlike a real CoCo 2 on 65497. It drops back to normal speed by itself while the cassette motor runs, because tape loading and saving are timed by the CPU. Software can still set or clear the rate bits itself. |
-| Video standard | NTSC 60HZ / PAL 50HZ | 720x480p59.94 or 720x576p50. Both have a 27 MHz pixel clock, so this is a raster change with no PLL involved. PAL gives a 312-line field and a 50 Hz `FS` interrupt, so BASIC's `TIMER` runs at PAL speed, exactly as on a real PAL machine. |
+| Video standard | 480P NTSC 60HZ / 576P PAL 50HZ | 720x480p59.94 or 720x576p50: the two resolutions this core can send (no 720p or 1080p: see below). Both have a 27 MHz pixel clock, so this is a raster change with no PLL involved. PAL gives a 312-line field and a 50 Hz `FS` interrupt, so BASIC's `TIMER` runs at PAL speed, exactly as on a real PAL machine. |
 | Keyboard layout | COCO NATURAL / PC MODERN | Natural is positional: each key does what the CoCo key in that place does, so SHIFT-2 is a quote mark. Modern is by character: you get the symbol printed on the key. |
-| Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR is for a computer monitor, 1920x1080 or anything else, with the sound on the headphone jack. It sends plain DVI -- no data islands, so no HDMI sound and no InfoFrame -- and **640x480** at 60 Hz instead of 720x480, because 640x480 is the one mode HDMI obliges every display to accept and plenty of monitors turn 720x480 away as a television mode. The 40 pixels taken off each side are border; the monitor scales the rest to its panel. See ASPECT for the shape. It is also the setting for a TV that will not take the data islands. S2 held for 1.5 s steps this and the video standard together, for recovering a display showing nothing. Settings bit 13. |
+| Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR is for a computer monitor, 1920x1080 or anything else, with the sound on the headphone jack. It sends plain DVI -- no data islands, so no HDMI sound and no InfoFrame -- and **640x480** at 60 Hz instead of 720x480, because 640x480 is the one mode HDMI obliges every display to accept and plenty of monitors turn 720x480 away as a television mode. The 40 pixels taken off each side are border; the monitor scales the rest to its panel. See ASPECT for the shape. It is also the setting for a TV that will not take the data islands. S2 held for 1.5 s switches this between the two, for recovering a display showing nothing. Settings bit 13. |
 | HDMI audio | ON / OFF | OFF silences the sound sent to the display and nothing else: the output stays HDMI, so the aspect ratio still reaches the television, and the headphone jack keeps playing. The audio packets keep flowing with zero in them rather than stopping, so the display sees a quiet stream, not a format change. On a PC MONITOR there is no HDMI audio to mute and the row says `(USE JACK)`. Settings bit 6. |
 
 Persistence works by rewriting `COCO2.CFG`'s first sector where it already
@@ -1846,7 +1850,7 @@ when you want it.
 
 Two seconds rather than one, because S2's long-hold is 1.5 s. A guard shorter
 than that would swallow the press that opens the menu and still let the hold
-through -- which steps the video standard at every power-up, and is the one
+through -- which switches HDMI and DVI at every power-up, and is the one
 failure mode here that loses a setting rather than just showing a panel.
 
 ### Where the boot time goes

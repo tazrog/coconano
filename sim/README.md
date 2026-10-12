@@ -118,6 +118,10 @@ RAM, ROM, both PIAs, the WD1793 and the VDG.  The testbench stands in for
   because they stand in for `sd_store` rather than running it.  Driven by
   `tools/secfail_sim.py`; `sd_store`'s `TOK_SEC` parameter shrinks the 340 ms
   wait so it runs in seconds.
+- `tb_buttons_hold.v` -- `buttons.v`'s `button_tap` into `menu.v`: S1/S2
+  taps act as the button is let go; S2 held switches HDMI TV / PC MONITOR and
+  S1 held 480p NTSC / 576p PAL, each saved, every hold switching (the press
+  that began it does nothing); nothing during the boot guard.
 - `tb_menu_open.v` -- `menu.v` on its own: the menu appears only when the card
   gave the machine no BASIC, and takes itself away when one arrives.  Runs in
   under a minute with no card image.

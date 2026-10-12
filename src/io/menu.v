@@ -47,8 +47,8 @@ module menu (
     input  wire        clk,
     input  wire        rst_n,
 
-    input  wire        btn_menu_press,   // S2
-    input  wire        btn_next_press,   // S1
+    input  wire        btn_menu_press,   // S2 tapped (acts as it is let go)
+    input  wire        btn_next_press,   // S1 tapped
 
     // keyboard control, single-clock pulses
     input  wire        key_menu,         // F12   open / close
@@ -112,10 +112,11 @@ module menu (
 
     output reg  [15:0] settings,
     output reg         set_save,         // pulse: persist `settings`
-    // S2 held long.  Steps the video output through its combinations so that a
-    // display showing nothing can be recovered without being able to see this
-    // menu at all.
+    // S2 and S1 held long: switch HDMI TV / PC MONITOR, and 480p NTSC / 576p
+    // PAL, so that a display showing nothing can be recovered without being
+    // able to see this menu at all.
     input  wire        vid_cycle,
+    input  wire        std_cycle,
     // Swaps the status row for a live joystick readout.  Not persisted either:
     // it is a bring-up aid, and a machine that came up showing it would just
     // look broken.
@@ -520,9 +521,7 @@ module menu (
                         // pressed Enter on it: the only way to change it was
                         // S2 held for a second and a half, which is the blind
                         // recovery for a display showing nothing, not a
-                        // setting.  It toggles bit 13 alone -- the S2 hold
-                        // steps {DVI, PAL} as a pair because it is walking all
-                        // four combinations looking for one that lights.
+                        // setting.  It toggles bit 13, as the S2 hold does.
                         //
                         // Reports with MSG_VIDMODE rather than MSG_SAVED
                         // because that message names the mode and says
@@ -647,24 +646,15 @@ module menu (
             end
 
             // --- blind display recovery -------------------------------------
-            // Bits 4 and 13 together are the output mode: 480p/576p and
-            // HDMI/DVI.  Stepping the pair gives four tries, which is every
-            // combination this core can emit, and each one is saved so it
-            // survives a power cycle.
+            // Bit 13 is HDMI TV or PC MONITOR (DVI): each hold switches it
+            // to the other, and saves it, so it survives a power cycle.  The
+            // video standard (bit 4) is left as it is (owner, 2026-10-12).
             //
             // It also closes the menu, because the press that began the hold
             // will have opened it -- and on a blank display that would leave
             // the machine taking keystrokes into a menu nobody can see.
             if (vid_cycle && !booting) begin
-                // DVI last, deliberately.  The pair used to be incremented as
-                // {pal, dvi}, which put DVI second -- so the very first press
-                // of S2 dropped the audio with nothing on screen to say so.
-                // Ordered {dvi, pal} the two HDMI modes come first and the
-                // sound survives both:
-                //
-                //   0  HDMI 480p      2  DVI 480p
-                //   1  HDMI 576p      3  DVI 576p
-                {settings[13], settings[4]} <= {settings[13], settings[4]} + 2'd1;
+                settings[13] <= ~settings[13];
                 set_save  <= 1'b1;
                 // Leave the menu OPEN, on the row this just changed.  The
                 // overlay only draws while the menu is open, so closing it
@@ -677,6 +667,16 @@ module menu (
                 sel       <= S_HDMIMODE;
                 msg       <= MSG_VIDMODE;
                 msg_timer <= 27'd81_000_000;      // 3 s, long enough to read
+            end
+            // S1 held: the video standard, 480p NTSC or 576p PAL, the same way
+            if (std_cycle && !booting) begin
+                settings[4] <= ~settings[4];
+                set_save  <= 1'b1;
+                menu_open <= 1'b1;
+                level     <= L_SET;
+                sel       <= S_VIDEO;
+                msg       <= MSG_VIDMODE;
+                msg_timer <= 27'd81_000_000;
             end
         end
     end

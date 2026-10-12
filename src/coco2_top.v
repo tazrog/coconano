@@ -208,7 +208,7 @@ module coco2_top (
     // Front panel buttons and the on-screen menu
     // -----------------------------------------------------------------------
     wire s1_press, s2_press;
-    wire s2_level;
+    wire s1_level, s2_level;
 
     // Stretch each button press to ~180 ms so it is visible on an LED. This is
     // purely diagnostic: it makes "the button was seen" observable separately
@@ -274,37 +274,29 @@ module coco2_top (
                           .level(rst_btn_level), .press(rst_btn_press));
 
     button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s1_n),
-                          .level(), .press(s1_press));
+                          .level(s1_level), .press(s1_press));
     button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s2_n),
                           .level(s2_level), .press(s2_press));
 
     // --- blind display-mode recovery ----------------------------------------
-    // S2 held for 1.5 s steps the video output through its four combinations
-    // of {480p, 576p} x {HDMI, DVI}.
+    // S2 held for 1.5 s switches the video output between HDMI TV and PC
+    // MONITOR (DVI); S1 held for 1.5 s switches the video standard between
+    // 480p NTSC and 576p PAL.  Each is saved.
     //
     // This exists because the menu cannot help in the one situation where the
     // output mode most needs changing.  The setting is reachable by eye and by
     // keyboard, and neither is any use to someone looking at a display that
     // shows nothing at all -- which is exactly when it has to be changed.
-    localparam [25:0] S2_HOLD_N = 26'd40_500_000;    // 1.5 s at 27 MHz
-    reg [25:0] s2_hold;
-    reg        vid_cycle;
-    always @(posedge pclk or negedge rst_n) begin
-        if (!rst_n) begin
-            s2_hold   <= 26'd0;
-            vid_cycle <= 1'b0;
-        end else if (s2_level) begin
-            // one pulse as the threshold is crossed, then nothing until the
-            // button is let go -- holding it down must not cycle repeatedly
-            if (s2_hold != S2_HOLD_N) begin
-                s2_hold   <= s2_hold + 26'd1;
-                vid_cycle <= (s2_hold == S2_HOLD_N - 26'd1);
-            end else vid_cycle <= 1'b0;
-        end else begin
-            s2_hold   <= 26'd0;
-            vid_cycle <= 1'b0;
-        end
-    end
+    //
+    // So that a hold is ONLY a hold, the buttons' menu actions (S2 open and
+    // select, S1 next) happen as a button is let go, and only if it was let
+    // go before 1.5 s (s2_tap, s1_tap: buttons.v's button_tap).  They used to
+    // happen as it went down, and with the menu left on the DISPLAY row by
+    // one hold, the next hold's press switched the mode and the hold switched
+    // it straight back.
+    wire s1_tap, s2_tap, vid_cycle, std_cycle;
+    button_tap tap1 (.clk(pclk), .rst_n(rst_n), .level(s1_level), .tap(s1_tap), .hold(std_cycle));
+    button_tap tap2 (.clk(pclk), .rst_n(rst_n), .level(s2_level), .tap(s2_tap), .hold(vid_cycle));
 
     wire        menu_open;
     wire [2:0]  menu_level;
@@ -1116,8 +1108,8 @@ module coco2_top (
 
     menu menu_inst (
         .clk(pclk), .rst_n(rst_n),
-        .btn_menu_press(s2_press), .btn_next_press(s1_press),
-        .vid_cycle(vid_cycle),
+        .btn_menu_press(s2_tap), .btn_next_press(s1_tap),
+        .vid_cycle(vid_cycle), .std_cycle(std_cycle),
         .key_menu (br_menu_press[0]),   // F12
         .key_up   (br_menu_press[1]),
         .key_down (br_menu_press[2]),

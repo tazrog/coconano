@@ -1559,7 +1559,9 @@ mode its USB socket belongs to the keyboard and it never appears on a PC:</p>
 <h3 class="sec" id="s-menu">The menu</h3>
 
 <p>The menu is drawn straight into the HDMI pixel stream, over the top of
-whatever the CoCo is doing — <b>and the machine keeps running underneath it.</b></p>
+whatever the CoCo is doing — <b>and the machine keeps running underneath it.</b>
+S1 and S2 act as you let them go; held for a second and a half instead, they
+change the display and do nothing else.</p>
 
 <table class="keep keys">
   <tr><th>Key</th><th>Does</th></tr>
@@ -1567,6 +1569,8 @@ whatever the CoCo is doing — <b>and the machine keeps running underneath it.</
   <tr><td>Arrow keys, or <kbd>S1</kbd></td><td>Move</td></tr>
   <tr><td><kbd>Enter</kbd> or <kbd>S2</kbd></td><td>Activate</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Back one level; closes the menu at the top</td></tr>
+  <tr><td><kbd>S2</kbd> held 1.5 s</td><td>Switch HDMI TV / PC MONITOR (DVI), and save it</td></tr>
+  <tr><td><kbd>S1</kbd> held 1.5 s</td><td>Switch 480p NTSC / 576p PAL, and save it</td></tr>
   <tr><td><kbd>F6</kbd></td><td>In TAPES: rewind the tape on the deck. Its <code>&lt;&lt;&lt;</code> turns back into <code>*</code> and the menu stays open</td></tr>
 </table>
 
@@ -1906,7 +1910,7 @@ and restores at power-up. If the card has no such file, the machine
   <tr><td>Aspect ratio</td><td>4:3 / 16:9</td><td>On an HDMI TV, sent to the display in the AVI InfoFrame, the way a DVD player signals anamorphic video; the television scales. On a PC MONITOR the row adds <code>ON MONITOR</code> and the machine shapes the picture itself — see <a class="xref" href="#s-monitor"></a></td></tr>
   <tr><td>VDG chip</td><td>MC6847 / MC6847T1</td><td>A T1 behaves like the part in a CoCo 2B: identical until a program switches lowercase on with <code>POKE 65314,16</code>, and then Color BASIC's shifted letters show as true lowercase with descenders</td></tr>
   <tr><td>Speed poke</td><td>OFF / POKE 65495,0 / POKE 65497,0</td><td>Runs as if the poke had been typed. Drops back to normal speed by itself while the cassette motor runs, because tape timing is done by the CPU</td></tr>
-  <tr><td>Video standard</td><td>NTSC 60HZ / PAL 50HZ</td><td>720×480p59.94 or 720×576p50. PAL gives a 312-line field and a 50 Hz interrupt, so BASIC's <code>TIMER</code> runs at PAL speed exactly as on a real PAL machine</td></tr>
+  <tr><td>Video standard</td><td>480P NTSC 60HZ / 576P PAL 50HZ</td><td>720×480p59.94 or 720×576p50, the two resolutions the machine can send (higher ones: see <i>Why not 1080p</i> below). PAL gives a 312-line field and a 50 Hz interrupt, so BASIC's <code>TIMER</code> runs at PAL speed exactly as on a real PAL machine</td></tr>
   <tr><td>Keyboard layout</td><td>COCO NATURAL / PC MODERN</td><td>See <a class="xref" href="#s-keyboard"></a></td></tr>
   <tr><td>Display</td><td>HDMI TV / PC MONITOR (DVI)</td><td>PC MONITOR is for a computer monitor: plain DVI at 640×480, no HDMI sound — use the headphone jack. See <a class="xref" href="#s-monitor"></a>. It is also worth a try for a TV that will not lock — <a class="xref" href="#s-trouble"></a></td></tr>
   <tr><td>HDMI audio</td><td>ON / OFF</td><td>Silences the sound sent to the display and nothing else. The headphone jack keeps playing and the aspect ratio still reaches the television. On a PC MONITOR the row adds <code>(USE JACK)</code>: there is no HDMI sound to switch</td></tr>
@@ -1920,7 +1924,7 @@ and restores at power-up. If the card has no such file, the machine
   <li><b>The mode is 640×480 at 60 Hz.</b> The machine's usual 720×480 is a
       television mode and many monitors refuse it; 640×480 is the one mode every
       HDMI or DVI display is obliged to accept. Keep <b>VIDEO STANDARD</b> on
-      NTSC 60HZ. The monitor scales the picture up to fill its panel, as it
+      480P NTSC 60HZ. The monitor scales the picture up to fill its panel, as it
       does for any lower resolution.</li>
   <li><b>No sound comes down the cable.</b> Plug speakers or headphones into
       the audio jack (<a class="xref" href="#s-sound"></a>); it plays in every mode.</li>
@@ -2391,10 +2395,11 @@ is expected behaviour, and no amount of firmware will change it.</p>
 
 <p>In the order most likely to help:</p>
 <ol>
-  <li><b>Hold S2 for a second and a half.</b> That steps the output through all
-      four combinations of {480p, 576p} × {HDMI TV, PC MONITOR} and saves each one, so a
-      blank display can be recovered without seeing anything. Four presses
-      covers every mode the machine can emit.</li>
+  <li><b>Hold S2 for a second and a half</b> to switch between HDMI TV and PC
+      MONITOR (DVI); <b>hold S1</b> the same way to switch between 480p NTSC
+      and 576p PAL. Each is saved, so a blank display can be recovered without
+      seeing anything, and every hold switches again. A few holds cover all
+      four modes.</li>
   <li><b>A powered HDMI splitter or repeater</b> between the board and the
       display — the inexpensive kind. It re-clocks the signal to compliant
       levels, and after it any display will lock. This is the only item on this

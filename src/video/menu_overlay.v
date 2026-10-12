@@ -417,7 +417,7 @@ module menu_overlay (
                 6'd2: val = {settings[2]  ? "16:9" : "4:3 ",
                              settings[13] ? " ON MONITOR " : "            "};
                 6'd3: val = settings[3] ? "MC6847T1        " : "MC6847          ";
-                6'd4: val = settings[4] ? "PAL 50HZ        " : "NTSC 60HZ       ";
+                6'd4: val = settings[4] ? "576P  PAL 50HZ  " : "480P  NTSC 60HZ ";
                 6'd5: val = settings[5] ? "PC MODERN       " : "COCO NATURAL    ";
                 6'd6: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
                 // One digit differs between the two pokes, so it is patched
