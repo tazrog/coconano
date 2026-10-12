@@ -308,7 +308,13 @@ static uint8_t rd(uint16_t a) {
 	return ram[a];
 }
 
+static int watch = -1, nwatch;
 static void wr(uint16_t a, uint8_t v) {
+	if (a == watch && nwatch < 40) {
+		nwatch++;
+		fprintf(stderr, "w %04x = %02x  pc %04x  S=%04x X=%04x Y=%04x U=%04x cyc=%llu\n", a, v,
+		        cpu->reg_pc, cpu->reg_s, cpu->reg_x, cpu->reg_y, cpu->reg_u, cycles);
+	}
 	if (a >= 0xff00) {
 		if (a < 0xff20) pia_write(&pia0, a & 3, v);
 		else if (a < 0xff40) pia_write(&pia1, a & 3, v);
@@ -664,7 +670,7 @@ int main(int argc, char **argv) {
 	char *dumps[16]; int ndump = 0;
 	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
 	const char *charromf = NULL, *audiocmd = NULL;
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:")) != -1) {
 		switch (opt) {
 		case 'G': live = 1; charromf = optarg; break;
 		case 'A': audiocmd = optarg; break;
@@ -676,6 +682,7 @@ int main(int argc, char **argv) {
 		case 's': show = 1; break;
 		case 'S': show = 0; break;
 		case 'b': if (nbp < 8) bps[nbp++] = strtoul(optarg, NULL, 16); break;
+		case 'w': watch = strtoul(optarg, NULL, 16); break;
 		case 'H': hist = 1; break;
 		case 'E': endpcs = 1; break;
 		case 'n': nskip = atoi(optarg); break;
