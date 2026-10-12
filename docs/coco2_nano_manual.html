@@ -323,6 +323,7 @@ says so plainly.</p>
 <table class="two">
   <tr><td>CPU</td><td>MC6809E, the project's own cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
   <tr><td>RAM</td><td>64 KB</td></tr>
+  <tr><td>Extended memory</td><td>1 MB more, outside the 6809's 64 KB, through a port at <code>$FF50</code>–<code>$FF53</code>; see <a class="xref" href="#s-xmem"></a></td></tr>
   <tr><td>ROM</td><td>None built in. Read from the microSD card at power-up</td></tr>
   <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact color</td></tr>
   <tr><td>Video out</td><td>HDMI, 720×480p59.94 (NTSC) or 720×576p50 (PAL), switchable at runtime. PC MONITOR mode: DVI 640×480 at 60 Hz, with the picture pillarboxed by the machine</td></tr>
@@ -728,8 +729,9 @@ Nano's 3.3 V.</p>
 
 <h3 class="sec" id="s-case">The printed case</h3>
 
-<p>The project includes a case to print, the size of a Color Computer
-Program Pak: <b>108 × 76 × 23.5 mm</b>, in two halves. The board with both
+<p>The project includes a case to print, the thickness of a Color Computer
+Program Pak, 1 mm shorter, and only as wide as the board: <b>107 × 61.1 × 23.5 mm</b>,
+in two halves. The board with both
 modules on it is taller than that inside, so the Tang Nano's HDMI socket and
 the two joystick sockets stand up through openings in the top. It has no cartridge
 connector and no opening for one.
@@ -739,7 +741,9 @@ stands out of the computer. The joystick sockets and HDMI come out of one
 long side, the joysticks at the label end's corner, and the headphone jack
 out of the label end. The keyboard's OTG adapter and the USB-C power plug go
 in through the other long side. A wide opening in the top gives the microSD
-card, and a small one the reset button. There are vent slots over the Tang
+card, and carries on down that side into the bottom half, so the card can be
+reached from the side too; a small one, down the same side, gives the reset
+button. There are vent slots over the Tang
 Nano's FPGA and under the Nano.</p>
 
 <table class="keep two">
@@ -754,23 +758,23 @@ Nano's FPGA and under the Nano.</p>
   board (dashed) lies along the case against the north side. The vents are
   over the Tang Nano's FPGA, its HDMI socket and the joystick sockets stand
   up through their openings, the wide one at the Nano's USB-C end is for the
-  microSD card, the small one for the reset button, and the gold rings are the four screws, all from
-  underneath.</figcaption>
+  microSD card, the small one for the reset button, and the gold ring is the
+  screw, from underneath.</figcaption>
 </figure>
 
 <p><b>What goes where.</b></p>
 <table class="keep two">
   <tr><td>North side</td><td>Joysticks J2 and J1 (nearest the label end, in one opening that runs up into the top), HDMI (a notch: the plug is taller than the case)</td></tr>
   <tr><td>Label end</td><td>Headphones</td></tr>
-  <tr><td>South side</td><td>The keyboard's OTG adapter, into the Pico's micro-USB; the USB-C power plug, into the Tang Nano. Both reach 17 mm in from the outside, so a very short USB-C plug may not</td></tr>
-  <tr><td>The top</td><td>Vent slots over the Tang Nano's FPGA. The Nano's HDMI socket and the joystick sockets stand up through it. A wide opening for the microSD card, which goes in under the Nano at its USB-C end; a small one for the reset button, whose plunger points out of the board's edge</td></tr>
+  <tr><td>South side</td><td>The keyboard's OTG adapter, into the Pico's micro-USB; the USB-C power plug, into the Tang Nano. Both reach only 3 mm in from the outside, so any plug fits. The microSD card's and the reset button's openings come down this side too: press the reset button from the side</td></tr>
+  <tr><td>The top</td><td>Vent slots over the Tang Nano's FPGA. The Nano's HDMI socket and the joystick sockets stand up through it. A wide opening for the microSD card, which goes in under the Nano at its USB-C end, and which runs on down the south side into the bottom half; a small one for the reset button, whose plunger points out of the board's edge, also running down the south side</td></tr>
 </table>
 
-<p><b>Four M3 screws from underneath</b> hold it together, each head in a
-counterbore so the case sits flat. One goes up through the board's mounting
+<p><b>One M3 screw from underneath</b> holds it together, its head in a
+counterbore so the case sits flat. It goes up through the board's mounting
 hole into a standoff that comes down from the top onto the hole's ground pad,
-clamping the board between it and a boss in the bottom half. The other three
-go into bosses along the south side, clear of the board. A tongue along the
+clamping the board between it and a boss in the bottom half. The case is as
+narrow as the board, so there is no room for another. A tongue along the
 bottom half's wall top fits a groove in the top half's, which lines the
 halves up.</p>
 
@@ -787,11 +791,10 @@ halves up.</p>
       side, the headphone jack in its hole in the label end.</li>
   <li>Put the top half on, its groove over the bottom half's tongue.</li>
   <li>Turn the case over. Fit an <b>M3 × 12 pan-head screw</b> through the
-      hole under the board, and <b>M3 × 10</b> in the three along the south
-      side. Self-tapping screws for plastic are best; ordinary M3 machine
-      screws cut their own thread too. Snug them up and stop.</li>
-  <li>Optional: four stick-on feet, up to 8 mm across, in the recesses
-      underneath.</li>
+      hole under the board. A self-tapping screw for plastic is best; an
+      ordinary M3 machine screw cuts its own thread too. Snug it up and
+      stop. Its head sits flush in its counterbore, so the case's bottom is
+      flat.</li>
 </ol>
 
 <p><b>The one number to measure before printing</b> is how far the Tang Nano
@@ -2229,6 +2232,147 @@ disk (<a class="xref" href="#s-diskcmd"></a>).</p>
   machine and teach far more than a few pages can. Everything in them works
   here.</p>
 </div>
+
+<h3 class="sec" id="s-xmem">Extended memory, from assembly language</h3>
+
+<p>The CoCo2 Nano has <b>1 MB of memory more</b> than a CoCo 2: the Tang Nano
+20K's SDRAM, outside the 6809's 64 KB. The 6809 cannot run code from it or
+point at it directly. A program copies bytes in and out through four
+registers at <code>$FF50</code>–<code>$FF53</code>, in the cartridge I/O
+space, where a real CoCo has nothing. It is somewhere to keep what will not
+fit in 64 KB: whole graphics screens to put back in a moment, a game's
+levels, sound samples, a RAM disk.</p>
+
+<p>Microsoft's Color BASIC does not know the memory is there, so under it,
+all of it is yours. COCO2 NANO BASIC keeps its number arrays in it; see
+<b>Sharing it</b> below.</p>
+
+<h4>The four registers</h4>
+<table class="keep two">
+  <tr><td><code>$FF50</code></td><td>Address bits 19–16, in bits 3–0. Bits 7–4 read as 0</td></tr>
+  <tr><td><code>$FF51</code></td><td>Address bits 15–8</td></tr>
+  <tr><td><code>$FF52</code></td><td>Address bits 7–0. <b>Writing it fetches the byte at the address</b>, ready to be read</td></tr>
+  <tr><td><code>$FF53</code></td><td>The byte at the address. Reading gives the byte already fetched; writing stores a byte there. Either way the address then steps on by one, and the byte there is fetched</td></tr>
+</table>
+
+<p>So a program sets an address once, high byte first, and then reads or
+writes <code>$FF53</code> as many times as it has bytes. The address steps
+across every 256-byte and 64 KB boundary, and from <code>$FFFFF</code> round to
+<code>$00000</code>. The three address registers read back where the port is
+pointing: after a read or write of <code>$FF53</code>, that is the next
+byte.</p>
+
+<p><b>There is never any waiting</b>, at either CPU speed. The port fetches
+the next byte as soon as one is taken, and the SDRAM answers in about 0.2 µs.
+No two instructions can reach <code>$FF53</code> sooner than four CPU cycles
+apart, which is 2.2 µs even at the double speed of
+<code>POKE 65497,0</code>.</p>
+
+<h4>The routines</h4>
+
+<p>These are 6809 assembly language for the <code>lwasm</code> assembler,
+from <code>docs/examples/xmem_lib.asm</code> in the project. They are printed
+here straight from that file, and <code>tools/xmem_examples_check.py</code>
+assembles them and runs them on Disk Extended Color BASIC in the project's
+<code>cocomini</code> emulator, with the port and without it. First, names
+for the registers:</p>
+
+<!--XASM:regs-->
+
+<p><b>Is it there?</b> A program that might also be run on a real CoCo
+should ask first. <code>XMTEST</code> reads <code>$FF53</code> and looks for
+the address to have stepped on, which only the Nano's port does. It never
+writes <code>$FF50</code>.</p>
+
+<!--XASM:detect-->
+
+<p><b>Pointing the port.</b> <code>XMSET</code> takes the address in A
+(bits 19–16) and X (the rest). The 6809's <code>STX</code> stores its high
+byte first, so it writes <code>$FF51</code> and then <code>$FF52</code>, and
+the fetch starts with the second.</p>
+
+<!--XASM:set-->
+
+<p><b>Copying.</b> Point the port, then move the bytes:</p>
+
+<!--XASM:copy-->
+
+<p>When speed matters, keep the data register's address in a register and
+move two bytes for each 16-bit access to main memory. The extended memory
+side always stays 8-bit:</p>
+
+<!--XASM:fast-->
+
+<table class="keep">
+  <tr><th>Routine</th><th>Cycles a byte</th><th>Bytes a second at 0.89 MHz</th><th>at 1.79 MHz</th><th>A 6 KB graphics screen, at 1.79 MHz</th></tr>
+  <tr><td><code>XMPUT</code>, <code>XMGET</code></td><td>19</td><td>47,000</td><td>94,000</td><td>65 ms</td></tr>
+  <tr><td><code>XMPUTF</code>, <code>XMGETF</code></td><td>12</td><td>74,500</td><td>149,000</td><td>41 ms</td></tr>
+</table>
+
+<h4>A whole program</h4>
+
+<p><code>docs/examples/xmem_demo.asm</code> saves the text screen at
+<code>$F0000</code>, covers the screen with green blocks for about a second,
+and puts it back. On a real CoCo it prints <code>NO EXTENDED MEMORY</code>
+instead.</p>
+
+<!--XASM:demo-->
+
+<p>Assemble it with the routines (it <code>include</code>s
+<code>xmem_lib.asm</code>), copy <code>XMDEMO.BIN</code> onto a disk, and run
+it from Disk BASIC:</p>
+
+<pre><code>lwasm --format=decb -o XMDEMO.BIN xmem_demo.asm</code></pre>
+<pre class="coco">CLEAR 200,&amp;H6FFF
+LOADM "XMDEMO"
+EXEC</pre>
+
+<h4>Rules</h4>
+<ul>
+  <li><b>Write <code>$FF52</code> last.</b> Writing it is what fetches the
+      byte, so <code>$FF50</code> and <code>$FF51</code> go first. To read
+      the same byte again, set the address again.</li>
+  <li><b>Only 8-bit loads and stores on <code>$FF53</code></b>:
+      <code>LDA</code>, <code>LDB</code>, <code>STA</code>, <code>STB</code>.
+      A 16-bit <code>LDD</code> or <code>STD</code> there also reads or
+      writes <code>$FF54</code>, which is not the port.</li>
+  <li><b>No <code>CLR</code>, <code>INC</code>, <code>DEC</code>,
+      <code>COM</code>, <code>NEG</code>, shifts or rotates on
+      <code>$FF53</code>.</b> Each one reads the byte before it writes —
+      <code>CLR</code> too, on a 6809 — and the read steps the address, so
+      the write lands on the next byte. To store a zero, <code>CLRA</code>
+      then <code>STA</code>. A <code>TST $FF53</code> just reads: it skips a
+      byte.</li>
+  <li><b>An interrupt routine that uses the port</b> must read
+      <code>$FF50</code>–<code>$FF52</code> first and write them back
+      before it returns, or the main program carries on from the wrong
+      place.</li>
+  <li><b>It keeps its contents</b> through the CoCo's own resets: the RESET
+      button, the menu's reset, loading a cartridge or switching ROM set. It
+      loses them when the power goes off, and at power-up it holds whatever
+      the SDRAM happens to, so clear what you use.</li>
+</ul>
+
+<h4>Sharing it</h4>
+<ul>
+  <li><b>Microsoft Color, Extended and Disk Extended BASIC</b> never touch
+      it. The whole megabyte is your program's.</li>
+  <li><b>COCO2 NANO BASIC</b> puts number arrays in it, from
+      <code>$00000</code> upwards, and the next free byte is at
+      <code>$D0</code>–<code>$D2</code> in the direct page. Every
+      <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
+      <code>CLOAD</code> or <code>PCLEAR</code>, and every program line typed
+      in, starts it again from <code>$00000</code>. Keep your own data at the top of the
+      megabyte. Its XGFX library does: its 8 KB screen slots run down from
+      <code>$FE000</code>.</li>
+  <li><b>A game that uses it</b> may have left its own data there. If your
+      program needs a clean start, it should clear what it uses.</li>
+</ul>
+
+<p>To try a program without the board, the project's emulator
+<code>basic/tools/cocomini</code> has the port with <code>-X</code>, and
+<code>-Y file</code> writes the whole megabyte out when it stops. It answers
+at once, with no SDRAM timing; the timing above is the real hardware's.</p>
 
 <!-- ============================ PART EIGHT ============================ -->
 <h2 class="part" data-hue="green" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>

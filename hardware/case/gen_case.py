@@ -16,8 +16,9 @@ footprint positions the PCB is built from -- so if the board moves, re-export
 the geometry (see make_manual.sh) and run this again.
 
 The shape.  A Program Pak, measured off a real one by the owner (2026-10-11),
-is 108 x 76 mm and 23.5 mm thick, and so is this, in a bottom half of 12.7
-and a top half of 10.8.  The board with both modules on it is taller than
+is 108 mm long and 23.5 mm thick.  This is as thick, in a bottom half of
+12.7 and a top half of 10.8, but 107 long, and not the pak's 76 mm wide: it
+is only as wide as the board, 61.1 mm (the owner's choices, 2026-10-11).  The board with both modules on it is taller than
 that inside: the Tang Nano's top (HDMI socket) is 1.4 mm above the case's
 top, the joystick DIN sockets 1.8 mm.  They come up through openings in the
 top, the Nano's doing for the vents over it too.  There is no cartridge
@@ -27,12 +28,12 @@ The board (100.1 x 55.1) lies along the case, as a Program Pak's own board
 does, its east end at the label end -- the end that stands out of the
 computer, with the game's name on it -- and the headphone jack out through
 that end.  Its north edge, against one long side, has the two joystick DIN
-sockets, nearest the label end, and the HDMI.  Its south edge, 16 mm from the
+sockets, nearest the label end, and the HDMI.  Its south edge, 1 mm from the
 other long side, has the Tang Nano's USB-C power socket, the Pico's micro-USB
 for the keyboard, the microSD card under the Nano, and the reset button.  The
-power plug and the keyboard's OTG adapter reach in through windows in the
-south side; the card and the button are reached through two openings in the
-top over that edge.  (The owner's choices, 2026-10-11, after trying the board
+power plug and the keyboard's OTG adapter go in through notches in the
+south side; the card and the button are reached through two openings that
+run from the top over that edge down the south side.  (The owner's choices, 2026-10-11, after trying the board
 across a bigger case: the joysticks and the power socket are on the board's
 two long edges, so with the board along the case the joysticks come out of
 the side, at the label end's corner.)
@@ -40,10 +41,11 @@ the side, at the label end's corner.)
 How it goes together.  The board sits in the bottom half on a ledge, ribs and
 posts placed where nothing is soldered underneath.  The top half's walls come
 down onto the bottom half's, a tongue on the bottom one in a groove in the
-top one lining them up.  Three M3 screws go in from underneath: one through
-the board's mounting hole (H1) into a standoff that comes down from the top
-onto the board's ground pad, which clamps the board, and three along the
-south side, clear of the board, into bosses in the top.  Vents over and under the Tang Nano, the one
+top one lining them up.  One M3 screw goes in from underneath, through the
+board's mounting hole (H1) into a standoff that comes down from the top
+onto the board's ground pad, which clamps the board and holds the halves
+together.  There is no room for any other: the case is as narrow as the
+board.  Vents over and under the Tang Nano, the one
 thing in here that gets warm.
 
 The one number worth measuring before printing is MODULE_Z: how far the
@@ -81,7 +83,8 @@ BW, BH = GEO["board"]["w"], GEO["board"]["h"]          # 100.1 x 55.1
 # PCB coordinates throughout: x east, y SOUTH (KiCad's way), z up.  North is
 # the DIN / HDMI / Pico micro-USB edge, south the Nano's USB-C and the reset
 # button, east the headphone jack.
-CART_W, CART_L = 76.0, 108.0         # a real Program Pak's outside, measured
+CART_L = 107.0                       # a real Program Pak's 108, less 1 mm (the owner's choice)
+SOUTH_M = 1.0                        # inside the south wall, past the board's edge
 H_BASE, H_LID = 12.7, 10.8            # the two halves: the pak's 23.5
 W_T     = 2.0         # walls
 FLOOR   = 1.4
@@ -106,15 +109,16 @@ Z_CEIL    = Z_TOP - CEIL               # the inside of the top
 
 # The inside of the walls.  The case's length runs east-west, along the board.
 # East, the label end: the headphone jack's barrel stands 3.3 mm past the
-# board edge, and ends just inside the wall.  North, a long side: the DIN
+# board edge, its last 0.9 mm in its hole in the wall (so the case is 107
+# long and still has 0.5 mm at the west end).  North, a long side: the DIN
 # faces overhang the edge by 0.5 mm, the modules' sockets by up to 1.  West
 # is the cartridge-opening end.
-X1 = BW + 3.4
+X1 = BW + 2.4
 X0 = X1 - (CART_L - 2 * W_T)
 Y0 = -1.0
-Y1 = Y0 + (CART_W - 2 * W_T)
+Y1 = BH + SOUTH_M                      # as narrow as the board allows
+CASE_W = Y1 - Y0 + 2 * W_T
 assert X0 <= -0.3, "the board does not fit along the case"
-assert Y1 >= BH + 14, "no room beside the board for a finger"
 
 # --- the parts' own positions, from the footprints ---------------------------
 NANO_X = FP["U1"]["at"][0]                               # module centre line
@@ -345,15 +349,9 @@ STAND_R    = 2.8
 STAND_FLARE = (3.0, 2.0)   # radius at the ceiling, and how far down: the Nano's opening is 3.1 away
 H1_SCREW   = 12.0     # M3 x 12
 H1_PILOT   = 13.0
-# Three along the south side, clear of the board: a boss in the bottom half
-# carrying the head, and one down from the top half onto it.  The west one is
-# squeezed in between the wall and the keyboard's OTG adapter, the east one
-# beyond the reset button's opening.
-CORNERS    = [(X0 + 3.4, Y1 - 3.6), (68.0, Y1 - 4.5), (X1 - 3.4, Y1 - 3.6)]
-CB_R, CB_TOP = 4.2, 4.0    # the bottom half's boss
-CT_R       = 3.2           # the top half's
-C_SCREW    = 10.0     # M3 x 10
-C_PILOT    = 10.0
+# That is the only screw: the case is as narrow as the board and its ends
+# have 0.5 and 2.4 mm beside it, so there is nowhere else for one.  The
+# tongue in its groove keeps the halves lined up.
 SHANK_Z0   = HEAD_DEPTH - 0.4    # where a seated head's underside is
 
 # --- the openings ------------------------------------------------------------------
@@ -387,9 +385,14 @@ def window_s(c, width, za, zb, r):
 # The openings in the top, over the board's south edge: one over the Nano's
 # USB-C end, where the microSD card goes in under it, and one over the reset
 # button, whose plunger points south at the board's edge.  Each runs from a
-# few millimetres over the board to the south wall.
-OPENS = [(NANO_X - 15.0, NANO_X + 15.0, BH - 14.0, Y1),
-         (SW_X - 5.5, SW_X + 5.5, BH - 6.0, Y1 - 7.0)]
+# few millimetres over the board and on through the south wall, then down
+# that wall into the bottom half (to SD_NOTCH_Z and RESET_NOTCH_Z), so the
+# card and the plunger, right behind the wall, are reached from the side as
+# well as from above.
+SD_NOTCH_Z = Z_BT              # the bottom half's wall stays below the board's top
+RESET_NOTCH_Z = Z_BT - 0.5     # ... and well below the plunger (SW_Z over the board)
+OPENS = [(NANO_X - 15.0, NANO_X + 15.0, BH - 14.0, Y1 + W_T + 1.0),
+         (SW_X - 5.5, SW_X + 5.5, BH - 6.0, Y1 + W_T + 1.0)]
 # What stands taller than the case comes up through the top: the Tang Nano
 # (and so its vents are the opening itself) and the two DIN sockets.
 THROUGH_M = 0.5
@@ -430,7 +433,11 @@ def cutters():
     zc = zm + 1.6 + 1.65
     w, h = USB_C_WIN
     out.append(window_s(NANO_X, w, zc - h / 2, Z_TOP + 5, h / 2))
-    # the headphone jack: its barrel's end is just inside the east wall
+    # the SD card's and the reset button's openings, on down the south wall
+    # into the bottom half
+    for (ox0, ox1, _, _), zb in zip(OPENS, (SD_NOTCH_Z, RESET_NOTCH_Z)):
+        out.append(window_s((ox0 + ox1) / 2, ox1 - ox0, zb, Z_TOP + 5, OPEN_R))
+    # the headphone jack: its barrel's end is in the east wall's hole
     out.append(cyl_x(JACK_Y, Z_BT + JACK_Z, 3.3, X1 - 1, X1 + W_T + 2))
     return union(out)
 
@@ -458,17 +465,11 @@ def make_base():
     hx, hy = H1_AT
     b += cyl_z(hx, hy, BOSS_R, FLOOR - 0.01, Z_PCB_BOT)
     b += cyl_z(hx, hy, FOOT_R, FLOOR - 0.01, FOOT_Z)
-    for x, y in CORNERS:
-        b += cyl_z(x, y, CB_R, FLOOR - 0.01, CB_TOP)
-    for x, y in [H1_AT] + CORNERS:
-        b -= cyl_z(x, y, SCREW_CLR, -1, Z_PCB_BOT + 1)
-        b -= cyl_z(x, y, HEAD_R, -1, HEAD_DEPTH)
+    b -= cyl_z(hx, hy, SCREW_CLR, -1, Z_PCB_BOT + 1)
+    b -= cyl_z(hx, hy, HEAD_R, -1, HEAD_DEPTH)
     b -= cutters()
     for v in floor_vents():
         b -= v
-    # recesses for stick-on feet
-    for x, y in ((X0 + 9, Y0 + 9), (X1 - 9, Y0 + 9), (X0 + 20, Y1 - 9), (X1 - 20, Y1 - 9)):
-        b -= cyl_z(x, y, 4.2, -1, 0.6)
     return b
 
 # --- the top half ------------------------------------------------------------------
@@ -480,9 +481,6 @@ def make_lid():
     l += cyl_z(hx, hy, STAND_R, Z_BT, Z_CEIL + 0.01)
     l += cone_z(hx, hy, STAND_R, STAND_FLARE[0], Z_CEIL - STAND_FLARE[1], Z_CEIL + 0.01)
     l -= cyl_z(hx, hy, PILOT_R, Z_BT - 1, Z_BT + H1_PILOT)
-    for x, y in CORNERS:
-        l += cyl_z(x, y, CT_R, CB_TOP, Z_CEIL + 0.01)
-        l -= cyl_z(x, y, PILOT_R, CB_TOP - 1, CB_TOP + C_PILOT)
     l -= cutters()
     for x0, x1, y0, y1 in OPENS:
         l -= rbox(x0, x1, y0, y1, Z_CEIL - 1, Z_TOP + 1, OPEN_R)
@@ -557,9 +555,9 @@ def plug_paths():
             + cyl_y(NANO_X + 2.8, zc, 3.4, BH + 1.0, BH + far))
     out.append(("USB-C plug", plug))
     # a fingertip pushing the microSD card in under the Nano, from above
-    out.append(("finger at the SD card", cyl_z(NANO_X, BH + 8.0, 7.5, zm - 4.0, Z_TOP + 10)))
-    # and one pressing the reset plunger, from the south
-    out.append(("finger at reset", cyl_z(SW_X, BH + 4.0, 4.5, Z_BT + 1.0, Z_TOP + 10)))
+    out.append(("finger at the SD card", cyl_z(NANO_X, BH + 3.0, 7.5, zm - 4.0, Z_TOP + 10)))
+    # and one pressing the reset plunger, straight in from the south
+    out.append(("finger at reset", cyl_y(SW_X, Z_BT + SW_Z, 3.0, Y1 - 1.0, BH + far)))
     return out
 
 # --- output -------------------------------------------------------------------
@@ -685,14 +683,14 @@ def top_map(path):
     for vx0, vx1, y in TOP_VENTS:
         o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="#2b2b2e"/>'
                  % (X(vx0), Y(y - VENT_W / 2), (vx1 - vx0) * S, VENT_W * S, VENT_W / 2 * S))
-    for x, y in [H1_AT] + CORNERS:
+    for x, y in [H1_AT]:
         o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#c9a227" stroke-width="2.5"/>'
                  % (X(x), Y(y), 2.8 * S))
     lab = [(X(ox1) + 14, Y(-2), "north side: joysticks J1 J2"),
            (X(ox1) + 14, Y(-2) + 20, "(by the label end), HDMI"),
            (X(ox1) + 14, Y(JACK_Y), "east, the label end: headphones"),
-           (X(ox1) + 14, Y(NANO_Y) + 20, "gold: the four screws, from below"),
-           (X(ox1) + 14, Y(BH) + 4, "the openings: microSD card, reset"),
+           (X(ox1) + 14, Y(NANO_Y) + 20, "gold: the one screw, from below"),
+           (X(ox1) + 14, Y(BH) - 22, "the openings: microSD card, reset"),
            (X(ox1) + 14, Y(Y1) + 10, "south side: keyboard (OTG), USB-C power")]
     for x, y, t in lab:
         o.append('<text x="%.1f" y="%.1f" font-size="15" fill="#1c1a17">%s</text>' % (x, y, t))
@@ -714,9 +712,9 @@ def main():
           "both halves are closed, manifold solids")
     bb, lb = base.bounding_box(), lid.bounding_box()
     size = (max(bb[3], lb[3]) - min(bb[0], lb[0]), max(bb[4], lb[4]) - min(bb[1], lb[1]), Z_TOP)
-    check(abs(size[0] - CART_L) < 0.01 and abs(size[1] - CART_W) < 0.01,
-          "outside %.2f x %.2f mm, a real Program Pak's length and width" % size[:2])
-    check(abs(bb[5] - (Z_SPLIT + TONGUE_H)) < 0.01 and abs(lb[5] - Z_TOP) < 0.01 and abs(lb[2] - CB_TOP) < 0.01,
+    check(abs(size[0] - CART_L) < 0.01 and abs(size[1] - CASE_W) < 0.01,
+          "outside %.2f x %.2f mm: 1 mm short of a Program Pak's length, the board's width" % size[:2])
+    check(abs(bb[5] - (Z_SPLIT + TONGUE_H)) < 0.01 and abs(lb[5] - Z_TOP) < 0.01 and abs(lb[2] - Z_BT) < 0.01,
           "%.2f mm thick: a %.2f mm bottom half (and its tongue) and a %.2f mm top" % (Z_TOP, H_BASE, H_LID))
     check((base ^ lid).volume() < 1e-3, "the halves do not overlap")
     nb_, nl_ = len(base.decompose()), len(lid.decompose())
@@ -754,8 +752,7 @@ def main():
     check(touch(base) > 5 and touch(lid) > 0.5, "the bottom half carries the board and the top's standoff meets it")
     # the screws: each head in its counterbore, each shank clear through the
     # bottom half and ending in its pilot with enough thread
-    for (x, y), length, z_in, pilot, name in [(H1_AT, H1_SCREW, Z_BT, H1_PILOT, "the board's")] + \
-            [(c, C_SCREW, CB_TOP, C_PILOT, "a corner") for c in CORNERS]:
+    for (x, y), length, z_in, pilot, name in [(H1_AT, H1_SCREW, Z_BT, H1_PILOT, "the board's")]:
         head = cyl_z(x, y, 2.8, 0.0, SHANK_Z0)
         shank = cyl_z(x, y, 1.2, SHANK_Z0, SHANK_Z0 + length)
         bite = SHANK_Z0 + length - z_in
@@ -780,8 +777,7 @@ def main():
     nl = write_stl(lid_print, os.path.join(HERE, "case_lid.stl"))
     print("case_base.stl  %6d triangles  %.1f x %.1f x %.1f mm" % (nb, bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
     print("case_lid.stl   %6d triangles  %.1f x %.1f x %.1f mm" % (nl, lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]))
-    print("closed: %.2f x %.2f x %.2f mm; four M3 from underneath (one x %.0f, three x %.0f)"
-          % (size + (H1_SCREW, C_SCREW)))
+    print("closed: %.2f x %.2f x %.2f mm; one M3 x %.0f from underneath" % (size + (H1_SCREW,)))
 
     base_c, top_c, green = (84, 84, 88), (200, 200, 202), (40, 150, 70)
     top_map(os.path.join(HERE, "preview_top.svg"))

@@ -1,6 +1,6 @@
 # A cartridge case for the CoCo2 Nano board
 
-Two halves the length and width of a Color Computer **Program Pak**, generated
+Two halves the length of a Color Computer **Program Pak** and the width of the board, generated
 from the board's own footprint positions by [`gen_case.py`](gen_case.py):
 
 | File | What it is | Print it |
@@ -8,8 +8,10 @@ from the board's own footprint positions by [`gen_case.py`](gen_case.py):
 | `case_base.stl` | the bottom half, 12.7 mm deep, the board lies in it | floor down, as it comes |
 | `case_lid.stl` | the top half, 10.8 mm | as it comes: it is written upside down, top on the bed |
 
-PETG or PLA, 0.2 mm layers, no supports. Closed, it is **108 × 76 × 23.5
-mm**, a real Program Pak's size, measured by the owner (2026-10-11). The
+PETG or PLA, 0.2 mm layers, no supports. Closed, it is **107 × 61.1 × 23.5
+mm**: a real Program Pak's thickness, measured by the owner (2026-10-11),
+1 mm shorter than its 108, and only as wide as the board (the pak is 76).
+The headphone jack's barrel ends in its hole in the label end's wall. The
 board with both modules on it is taller than that inside, so the Tang
 Nano's HDMI socket and the two joystick sockets stand up through openings in
 the top: the HDMI socket 1.4 mm above it, the joystick sockets 1.8 mm. There is no cartridge connector and no
@@ -31,13 +33,12 @@ out of the long side, at the label end's corner.
 |---|---|
 | **North side** (the board's north edge) | joysticks J2 and J1, nearest the label end, in one opening that runs up into the top; HDMI through a notch open at the top, because the plug is taller than the case |
 | **Label end** (east) | the headphone jack |
-| **South side**, 16 mm from the board's south edge | notches, open at the top, for the keyboard's OTG adapter, into the Pico's micro-USB, and for the USB-C power plug, into the Tang Nano |
-| **The top** | a wide opening (30 × 30 mm) over the Tang Nano's USB-C end, where the microSD card goes in under the Nano; 7 vent slots over the Nano's FPGA, where the top is thinned to 1 mm from below; an opening over the Nano's HDMI socket, which stands up through it; one over both joystick sockets; a slot over the OTG adapter; a small one over the reset button, whose plunger points out of the board's edge |
+| **South side**, 1 mm from the board's south edge | notches, open at the top, for the keyboard's OTG adapter, into the Pico's micro-USB, and for the USB-C power plug, into the Tang Nano; the microSD card's and the reset button's openings come down it too |
+| **The top** | a wide opening (30 × 30 mm) over the Tang Nano's USB-C end, where the microSD card goes in under the Nano; it carries on through the south wall and down into the bottom half's wall, to the level of the board's top (`SD_NOTCH_Z`), so the card can be reached from the side as well as from above; an 11 mm one over the reset button, down the south wall to below its plunger (`RESET_NOTCH_Z`), which points straight out at the wall: press it from the side; 7 vent slots over the Nano's FPGA, where the top is thinned to 1 mm from below; an opening over the Nano's HDMI socket, which stands up through it; one over both joystick sockets; a slot over the OTG adapter |
 | **Under the Tang Nano** | 11 vent slots in the floor |
 
-The power plug and the OTG adapter reach 17 mm in from the outside of the
-case to their sockets. A USB-C plug's moulding is usually long enough. A
-short, stubby one may not be, so check yours.
+The power plug and the OTG adapter reach only 3 mm in from the outside of
+the case to their sockets, so any plug fits.
 
 ![the south side](preview_opening.svg)
 
@@ -49,12 +50,12 @@ short, stubby one may not be, so check yours.
   be more than 10 mm from a support. Every one is cut back clear of every
   solder joint. The underside is 2.8 mm off the floor, so trim the leads to
   2.5 mm or less.
-- **Four M3 screws from underneath,** each head in a counterbore:
-  - **M3 × 12** up through the board's mounting hole (H1) into a standoff
-    that comes down from the top onto H1's ground pad. The board is clamped
-    between it and a boss in the bottom half.
-  - **M3 × 10** at three places along the south side, clear of the board,
-    each into a boss in the top half.
+- **One M3 × 12 screw from underneath,** its head in a counterbore, up
+  through the board's mounting hole (H1) into a standoff that comes down from
+  the top onto H1's ground pad. It clamps the board between the standoff and
+  a boss in the bottom half, and it holds the halves together. It is the
+  only screw: the case is as narrow as the board, with 0.5 and 2.4 mm beside
+  it at the ends, so there is nowhere for another.
 - **A tongue and groove** line the halves up: a 0.8 mm tongue along the bottom
   half's wall top, in a 1.1 mm groove in the top half's.
 
@@ -63,9 +64,9 @@ short, stubby one may not be, so check yours.
 Fitting it: put both modules on the board, lay it in the bottom half with
 the joystick sockets against the north side and the headphone jack in its
 hole in the label end, put the top half on, turn the case over and fit the
-four screws. Snug them up and stop. Self-tapping screws for plastic are best;
-M3 machine screws cut their own thread. There are four recesses underneath
-for stick-on feet up to 8 mm across.
+screw. Snug it up and stop. Self-tapping screws for plastic are best;
+M3 machine screws cut their own thread. The bottom is flat: the screw's head
+sits in its counterbore, flush.
 
 ## Height
 
@@ -85,7 +86,7 @@ number to measure before printing. If yours differ, change it and run
 
 `gen_case.py` writes nothing unless all of these pass:
 
-- both halves are closed manifold solids, at the pak's outside size, each
+- both halves are closed manifold solids, at 107 mm long and the board's width, each
   in one piece, and they do not overlap; the tongue has its clearance in
   the groove;
 - nothing on the board touches either half (a block model of every part,
@@ -95,9 +96,8 @@ number to measure before printing. If yours differ, change it and run
   microSD card and one at the reset button;
 - no patch of the board is more than 10 mm from a support, and each module's
   header rows have ribs beside them;
-- each of the four screws' heads sits in its counterbore and its shank ends
-  in its pilot with at least 5 mm of thread, and the standoff lands on H1's
-  pad.
+- the screw's head sits in its counterbore and its shank ends in its pilot
+  with at least 5 mm of thread, and the standoff lands on H1's pad.
 
 ## Pictures
 

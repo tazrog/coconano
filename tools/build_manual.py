@@ -129,7 +129,26 @@ def main():
                  lambda m: '<pre class="coco">%s</pre>' % _html.escape("\n".join(blc.LISTINGS[m.group(1)][0])),
                  src)
 
-    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*)-->", src)
+    # the extended memory's 6809 listings, out of the files that
+    # tools/xmem_examples_check.py assembles and runs: each ";; LISTING name"
+    # ... ";; END" block
+    xasm = {}
+    for f in ("xmem_lib.asm", "xmem_demo.asm"):
+        name = None
+        for line in open(os.path.join(DOCS, "examples", f), encoding="utf-8"):
+            line = line.rstrip("\n")
+            if line.startswith(";; LISTING "):
+                name = line.split()[2]
+                xasm[name] = []
+            elif line.startswith(";; END"):
+                name = None
+            elif name:
+                xasm[name].append(line)
+    src = re.sub(r"<!--XASM:(\w+)-->",
+                 lambda m: '<pre class="m6809">%s</pre>' % _html.escape("\n".join(xasm[m.group(1)])),
+                 src)
+
+    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*|XASM:[^>]*)-->", src)
     if left:
         raise SystemExit("unfilled placeholders: %s" % left)
     open(OUT, "w", encoding="utf-8").write(src)
