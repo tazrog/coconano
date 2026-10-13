@@ -7,10 +7,10 @@ What goes on the disk:
 
   NANOBROS.BAS   RUN"NANOBROS": LOADMs the game and starts it
   NBGAME.BIN     the game itself
-  LEVEL1.DAT     level 1: its blocks, its map, its enemies, its music, and
-                 every sprite in its colours
-  LEVEL2.DAT     level 2, the same; the game reads it only once level 1 is
-                 finished, over level 1's place in the extended memory
+  LEVEL1.DAT     1-1: its blocks, its map, its enemies, its music (as notes),
+  ...            and every sprite in its colours
+  LEVEL4.DAT     1-2 to 1-4, the same; the game reads each only once the one
+                 before is finished, over its place in the extended memory
 
 A level file is records: an extended-memory address (3 bytes), a count (2),
 the bytes.  A count of 0 ends the file.  The game reads it with Disk BASIC's
@@ -19,7 +19,10 @@ own sector routine, then builds the level from it (see nb.asm).
 The extended memory, while a level is played:
 
   $00000  the level, drawn eight times, each a pixel further on
-  $84000  its music and the jingles, as samples (7.86 kHz)
+  $20000  the tunes, made by the game from their notes and kept: the open
+  $50000    air's, under the ground's, the castle's (7.86 kHz samples)
+  $80000
+  $B0000  the jingles (a life lost, a course done): the same for every level
   $C0000  the sprites, each in its four positions in a byte, with masks
   $D0000  the level file's data, as read off the disk
 """
@@ -39,7 +42,6 @@ from cge import disk
 
 BUILD = os.path.join(HERE, 'build')
 XLEV = 0x00000
-XMUS = 0x84000
 XSPR = 0xC0000
 XDAT = 0xD0000
 VERSION = 1
@@ -50,15 +52,20 @@ CELL = {' ': 'sky', '#': 'ground', 'B': 'brick', '?': 'question', 'M': 'question
         '}': 'pipe_r', 'P': 'pole_top', '|': 'pole', 't': 'castle_top', 'w': 'castle_wall',
         'D': 'castle_door_t', 'q': 'castle_door', 'W': 'castle_win', 'b': 'bush_l', 'n': 'bush_m',
         'd': 'bush_r', '^': 'hill_top', '/': 'hill_l', '\\': 'hill_r', 'm': 'hill_m', 'f': 'hill_f',
-        'c': 'cloud_l', 'e': 'cloud_m', 'r': 'cloud_r', 'X': 'pipe_side_t', 'Y': 'pipe_side_b'}
+        'c': 'cloud_l', 'e': 'cloud_m', 'r': 'cloud_r', 'X': 'pipe_side_t', 'Y': 'pipe_side_b',
+        '(': 'tree_l', '=': 'tree_m', ')': 'tree_r', '!': 'trunk',
+        '%': 'cstone', '~': 'lava_t', '&': 'lava', '_': 'bridge', 'A': 'axe'}
 # what a block does (nb.asm's F_ bits)
 F_SOLID, F_BRICK, F_QUEST, F_COIN, F_POLE, F_EXIT, F_MUSH, F_MULTI = 1, 2, 4, 8, 16, 32, 64, 128
 FLAGS = {'#': F_SOLID, 'B': F_SOLID | F_BRICK, '?': F_SOLID | F_QUEST, 'M': F_SOLID | F_QUEST | F_MUSH,
          'C': F_SOLID | F_QUEST | F_MULTI, 'H': F_SOLID, 'U': F_SOLID, 'o': F_COIN,
          '[': F_SOLID, ']': F_SOLID, '{': F_SOLID, '}': F_SOLID, 'P': F_POLE, '|': F_POLE,
-         'X': F_SOLID | F_EXIT, 'Y': F_SOLID | F_EXIT}
+         'X': F_SOLID | F_EXIT, 'Y': F_SOLID | F_EXIT,
+         '(': F_SOLID, '=': F_SOLID, ')': F_SOLID, '%': F_SOLID, '_': F_SOLID, 'A': F_EXIT}
 # fixed block numbers the game changes cells to
 FIXED = [' ', 'U', '#']           # 0 sky, 1 a used block, 2 ground
+LEVS = sorted(levels.LEVELS)
+SPRN = 5120                       # the level file's room for its sprites (sound.asm's)
 
 # the sprites, in the order nb.asm numbers them (SP_ equates)
 # (a name ending _l is its picture turned to face left)
@@ -66,14 +73,15 @@ HERO = ['hero_stand', 'hero_walk1', 'hero_walk2', 'hero_walk3', 'hero_jump', 'he
 BIG = ['big_stand', 'big_walk1', 'big_walk2', 'big_walk3', 'big_jump', 'big_skid', 'big_crouch']
 SPRITES = (HERO + [n + '_l' for n in HERO] + ['hero_dead'] + BIG + [n + '_l' for n in BIG] +
            ['goomba1', 'goomba2', 'goomba_flat', 'koopa1', 'koopa2', 'koopa1_l', 'koopa2_l', 'shell',
-            'mushroom', 'coin1', 'coin2', 'coin3', 'piece', 'flag', 'bump_brick', 'bump_question'])
+            'mushroom', 'coin1', 'coin2', 'coin3', 'piece', 'flag', 'bump_brick', 'bump_question',
+            'lift', 'fire', 'flame', 'king1a', 'king1b', 'king2a', 'king2b'])
 
 
 def sprite_art(name, lev):
     flip = name.endswith('_l')
     base = name[:-2] if flip else name
     rows = art.S[base]
-    if lev == 2 and base in ('bump_brick', 'bump_question'):
+    if art.LOOK[lev] == 2 and base in ('bump_brick', 'bump_question'):
         rows = art.S['bump2_' + base[5:]]
     if flip:
         rows = [r[::-1] for r in rows]
@@ -82,12 +90,15 @@ def sprite_art(name, lev):
 
 def check_art():
     bad = []
-    for name, rows in list(art.T.items()) + list(art.T2.items()):
+    for name, rows in list(art.T.items()) + list(art.T2.items()) + list(art.T3.items()) + list(art.T4.items()):
         if len(rows) != 16 or any(len(r) != 8 for r in rows):
             bad.append('tile ' + name)
     for name, rows in art.S.items():
-        if len(rows) not in (16, 24, 32) or any(len(r) != 8 for r in rows):
+        if len(rows) not in (8, 16, 24, 32) or any(len(r) != 8 for r in rows):
             bad.append('sprite %s (%d rows, widths %s)' % (name, len(rows), sorted(set(len(r) for r in rows))))
+    for name in art.GROUNDED:
+        if not art.S[name][-1].strip('.'):
+            bad.append('sprite %s does not stand on its bottom row' % name)
     for ch, g in art.FONT.items():
         if len(g) != 7 or any(len(r) != 3 for r in g):
             bad.append('glyph ' + ch)
@@ -95,8 +106,17 @@ def check_art():
         sys.exit('art: ' + '; '.join(bad))
 
 
+# each level's blocks: its own first, then those it shares
+TILESETS = {1: ('T',), 2: ('T2', 'T'), 3: ('T3', 'T'), 4: ('T4', 'T2', 'T')}
+
+
 def tile_rows(name, lev):
-    rows = (art.T2.get(name) if lev == 2 else None) or art.T[name]
+    rows = None
+    for ts in TILESETS[lev]:
+        rows = getattr(art, ts, {}).get(name)
+        if rows:
+            break
+    assert rows, ('no block', name, 'for level', lev)
     pal = art.PAL[lev]
     out = []
     for r in rows:
@@ -166,12 +186,14 @@ def level_data(lev):
     ens = sorted(L.enemies)
     enl = bytearray()
     for c, r, k in ens:
-        enl += bytes([c, r, {'g': 0, 'k': 1}[k]])
+        enl += bytes([c, r, levels.KINDS.index(k)])
     enl += b'\xff'
-    mode = {1: 0xE0, 2: 0xF8}[lev]       # CG6 colour set 0; RG6 colour set 1 (artifact)
-    sky = {1: 0xAA, 2: 0x00}[lev]
+    mode = {1: 0xE0, 2: 0xF8}[art.LOOK[lev]]   # CG6 colour set 0; RG6 colour set 1 (artifact)
+    sky = {1: 0xAA, 2: 0x00}[art.LOOK[lev]]
+    warp = L.warp or (255, 0, 255, 0)
+    bridge = chars.index('_') if '_' in chars else 0
     hdr = bytes([ord('N'), ord('B'), lev, W, mode, sky, len(chars), levels.START[0], levels.START[1],
-                 len(ens)]) + bytes(6)
+                 len(ens), L.main]) + bytes(warp) + bytes([bridge])
     # offsets from the start of the data, for nb.asm (fixed layout)
     blob = bytearray(hdr)                      # +0   16
     blob += flags                              # +16  64
@@ -179,10 +201,11 @@ def level_data(lev):
     blob += cmap + bytes(192 * 16 - len(cmap)) # +2128 3072
     blob += enl + bytes(256 - len(enl))        # +5200 256
     spr = sprite_source(lev)
-    assert len(spr) <= 4096, len(spr)
-    blob += spr + bytes(4096 - len(spr))       # +5456 the sprites, unshifted
+    assert len(spr) <= SPRN, len(spr)
+    blob += spr + bytes(SPRN - len(spr))       # +5456 the sprites, unshifted
     mus = music.level_music(lev)
-    blob += mus                                # +9552 the music
+    assert len(mus) <= 0x1700, ('music too long for MBUFN', len(mus))
+    blob += mus                                # +5456+SPRN (10576) the music
     return L, chars, bytes(blob)
 
 
@@ -209,6 +232,8 @@ def records(parts):
 # --- previews ---------------------------------------------------------------------
 RGB = {1: [(0x07, 0xFF, 0x00), (0xFF, 0xFF, 0x00), (0x3B, 0x08, 0xFF), (0xCC, 0x00, 0x3B)],
        2: [(0, 0, 0), (0x30, 0x60, 0xFF), (0xFF, 0x81, 0x00), (0xFF, 0xFF, 0xFF)]}
+for _lev, _look in art.LOOK.items():
+    RGB.setdefault(_lev, RGB[_look])
 
 
 def png(path, w, h, pix):
@@ -236,7 +261,9 @@ def preview_level(lev, L, chars, path, cols=None):
     for c, r, k in L.enemies:
         if c >= cols:
             continue
-        name = {'g': 'goomba1', 'k': 'koopa1'}[k]
+        name = levels.PREVIEW.get(k)
+        if not name:
+            continue
         rows = art.S[name]
         top = r * 16 + 16 - len(rows)
         for y, row in enumerate(rows):
@@ -328,13 +355,34 @@ def write_data(sa):
     cl = cl[128:] + cl[:128]
     for k in range(0, 256, 32):
         lines.append('        fcb     ' + ','.join('$%02X' % x for x in cl[k:k + 32]))
-    lines.append('; the music\'s short runs: a code\'s level x 4, indexed by the code as a')
-    lines.append('; signed offset from RLEV+128')
-    lev = [((c & 0x3F) * 4) & 255 for c in range(256)]
-    order = lev[128:] + lev[:128]
-    lines.append('RLEV')
+    lines.append("; the music's voices: for each, a rise then a fall, each its step, then")
+    lines.append("; what the sample before an edge gets (CT1) and what the one after gets with")
+    lines.append("; the step in it (the step less CT2), by the edge's place k (music.py's corr)")
+    lines.append('CTAB')
+    for v in range(3):
+        for h in (music.AMP[v], -music.AMP[v]):
+            lines.append('        fcb     %d' % h)
+            lines.append('        fcb     ' + ','.join(str(music.corr(h, t)) for t in music.ET1))
+            lines.append('        fcb     ' + ','.join(str(h - music.corr(h, t)) for t in music.ET2))
+    lines.append("; an edge's place before the sample after it, 16ths, by its time's low")
+    lines.append('; byte, as a signed offset from KTAB+128')
+    kt = [((256 - t) & 255) >> 4 for t in range(256)]
+    kt = kt[128:] + kt[:128]
+    lines.append('KTAB')
     for k in range(0, 256, 32):
-        lines.append('        fcb     ' + ','.join(str(x) for x in order[k:k + 32]))
+        lines.append('        fcb     ' + ','.join(str(x) for x in kt[k:k + 32]))
+    import math
+    lines.append("; the firebars' step out, 1/8 pixels (8 pixels between balls), by angle")
+    for name, fn in (('COS8', math.cos), ('SIN8', math.sin)):
+        v = [max(-127, min(127, int(round(64 * fn(2 * math.pi * k / 256))))) for k in range(256)]
+        lines.append(name)
+        for k in range(0, 256, 32):
+            lines.append('        fcb     ' + ','.join(str(x) for x in v[k:k + 32]))
+    lines.append('; a level (signed, -64..63, from CLAMP4+64) as a sample: 0..63, x 4')
+    lines.append('CLAMP4')
+    cl = [4 * max(0, min(63, v)) for v in range(-64, 64)]
+    for k in range(0, 128, 32):
+        lines.append('        fcb     ' + ','.join(str(x) for x in cl[k:k + 32]))
     lines.append('; ASCII 32-127 -> its glyph (a space if there is none)')
     idx = [FONTCH.index(chr(c)) if chr(c) in FONTCH else 0 for c in range(32, 128)]
     lines.append('FONTIDX')
@@ -362,7 +410,7 @@ def build(previews=True):
     os.makedirs(BUILD, exist_ok=True)
     check_art()
     lv = {}
-    for lev in (1, 2):
+    for lev in LEVS:
         L, chars, blob = level_data(lev)
         sa, sblob = sprite_data(lev)
         lv[lev] = (L, chars, blob, sa)
@@ -374,16 +422,15 @@ def build(previews=True):
     game = assemble()
     d = disk.blank()
     disk.put(d, 'NBGAME', 'BIN', game, 2, False)
-    for lev in (1, 2):
+    for lev in LEVS:
         disk.put(d, 'LEVEL%d' % lev, 'DAT', open(os.path.join(BUILD, 'LEVEL%d.DAT' % lev), 'rb').read(), 1, False)
     # POKE 65497,0: SAM R1, the 6809 at 1.79 MHz for the load as well
     bas = '10 POKE 65497,0:CLEAR 200,&H29FF:LOADM"NBGAME":EXEC\r'
     disk.put(d, 'NANOBROS', 'BAS', bas.encode(), 0, True)
     open(os.path.join(BUILD, 'nanobros.dsk'), 'wb').write(d)
     end = 0x2A00 + sum(0 for _ in ())
-    print('game %d bytes; LEVEL1.DAT %d, LEVEL2.DAT %d bytes; disk build/nanobros.dsk'
-          % (len(game), os.path.getsize(os.path.join(BUILD, 'LEVEL1.DAT')),
-             os.path.getsize(os.path.join(BUILD, 'LEVEL2.DAT'))))
+    print('game %d bytes; %s; disk build/nanobros.dsk' % (len(game), ', '.join(
+        'LEVEL%d.DAT %d' % (lev, os.path.getsize(os.path.join(BUILD, 'LEVEL%d.DAT' % lev))) for lev in LEVS)))
     return lv
 
 

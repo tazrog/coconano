@@ -82,6 +82,20 @@ class T:
         a = S['ACTS'] + 16 * i
         self.poke(a, kind, x >> 8, x, 0, feet >> 8, feet, 0, vx >> 8, vx, 0, 0, 0, 0, 0, 0, 0)
 
+    def goto(self, lev):
+        """level lev off the disk, as if the one before had just been done:
+        the time tallied, then nextlev"""
+        self.poke(S['lev'], lev - 1)
+        self.poke(S['htime'], 0, 0)
+        self.poke(S['gtim'], 0, 0)
+        self.poke(S['gstate'], 4)               # GS_TALLY
+        for _ in range(400):
+            self.g.step(5)
+            if (self.v('lev') == lev and self.v('loaded') == lev and self.v('gstate') == 0
+                    and self.v('nfield', 2)):
+                return
+        raise RuntimeError('level %d never came' % lev)
+
     def hold(self, key, frames):
         self.g.key(key, 1)
         self.g.step(frames)
@@ -247,13 +261,14 @@ def t_flag():
     check('the flag, the castle, the tally (states %s, score %s), then level 2 off the disk (mode %02X, file %d)'
           % (sorted(states), score, t.v('lmode'), t.v('loaded')),
           {2, 3, 4} <= states and t.v('lev') == 2 and t.v('loaded') == 2 and t.v('lmode') == 0xF8
-          and t.v('lw') == 160 and int(score) > 5000, (states, score, t.v('lmode'), t.v('lw')))
+          and t.v('lmain') == 160 and t.v('lw') == 176 and int(score) > 5000,
+          (states, score, t.v('lmode'), t.v('lmain'), t.v('lw')))
     t.close()
 
 
 def t_prep():
-    """the sprites shifted and the music unpacked by the 6809, byte for byte
-    what build.py and music.py make of them"""
+    """the sprites shifted and the music made from its notes by the 6809, byte
+    for byte what build.py and music.py make of them"""
     import build, music
     yfile = os.path.join(HERE, 'build', 'xmem_dump.bin')
     if os.path.exists(yfile):
@@ -266,9 +281,11 @@ def t_prep():
     _, sblob = build.sprite_data(1)
     sp_ok = xm[build.XSPR:build.XSPR + len(sblob)] == sblob
     pats, tune = music.patterns(1)
-    at, mus_ok, n = 0x84000, True, 0
-    for l, h, b, step in pats:
-        smp = bytes(music.render([music.voice(l, step), music.voice(h, step), music.voice(b, step)]))
+    at, mus_ok, n = music.XTHEME[music.THEME[1]], True, 0
+    for i, (l, h, b, step) in enumerate(pats):
+        if i == len(pats) - 2:
+            at = music.XJING            # the jingles, in their own place
+        smp = bytes(music.render([music.voice(l, step), music.voice(h, step), music.voice(b, step)], step))
         mus_ok &= xm[at:at + len(smp)] == smp
         at += len(smp)
         n += len(smp)
@@ -291,15 +308,9 @@ def t_title():
 
 
 def t_exit():
-    """level 2's exit pipe ends the game: the end, then level 1 off the disk
-    again and the title"""
+    """level 2's exit pipe ends it: then 1-3 off the disk"""
     t = T(); t.start(); t.noenemies()
-    t.poke(S['camx'], 2560 >> 8, 2560 & 255)
-    t.place(2712, 90)                   # level 1's flag, to get to level 2
-    for _ in range(600):
-        t.g.step(5)
-        if t.v('lev') == 2 and t.v('lmode') == 0xF8 and t.v('gstate') == 0 and t.v('nfield', 2):
-            break
+    t.goto(2)
     t.noenemies()
     cam = 160 * 16 - 256
     t.poke(S['camx'], cam >> 8, cam & 255)
@@ -315,13 +326,235 @@ def t_exit():
     t.g.key('right', 0)
     for _ in range(600):
         t.g.step(5)
-        if t.v('lev') == 1 and t.v('loaded') == 1 and t.v('gstate') == 6 and t.v('lmode') == 0xE0:
+        if t.v('lev') == 3 and t.v('loaded') == 3 and t.v('gstate') == 0 and t.v('nfield', 2):
             break
-    check('into the exit pipe (states %s), the end, then level 1 again and the title (level %d, state %d)'
-          % (sorted(states), t.v('lev'), t.v('gstate')),
-          5 in states and t.v('lev') == 1 and t.v('loaded') == 1 and t.v('gstate') == 6, (states,))
+    check('into the exit pipe (states %s), then 1-3 off the disk (level %d, file %d, mode %02X)'
+          % (sorted(states), t.v('lev'), t.v('loaded'), t.v('lmode')),
+          5 in states and t.v('lev') == 3 and t.v('loaded') == 3 and t.v('lmode') == 0xE0, (states,))
     t.close()
 
+
+
+def t_flag3():
+    """1-3's flagpole: the castle, the tally, then 1-4 off the disk"""
+    t = T(); t.start()
+    t.goto(3)
+    t.noenemies()
+    cam = 160 * 16 - 200
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.place(163 * 16 - 8, 90)
+    states = set()
+    for _ in range(500):
+        t.g.step(5)
+        states.add(t.v('gstate'))
+        if t.v('lev') == 4 and t.v('loaded') == 4 and t.v('gstate') == 0 and t.v('nfield', 2):
+            break
+    check('1-3: the flag, the castle, the tally (states %s), then 1-4 off the disk (level %d, mode %02X)'
+          % (sorted(states), t.v('lev'), t.v('lmode')),
+          {2, 3, 4} <= states and t.v('lev') == 4 and t.v('lmode') == 0xF8, (states,))
+    t.close()
+
+
+def t_lift():
+    """1-3: dropped on to a lift, he stands on it and goes where it goes"""
+    t = T(); t.start()
+    t.goto(3)
+    t.noenemies()
+    t.actor(0, 11, 47 * 16, 5 * 16, vx=0)       # a sideways lift, its top at line 72
+    cam = 40 * 16
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.place(47 * 16 + 16, 60)                   # over it, falling
+    t.g.step(12)
+    on = (t.v('hgnd'), t.v('hlift', 2) == S['ACTS'], t.v('hfeet', 2))
+    gaps, lx = [], []
+    for _ in range(12):
+        t.g.step(2)
+        lx.append(t.acts()[0][1])
+        gaps.append(t.v('hpx', 2) - lx[-1])      # (read a frame later: a frame's step)
+    still = (t.v('hgnd'), t.v('hlift', 2) == S['ACTS'])
+    check('on the lift (standing %d, on it %s, feet at %d); it went %d..%d, he kept %d..%d px from it, still on it %s'
+          % (on[0], on[1], on[2], min(lx), max(lx), min(gaps), max(gaps), still),
+          on[0] == 1 and on[1] and on[2] == 72 and max(lx) - min(lx) >= 20
+          and max(gaps) - min(gaps) <= 8 and still == (1, True), (on, lx, gaps, still))
+    t.close()
+
+
+def t_fbar():
+    """1-4: a firebar's fireballs hurt him"""
+    t = T(); t.start()
+    t.goto(4)
+    t.noenemies()
+    t.poke(S['hbig'], 1)
+    t.actor(0, 12, 23 * 16, 4 * 16, vx=0)       # a firebar round the block at (23, 4)
+    cam = 14 * 16
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.place(23 * 16 - 8, 128)                   # under it, in reach of its balls
+    hurt = False
+    for _ in range(120):
+        t.g.step(2)
+        if t.v('hbig') == 0:
+            hurt = True
+            break
+    check('a firebar turning over him: it hurts (big %d)' % t.v('hbig'), hurt)
+    t.close()
+
+
+
+def t_king():
+    """1-4: the Lava King breathes fire now and then, and touching him hurts"""
+    t = T(); t.start()
+    t.goto(4)
+    t.noenemies()
+    t.poke(S['hinv'], 250)
+    cam = 126 * 16
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.actor(0, 13, 137 * 16, 128, vx=0)
+    t.place(127 * 16, 128)
+    flames = False
+    for _ in range(150):                        # a flame within 256 frames
+        t.g.step(2)
+        if any(k == 14 for k, x, y in t.acts()):
+            flames = True
+            break
+    t.poke(S['hinv'], 0)
+    t.poke(S['hbig'], 1)
+    kx = t.acts()[0][1]
+    t.place(kx + 8, 128)                        # into him
+    t.g.step(4)
+    check('the Lava King: his flames come (%s), and touching him hurts (big %d)' % (flames, t.v('hbig')),
+          flames and t.v('hbig') == 0)
+    t.close()
+
+
+def t_axe():
+    """1-4: the axe: the bridge goes, the Lava King falls with it, the
+    fanfare, the world's end, and the title again"""
+    t = T(); t.start()
+    t.goto(4)
+    t.noenemies()
+    t.poke(S['hinv'], 250)
+    cam = 130 * 16
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.actor(0, 13, 137 * 16, 128, vx=0)         # the King on his bridge
+    t.place(142 * 16 - 20, 128)                 # on the floor before the axe
+    t.g.key('right', 1)
+    states = set()
+    for _ in range(80):
+        t.g.step(2)
+        states.add(t.v('gstate'))
+        if 10 in states:
+            break
+    t.g.key('right', 0)
+    for _ in range(200):
+        t.g.step(3)
+        if t.cell(128, 8) == 0:
+            break
+    gone = all(t.cell(c, 8) == 0 for c in range(128, 142))
+    t.g.step(60)
+    king = t.kind(0)
+    for _ in range(600):
+        t.g.step(5)
+        if t.v('lev') == 1 and t.v('loaded') == 1 and t.v('gstate') == 6:
+            break
+    check('the axe (states %s): the bridge gone %s, the King gone (%d), then 1-1 and the title (%d, %d)'
+          % (sorted(states), gone, king, t.v('lev'), t.v('gstate')),
+          10 in states and gone and king == 0 and t.v('lev') == 1 and t.v('gstate') == 6,
+          (states, gone, king))
+    t.close()
+
+
+def t_stop():
+    """let go, he stops nearly where he is: under a third of a block from a
+    walk, under a block from a run"""
+    t = T(); t.start(); t.noenemies()
+    out = []
+    for steps in (15, 70):                  # a walk; past RUNDLY, a run
+        t.place(40, 144); t.g.step(10)
+        t.g.key('right', 1); t.g.step(steps)
+        x0, v0 = t.v('hpx', 2), t.v('hspd', 2)
+        t.g.key('right', 0)
+        for _ in range(60):
+            t.g.step(1)
+            if t.v('hspd', 2) == 0:
+                break
+        out.append((v0, t.v('hpx', 2) - x0))
+    (vw, dw), (vr, dr) = out
+    check('let go: %d px from a walk (%.2f px a frame), %d px from a run (%.2f)'
+          % (dw, vw / 4096, dr, vr / 4096),
+          dw <= 8 and dr <= 18 and vr > vw and t.v('hspd', 2) == 0, out)
+    t.close()
+
+
+def t_duck():
+    """big, Down crouches him: no taller than small, the crouch picture, and
+    he does not walk; let go, he stands"""
+    t = T(); t.start(); t.noenemies()
+    t.poke(S['hbig'], 1)
+    t.place(60, 144); t.g.step(10)
+    t.g.key('right', 1); t.g.key('down', 1); t.g.step(10)
+    x0 = t.v('hpx', 2); t.g.step(10)
+    d = (t.v('hduck'), t.v('hh'), t.v('hpic'), t.v('hpx', 2) - x0)
+    t.g.key('right', 0); t.g.key('down', 0); t.g.step(6)
+    up = (t.v('hduck'), t.v('hh'))
+    check('crouched (duck, height, picture, moved) %s; up again %s' % (d, up),
+          d[:3] == (1, 16, 6) and d[3] <= 1 and up == (0, 32), (d, up))
+    t.close()
+
+
+def warp_trip(t, lev):
+    """down the level's pipe, the room, out of its side pipe, up the other"""
+    main, ic, ir, oc, orow = t.g.mem(S['lmain'], 5)
+    cam = ic * 16 - 100
+    t.poke(S['camx'], cam >> 8, cam & 255)
+    t.place(ic * 16 + 6, ir * 16)
+    t.g.step(16)
+    t.g.key('down', 1); t.g.step(4); t.g.key('down', 0)
+    down = t.v('gstate')
+    for _ in range(40):
+        t.g.step(2)
+        if t.v('inroom'):
+            break
+    room = (t.v('inroom'), t.v('camx', 2) == main * 16, t.v('enext', 2))
+    t.g.step(20)
+    t.place((main + 12) * 16 - 20, 144)
+    t.g.key('right', 1)
+    seen = set()
+    for _ in range(80):
+        t.g.step(3)
+        seen.add(t.v('gstate'))
+        if 9 in seen:
+            break
+    t.g.key('right', 0)
+    for _ in range(60):
+        t.g.step(2)
+        if t.v('gstate') == 0:
+            break
+    back = (t.v('inroom'), t.v('hpx', 2) == oc * 16 + 8, t.v('hfeet', 2) == orow * 16, t.v('hgnd'))
+    check('level %d: down the pipe at %d (state %d), in the room %s, out by its side pipe %s, '
+          'up out of the pipe at %d %s' % (lev, ic, down, room[:2], sorted(seen), oc, back),
+          down == 7 and room[:2] == (1, True) and 8 in seen and 9 in seen and back == (0, True, True, 1),
+          (down, room, seen, back))
+
+
+def t_warp():
+    """level 1's bonus room and back"""
+    t = T(); t.start(); t.noenemies()
+    warp_trip(t, 1)
+    t.close()
+
+
+def t_warp2():
+    """level 2's bonus room and back (level 2 reached by the flagpole)"""
+    t = T(); t.start(); t.noenemies()
+    t.poke(S['camx'], 2560 >> 8, 2560 & 255)
+    t.place(2712, 90)
+    for _ in range(600):
+        t.g.step(5)
+        if t.v('lev') == 2 and t.v('lmode') == 0xF8 and t.v('gstate') == 0 and t.v('nfield', 2):
+            break
+    t.noenemies()
+    warp_trip(t, 2)
+    t.close()
 
 TESTS = {k[2:]: v for k, v in sorted(globals().items()) if k.startswith('t_')}
 

@@ -1,30 +1,40 @@
 ; ===========================================================================
 ; play.asm -- the hero: the controls, the physics, the blocks he meets
 ;
-; The physics are the arcade game's, in its own units: positions in 1/4096
-; of a pixel (24 bits), speeds in 1/4096 of a pixel a frame (60 a second).
+; The physics are the arcade game's, in its own units -- positions in 1/4096
+; of a pixel (24 bits), speeds in 1/4096 of a pixel a frame (60 a second) --
+; with its numbers made tighter and a little slower (owner, 2026-10-12: he
+; slid too far), so he stops and turns nearly where he is told to:
 ;
-;   walking: accelerate $98 a frame to $1900 (1.5625 px), starting at $130;
-;     running (here: the way held for RUNDLY frames) $E4 to $2900;
-;     let go, $D0 a frame off; turned against, a skid at $1A0 a frame
-;   jumping: by the speed at take-off -- under $1000: up at $4000, rising
-;     with the button held $200 a frame, else $700; under $2500: $4000,
+;   walking: accelerate ACC_WALK a frame to MAX_WALK, starting at MIN_WALK;
+;     running (here: the way held for RUNDLY frames) ACC_RUN to MAX_RUN;
+;     let go, DEC_REL a frame off; turned against, a skid at DEC_SKID
+;   jumping: by the speed at take-off -- under JMP_MID: up at $4000, rising
+;     with the button held $200 a frame, else $700; under JMP_HIGH: $4000,
 ;     $1E0, $600; faster: $5000, $280, $900.  Falling at most $4800.
-;   in the air: the speed only changes by the stick (no friction), up to
-;     the speed he left the ground with, turned against at $98/$D0/$E4
+;   in the air: the speed changes by the stick, up to the speed he left the
+;     ground with, turned against at ACC_WALK/DEC_REL/ACC_RUN; let go, it
+;     eases off AIR_REL a frame
+;
+;   (the arcade's own: walk $98 to $1900 from $130, run $E4 to $2900, let go
+;   $D0, skid $1A0, jump bands $1000/$2500, no easing in the air)
 ;
 ; There is one button, so it jumps, and running comes from holding a way.
 ; ===========================================================================
-ACC_WALK equ    $0098
-ACC_RUN equ     $00E4
-DEC_REL equ     $00D0
-DEC_SKID equ    $01A0
-MAX_WALK equ    $1900
-MAX_RUN equ     $2900
-MIN_WALK equ    $0130
+ACC_WALK equ    $00E0           ; to his walking speed in a third of a second
+ACC_RUN equ     $00E0
+DEC_REL equ     $0300           ; let go: stopped in 7 frames, 5 px, from a walk
+DEC_SKID equ    $0400
+MAX_WALK equ    $1500           ; 1.3 px a frame
+MAX_RUN equ     $2000           ; 2 px a frame
+MIN_WALK equ    $0400           ; off at once
+AIR_REL equ     $0080           ; in the air with nothing held
+JMP_MID equ     $0C00           ; the jump bands, by the speed at take-off
+JMP_HIGH equ    $1C00
+JMP_FAST equ    $1800           ; (and from here a turn in the air is slow)
 MAX_FALL equ    $4800
-RUNDLY  equ     40
-STEP    equ     $6000           ; walking: this much way per step of the legs              ; frames a way is held before he runs
+RUNDLY  equ     50              ; frames a way is held before he runs
+STEP    equ     $6000           ; walking: this much way per step of the legs
 CAM_X   equ     112             ; the camera keeps him this far from the left
 
 ; --- the controls -----------------------------------------------------------
@@ -63,13 +73,19 @@ ri3     leax    3,x
 ri9     lda     #$FF
         sta     PIA0B
         rts
-; joyx: the right joystick's left and right, against two thresholds.  The
-; DAC is the comparator's other input, so this is done with the interrupt
-; off, and the sample due put back on it straight after: the Nano's
-; comparator answers at once, so the DAC is off the sound for 10 cycles.
+; joyx: the right joystick: left and right against two thresholds, and down
+; against the upper one.  The DAC is the comparator's other input and the
+; joystick switch is the sound's too, so the sound is turned off (PIA1 CB2,
+; SNDEN) for the read: with nothing driving it the Nano's sound bus holds
+; the level it had, and neither the thresholds nor the switch to the stick's
+; Y (which is the cassette's place) is heard.  Without that, they were a
+; click every frame: a constant light static.  The interrupt is off for it,
+; and the sample due is back on the DAC before the sound comes back on.
 JLO     equ     22*4+2
 JHI     equ     41*4+2
 joyx    orcc    #$10
+        lda     #$34            ; the sound off: the bus holds
+        sta     PIA1CB
         ldb     IRQ_RP          ; the sample due, ready to put back
         ldx     #RING
         abx
@@ -80,10 +96,21 @@ joyx    orcc    #$10
         sta     DAC
         lda     PIA0A           ; bit 7: x > JHI
         sta     <tmp+1
+        lda     #CRA_Y          ; the stick's Y
+        sta     PIA0CA
+        lda     PIA0A
+        sta     <tmp2           ; bit 7: y > JHI, down
+        lda     #CRA_X
+        sta     PIA0CA
         lda     ,x
         sta     DAC
+        lda     #$3C            ; the sound on again, at the sample due
+        sta     PIA1CB
         andcc   #$EF
-        tstb
+        tst     <tmp2
+        bpl     jx0
+        inc     <kd
+jx0     tstb
         bmi     jx1
         inc     <kl
 jx1     tst     <tmp+1
@@ -134,7 +161,18 @@ hu0     tst     <kl
         ldb     #2
         bra     hu1
 hu0a    clrb
-hu1     stb     <hwant
+hu1     tst     <hgnd           ; crouched: big, on the ground, down held (in
+        beq     hu1c            ;   the air he stays as he was)
+        clr     <hduck
+        tst     <hbig
+        beq     hu1c
+        tst     <kd
+        beq     hu1c
+        inc     <hduck
+hu1c    tst     <hduck          ; crouched, he does not walk: he slows
+        beq     hu1d
+        clrb
+hu1d    stb     <hwant
         ; the run: the way held on the ground, long enough
         tst     <hgnd
         beq     hu2
@@ -211,8 +249,14 @@ hg6     std     <hspd
         lbra    hjump
         ; --- in the air
 hair    ldb     <hwant
-        lbeq    hfall
-        decb
+        bne     ha0
+        ldd     <hspd           ; nothing held: easing off
+        subd    #AIR_REL
+        bcc     hai
+        ldd     #0
+hai     std     <hspd
+        lbra    hfall
+ha0     decb
         stb     <tmp
         ldd     <hspd
         beq     ha1
@@ -254,10 +298,10 @@ hjump   tst     <kj
         bne     hfall           ; held from before: not a new jump
         ldx     #JUMPT
         ldd     <hspd
-        cmpd    #$1000
+        cmpd    #JMP_MID
         blo     hj1
         leax    6,x
-        cmpd    #$2500
+        cmpd    #JMP_HIGH
         blo     hj1
         leax    6,x
 hj1     ldd     ,x
@@ -277,10 +321,12 @@ hj1     ldd     ,x
 hj2     std     <hmax
         clr     <hjfast
         ldd     <hspd
-        cmpd    #$1D00
+        cmpd    #JMP_FAST
         blo     hj3
         inc     <hjfast
 hj3     clr     <hgnd
+        clr     <hlift
+        clr     <hlift+1
         clr     <hskid
         lda     #FX_JUMP
         jsr     sfx
@@ -364,6 +410,8 @@ hpos    ldd     <hx             ; (hx >> 12): the top 16 bits >> 4
         ldb     #16
         tst     <hbig
         beq     hp1
+        tst     <hduck          ; (crouched, he is no taller than small)
+        bne     hp1
         ldb     #32
 hp1     stb     <hh
         ldd     <hfeet
@@ -461,9 +509,15 @@ hcoly   jsr     hpos
         jsr     cellat
         bita    #F_SOLID
         bne     hy2
-        clr     <hgnd           ; nothing under him
-        rts
-hy2     ldd     <cy             ; on the block's top
+        jsr     hland           ; nothing under him: a lift, then?
+        bcs     hy1
+        clr     <hgnd
+        clr     <hlift
+        clr     <hlift+1
+hy1     rts
+hy2     clr     <hlift          ; on the block's top
+        clr     <hlift+1
+        ldd     <cy
         andb    #$F0
         std     <hfeet
         jsr     sety
@@ -531,6 +585,52 @@ cellat  ldd     <cy
 ca9     clra
         rts
 
+; hpipe: Down, standing on the mouth of the pipe that goes to the bonus room:
+; down it (GS_DOWN), in the middle of it, behind its mouth
+hpipe   tst     <kd
+        beq     hpp9
+        tst     <hgnd
+        beq     hpp9
+        tst     <inroom
+        bne     hpp9
+        lda     <wincol
+        cmpa    #$FF
+        beq     hpp9
+        jsr     hpos
+        ldb     <winrow         ; standing on its top?
+        lda     #16
+        mul
+        cmpd    <hfeet
+        bne     hpp9
+        std     <hclip          ; (the line of its top, on the screen)
+        ldb     <wincol         ; his middle over its middle 24 pixels?
+        lda     #16
+        mul
+        std     <tmp
+        ldd     <hpx
+        addd    #8-4
+        subd    <tmp
+        cmpd    #24
+        bhs     hpp8
+        ldd     <tmp
+        addd    #8
+        std     <hpx
+        jsr     setx
+        ldd     <hclip
+        addd    #16
+        std     <hclip
+        ldd     #0
+        std     <hspd
+        clr     <hduck
+        clr     <gtim+1
+        lda     #GS_DOWN
+        sta     <gstate
+        lda     #FX_SHRINK      ; (the pipe's sound)
+        jmp     sfx
+hpp8    ldd     #192
+        std     <hclip
+hpp9    rts
+
 ; hcam: the camera follows him to the right, never back
 hcam    jsr     hpos
         ldd     <hpx
@@ -575,7 +675,11 @@ hn4     std     <hanim
 hn5     ldb     <hstep
         incb
 hn8     stb     <hpic
-hn9     rts
+hn9     tst     <hduck          ; crouched, whatever else
+        beq     hn9a
+        lda     #6
+        sta     <hpic
+hn9a    rts
 
 ; hdraw: him onto the back page
 hdraw   jsr     hpos
@@ -595,7 +699,7 @@ hd0     tst     <hdead
 hd0a    ldb     <hpic
         tst     <hface
         beq     hd1
-        addb    #6              ; the left-facing ones follow
+        addb    #7              ; the left-facing ones follow
 hd1     ldx     #HPICS
         tst     <hbig
         beq     hd2
@@ -607,19 +711,32 @@ hd2     abx                     ; three bytes an entry
         sta     <sp_a
         ldd     1,x
         std     <sp_a+1
-hd3     lda     <hh
-        sta     <sp_h
+hd3     ldb     #16             ; the picture's height: 32 big, crouched too
+        tst     <hbig
+        beq     hd4
+        tst     <hdead
+        bne     hd4
+        ldb     #32
+hd4     stb     <sp_h
         ldd     <hpx
         subd    <rcamx
         asra
         rorb
         std     <sp_x
-        ldd     <htop
+        ldd     <hfeet          ; its bottom row on the line over his feet
         addd    #16
+        subb    <sp_h
+        sbca    #0
         std     <sp_y
-        jmp     drawspr
+        ldd     <hclip          ; (in a pipe: nothing of him below its mouth)
+        std     <sp_ymax
+        jsr     drawspr
+        ldd     #192
+        std     <sp_ymax
+        rts
 
-; the hero's pictures: stand, walk 1-3, jump, skid, then the same facing left
+; the hero's pictures: stand, walk 1-3, jump, skid, crouch, then the same
+; facing left
 HPICS   fcb     SP_HERO_STAND>>16
         fdb     SP_HERO_STAND&$FFFF
         fcb     SP_HERO_WALK1>>16
@@ -632,6 +749,8 @@ HPICS   fcb     SP_HERO_STAND>>16
         fdb     SP_HERO_JUMP&$FFFF
         fcb     SP_HERO_SKID>>16
         fdb     SP_HERO_SKID&$FFFF
+        fcb     SP_HERO_STAND>>16       ; (he cannot crouch small)
+        fdb     SP_HERO_STAND&$FFFF
         fcb     SP_HERO_STAND_L>>16
         fdb     SP_HERO_STAND_L&$FFFF
         fcb     SP_HERO_WALK1_L>>16
@@ -644,6 +763,8 @@ HPICS   fcb     SP_HERO_STAND>>16
         fdb     SP_HERO_JUMP_L&$FFFF
         fcb     SP_HERO_SKID_L>>16
         fdb     SP_HERO_SKID_L&$FFFF
+        fcb     SP_HERO_STAND_L>>16
+        fdb     SP_HERO_STAND_L&$FFFF
 BPICS   fcb     SP_BIG_STAND>>16
         fdb     SP_BIG_STAND&$FFFF
         fcb     SP_BIG_WALK1>>16
@@ -656,6 +777,8 @@ BPICS   fcb     SP_BIG_STAND>>16
         fdb     SP_BIG_JUMP&$FFFF
         fcb     SP_BIG_SKID>>16
         fdb     SP_BIG_SKID&$FFFF
+        fcb     SP_BIG_CROUCH>>16
+        fdb     SP_BIG_CROUCH&$FFFF
         fcb     SP_BIG_STAND_L>>16
         fdb     SP_BIG_STAND_L&$FFFF
         fcb     SP_BIG_WALK1_L>>16
@@ -668,6 +791,8 @@ BPICS   fcb     SP_BIG_STAND>>16
         fdb     SP_BIG_JUMP_L&$FFFF
         fcb     SP_BIG_SKID_L>>16
         fdb     SP_BIG_SKID_L&$FFFF
+        fcb     SP_BIG_CROUCH_L>>16
+        fdb     SP_BIG_CROUCH_L&$FFFF
 
 ; --- what happens to him ----------------------------------------------------
 ; hbounce: off an enemy's head: up, as a small jump (higher with the button)

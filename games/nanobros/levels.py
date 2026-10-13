@@ -16,16 +16,24 @@ Cell letters (art.py's tiles):
 
 Enemies are a list of (column, row, kind): 'g' the mushroom walker, 'k' the
 shelled one.  The hero starts at START (column, row of his feet's block).
+
+Each level has a bonus room: one screen, 16 columns after its last (`main`),
+that the camera never scrolls to.  One pipe goes down into it (Down on its
+mouth), and the room's pipe on its side brings him back up out of another
+pipe further on: `warp` is (in pipe's column, its mouth's row, out pipe's
+column, its mouth's row).
 """
 ROWS = 11
 GROUND = 9
 
 
 class Level:
-    def __init__(self, width):
-        self.w = width
-        self.g = [[' '] * width for _ in range(ROWS)]
+    def __init__(self, width, room=0):
+        self.w = width + room
+        self.main = width
+        self.g = [[' '] * self.w for _ in range(ROWS)]
         self.enemies = []
+        self.warp = None
 
     def put(self, c, r, ch):
         if 0 <= c < self.w and 0 <= r < ROWS:
@@ -103,17 +111,74 @@ class Level:
         self.row(c + 1, 5, 't.t')
         self.put(c + 2, 5, 'W')
 
+    def room(self, ceiling=False):
+        """the bonus room, one screen after the level: he drops in at its left,
+        coins over a block of bricks, the way out a pipe on its side"""
+        c0 = self.main
+        for c in range(c0, c0 + 16):
+            self.put(c, 9, '#')
+            self.put(c, 10, '#')
+            if ceiling and c > c0 + 3:
+                self.put(c, 0, 'B')
+        for r in range(0, 9):
+            self.put(c0, r, 'B')
+        for r in (6, 7, 8):
+            self.row(c0 + 3, r, 'BBBBBBB')
+        self.row(c0 + 3, 5, 'ooooooo')
+        self.row(c0 + 4, 3, 'ooooo')
+        self.row(c0 + 4, 1, 'ooooo')
+        # the way out: a pipe on its side, its mouth to the left, and up the wall
+        self.put(c0 + 12, 7, 'X')
+        self.put(c0 + 12, 8, 'Y')
+        self.put(c0 + 13, 7, '}')
+        self.put(c0 + 13, 8, '}')
+        for r in range(0, 9):
+            self.put(c0 + 14, r, '{')
+            self.put(c0 + 15, r, '}')
+
+    def tree(self, c, r, w):
+        """a treetop w blocks wide at row r, its stem down to the bottom
+        (the stem is scenery: only the top is stood on)"""
+        self.put(c, r, '(')
+        for i in range(1, w - 1):
+            self.put(c + i, r, '=')
+        self.put(c + w - 1, r, ')')
+        # its stem: one column under a narrow top, two under a wide one (less
+        # of the screen to draw again as it scrolls)
+        stem = [c + w // 2] if w <= 4 else [c + w // 2 - 1, c + w // 2]
+        for i in stem:
+            for rr in range(r + 1, ROWS):
+                self.put(i, rr, '!')
+
+    def floor(self, c0, c1, top=GROUND):
+        """castle stone from row top to the bottom: the bottom two rows are
+        the level's ground (drawn as castle stone), so the renderer's fast
+        paths take them"""
+        for c in range(c0, c1):
+            for r in range(top, ROWS):
+                self.put(c, r, '#' if r >= GROUND else '%')
+
+    def lava(self, c0, c1):
+        for c in range(c0, c1):
+            self.put(c, ROWS - 2, '~')
+            self.put(c, ROWS - 1, '&')
+
     def enemy(self, c, r, kind):
         self.enemies.append((c, r, kind))
 
     def check(self):
         for r in self.g:
             assert len(r) == self.w
+        assert self.w <= 192
+        if self.warp:
+            ic, ir, oc, orow = self.warp
+            for c, r in ((ic, ir), (oc, orow)):
+                assert (self.g[r][c], self.g[r][c + 1]) == ('[', ']'), ('no pipe mouth', c, r)
         return self
 
 
 def level1():
-    L = Level(176)
+    L = Level(176, room=16)
     L.ground(0, 176)
     # scenery
     for c in (0, 48, 96, 144):
@@ -178,11 +243,15 @@ def level1():
     L.put(167, 7, 'H'); L.put(167, 8, 'H')
     L.flag(170)
     L.castle(171)
+    # down the fourth pipe to the bonus room, and up out of the short one
+    # before the last staircase
+    L.room()
+    L.warp = (56, GROUND - 4, 156, GROUND - 2)
     return L.check()
 
 
 def level2():
-    L = Level(160)
+    L = Level(160, room=16)
     L.ground(0, 160)
     # the ceiling, and the wall at the start
     for c in range(6, 150):
@@ -240,8 +309,96 @@ def level2():
     L.put(150, 1, ' ')
     for c in range(150, 160):
         L.put(c, 0, 'B')
+    # down the tallest of the three pipes, and up out of the last
+    L.room(ceiling=True)
+    L.warp = (64, GROUND - 4, 72, GROUND - 2)
+    return L.check()
+
+
+def level3():
+    """the treetops: high over a drop, with lifts where the gaps are wide"""
+    L = Level(176)
+    L.ground(0, 14)
+    for c, r, w in ((6, 1, 1), (19, 0, 2), (33, 1, 1), (50, 0, 3), (66, 1, 1), (83, 0, 2),
+                    (99, 1, 1), (115, 0, 3), (131, 1, 1), (148, 0, 2)):
+        L.cloud(c, r, w)
+    trees = [(16, 7, 4), (22, 6, 4), (28, 4, 5), (35, 7, 3), (40, 5, 6), (57, 5, 4), (63, 8, 3),
+             (68, 6, 5), (75, 3, 4), (85, 6, 6), (93, 8, 3), (98, 5, 4), (104, 7, 5), (120, 7, 4),
+             (126, 4, 5), (133, 7, 3), (138, 5, 6), (146, 8, 4)]
+    for c, r, w in trees:
+        L.tree(c, r, w)
+    # coins over some of them
+    for c, r, w in ((28, 4, 5), (57, 5, 4), (85, 6, 6), (126, 4, 5), (138, 5, 6)):
+        L.row(c + 1, r - 3, 'o' * (w - 2))
+    L.row(49, 2, 'ooo')
+    L.row(112, 3, 'oooo')
+    # lifts across the wide gaps: one sideways, one up and down, one sideways
+    L.enemy(47, 4, 'z')
+    L.enemy(80, 6, 'v')
+    L.enemy(110, 6, 'z')
+    # those on the treetops
+    L.enemy(43, 4, 'k')
+    L.enemy(70, 5, 'g')
+    L.enemy(88, 5, 'k')
+    L.enemy(106, 6, 'g')
+    L.enemy(140, 4, 'k')
+    # the ground again, the flag and the castle
+    L.ground(152, 176)
+    L.enemy(156, 8, 'g')
+    L.enemy(158, 8, 'g')
+    L.stair_up(158, 3)
+    L.flag(163)
+    L.castle(164)                   # (its door 3 blocks past the pole, as 1-1's)
+    return L.check()
+
+
+def level4():
+    """the castle: lava, firebars, and the Lava King on his bridge"""
+    L = Level(160)
+    for c in range(L.w):
+        L.put(c, 0, '%')
+    for c in range(0, 16):
+        L.put(c, 1, '%')
+    L.floor(0, 14)
+    L.lava(14, 17)
+    L.floor(17, 30, top=8)
+    L.put(23, 4, 'U'); L.enemy(23, 3, 'F')
+    L.lava(30, 33)
+    L.floor(33, 45)
+    L.floor(38, 40, top=6)
+    L.put(43, 5, 'U'); L.enemy(43, 4, 'F')
+    L.lava(45, 49)
+    L.floor(49, 52, top=7)
+    L.lava(52, 55)
+    L.floor(55, 70)
+    for c in range(62, 69):
+        for r in range(1, 4):
+            L.put(c, r, '%')
+    L.put(60, 5, 'U'); L.enemy(60, 4, 'F')
+    L.put(67, 7, 'U'); L.enemy(67, 6, 'F')
+    L.lava(70, 74)
+    L.floor(74, 90, top=8)
+    L.put(81, 4, 'U'); L.enemy(81, 3, 'F')
+    L.lava(90, 93)
+    L.floor(93, 110)
+    L.floor(100, 104, top=6)
+    L.put(107, 5, 'U'); L.enemy(107, 4, 'F')
+    L.lava(110, 113)
+    L.floor(113, 128, top=8)
+    # the bridge over the lava, the Lava King on it, the axe at its end
+    L.lava(128, 142)
+    for c in range(128, 142):
+        L.put(c, 8, '_')
+    L.enemy(137, 7, 'K')
+    L.put(142, 7, 'A')
+    L.floor(142, 160, top=8)
     return L.check()
 
 
 START = (2, 8)
-LEVELS = {1: level1, 2: level2}
+LEVELS = {1: level1, 2: level2, 3: level3, 4: level4}
+# the enemy list's kinds, in the order the game numbers them (actors.asm's SPAWNK):
+# the walker, the shelled one, a lift that goes up and down, one that goes
+# sideways, a firebar (its block), the Lava King
+KINDS = ['g', 'k', 'v', 'z', 'F', 'K']
+PREVIEW = {'g': 'goomba1', 'k': 'koopa1', 'v': 'lift', 'z': 'lift', 'F': 'fire', 'K': 'king1a'}

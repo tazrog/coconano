@@ -216,9 +216,9 @@ gl2     lda     #7
         ldx     #FONT3          ; the title's box: on its red
         tst     <fontbox
         bne     gl3
-        ldx     #FONT1
-        lda     <lev
-        cmpa    #1
+        ldx     #FONT1          ; the open air's colours, or the dark's
+        lda     <lmode
+        cmpa    #$E0
         beq     gl3
         ldx     #FONT2
 gl3     puls    d

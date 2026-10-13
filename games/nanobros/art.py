@@ -18,9 +18,16 @@ filter, whose four colours are black, blue, orange and white:
 Every picture here is this game's own.
 """
 
+# Each level has a look: 1 the open air (CG6, colour set 0), 2 the dark (RG6
+# through the artifact filter): 1-1 and 1-3 are the first, 1-2 and 1-4 the
+# second.
+LOOK = {1: 1, 2: 2, 3: 1, 4: 2}
 PAL = {1: {'G': 0, 'Y': 1, 'B': 2, 'R': 3},
        2: {'G': 1, 'Y': 3, 'B': 0, 'R': 2}}
-SKY = {1: 2, 2: 0}              # the sky's colour number, level by level
+SKY = {1: 2, 2: 0}              # the sky's colour number, look by look
+for _lev, _look in LOOK.items():
+    PAL.setdefault(_lev, PAL[_look])
+    SKY.setdefault(_lev, SKY[_look])
 
 # --- blocks: 8 x 16 ---------------------------------------------------------------
 T = {}
@@ -160,6 +167,9 @@ T['pipe_tr'] = [
     "GGYGRRBB",
 ]
 T['pipe_l'] = ["BBRYYGGG"] * 16
+# a pipe on its side, its mouth to the left (the bonus room's way out)
+T['pipe_side_t'] = ["RRRRRRRR", "RYYYYYYY", "RYYYYYYY"] + ["RGGGGGGG"] * 13
+T['pipe_side_b'] = ["RGGGGGGG"] * 13 + ["RYYYYYYY", "RYYYYYYY", "RRRRRRRR"]
 T['pipe_r'] = ["GGYGRRBB"] * 16
 
 # scenery: drawn behind everything, never solid
@@ -1250,6 +1260,277 @@ S['flag'] = [
     "........",
 ]
 # a block bumped up from below: drawn as a sprite while it rises and falls
+# --- level 1-3's blocks: treetops over the drop (the open air's colours) --------
+T3 = {}
+T3['tree_l'] = [
+    "BBBBBBBB",
+    "BBBRGGGG",
+    "BBRGGGYG",
+    "BRGGYGGG",
+    "RGGGGGGG",
+    "RGGGGGGG",
+    "RGYGGGGY",
+    "RGGGGGGG",
+    "RGGGGYGG",
+    "RGGGGGGG",
+    "BRGYGGGG",
+    "BRGGGGGG",
+    "BBRGGGGY",
+    "BBBRRRRR",
+    "BBBBBBBR",
+    "BBBBBBBR",
+]
+T3['tree_m'] = [
+    "BBBBBBBB",
+    "GGGGGGGG",
+    "GGYGGGGG",
+    "GGGGGGYG",
+    "GGGGGGGG",
+    "YGGGGGGG",
+    "GGGGYGGG",
+    "GGGGGGGG",
+    "GGGGGGGY",
+    "GGYGGGGG",
+    "GGGGGGGG",
+    "GGGGGYGG",
+    "GGGGGGGG",
+    "RRRRRRRR",
+    "RYRRRYRR",
+    "RRRYRRRR",
+]
+T3['tree_r'] = [r[::-1] for r in T3['tree_l']]
+T3['trunk'] = [
+    "RRYRRRYR",
+    "RRRRYRRR",
+    "RYRRRRRY",
+    "RRRYRRRR",
+    "YRRRRRYR",
+    "RRRRYRRR",
+    "RRYRRRRR",
+    "RRRRRRYR",
+    "RYRRYRRR",
+    "RRRRRRRR",
+    "RRRYRRRY",
+    "YRRRRRRR",
+    "RRRRRYRR",
+    "RRYRRRRR",
+    "RRRRRRRY",
+    "RYRRYRRR",
+]
+
+# --- level 1-4's blocks: the castle (the dark's colours: G blue, Y white,
+# R orange, B black) ---------------------------------------------------------------
+T4 = {}
+T4['cstone'] = [
+    "YYYYYYYB",
+    "YGGGGGYB",
+    "YGYGGGYB",
+    "YGGGGGYB",
+    "YGGGGYGB",
+    "YGGGGGYB",
+    "YYYYYYYB",
+    "BBBBBBBB",
+    "YYYBYYYY",
+    "GGYBYGGG",
+    "GGYBYGYG",
+    "GGYBYGGG",
+    "YGYBYGGG",
+    "GGYBYGGG",
+    "YYYBYYYY",
+    "BBBBBBBB",
+]
+T4['ground'] = T4['cstone']     # the castle's floors are its ground (the fast rows)
+T4['lava_t'] = [
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBRRBBBB",
+    "BRRRRBBR",
+    "RRYRRRRR",
+    "RRRRRYRR",
+    "RRRRRRRR",
+    "RYRRRRRR",
+    "RRRRRRYR",
+    "RRRRRRRR",
+    "RRRYRRRR",
+    "RRRRRRRR",
+    "RRRRRRRR",
+]
+T4['lava'] = [
+    "RRRRRRRR",
+    "RRRRYRRR",
+    "RRRRRRRR",
+    "RYRRRRRR",
+    "RRRRRRRR",
+    "RRRRRRYR",
+    "RRRRRRRR",
+    "RRRYRRRR",
+    "RRRRRRRR",
+    "RRRRRRRR",
+    "YRRRRRRR",
+    "RRRRRYRR",
+    "RRRRRRRR",
+    "RRYRRRRR",
+    "RRRRRRRR",
+    "RRRRRRRY",
+]
+T4['bridge'] = [
+    "RRRRRRRR",
+    "RYYRRYYR",
+    "RRRRRRRR",
+    "BRBBBBRB",
+    "BRBBBBRB",
+    "BBRBBRBB",
+    "BBBRRBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+    "BBBBBBBB",
+]
+T4['axe'] = [
+    "BBBYYYBB",
+    "BBYYYYYB",
+    "BYYGYYYY",
+    "BYYYYYYY",
+    "BBYYYRYB",
+    "BBBYYRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBBRBB",
+    "BBBBYRYB",
+    "BBBBYYYB",
+]
+
+# --- their moving things ------------------------------------------------------------
+S['lift'] = [
+    "YYYYYYYY",
+    "RYRRYRRY",
+    "RRRRRRRR",
+    "RYRRYRRY",
+    "YYYYYYYY",
+    "........",
+    "........",
+    "........",
+]
+S['fire'] = [               # (a sprite pixel is two of the game's across: 8 x 8)
+    "...RR...",
+    "..RYYR..",
+    "..YYYY..",
+    "..YYYY..",
+    "..YYYY..",
+    "..YYYY..",
+    "..RYYR..",
+    "...RR...",
+]
+S['flame'] = [
+    "......RR",
+    "...RRRYY",
+    ".RRRYYYY",
+    "RRYYYYYY",
+    "RRYYYYYY",
+    ".RRRYYYY",
+    "...RRRYY",
+    "......RR",
+]
+# the Lava King, facing left: two halves, 16 pixels each, two steps
+_KING_L = [
+    "........",
+    "......YY",
+    ".....YY.",
+    "....RRRR",
+    "...RRRRR",
+    "..RRYRRR",
+    ".RRRRRRR",
+    "RRRRRRRR",
+    "YYRRRRRR",
+    "Y.YRRRRR",
+    "..RRRRRR",
+    ".RRRRRRG",
+    "..RRRRGG",
+    "...RRGGG",
+    "....RGGG",
+    "....RGGY",
+    "...RRGGG",
+    "..RRRGGG",
+    ".RRR.GGG",
+    "RRY..GGG",
+    ".....GGG",
+    "....YGGG",
+    "....YYGG",
+    "....YYYG",
+    "....YYYY",
+    ".....YYY",
+    "......YY",
+    ".....RRR",
+    "....RRRR",
+    "....RRR.",
+    "...RRRR.",
+    "..YYYY..",
+]
+_KING_R = [
+    "........",
+    "........",
+    "Y.......",
+    "RY......",
+    "RRY..Y..",
+    "RRRGYG..",
+    "RRGGGGY.",
+    "RGGGGGGY",
+    "GGYGGGGG",
+    "GGGGGYGG",
+    "GYGGGGGG",
+    "GGGGGYGG",
+    "GGGYGGGG",
+    "GGGGGGGY",
+    "GGYGGGG.",
+    "GGGGGGG.",
+    "GGGGYGG.",
+    "GGGGGG..",
+    "GGGGGG..",
+    "GGGGG...",
+    "GGGGG..R",
+    "GGGG..RR",
+    "GGGG.RR.",
+    "GGG.RR..",
+    "YGGRR...",
+    "YYRR....",
+    "YRR.....",
+    "RR......",
+    "RRR.....",
+    ".RRR....",
+    ".RRRR...",
+    ".YYYY...",
+]
+S['king1a'] = _KING_L
+S['king1b'] = _KING_R
+S['king2a'] = _KING_L[:27] + [".....RRR", "....RRRR", "...RRRR.", "..RRRR..", ".YYYY..."]
+S['king2b'] = _KING_R[:27] + ["RR......", ".RR.....", ".RRR....", "..RRR...", "..YYYY.."]
+
+# Everything that stands on the ground stands on its bottom row: the
+# drawing puts a sprite's last row on the line above the block it stands on,
+# so empty rows under the feet float it.  (The big hero's poses had 2 to 6,
+# so he hovered and bobbed as he walked.)  These are moved down to it.
+GROUNDED = ['king1a', 'king1b', 'king2a', 'king2b',
+            'big_stand', 'big_walk1', 'big_walk2', 'big_walk3', 'big_jump', 'big_skid',
+            'big_crouch', 'goomba1', 'goomba2', 'koopa1', 'koopa2', 'mushroom']
+for _k in GROUNDED:
+    _r = S[_k]
+    while not _r[-1].strip('.'):
+        _r = ['.' * len(_r[0])] + _r[:-1]
+    S[_k] = _r
+
 S['bump_brick'] = T['brick']
 S['bump_question'] = T['used']
 S['bump2_brick'] = T2['brick']

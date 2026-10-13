@@ -74,11 +74,11 @@ drawspr ldd     <sp_x
         ldd     #16
         std     <sp_y
 ds1     ldd     <sp_y
-        cmpd    #192
+        cmpd    <sp_ymax
         lbge    ds9
-        addb    <sp_n           ; rows past line 191 dropped
-        adca    #0
-        subd    #192
+        addb    <sp_n           ; rows past sp_ymax (192, or a pipe's mouth)
+        adca    #0              ;   dropped
+        subd    <sp_ymax
         ble     ds2
         stb     <tmp
         lda     <sp_n
@@ -162,7 +162,10 @@ ds4     lda     ,y              ; three bytes a row
         rts
 
 ; a sprite at the screen's edge: byte by byte, those off it skipped
-dsclip  lda     <sp_xb
+dsclip  ldb     <sp_xb          ; Y back to the line's start: the byte
+        negb                    ;   column is added below, by each byte
+        leay    b,y
+        lda     <sp_xb
         sta     <sp_t
 dc1     ldb     <sp_t           ; the byte column of this row's first byte
         lda     #3

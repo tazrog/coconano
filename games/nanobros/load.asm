@@ -243,6 +243,7 @@ txtclr  ldx     #TEXT
 tc1     sta     ,x+
         cmpx    #TEXT+512
         bne     tc1
+        jsr     vsync           ; (the change of screen between pictures)
         clr     VDG             ; text, colour set 0
         sta     $FFC0           ; SAM V = 000
         sta     $FFC2
@@ -280,6 +281,15 @@ levcopy lda     #XDAT>>16
         sta     <lsky
         sta     <lskyw
         sta     <lskyw+1
+        lda     #XDAT>>16       ; the bonus room: where it starts, the pipes
+        ldx     #10
+        jsr     xset
+        ldx     #lmain          ; (and the bridge's block)
+        ldb     #6
+lc1     lda     XMD
+        sta     ,x+
+        decb
+        bne     lc1
         lda     #XDAT>>16
         ldx     #LD_FLAGS
         ldu     #FLAGS
