@@ -11,6 +11,12 @@
 //   * playing carries on from where the last play stopped, even after the
 //     motor has been off for longer than the old three-second auto-rewind
 //   * a CSAVE after playing goes in at the window after the play head
+//   * F8 winds it on past the last recording, a blank window left between,
+//     and a CSAVE then goes in there; a second F8 is not stopped by that
+//     blank window; on a blank tape, F8 leaves it at the start
+//   * the menu's ">>>": the head at the end of the last recording, known
+//     from a walk at mount (and the file's end on a game's tape), and moved
+//     on by each recording past it
 //
 // The player runs at CLK_HZ / TAPE_DIV, so its tones are TAPE_DIV times
 // faster than a real tape's; nothing in sd_store depends on the tape speed.
@@ -30,7 +36,7 @@ module tb_tape;
 
     reg  [10:0] name_addr = 0;
     wire [7:0]  name_char;
-    reg  tape_req = 0, rew_req = 0;
+    reg  tape_req = 0, rew_req = 0, end_req = 0;
     reg  [6:0] act_idx = 0;
     reg  rec_stb = 0, rec_idle = 0;
     reg  [7:0] rec_byte = 0;
@@ -78,7 +84,7 @@ module tb_tape;
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(tape_size),
         .tape_need(tape_need), .tape_pos(tape_pos), .tape_ready(tape_ready),
         .tape_head(tape_head), .tape_moved(tape_moved),
-        .tape_rew_req(rew_req), .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
+        .tape_rew_req(rew_req), .tape_end_req(end_req), .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(),
         .status(status), .err(err)
     );
@@ -135,6 +141,7 @@ module tb_tape;
             while (!(dut.st == 27 && !busy && !dut.ren_busy && !dut.ren_want
                      && !dut.tapem_pending && !dut.rec_pending && !dut.rec_write
                      && !dut.rec_fill && !dut.tseek_want && !dut.taper_pending
+                     && !dut.tend_want && !dut.tend_on
                      && !dut.save_pending && !dut.mk_busy && !dut.mk_pending)
                    && n < max_ms * 27000) begin
                 @(posedge clk); n = n + 1;
@@ -221,7 +228,8 @@ module tb_tape;
         end
     endtask
 
-    integer ix_blank, ix_game, k, head_was;
+    task f8; begin end_req = 1; pulse_clk; end_req = 0; wait_idle(1000); settle; end endtask
+    integer ix_blank, ix_blank1, ix_game, k, head_was;
     initial begin
         if (!$test$plusargs("phase2")) $readmemh("tape_expect.hex", tapeimg);
         repeat (8) @(posedge clk); #1;
@@ -235,6 +243,7 @@ module tb_tape;
             check(found_ix >= 0, "TAPE01 is in the list");
             check(tape_mounted && tape_idx == found_ix, "and back on the deck by itself");
             check(tape_home, "rewound");
+            check(dut.tape_last == 7, "and the mount's walk found the end after FIVE");
             check(rec_armed, "and it can still be recorded on: a TAPEnn is a tape, not a game");
             find("GAME    ");
             mount(found_ix);
@@ -249,6 +258,7 @@ module tb_tape;
         check(ix_blank >= 0 && ix_game >= 0, "BLANK0 and GAME are listed");
         mount(ix_blank);
         check(tape_mounted && rec_armed, "mounted, recordable");
+        check(dut.tape_last == 0, "the mount's walk: nothing recorded on it");
         check(tape_home, "at the beginning: the menu shows *");
 
         $display("CSAVE ONE: 100 bytes");
@@ -257,17 +267,21 @@ module tb_tape;
         check(nm == "TAPE01  ", "BLANK0 was renamed TAPE01");
         check(dut.rec_pos == 32'd256, "the recording took one window");
         check(!tape_home && tp.play_base == 32'd256,
-              "the tape is after it, not rewound by the rename: the menu shows <<<");
+              "the tape is after it, not rewound by the rename");
+        check(dut.tape_last == 1 && dut.tape_atend,
+              "and that is the end of the last recording: the menu shows >>>");
 
         $display("CSAVE TWO: 300 bytes, after it");
         csave(300, 8'h80);
         check(dut.rec_pos == 32'd768, "two more windows, from 256");
         check(tp.play_base == 32'd768 && !tape_home, "and the tape is after that");
+        check(dut.tape_last == 3 && dut.tape_atend, "the end moved on with it: >>>");
 
         $display("a reset winds it back");
         rew_req = 1; pulse_clk; rew_req = 0;
         wait_idle(200); settle;
         check(tape_home && dut.rec_pos == 32'd0, "at the beginning again, and so is the recorder");
+        check(!dut.tape_atend, "not at the end now");
 
         $display("CLOAD: play into the second file");
         play_reset;
@@ -276,6 +290,7 @@ module tb_tape;
         check(gaps == 0 && bad_play == 0 && played > 290,
               "every byte as recorded, in order: ONE, its leader, then TWO");
         head_was = last_off;
+        check(!dut.tape_atend, "inside TWO: not at the end, the menu shows <<<");
 
         $display("the motor off for 3.2 s, longer than the old auto-rewind");
         repeat (86_400_000 / TAPE_DIV * TAPE_DIV) @(posedge clk);
@@ -298,8 +313,45 @@ module tb_tape;
         $display("picking a tape in the menu rewinds it");
         mount(ix_game);
         check(tape_home && !rec_armed, "GAME: at the beginning, not recordable");
+        check(dut.tape_last == 5, "its end is its file's: 1500 bytes, windows 0-5");
         mount(ix_blank);
         check(tape_home && rec_armed && dut.rec_pos == 32'd0, "TAPE01 again: rewound");
+        check(dut.tape_last == 3 && !dut.tape_atend,
+              "the mount's walk found the recordings end at 768");
+
+        $display("F8: past the last recording");
+        f8;
+        check(dut.rec_pos == 32'd1024 && tp.play_base == 32'd1024 && !tape_home,
+              "the head at 1024: the recordings end at 768, one blank window left");
+        check(dut.tape_atend && dut.tape_last == 3, "the menu shows >>>");
+        $display("CSAVE FOUR there");
+        csave(60, 8'h40);
+        check(dut.rec_pos == 32'd1280, "FOUR took the window at 1024");
+        check(dut.tape_last == 5 && dut.tape_atend, "and the end is after FOUR: >>>");
+        rew_req = 1; pulse_clk; rew_req = 0; wait_idle(200); settle;
+        $display("F8 again, from the start");
+        f8;
+        check(dut.rec_pos == 32'd1536 && tp.play_base == 32'd1536,
+              "the head at 1536: past FOUR, not stopped by the blank window before it");
+        csave(20, 8'hE0);
+        check(dut.rec_pos == 32'd1792, "FIVE took the window at 1536");
+        check(dut.tape_last == 7 && dut.tape_atend, "the end after FIVE: >>>");
+        $display("a CSAVE in the middle leaves the end where it is");
+        rew_req = 1; pulse_clk; rew_req = 0; wait_idle(200); settle;
+        csave(10, 8'h33);
+        check(dut.rec_pos == 32'd256 && dut.tape_last == 7 && !dut.tape_atend,
+              "over ONE: the end still after FIVE, the menu shows <<<");
+        $display("F8 on a game's tape does nothing");
+        mount(ix_game);
+        f8;
+        check(tape_home && dut.rec_pos == 32'd0, "still at the start");
+        $display("F8 on a blank tape");
+        find("BLANK1  "); ix_blank1 = found_ix;
+        mount(ix_blank1);
+        check(tape_home && rec_armed, "BLANK1 on the deck");
+        f8;
+        check(tape_home && dut.rec_pos == 32'd0, "left at the start: nothing to wind past");
+        mount(ix_blank);                       // TAPE01 the one remembered, for +phase2
 
         $display("\nsim reads %0d writes %0d", card.reads, card.writes);
         $display("%0s", fails == 0 ? "RTL ALL PASSED" : "RTL FAILED");

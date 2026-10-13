@@ -61,6 +61,13 @@ int main(void) {
     clear();
     hold(0x3F); check(menu_byte() == 1u << 7 && extra_byte() == 0,
                       "F6 is the menu's rewind key, on the last bit");
+    clear();
+    hold(0x41); check(extra2_byte() == 1 && extra_byte() == 0 && menu_byte() == 0,
+                      "F8 is bit 0 of the second extra byte, and nothing else");
+    clear(); check(extra2_byte() == 0, "and is off when let go");
+    hold(0x4B); check(extra2_byte() == 2 && menu_byte() == 0, "Page Up is bit 1");
+    clear(); hold(0x4E); check(extra2_byte() == 4 && menu_byte() == 0, "Page Down is bit 2");
+    clear();
 
     // Every shortcut bit must be one the FPGA reads, and no two different
     // things may share one.

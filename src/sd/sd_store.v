@@ -222,6 +222,8 @@ module sd_store #(
     input  wire [31:0] tape_head,
     input  wire        tape_moved,
     input  wire        tape_rew_req,
+    input  wire        tape_end_req,   // wind it on past the last recording
+    output wire        tape_atend,     // the head is at (or past) that end
     output reg         tape_seek,
     output wire [31:0] tape_seek_pos,
     input  wire [7:0]  tape_addr,
@@ -536,6 +538,23 @@ module sd_store #(
     reg        rec_follow;             // the tape has played since: start at its head
     reg        rec_fill;               // padding the last window out with leader
     reg        tseek_want, tseek_rew;  // wind the player: to rec_pos, or to 0
+    // F8: the tape wound on past its last recording.  The windows are read
+    // from the start, each looked at as it comes in, until two in a row are
+    // all zero: that is where the recordings stop.  (A recording's last
+    // window is padded out with leader, and only $55 leader goes between its
+    // blocks, so it never holds 512 zeros running; one blank window can be
+    // the gap an earlier F8 left between two files.)  The head goes on the
+    // second, the first left blank between -- or to 0, on a blank tape.
+    reg        tend_want, tend_on, tend_nz, tend_z;
+    wire [31:0] tend_next = tape_want + 32'd256;   // the window after
+    // The same walk is made, quietly (tend_q: the head left where it is),
+    // when a recordable tape is mounted, for `tape_last`: the end of the
+    // last recording, in windows.  The menu shows ">>>" once the head is
+    // there.  Each window recorded past it moves it on; for a game's tape it
+    // is the file's end.
+    reg        tend_q;
+    reg [21:0] tape_last;
+    assign tape_atend = (tape_head[29:8] >= tape_last);
     assign tape_seek_pos = rec_pos;
     reg        tape_scratch;           // the mounted tape may be recorded into
     reg        secw_pending, wr_disk;
@@ -1286,6 +1305,8 @@ module sd_store #(
             rec_idx <= 8'd0; rec_pos <= 32'd0;
             rec_follow <= 1'b0; rec_fill <= 1'b0;
             tseek_want <= 1'b0; tseek_rew <= 1'b0;
+            tend_want <= 1'b0; tend_on <= 1'b0; tend_nz <= 1'b0; tend_z <= 1'b0;
+            tend_q <= 1'b0; tape_last <= 22'd0;
             tape_seek <= 1'b0;
             tape_clust <= 32'd0; tboot_found <= 1'b0; tboot_idx <= 6'd0;
             bas_rank   <= 2'd0;  bas_idx    <= 7'd0;   bas_ok    <= 1'b0;
@@ -1429,6 +1450,10 @@ module sd_store #(
             if (tape_rew_req) begin
                 tseek_want <= 1'b1;
                 tseek_rew  <= 1'b1;
+            end
+            if (tape_end_req && rec_armed) begin   // a tape to record on
+                tend_want <= 1'b1;
+                tend_q    <= 1'b0;
             end
             tape_seek <= 1'b0;
             if (set_save)  save_pending <= 1'b1;
@@ -2116,6 +2141,7 @@ module sd_store #(
                         db_we    <= 1'b1;
                         db_waddr <= didx[7:0];
                         db_wdata <= rx_data;
+                        if (rx_data != 8'd0) tend_nz <= 1'b1;   // (F8's look)
                     end
                 end
                 default: ;
@@ -2440,6 +2466,18 @@ module sd_store #(
                     tape_seek     <= 1'b1;      // to rec_pos, as it is next clock
                     rec_follow    <= 1'b0;
                     if (tseek_rew) rec_pos <= 32'd0;
+                end else if (tend_want && tape_mounted && !rec_live && !rec_pending
+                             && !rec_write && !rec_fill) begin
+                    tend_want    <= 1'b0;   // F8: from the first window on
+                    tend_on      <= 1'b1;
+                    tend_nz      <= 1'b0;
+                    tend_z       <= 1'b0;
+                    tape_last    <= 22'd0;
+                    tape_want    <= 32'd0;
+                    cur_cluster  <= tape_first;
+                    sec_in_clust <= 8'd0;
+                    bytes_done   <= 32'd0;
+                    st           <= T_SEEK;
                 end else if (taper_pending && tape_mounted && !rec_live) begin
                     taper_pending <= 1'b0;
                     tape_want     <= tape_pos;
@@ -2457,6 +2495,7 @@ module sd_store #(
                     rec_write    <= 1'b1;
                     tape_want    <= rec_pos;
                     rec_pos      <= rec_pos + 32'd256;
+                    if (rec_pos[29:8] >= tape_last) tape_last <= rec_pos[29:8] + 22'd1;
                     cur_cluster  <= tape_first;
                     sec_in_clust <= 8'd0;
                     bytes_done   <= 32'd0;
@@ -3040,6 +3079,11 @@ module sd_store #(
                     rec_fill     <= 1'b0;
                     tseek_want   <= 1'b0;
                     tseek_rew    <= 1'b0;
+                    // where its recordings end: walked for, on a tape that can
+                    // be recorded on; a game's ends where its file does
+                    tend_want    <= ms_q[31];
+                    tend_q       <= 1'b1;
+                    tape_last    <= ms_q[29:8];
                     // Remember it for the next power-up -- but not when this
                     // IS the power-up mount, which would rewrite the card for
                     // nothing every time the machine is switched on, and not
@@ -3358,18 +3402,48 @@ module sd_store #(
                 // back stale data; for a recording it means the scratch file
                 // is full.  Either way rec_write has to be dropped -- it also
                 // decides where a disk write reports completion, and leaving
-                // it set would hang the drive on its next SAVE.
-                tape_ready <= 1'b1;
+                // it set would hang the drive on its next SAVE.  (F8's walk:
+                // the tape is recorded to its end, so the head goes there.)
+                tape_ready <= !tend_on;
                 rec_write  <= 1'b0;
+                if (tend_on) begin
+                    tend_on    <= 1'b0;
+                    if (!tend_q) rec_pos <= tape_want;
+                    tseek_want <= 1'b1;
+                end
                 st         <= H_IDLE;
             end else begin
                 cur_cluster <= {4'd0, next_cluster[27:0]};
                 st          <= T_SEEK;
             end
             T_DONE: begin
-                tape_ready <= 1'b1;
+              if (tend_on && tend_nz) tape_last <= tend_next[29:8];  // recorded to here
+              if (tend_on && (tend_nz || !tend_z) && tend_next < tape_size) begin
+                // F8: not yet two blank windows running: on to the next, from
+                // where the walk is (the same sector's other half, or the next)
+                tape_want <= tend_next;
+                tend_z    <= !tend_nz;
+                tend_nz   <= 1'b0;
+                phase     <= PH_NONE;
+                st        <= T_SEEK;
+            end else begin
+                // A window for the player -- or the end of F8's walk: the
+                // second of two blank windows (the head there), or the
+                // tape's last window (the head past it: the tape is full)
+                tape_ready <= !tend_on;
+                // (the mount's quiet walk leaves the head where it is, but
+                // still winds the player there: its window was overwritten)
+                if (tend_on) begin
+                    tend_on    <= 1'b0;
+                    if (!tend_q)
+                        rec_pos <= (tend_nz || !tend_z) ? tend_next
+                                 : (tape_want[31:8] == 24'd1) ? 32'd0
+                                 : tape_want;
+                    tseek_want <= 1'b1;
+                end
                 phase      <= PH_NONE;
                 st         <= H_IDLE;
+              end
             end
 
             // ================= saving COCO2.CFG ============================

@@ -66,6 +66,9 @@ module menu (
     input  wire        key_tapes,        // F3,  or left Alt
     input  wire        key_setts,        // Tab: settings
     input  wire        key_rew,          // F6: in TAPES, rewind the tape
+    input  wire        key_tend,         // F8: in TAPES, wind it on past the last recording
+    input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
+    input  wire        key_pgdn,
     // No BASIC has been loaded off the card, so the CPU is held in reset and
     // there is nothing else on screen.  The menu opens itself then, and only
     // then: a machine that found its ROM boots straight into it and never
@@ -128,6 +131,7 @@ module menu (
     output reg         act_mount,
     output reg         act_tape,
     output reg         act_trew,         // pulse: wind the tape on the deck back
+    output reg         act_tend,         // pulse: ... or on, past its last recording
     output reg         act_eject,
     output reg         act_cd,           // enter the folder at act_idx
     output reg         act_cdup,         // leave the folder the list is in
@@ -321,6 +325,7 @@ module menu (
             act_mount   <= 1'b0;
             act_tape    <= 1'b0;
             act_trew    <= 1'b0;
+            act_tend    <= 1'b0;
             act_eject   <= 1'b0;
             act_ren     <= 1'b0;
             act_cd      <= 1'b0;
@@ -345,6 +350,7 @@ module menu (
             act_mount <= 1'b0;
             act_tape  <= 1'b0;
             act_trew  <= 1'b0;
+            act_tend  <= 1'b0;
             act_eject <= 1'b0;
             act_mkdisk <= 1'b0;
             act_ren   <= 1'b0;
@@ -398,8 +404,15 @@ module menu (
                     // Straight to the ROM list when there is no BASIC: that
                     // is the one thing the machine is waiting for.  Row 0 as
                     // everywhere else, because the list may be empty.
-                    level     <= no_basic ? L_ROM : L_ROOT;
-                    sel       <= 6'd0;
+                    // Closed from TAPES -- picking a tape closes it -- it
+                    // opens there again, on the same row, ready for the next.
+                    if (no_basic) begin
+                        level <= L_ROM;
+                        sel   <= 8'd0;
+                    end else if (level != L_TAPE) begin
+                        level <= L_ROOT;
+                        sel   <= 8'd0;
+                    end
                 end
             end else if (ren_edit) begin
                 // ---- rename editor ---------------------------------------
@@ -446,10 +459,22 @@ module menu (
                 // its beginning whenever it is picked.
                 end else if (key_rew && (level == L_TAPE)) begin
                     act_trew <= 1'b1;
+                // F8 in TAPES: the tape on the deck wound on to just past its
+                // last recording, with a blank window left between, so that a
+                // CSAVE made now goes after everything on it.
+                end else if (key_tend && (level == L_TAPE)) begin
+                    act_tend <= 1'b1;
                 end else if (key_down || btn_next_press) begin
                     sel <= ((sel + 8'd1) >= total_rows) ? 8'd0 : sel + 8'd1;
                 end else if (key_up) begin
                     sel <= (sel == 8'd0) ? (total_rows - 8'd1) : sel - 8'd1;
+                // A page is the 16 rows on screen, and stops at the ends
+                // rather than wrapping as the arrows do.  +-16 is the top
+                // four bits only.
+                end else if (key_pgdn) begin
+                    sel <= ((sel + 8'd16) >= total_rows) ? (total_rows - 8'd1) : sel + 8'd16;
+                end else if (key_pgup) begin
+                    sel <= (sel < 8'd16) ? 8'd0 : sel - 8'd16;
                 end else if (key_esc) begin
                     if (can_up) begin
                         // out of the subfolder, staying in the category

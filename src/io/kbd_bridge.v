@@ -54,7 +54,7 @@ module kbd_bridge #(
     // the last bit of `menu_keys`, which is one bit and these are three, and
     // because a new frame type is what keeps an un-updated cocokbd.py working:
     // the 0xA8 frames simply never arrive and the volume stays where it is.
-    output reg  [7:0]  extra_keys,      // bit 0 = F9, 1 = F10, 2 = F11
+    output reg  [10:0] extra_keys,      // bit 0 = F9, 1 = F10, 2 = F11 ... 8 = F8, 9 PgUp, 10 PgDn
     output reg         link_ok,         // a good frame arrived recently
     output reg         mod_ok,          // the host is sending modern frames too
 
@@ -179,7 +179,7 @@ module kbd_bridge #(
             mat_nat      <= 56'd0;
             mat_mod      <= 56'd0;
             menu_keys    <= 8'd0;
-            extra_keys   <= 8'd0;
+            extra_keys   <= 11'd0;
             link_ok      <= 1'b0;
             mod_ok       <= 1'b0;
             watchdog     <= 24'd0;
@@ -207,7 +207,7 @@ module kbd_bridge #(
             // These are edge-detected upstream, so a stuck bit would be worth
             // exactly one spurious press -- but release them anyway.
             if (extra_watchdog != 24'd0) extra_watchdog <= extra_watchdog - 24'd1;
-            else                         extra_keys <= 8'd0;
+            else                         extra_keys <= 11'd0;
 
             // A gamepad unplugged mid-game must centre, not stick at full
             // deflection.
@@ -241,7 +241,9 @@ module kbd_bridge #(
                 end else begin
                     if (byte_out == csum) begin
                         if (ftype == 2'd3) begin
-                            extra_keys     <= buf_frame[7:0];
+                            // byte 0, and bits 0-2 of byte 1 (F8, Page Up,
+                            // Page Down; a Pico from before them sends 0)
+                            extra_keys     <= buf_frame[10:0];
                             extra_watchdog <= 24'd13_500_000;
                         end else if (ftype == 2'd2) begin
                             // axes are 6 bit, 0..63, centre 32

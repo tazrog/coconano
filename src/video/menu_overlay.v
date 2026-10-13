@@ -67,6 +67,7 @@ module menu_overlay (
     input  wire        tape_mounted,
     input  wire [6:0]  tape_idx,       // catalogue entry on the deck
     input  wire        tape_home,      // ... and it is wound to its beginning
+    input  wire        tape_atend,     // ... or on past its last recording
     input  wire        cfg_present, cfg_valid,
 
     output wire [10:0] name_addr,
@@ -194,8 +195,9 @@ module menu_overlay (
     wire tape_star = on_file_row && (level == L_TAPE) && tape_mounted
                   && tape_listed && (file_ix[6:0] == tape_idx);
     // A tape that is not at its beginning says so instead: "<<<" after the
-    // name, where the star would be "*" before it.  Three of one character,
-    // so no string to mux.
+    // name, where the star would be "*" before it -- or ">>>" once it is at
+    // the end of its last recording.  Three of one character, so no string
+    // to mux; '<' and '>' differ only in bit 1.
     wire tape_rew_cols = tape_star && !tape_home
                       && (tcol > n_col + 6'd8) && (tcol < n_col + 6'd12);
 
@@ -556,7 +558,7 @@ module menu_overlay (
         end else if (entry_ok && (tcol == 6'd3)) begin
             fixed_ascii = ((tape_star && tape_home) || set_star) ? "*" : " ";
         end else if (tape_rew_cols) begin
-            fixed_ascii = "<";
+            fixed_ascii = tape_atend ? ">" : "<";
         end else if (entry_ok && in_val) begin
             fixed_ascii = val >> (8 * (4'd15 - vcol));
         end else if (drv_star) begin

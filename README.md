@@ -275,7 +275,14 @@ activates, **Escape** goes back one level and closes the menu at the top.
 S1 and S2 act as they are let go, and only if they were let go within 1.5 s:
 held longer, **S2 switches HDMI TV / PC MONITOR (DVI)** and **S1 switches
 480p NTSC / 576p PAL**, each saved, and the press does nothing else.
-**F6** in TAPES rewinds the tape on the deck.
+**F6** in TAPES rewinds the tape on the deck; **F8** winds it on past its last
+recording, ready for a `CSAVE` there.
+**Page Up** and **Page Down** move a list 16 rows (one screen) at a time, and
+stop at its top and bottom instead of wrapping as the arrows do.
+**Picking a tape closes the menu, and the next F12 opens it in TAPES again**, on
+the same tape, so F6, F8 and the next tape are one key away. Closed from
+anywhere else, it opens at the home page. (This lasts until the power goes
+off; it is not saved on the card.)
 **F12** inside the menu goes straight back to the home page (the list below), and closes any
 folder that was open, so CARTS, DISKS and TAPES start at their tops again.
 
@@ -599,23 +606,44 @@ at that point and leaves the tape after the recording. So one tape can hold
 several programs, one after another, as a real cassette does, and `CLOAD "TWO"`
 finds TWO behind ONE. The tape goes back to its beginning only when you:
 
-- press **F6** in the TAPES list (the menu stays open, and `<<<` turns back
+- press **F6** in the TAPES list (the menu stays open, and `<<<` or `>>>` turns back
   into `*`),
 - pick it again in the TAPES list (or pick another tape),
 - switch the machine on (the last tape is put back, at its beginning),
 - reset: the reset button, **RESET**, **HARD RESET** or the **ROM** row.
 
+**F8 in the TAPES list winds the tape on to just past its last recording**,
+so a `CSAVE` made then goes after everything already on it. One blank window
+(256 bytes) is left between, so the new recording cannot run into the last
+one. The tape is read from its start, a window at a time, until two blank
+windows come in a row: that is where the recordings stop. (A recording never
+holds 512 zeros running -- only $55 leader goes between its blocks -- while
+one blank window can be the gap an earlier F8 left.) On a blank tape it stays
+at the start; on a tape recorded to its end it goes to the end, and a `CSAVE`
+there has no room. It does nothing on a game's tape, which cannot be recorded
+on. The menu stays open, and shows `>>>`. It needs the Pico firmware of
+2026-10-12 or later: F8 is bit 0 of the `0xA8` frame's second byte.
+
 The TAPES list shows where the tape on the deck is. `*` before the name means
-it is at its beginning; `<<<` after the name means it has been played or
-recorded part of the way, so a `CLOAD` of an earlier program needs it picked
-again first. The tape you last loaded is remembered in `COCO2.CFG` and loaded
-again at power-up.
+it is at its beginning. `>>>` after the name means it is at the end of its
+last recording (or past it), so a `CSAVE` now goes after everything on it.
+`<<<` means it is somewhere in between: past the start, with more recorded
+after it, so a `CLOAD` of an earlier program needs it rewound first, and a
+`CSAVE` would record over what comes next. The tape you last loaded is
+remembered in `COCO2.CFG` and loaded again at power-up.
 
 ```
   TAPES
   > * TAPE01           at the beginning
-  >   TAPE01   <<<     somewhere along it
+  >   TAPE01   <<<     somewhere along it, more recorded after
+  >   TAPE01   >>>     at the end of the last recording
 ```
+
+Where the last recording ends is found when a tape is mounted: the same walk
+F8 makes, without moving the head (a fraction of a second on a full 256 KB
+tape). Every window recorded past that end moves it on, so it stays right
+through CSAVEs without walking again. A game's tape ends where its file
+does: `>>>` once it has played into its last window.
 
 Until 20261011 a tape rewound itself after the motor had been off for three
 seconds, so every `CLOAD` and `CSAVE` started at the top of the tape and a tape
@@ -1943,6 +1971,13 @@ space. The Pico cannot know the layout, since both matrices go out and the
 FPGA picks, so Tab has its own bit, 7, and `coco2_top` passes it to the menu
 only when `settings[5]` is the natural layout. F4 was added on bit 6 so
 SETTINGS keeps a key in both.
+
+**[ and ] in the PC MODERN layout** (2026-10-12) are the CoCo's SHIFT-DOWN and
+SHIFT-RIGHT, which is how Color BASIC types them, so they are typed as printed,
+without reaching for Shift and an arrow. Shift-[ and Shift-] are { and }, which
+a CoCo has not got, and do nothing. **Home is CLEAR** in both layouts.
+**Page Up and Page Down** are bits 1 and 2 of the `0xA8` frame's second byte
+(F8 is bit 0), for the menu only.
 `tools/pico/run_tests.sh` checks the tables on the host, including that a
 shifted letter still sends no shortcut.
 

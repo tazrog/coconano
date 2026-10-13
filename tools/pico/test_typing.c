@@ -178,6 +178,20 @@ next1:
       for (int p = 0; p < 56; p++) any |= bit(m, p);
       check(!any, "natural: Tab types nothing"); }
 
+    // 12. [ and ]: SHIFT-DOWN and SHIFT-RIGHT in the modern layout, typed
+    //     without Shift on the PC; in the natural layout they are nothing.
+    rep_t lb[] = { {0, 0, {0x2F}}, {60, 0, {0}} };
+    { mat_t m = run(lb, 2, 10, 1); check(bit(m, 28) && bit(m, 55), "modern: [ is SHIFT+DOWN"); }
+    rep_t rb[] = { {0, 0, {0x30}}, {60, 0, {0}} };
+    { mat_t m = run(rb, 2, 10, 1); check(bit(m, 30) && bit(m, 55), "modern: ] is SHIFT+RIGHT"); }
+    rep_t lbs[] = { {0, SHIFT, {0x2F}}, {60, 0, {0}} };
+    { mat_t m = run(lbs, 2, 10, 1); int any = 0;
+      for (int p = 0; p < 55; p++) any |= bit(m, p);   // (SHIFT itself is live)
+      check(!any, "modern: Shift-[ is {, which a CoCo has not got"); }
+    rep_t home[] = { {0, 0, {0x4A}}, {60, 0, {0}} };
+    { mat_t m = run(home, 2, 10, 1); check(bit(m, 49) && !bit(m, 55), "modern: Home is CLEAR"); }
+    { mat_t m = run(home, 2, 10, 0); check(bit(m, 49) && !bit(m, 55), "natural: Home is CLEAR"); }
+
     printf(fails ? "\n%d FAILED\n" : "\nALL PASSED\n", fails);
     return fails ? 1 : 0;
 }

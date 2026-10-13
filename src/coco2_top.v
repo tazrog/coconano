@@ -166,7 +166,7 @@ module coco2_top (
     // putting a disk in no longer warm-restarts the machine.
     wire       cart_busy_wronly;
     wire       cart_busy_rst = cart_busy && !cart_busy_wronly;
-    wire       act_tape, act_hard, act_trew;
+    wire       act_tape, act_hard, act_trew, act_tend;
     wire [1:0] act_drive;              // DISKS: which drive to mount into
     wire [3:0] drv_have;               // which of the four drives hold a disk
     wire [27:0] drv_idxs;              // and which catalogue entry each one holds
@@ -635,7 +635,7 @@ module coco2_top (
     // and turned back into matrix positions here.
     wire [55:0] br_matrix;
     wire [7:0]  br_menu;
-    wire [7:0]  br_extra;
+    wire [10:0] br_extra;
     wire        br_ok, br_mod_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
@@ -678,9 +678,9 @@ module coco2_top (
     // The volume keys are levels too, and repeat is deliberately NOT wired:
     // one step per press, so a held key cannot run the level to an end while
     // the indicator is still fading in.
-    reg  [7:0] br_extra_d;
+    reg  [10:0] br_extra_d;
     always @(posedge pclk) br_extra_d <= br_extra;
-    wire [7:0] br_extra_press = br_extra & ~br_extra_d;
+    wire [10:0] br_extra_press = br_extra & ~br_extra_d;
 
     wire [6:0]  vol_mul;
     wire [3:0]  vol_level;
@@ -965,7 +965,7 @@ module coco2_top (
     // The tape stays where it is, like a cassette: no rewinding by itself.
     // A reset winds it back (a mount and the power-up do already).
     wire [31:0] tape_head, tape_seek_pos;
-    wire        tape_moved, tape_seek, tape_home;
+    wire        tape_moved, tape_seek, tape_home, tape_atend;
     wire        tape_rew = act_reset || act_basic || act_hard || panel_reset || panel_hard
                         || act_trew;
 
@@ -985,6 +985,7 @@ module coco2_top (
         .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_home(tape_home),
+        .tape_atend(tape_atend),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .cg_addr(ovl_cg_addr), .cg_data(ovl_cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb)
@@ -1045,7 +1046,8 @@ module coco2_top (
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(tape_size),
         .tape_need(tape_need), .tape_pos(tape_pos), .tape_ready(tape_ready),
         .tape_head(tape_head), .tape_moved(tape_moved),
-        .tape_rew_req(tape_rew), .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
+        .tape_rew_req(tape_rew), .tape_end_req(act_tend), .tape_atend(tape_atend),
+        .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr),
         .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
         .status(sd_status), .err(sd_err)
@@ -1122,6 +1124,9 @@ module coco2_top (
         // in the modern layout the Pico types Tab as the right arrow.
         .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
         .key_rew  (br_menu_press[7]),    // F6: rewind, in TAPES
+        .key_tend (br_extra_press[8]),   // F8: past the last recording, in TAPES
+        .key_pgup (br_extra_press[9]),   // Page Up / Down: a page of the list
+        .key_pgdn (br_extra_press[10]),
         .no_basic(menu_nobas),
         .key_right(br_menu_press[6]),    // Right: rename
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
@@ -1138,7 +1143,7 @@ module coco2_top (
         .settings(settings), .set_save(set_save),
         .act_idx(act_idx), .act_load(act_load), .act_drive(act_drive),
         .act_mkdisk(act_mkdisk),
-        .act_mount(act_mount), .act_tape(act_tape), .act_trew(act_trew),
+        .act_mount(act_mount), .act_tape(act_tape), .act_trew(act_trew), .act_tend(act_tend),
         .act_eject(act_eject),
         .dir_bits(cat_dir_bits), .fold_cat(fold_cat), .fold_depth(fold_depth),
         .cd_busy(cd_busy),

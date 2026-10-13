@@ -130,6 +130,9 @@ RAM, ROM, both PIAs, the WD1793 and the VDG.  The testbench stands in for
 iverilog -g2012 -o /tmp/m.vvp -s tb_menu_open sim/rtl/tb_menu_open.v src/io/menu.v
 vvp -n /tmp/m.vvp
 ```
+- `tb_menu_keys.v` -- `menu.v` on its own too: Page Up / Page Down move 16
+  rows and stop at the ends, and picking a tape closes the menu so that F12
+  opens it in TAPES again on the same row. Same command with `tb_menu_keys`.
 
 Expect about 0.62 s of wall clock per millisecond simulated.  vvp buffers its
 output, so write the log to a file rather than piping it through `tail`.

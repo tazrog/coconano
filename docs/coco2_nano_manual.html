@@ -890,8 +890,10 @@ through the OTG adapter.</p>
   <span class="h">Reflash the bridge if the extra keys do nothing</span>
   <p>Volume (<kbd>F9</kbd>–<kbd>F11</kbd>) and the menu shortcuts
   (<kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Super</kbd>, <kbd>F4</kbd>, <kbd>Tab</kbd>) travel in
-  a frame type older bridge firmware never sends, and <kbd>F6</kbd>, the tape
-  rewind, only from bridge firmware of 2026-10-11 on. The keyboard keeps working
+  a frame type older bridge firmware never sends, <kbd>F6</kbd>, the tape
+  rewind, only from bridge firmware of 2026-10-11 on, and <kbd>F8</kbd>, to the
+  end of the tape, <kbd>Page Up</kbd>/<kbd>Page Down</kbd> and the PC MODERN
+  <kbd>[</kbd> <kbd>]</kbd> from 2026-10-12 on. The keyboard keeps working
   either way — the keys simply do nothing until the Pico is reflashed.</p>
 </div>
 
@@ -1565,13 +1567,15 @@ change the display and do nothing else.</p>
 
 <table class="keep keys">
   <tr><th>Key</th><th>Does</th></tr>
-  <tr><td><kbd>F12</kbd> or <kbd>S2</kbd></td><td>Open the menu. Inside it, go straight back to the home page and close any open folder</td></tr>
+  <tr><td><kbd>F12</kbd> or <kbd>S2</kbd></td><td>Open the menu — at the home page, or back in TAPES on the same tape if picking a tape is what closed it. Inside it, go straight back to the home page and close any open folder</td></tr>
   <tr><td>Arrow keys, or <kbd>S1</kbd></td><td>Move</td></tr>
+  <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>Move a screen (16 rows) at a time, stopping at the top and bottom of the list</td></tr>
   <tr><td><kbd>Enter</kbd> or <kbd>S2</kbd></td><td>Activate</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Back one level; closes the menu at the top</td></tr>
   <tr><td><kbd>S2</kbd> held 1.5 s</td><td>Switch HDMI TV / PC MONITOR (DVI), and save it</td></tr>
   <tr><td><kbd>S1</kbd> held 1.5 s</td><td>Switch 480p NTSC / 576p PAL, and save it</td></tr>
-  <tr><td><kbd>F6</kbd></td><td>In TAPES: rewind the tape on the deck. Its <code>&lt;&lt;&lt;</code> turns back into <code>*</code> and the menu stays open</td></tr>
+  <tr><td><kbd>F6</kbd></td><td>In TAPES: rewind the tape on the deck. Its <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> turns back into <code>*</code> and the menu stays open</td></tr>
+  <tr><td><kbd>F8</kbd></td><td>In TAPES: wind the tape on the deck on to just past its last recording, a little blank tape left between, so a <code>CSAVE</code> goes after everything on it. It shows <code>&gt;&gt;&gt;</code> and the menu stays open</td></tr>
 </table>
 
 <h4>Colors</h4>
@@ -1652,7 +1656,7 @@ adapter. It is the only keyboard.</p>
 <p>Two layouts, in <b>SETTINGS → KEYBOARD LAYOUT</b>:</p>
 <table class="keep two">
   <tr><td><b>COCO NATURAL</b></td><td>Positional. Each key does what the CoCo key in that place does — so <kbd>Shift</kbd>+<kbd>2</kbd> is a quote mark, as on the real machine</td></tr>
-  <tr><td><b>PC MODERN</b></td><td>By character. You get the symbol printed on the key. <kbd>Tab</kbd> is the right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a space</td></tr>
+  <tr><td><b>PC MODERN</b></td><td>By character. You get the symbol printed on the key. <kbd>[</kbd> and <kbd>]</kbd> type [ and ] as printed (on the CoCo they are <b>SHIFT &darr;</b> and <b>SHIFT &rarr;</b>). <kbd>Tab</kbd> is the right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a space</td></tr>
 </table>
 
 <p>The layout is applied on the bridge rather than in the FPGA: the Pico sends
@@ -1782,7 +1786,8 @@ remembered across power cycles.</p>
 <p>The TAPES list shows where the tape on the deck is:</p>
 <table class="keep two">
   <tr><td><code>* TAPE01</code></td><td>On the deck, at its beginning</td></tr>
-  <tr><td><code>&nbsp;&nbsp;TAPE01&nbsp;&nbsp;&lt;&lt;&lt;</code></td><td>On the deck, played or recorded part of the way. Pick it again to rewind it</td></tr>
+  <tr><td><code>&nbsp;&nbsp;TAPE01&nbsp;&nbsp;&lt;&lt;&lt;</code></td><td>On the deck, part of the way along, with more recorded after it. Press <kbd>F6</kbd> or pick it again to rewind it</td></tr>
+  <tr><td><code>&nbsp;&nbsp;TAPE01&nbsp;&nbsp;&gt;&gt;&gt;</code></td><td>On the deck, at the end of its last recording: a <code>CSAVE</code> now goes after everything on it. <kbd>F8</kbd> takes it there</td></tr>
 </table>
 
 <h4>Saving</h4>
@@ -2086,8 +2091,14 @@ often, the wrong tape is on the deck.</p>
       again there; a reset or switching on rewinds it too. It never rewinds by itself. <code>CLOAD "NAME"</code>
       reads forward past other programs to find the one you asked for, so to load
       one that is behind the tape's position, rewind first: the list shows
-      <code>&lt;&lt;&lt;</code> after the tape's name when it is not at its
-      beginning.</li>
+      <code>&lt;&lt;&lt;</code> after the tape's name when it is part of the way
+      along, and <code>&gt;&gt;&gt;</code> when it is at the end of its last
+      recording.</li>
+  <li><b>To add a program at the end of a tape, press <kbd>F8</kbd> in the TAPES
+      list</b>, then <code>CSAVE</code>. The deck winds on past the last
+      recording on the tape and leaves a little blank tape after it, so the new
+      program cannot run into the last one. On a blank tape it stays at the
+      beginning. A game's tape, which cannot be recorded on, is left as it is.</li>
   <li><b>To save, a recordable tape has to be on the deck</b>: <code>CSAVE.CAS</code>,
       one of the blanks, <code>BLANK0</code> to <code>BLANK9</code>, in the
       TAPES menu's <code>BLANK</code> folder, or a <code>TAPEnn</code>. A game's
@@ -2114,7 +2125,7 @@ twelve short lessons.</p>
   <tr><th>CoCo key</th><th>On your keyboard</th><th>Does</th></tr>
   <tr><td><b>ENTER</b></td><td><kbd>Enter</kbd></td><td>Finishes a line</td></tr>
   <tr><td><b>BREAK</b></td><td><kbd>Esc</kbd></td><td>Stops a running program — <code>BREAK IN 20</code> tells you where</td></tr>
-  <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd></td><td>Clears the screen</td></tr>
+  <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd> (both layouts)</td><td>Clears the screen</td></tr>
   <tr><td><b>&larr;</b></td><td><kbd>Backspace</kbd> or <kbd>&larr;</kbd></td><td>Rubs out the last character. With <kbd>Shift</kbd>, the whole line</td></tr>
   <tr><td><b>SHIFT @</b></td><td><kbd>Shift</kbd> + <kbd>`</kbd> (COCO NATURAL)</td><td>Pauses a listing; any key carries on</td></tr>
   <tr><td><b>SHIFT 0</b></td><td><kbd>Shift</kbd> + <kbd>0</kbd> (COCO NATURAL)</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colors; set the VDG to MC6847T1 for true lower case</td></tr>
@@ -2437,7 +2448,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROMS</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
-  <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
+  <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>The socket numbering. Buzz it out — <a class="xref" href="#s-before"></a> — then correct the <code>NETS</code> table and re-run the board generator</td></tr>
   <tr><td><b>The stick works from cold, then X and Y stick at 31 after some play, and come back only once it has cooled</b></td><td>A contact opening as the board warms — most often a stamped DIP socket under the MCP3008, sometimes a module pin in its female header. 31 is the centred reading the machine falls back to when the converter stops answering. Fit a machined (turned-pin) socket, reseat the chip and modules, and reflow any dull joints</td></tr>
   <tr><td><b>The MCP3008 gets hot</b></td><td>Power off at once. A healthy one stays at room temperature; hot means a wiring mistake, or the chip in backwards. One that has been hot may work afterwards and then fail — first only when warm, then for good — so replace it rather than trust it</td></tr>

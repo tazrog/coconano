@@ -110,8 +110,8 @@ static const int8_t NAT1[256] = {
 
 // --- modern layout ----------------------------------------------------------
 // What the PC key is printed with, unshifted and shifted.  Characters a CoCo
-// cannot produce -- ^ _ ~ [ ] { } \ | -- are dropped rather than silently
-// turned into something else.
+// cannot produce -- ^ _ ~ { } \ | -- are dropped rather than silently
+// turned into something else.  [ and ] it can: SHIFT-DOWN and SHIFT-RIGHT.
 typedef struct { uint8_t usage; char plain, shifted; } pc_key_t;
 static const pc_key_t PC_KEY[] = {
     {0x1E,'1','!'}, {0x1F,'2','@'}, {0x20,'3','#'}, {0x21,'4','$'},
@@ -134,6 +134,7 @@ static const char_key_t CHAR_KEY[] = {
     {'-',45,false},{'.',46,false},{'/',47,false},
     {'*',42,true },{'+',43,true },{'<',44,true },{'=',45,true },
     {'>',46,true },{'?',47,true },
+    {'[',28,true },{']',30,true },         // SHIFT-DOWN, SHIFT-RIGHT
 };
 
 // Keys that drive the on-screen menu rather than the CoCo.  These travel in
@@ -399,6 +400,15 @@ static uint8_t extra_byte(void) {
     return b;
 }
 
+// The 0xA8 frame's second byte, the FPGA's extra_keys[10:8]: bit 0 is F8, in
+// TAPES the tape wound on past its last recording; bits 1 and 2 are Page Up
+// and Page Down, a page of the menu's list.  The other bits are spare.
+static uint8_t extra2_byte(void) {
+    return (is_held(0x41) ? 1u : 0u)
+         | (is_held(0x4B) ? 2u : 0u)
+         | (is_held(0x4E) ? 4u : 0u);
+}
+
 // Every frame is the same shape -- sync, eight payload bytes, XOR -- so the
 // keyboard and the gamepad share one sender.
 static void send_payload(uint8_t sync, const uint8_t *payload8) {
@@ -420,6 +430,7 @@ static void kbd_payloads(uint8_t f[24], uint32_t now) {
     // Byte 0, not byte 7: the bridge shifts the first payload byte into the
     // bottom of its register, which is where `extra_keys` is taken from.
     f[16] = extra_byte();
+    f[17] = extra2_byte();
 }
 
 static void send_kbd_state(const uint8_t f[24]) {

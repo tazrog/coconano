@@ -9,6 +9,7 @@ sd_store.v and tape_player.v themselves, talking SPI to
 sim/rtl/sd_card_model.v, which reads and writes the image.  The testbench
 records two files on the blank, rewinds, plays into the second, waits longer
 than the old auto-rewind, plays on, and records a third after the play head.
+Then F8 (to past the last recording) twice, a file recorded after each.
 
 Then the image is checked from outside: the three recordings where they
 belong in TAPE01.CAS, each recording's last window padded with leader, and
@@ -30,6 +31,7 @@ import sdcore  # noqa: E402
 BLANK = 256 * 1024
 FILES = {
     "TAPES/BLANK0.CAS": bytes(BLANK),
+    "TAPES/BLANK1.CAS": bytes(BLANK),
     "TAPES/GAME.CAS": bytes((i * 13 + 1) & 0xFF for i in range(1500)),
     "COCO2.CFG": sdcore.cfg_bytes(sdcore.Settings()),
 }
@@ -45,6 +47,14 @@ def two():
 
 def three():
     return bytes((0xC0 + k) & 0xFF for k in range(50))
+
+
+def four():
+    return bytes((0x40 + k) & 0xFF for k in range(60))
+
+
+def five():
+    return bytes((0xE0 + k) & 0xFF for k in range(20))
 
 
 def udisks(*args):
@@ -145,7 +155,8 @@ def main():
             if "TAPE01.CAS" in names else b""
     want = tape_after_two()
     check(len(t) == BLANK, "still the blank's 256 KB")
-    check(t[0:256] == want[0:256], "ONE at the start, its window padded with leader")
+    check(t[0:256] == bytes((0x33 + k) & 0xFF for k in range(10)) + b"\x55" * 246,
+          "the last CSAVE over ONE, at the start, padded with leader")
     if at3 is None:
         check(False, "the testbench said where THREE went")
     else:
@@ -155,7 +166,11 @@ def main():
         w3 = bytes(three()) + b"\x55" * 206
         check(t[at3:at3 + 256] == w3, "THREE, padded with leader")
         check(t[at3 + 256:768] == want[at3 + 256:768], "what was after it untouched")
-        check(t[768:] == bytes(BLANK - 768), "and blank tape beyond")
+        check(t[768:1024] == bytes(256), "F8 left a blank window after THREE")
+        check(t[1024:1280] == four() + b"\x55" * 196, "FOUR after it, padded")
+        check(t[1280:1536] == bytes(256), "the second F8 left another")
+        check(t[1536:1792] == five() + b"\x55" * 236, "FIVE after that")
+        check(t[1792:] == bytes(BLANK - 1792), "and blank tape beyond")
 
     print("the power-up after")
     run(vvp, work, "+phase2")
