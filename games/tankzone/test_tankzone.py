@@ -36,8 +36,15 @@ def check(cond, what):
 
 class T:
     """A game, from its title."""
-    def __init__(self, extra=()):
+    def __init__(self, extra=(), junk=False):
         self.g = harness.Game(extra=extra)
+        if junk:        # memory as a real machine leaves it: not all zero
+            self.g.step(2)  # (junk="zero" does the same with zeros, for comparing)
+            fill = (lambda n: bytes(n)) if junk == "zero" else \
+                (lambda n: bytes((37 * i + 91) & 255 | 1 for i in range(n)))
+            self.g.poke(0x0E00, fill(0x1000 - 0x0E00))
+            self.g.poke(0x9B00, fill(S['gvend'] - 0x9B00))
+            self.g.poke(S['nframe'], [0, 0])     # (all but what says the title is up)
         for _ in range(80):
             self.g.step(30)
             if self.w('nframe') > 3:
@@ -409,7 +416,32 @@ def t_hunt():
         t.close()
 
 
-TESTS = [t_tables, t_drawn, t_hunt, t_title, t_treads, t_shoot, t_killed, t_blocked, t_missile, t_saucer,
+def t_junk():
+    """started over memory that is not all zero, as on the board: the game
+    plays exactly as it does on a cleared machine, every variable the same
+    on the title and after a while of play"""
+    def run(junk):
+        t = T(junk=junk)
+        try:
+            t.g.step(40)
+            title = bytes(t.g.mem(0x0E00, S['dpend'] - 0x0E00)) + bytes(t.g.mem(0x9B00, S['gvend'] - 0x9B00))
+            t.start()
+            t.g.key('up', 1)
+            t.g.step(300)
+            t.g.key('up', 0)
+            t.g.step(100)
+            play = bytes(t.g.mem(0x0E00, S['dpend'] - 0x0E00)) + bytes(t.g.mem(0x9B00, S['gvend'] - 0x9B00))
+            return title, play, t.b('gstate'), t.b('etype')
+        finally:
+            t.close()
+    clean, junk = run("zero"), run(True)
+    for k, when in ((0, 'on the title'), (1, 'after 400 frames of a game')):
+        n = sum(1 for x, y in zip(clean[k], junk[k]) if x != y)
+        check(n == 0, 'the same as on a cleared machine %s (%d bytes differ)' % (when, n))
+    check(junk[2] == 1 and junk[3] != 0, 'and it is a game, with an enemy out there')
+
+
+TESTS = [t_junk, t_tables, t_drawn, t_hunt, t_title, t_treads, t_shoot, t_killed, t_blocked, t_missile, t_saucer,
          t_bonus, t_initials, t_pace, t_sticks]
 
 if __name__ == '__main__':

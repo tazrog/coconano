@@ -65,6 +65,12 @@ class Game:
             time.sleep(0.01)
         l = self.dumps[-1]
         return bytes(int(v, 16) for v in l.split(':')[1].split())
+    def poke(self, addr, data):
+        """Bytes into memory, now (in pieces the command line takes)."""
+        data = bytes(data)
+        for k in range(0, len(data), 16):
+            self.send('w %x %s' % (addr + k, ' '.join('%x' % b for b in data[k:k + 16])))
+        self.step(1)
     def shot(self, path):
         sys.path.insert(0, HERE)
         from ppm2png import conv

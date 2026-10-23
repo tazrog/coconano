@@ -171,6 +171,8 @@ python3 test_tankzone.py  # the rules, in cocomini
 Disk Extended Color BASIC ROMs in `basic/build` (`ref16k.rom`,
 `disk11.rom`). They load the game off its disk as the board does and check:
 
+- that it plays exactly the same started over leftover memory as over
+  cleared memory (the board does not clear it; the emulator does);
 - the extended memory after power-up: every model's 256 turns exactly as
   the arithmetic says, every sound unpacked as packed, the reciprocals;
 - the title, and a keyboard and a joystick game from it;

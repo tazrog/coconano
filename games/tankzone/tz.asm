@@ -173,7 +173,11 @@ dpend   equ     *
 start   orcc    #$50
         sta     $FFD9           ; SAM R1: 1.79 MHz
         lds     #STACK
-        clra
+        ldx     #$0E00          ; the direct page's variables: all zero (the
+        ldd     #0              ;   machine leaves this memory as it was)
+st0     std     ,x++
+        cmpx    #$0F00
+        blo     st0
         tfr     a,dp            ; BASIC's direct page, for DSKCON
         jsr     xmemok
         bcc     st1
@@ -196,6 +200,11 @@ st2     lda     ,x+
         tfr     a,dp
         sta     $FFDF           ; SAM TY: RAM everywhere
         clr     $FF40           ; the disk motor off
+        ldx     #$9B00          ; and the game's own, up in RAM (only now that
+        ldd     #0              ;   the ROM is out of the way)
+st3     std     ,x++
+        cmpx    #gvend
+        blo     st3
         ldx     #s_prep
         jsr     tscreen
         jsr     rcpcopy         ; the reciprocals into $A000
