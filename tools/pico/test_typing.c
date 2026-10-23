@@ -192,6 +192,22 @@ next1:
     { mat_t m = run(home, 2, 10, 1); check(bit(m, 49) && !bit(m, 55), "modern: Home is CLEAR"); }
     { mat_t m = run(home, 2, 10, 0); check(bit(m, 49) && !bit(m, 55), "natural: Home is CLEAR"); }
 
+    // 13. The four keyboard frames, as one firmware sends them to all three
+    //     machines: each machine's keys only where that machine reads them.
+    {
+        uint8_t f[32];
+        typing_reset(0); memset(held, 0, 6);
+        modifiers = 0x05; held[0] = 0x04; held[1] = 0x41;    // Ctrl+Alt, A, F8
+        kbd_payloads(f, 1000);
+        check(f[16] == ((1u << 3) | (1u << 5)), "0xA8 byte 0: Ctrl and Alt are CARTS and TAPES");
+        check(f[17] == 1, "0xA8 byte 1: F8, for the CoCo 2");
+        check(f[18] == 3, "0xA8 byte 2: ALT and CTRL, for the CoCo 3");
+        check(f[19] == 0 && f[23] == 0, "the rest of 0xA8 is zero");
+        check(f[24] == 0x05 && f[25] == 0 && f[26] == 0x04 && f[27] == 0x41,
+              "0xA9: Nano09's HID report, modifiers then the keys held");
+        memset(held, 0, 6); modifiers = 0;
+    }
+
     printf(fails ? "\n%d FAILED\n" : "\nALL PASSED\n", fails);
     return fails ? 1 : 0;
 }

@@ -1,9 +1,26 @@
 // ---------------------------------------------------------------------------
-// coco_kbd.c -- USB keyboard bridge for the CoCo 2 on a Tang Nano 20K,
-//               running on a Raspberry Pi Pico.
+// coco_kbd.c -- USB keyboard and gamepad bridge for every machine the Tang
+//               Nano 20K board runs -- the CoCo 2, the CoCo 3 and Nano09 --
+//               on a Raspberry Pi Pico.
 //
-// Replaces the Pi Zero bridge.  The wire protocol is unchanged, so the FPGA
-// needs no rebuild: kbd_bridge.v cannot tell the two apart.
+// ONE firmware for all three, so changing the board's machine never means
+// changing the Pico's.  The link only goes one way, Pico to FPGA, so the Pico
+// cannot ask which machine it is talking to; instead it sends what every one
+// of them needs, each in a place the others never read:
+//
+//   * the CoCo 2's: the matrix frames, the menu and volume keys, and F8 and
+//     Page Up/Down in byte 1 of 0xA8;
+//   * the CoCo 3's own keys -- ALT, CTRL, F1, F2, and F5/F6 standing in for
+//     the folder shortcuts -- in byte 2 of 0xA8, and its sticks' second
+//     button in bits a CoCo 2 never reads (see send_pad_state);
+//   * Nano09's: the keyboard's HID report as it is, in a frame of its own,
+//     0xA9, which neither CoCo FPGA syncs on.
+//
+// This file is the one source.  The CoCo 3 and Nano09 projects keep no Pico
+// firmware of their own any more (before 2026-10-20 each had a fork).
+//
+// It replaced the Pi Zero bridge without changing the wire protocol, so the
+// FPGA cannot tell the two apart.
 //
 // Frame, 10 bytes at 115200 8N1, idle high:
 //
@@ -14,7 +31,11 @@
 //   0xA6  modern PC layout    -- the key does what is printed on it, so
 //         SHIFT-2 is @, wherever the CoCo happens to keep it
 //   0xA7  gamepad axes and buttons, sent only while a pad is attached
-//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- in payload byte 0
+//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- and the folder
+//         shortcuts in payload byte 0; F8, Page Up and Page Down in byte 1;
+//         the CoCo 3's own keys in byte 2
+//   0xA9  Nano09: the keyboard's 8-byte HID boot report as received --
+//         [0] modifier bitmap, [1] reserved, [2..7] up to six usages held
 //
 // For 0xA5/0xA6 the payload is seven bytes of the CoCo's 7x8 matrix -- bit n
 // is matrix position row*8+column -- then one byte of menu keys.  Both layouts
@@ -186,6 +207,25 @@ static const mod_key_t EXTRA_MOD[] = {
     {0x01,3},  // left Ctrl     CARTS
     {0x88,4},  // either Super  DISKS
     {0x04,5},  // left Alt      TAPES
+};
+
+// The four keys a CoCo 3 keyboard has and a CoCo 2's does not, and the two
+// folder shortcuts that stand in for F1 and F2 once those are CoCo keys.
+// Payload byte 2 of the 0xA8 frame, which neither the CoCo 2's FPGA (bytes 0
+// and 1) nor Nano09's (it ignores 0xA8) reads.  It was byte 1 until the CoCo 2
+// took that byte for F8 and Page Up/Down; the CoCo 3's FPGA moved with it.
+//   bit 0 ALT (left Alt; AltGr is left out for the reason above)
+//   bit 1 CTRL (either)   bit 2 F1   bit 3 F2
+//   bit 4 F5, CARTS       bit 5 F6, DISKS
+static const menu_key_t COCO3_KEY[] = {
+    {0x3A,2},  // F1
+    {0x3B,3},  // F2
+    {0x3E,4},  // F5
+    {0x3F,5},  // F6
+};
+static const mod_key_t COCO3_MOD[] = {
+    {0x04,0},  // left Alt     ALT
+    {0x11,1},  // either Ctrl  CTRL
 };
 
 // --- current keyboard state -------------------------------------------------
@@ -409,6 +449,15 @@ static uint8_t extra2_byte(void) {
          | (is_held(0x4E) ? 4u : 0u);
 }
 
+static uint8_t coco3_byte(void) {
+    uint8_t b = 0;
+    for (unsigned i = 0; i < sizeof COCO3_KEY / sizeof *COCO3_KEY; i++)
+        if (is_held(COCO3_KEY[i].usage)) b |= 1u << COCO3_KEY[i].bit;
+    for (unsigned i = 0; i < sizeof COCO3_MOD / sizeof *COCO3_MOD; i++)
+        if (modifiers & COCO3_MOD[i].mask) b |= 1u << COCO3_MOD[i].bit;
+    return b;
+}
+
 // Every frame is the same shape -- sync, eight payload bytes, XOR -- so the
 // keyboard and the gamepad share one sender.
 static void send_payload(uint8_t sync, const uint8_t *payload8) {
@@ -421,9 +470,9 @@ static void send_payload(uint8_t sync, const uint8_t *payload8) {
     uart_write_blocking(UART_ID, f, sizeof f);
 }
 
-// The three keyboard payloads, 0xA5, 0xA6 and 0xA8, back to back.
-static void kbd_payloads(uint8_t f[24], uint32_t now) {
-    memset(f, 0, 24);
+// The four keyboard payloads, 0xA5, 0xA6, 0xA8 and 0xA9, back to back.
+static void kbd_payloads(uint8_t f[32], uint32_t now) {
+    memset(f, 0, 32);
     typed_matrix(&f[0], 0, now);
     typed_matrix(&f[8], 1, now);
     f[7] = f[15] = menu_byte();
@@ -431,12 +480,17 @@ static void kbd_payloads(uint8_t f[24], uint32_t now) {
     // bottom of its register, which is where `extra_keys` is taken from.
     f[16] = extra_byte();
     f[17] = extra2_byte();
+    f[18] = coco3_byte();
+    // Nano09 does its own typing: the keyboard exactly as the host reported it
+    f[24] = modifiers;
+    memcpy(&f[26], held, 6);
 }
 
-static void send_kbd_state(const uint8_t f[24]) {
+static void send_kbd_state(const uint8_t f[32]) {
     send_payload(0xA5, &f[0]);
     send_payload(0xA6, &f[8]);
     send_payload(0xA8, &f[16]);
+    send_payload(0xA9, &f[24]);
 }
 
 // ---------------------------------------------------------------------------
@@ -486,7 +540,9 @@ typedef struct {
     bool    numbered;                  // reports carry a leading report ID
     field_t x, y, sx, sy, hat, btn;    // sx/sy are the second stick
     uint8_t ax, ay, asx, asy;          // live values, 0..63
-    bool    fire;
+    bool    fire;          // any button: the one fire button a CoCo 2 has
+    bool    fire1;         // any button but the second: a CoCo 3 stick's button 1
+    bool    fire2;         // the second button (B on most pads): its button 2
 } pad_t;
 
 static pad_t pads[MAX_PADS];
@@ -659,13 +715,17 @@ static void pad_decode(pad_t *p, const uint8_t *rep, uint16_t len) {
     }
 
     if (p->btn.valid && p->btn.rid == rid) {
-        bool    any = false;
-        int32_t n   = p->btn.lmax; if (n > 16) n = 16;
+        bool    b1 = false, b2 = false;
+        int32_t n  = p->btn.lmax; if (n > 16) n = 16;
         for (int32_t k = 0; k < n; k++)
             if (get_bits(body, blen,
                          (uint16_t)(p->btn.bit_off + k * p->btn.bit_size),
-                         p->btn.bit_size)) { any = true; break; }
-        p->fire = any;
+                         p->btn.bit_size)) {
+                if (k == 1) b2 = true; else b1 = true;
+            }
+        p->fire  = b1 || b2;
+        p->fire1 = b1;
+        p->fire2 = b2;
     }
 }
 
@@ -696,6 +756,11 @@ static bool pad_any(void) {
 
 // 0xA7: four 6-bit axes, the two fire buttons, and a present flag.
 //
+// Payload byte 4: bit 0/1 any button on pad 0/1 -- the CoCo 2's one fire
+// button, and all an FPGA built for it reads -- then for a CoCo 3's
+// two-button sticks bit 2/3 the second button and bit 4/5 any other, with
+// byte 6 bit 0 saying those four are there at all.
+//
 // One pad per CoCo port: the first drives joystick 0/1, the RIGHT port that
 // nearly every game uses, and a second drives 2/3.  With only one pad its
 // second stick covers the left port, so a single controller still reaches
@@ -709,15 +774,20 @@ static void send_pad_state(void) {
     }
     if (p0) {
         pl[0] = p0->ax; pl[1] = p0->ay;
-        if (p0->fire) pl[4] |= 0x01;
+        if (p0->fire)  pl[4] |= 0x01;
+        if (p0->fire2) pl[4] |= 0x04;
+        if (p0->fire1) pl[4] |= 0x10;
         pl[5] = 1;                                     // present
     }
     if (p1) {
         pl[2] = p1->ax; pl[3] = p1->ay;
-        if (p1->fire) pl[4] |= 0x02;
+        if (p1->fire)  pl[4] |= 0x02;
+        if (p1->fire2) pl[4] |= 0x08;
+        if (p1->fire1) pl[4] |= 0x20;
     } else if (p0 && (p0->sx.valid || p0->sy.valid)) {
         pl[2] = p0->asx; pl[3] = p0->asy;
     }
+    pl[6] = 1;                                         // bits 2-5 are valid
     for (int i = 0; i < 4; i++) pl[i] &= 0x3F;
     send_payload(0xA7, pl);
 }
@@ -779,7 +849,7 @@ int main(void) {
 
     uint32_t next = board_millis(), pad_next = next, led_at = next;
     bool led = false;
-    uint8_t sent[24] = {0};
+    uint8_t sent[32] = {0};
     typing_reset(next);
     for (;;) {
         tuh_task();
@@ -790,7 +860,7 @@ int main(void) {
         // At once when anything changed, so a stroke reaches the CoCo as soon
         // as it starts rather than up to a tick later; and every REFRESH_MS
         // regardless, because the FPGA's watchdog wants to hear from us.
-        uint8_t f[24];
+        uint8_t f[32];
         kbd_payloads(f, now);
         if (memcmp(f, sent, sizeof f) || now - next >= REFRESH_MS) {
             next = now;

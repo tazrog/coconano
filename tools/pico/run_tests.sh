@@ -33,7 +33,8 @@ src = open('coco_kbd.c').read()
 def cut(a, b):
     return src[src.index(a):src.index(b)]
 open('typecore.h', 'w').write(
-    cut('#define HOLD_MS', '// Every frame is the same shape'))
+    cut('#define HOLD_MS', '// Every frame is the same shape')
+    + cut('static void kbd_payloads', 'static void send_kbd_state'))
 PY
 cc -O1 -Wall -Wno-unused-variable -Wno-unused-function -o /tmp/coco_test_typing test_typing.c
 /tmp/coco_test_typing

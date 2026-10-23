@@ -3,6 +3,30 @@
 A USB keyboard host for the CoCo 2 core. The Pico reads a USB keyboard and
 sends the CoCo's key matrix to the FPGA over one wire.
 
+## One firmware for every machine on the board
+
+The same `coco_kbd.uf2` serves the CoCo 2, the CoCo 3 and Nano09, so changing
+the board's machine never means reflashing the Pico. The link only goes from
+the Pico to the FPGA, so the Pico cannot tell which machine it is talking to.
+Instead it sends what each machine needs, each in a place the others never
+read:
+
+| Frame | Byte | Read by |
+|---|---|---|
+| `0xA5` / `0xA6` | the key matrix, natural and modern | CoCo 2, CoCo 3 |
+| `0xA7` | gamepad axes; byte 4 bits 0/1 fire | all three |
+| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 3 |
+| `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
+| `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
+| `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
+| `0xA9` | the keyboard's HID report as it is | Nano09 |
+
+The CoCo 3's keys moved from byte 1 to byte 2 on 2026-10-20 when the three
+firmwares were made one (its FPGA reads byte 2 from build 20261020.01b).
+**This folder is the one source.** `coco3/tools/pico/` and `nano09/pico/`
+hold copies of `coco_kbd.c`, so each project still builds on its own; change
+it here and copy it there.
+
 ## Why a bridge at all
 
 The CoCo steps through all eight keyboard columns in about 15 us. Nothing

@@ -69,6 +69,29 @@ int main(void) {
     clear(); hold(0x4E); check(extra2_byte() == 4 && menu_byte() == 0, "Page Down is bit 2");
     clear();
 
+    // The CoCo 3's own keys, byte 2 of the 0xA8 frame: none of them may
+    // reach byte 1, which the CoCo 2 reads as F8 and Page Up/Down.
+    check(coco3_byte() == 0, "CoCo 3 byte: nothing held, nothing sent");
+    modifiers = 0x04; check(coco3_byte() == 1u << 0 && extra2_byte() == 0,
+                            "left Alt is the CoCo 3's ALT, and not F8 to a CoCo 2");
+    modifiers = 0x40; check(coco3_byte() == 0, "right Alt (AltGr) is not");
+    modifiers = 0x01; check(coco3_byte() == 1u << 1 && extra2_byte() == 0,
+                            "left Ctrl is CTRL, and not Page Up to a CoCo 2");
+    modifiers = 0x10; check(coco3_byte() == 1u << 1, "and so is right Ctrl");
+    clear();
+    hold(0x3A); check(coco3_byte() == 1u << 2 && extra2_byte() == 0,
+                      "F1 is F1, and not Page Down to a CoCo 2");
+    clear();
+    hold(0x3B); check(coco3_byte() == 1u << 3, "F2 is F2");
+    clear();
+    hold(0x3E); check(coco3_byte() == 1u << 4 && extra_byte() == 0, "F5 is CARTS, CoCo 3 byte only");
+    clear();
+    hold(0x3F); check(coco3_byte() == 1u << 5 && extra_byte() == 0, "F6 is DISKS, CoCo 3 byte only");
+    clear();
+    hold(0x41); hold(0x4B); hold(0x4E);
+    check(coco3_byte() == 0, "F8, Page Up and Page Down are nothing to a CoCo 3");
+    clear();
+
     // Every shortcut bit must be one the FPGA reads, and no two different
     // things may share one.
     for (unsigned i = 0; i < sizeof EXTRA_KEY / sizeof *EXTRA_KEY; i++)
