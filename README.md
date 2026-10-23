@@ -131,7 +131,8 @@ make firmware # remake the firmware zip for the build that is there
 Every build also writes **`release/coco2nano-firmware-<version>.zip`**
 (`tools/make_firmware.py`): the bitstream, a `manifest.json` with its version
 and SHA-256, `flash.sh`, the `ftdi_sio` fixes and a README. It is the portable
-form of a build. Flash it from the SD card program (**Flash FPGA…**, or
+form of a build, and carries the keyboard Pico's `coco_kbd.uf2` too when it
+has been built. Flash it from the SD card program (**Flash Nano…**, or
 `--cli --flash ZIP`), or unzip it on any Linux PC and run
 `bash flash.sh flash`. `tools/flash.sh` uses Gowin's `programmer_cli` if it
 finds one (`$GOWIN`, the `PATH`, `~/Gowin*`, `/opt`) and otherwise
@@ -200,9 +201,14 @@ reading them, keeps the subfolders they are in as folders the menu opens,
 warns when a card is past the 128-entry catalogue, adds blank tapes
 `BLANK0`-`BLANK9` for `CSAVE` in `/TAPES/BLANK`, makes `/PRINTS` for the
 printer and saves what the CoCo printed as text and PDF, and can write
-`COCO2.CFG`. It will also **program a firmware zip onto the board**
-(`Flash FPGA…`, or `--cli --flash [ZIP]`) by running the `flash.sh` inside
-it, so the card and the board can be set up from one window.
+`COCO2.CFG`. Before it writes anything it **syncs** the card: the disks the
+CoCo saved to or made and the tapes it recorded are copied back into your
+folders, recorded tapes into a `SAVES` folder. It will also **program a
+firmware zip onto the board** (`Flash Nano…`, or `--cli --flash [ZIP]`) by
+running the `flash.sh` inside it, and the keyboard Pico's firmware onto the
+Pico, so the card and the board can be set up from one window. It keeps a
+profile each for the CoCo 2, the CoCo 3 and Nano09, so one card can be
+switched between the machines the board runs, nothing lost.
 
 Or format a microSD card as **FAT32**, then:
 
@@ -1821,11 +1827,11 @@ machine it makes, the power-up after it, STANDARD again, a set of two halves,
 a set with no BASIC, a set whose folder has gone, and a set picked on a card
 with no `COCO2.CFG`.
 
-Make the set folders by hand on the card for now. The [SD card
-tool](coco2_sdcard/README.md) does not yet copy a set from your PC: it puts
-the files from a subfolder of the custom source loose in `/CUSTOM`. It never
-touches the subfolders already in `/CUSTOM` on the card, not even when it tidies
-the card, so a set made by hand survives it.
+The [SD card tool](coco2_sdcard/README.md) makes a set from each folder of
+your custom source folder: `custom/My Set/` becomes `/CUSTOM/MYSET/`. It only
+ever adds to a set's folder, never removes and remakes it (the CoCo remembers
+a set by where its folder is on the card), and a set made on the card by hand
+comes back into your custom folder at the next sync.
 
 ### With no BASIC at all
 

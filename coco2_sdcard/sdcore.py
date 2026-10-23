@@ -27,6 +27,21 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
   * /PRINTS, where the virtual printer files every print job as PRINTnn.TXT
     (FPGA build 20261002.02b on).  The CoCo only prints to the card if the
     folder is there, so every transfer makes it.
+
+One card serves three machines on the same board, each a PROFILE here with
+its own folders, settings and firmware (PLATFORMS below):
+
+  * CoCo 2   the layout above, COCO2.CFG
+  * CoCo 3   the same folders (coco3/src/sd/sd_store.v), 32 KB cartridges, the
+             32 KB CoCo 3 ROM in /ROMS, COCO3.CFG
+  * Nano09   no folders of its own: programs and files anywhere on the card
+             under 8.3 names (nano09/os), NANO09.CFG
+
+The card says which machine it was last set up for by the .CFG file in its
+root.  Before anything is written to it, its disks and tapes are SYNCED back
+into that machine's profile (sync_card), so what the machine saved is never
+lost; switching the card to another machine syncs, then clears the old
+machine's files and writes the new one's (switch_clear).
 """
 
 import dataclasses
@@ -43,6 +58,9 @@ import tempfile
 import time
 import wave
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rsdos  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -104,6 +122,77 @@ BASIC_MIN = 8192                    # Color BASIC on its own: the minimum
 ROM_NAMES = {"disk11.rom": "DECB11", "hdbdosdw3cc2.rom": "HDBDOS",
              "hdbdw3bck.rom": "HDBBACK"}
 
+# --------------------------------------------------------------------------
+# Platforms
+# --------------------------------------------------------------------------
+@dataclasses.dataclass(frozen=True)
+class Platform:
+    key: str              # "coco2"
+    name: str             # "CoCo 2", as the window shows it
+    cfg_name: str         # the settings file in the card's root, which also
+    cfg_magic: bytes      # says which machine the card is set up for
+    layout: str           # "coco": CARTS DISKS TAPES ROMS CUSTOM; "files": the root
+    project: str          # its FPGA project's folder, beside coco2/
+    zip_prefix: str       # its firmware zips are named <prefix><version>.zip
+    bitstream: str        # the bitstream inside one
+    fw_name: str          # the manifest's "name", if it has one
+    default_word: int     # settings word the FPGA starts with (menu.v SET_DEFAULT)
+
+
+PLATFORMS = {
+    "coco2": Platform("coco2", "CoCo 2", "COCO2.CFG", b"CC2CFG01", "coco", "coco2",
+                      "coco2nano-firmware-", "coco2.fs", "CoCo 2 Nano", 0x0001),
+    "coco3": Platform("coco3", "CoCo 3", "COCO3.CFG", b"CC3CFG01", "coco", "coco3",
+                      "coco3nano-firmware-", "coco3.fs", "CoCo 3 Nano", 0x0009),
+    "nano09": Platform("nano09", "Nano09", "NANO09.CFG", b"N091", "files", "nano09",
+                       "nano09-", "nano09.fs", "Nano09", 0),
+}
+PROFILE_ORDER = ("coco2", "coco3", "nano09")
+
+# What differs between the two CoCos' cards.  The CoCo 3's ROM is one 32 KB
+# image with its RESET vector anywhere in $8000-$FFFF, and its cartridge
+# window is 32 KB (RAMPAGE); it has no Extended half and no ROM sets.
+_COCO_RULES = {
+    "coco2": dict(CART_MAX=16384, ROM_MAX=24576,
+                  BUILTIN_ROMS=("bas13.rom", "extbas11.rom"),
+                  BASIC_SIZE=16384, BASIC_MIN=8192,
+                  ROM_NAMES={"disk11.rom": "DECB11", "hdbdosdw3cc2.rom": "HDBDOS",
+                             "hdbdw3bck.rom": "HDBBACK"}),
+    "coco3": dict(CART_MAX=32768, ROM_MAX=32768, BUILTIN_ROMS=("coco3.rom",),
+                  BASIC_SIZE=32768, BASIC_MIN=32768,
+                  ROM_NAMES={"coco3.rom": "COCO3", "coco3p.rom": "COCO3P",
+                             "disk11.rom": "DECB11", "hdbdosdw3cc3.rom": "HDBDOS",
+                             "hdbdw3bc3.rom": "HDBBACK"}),
+}
+DISK_ROM_MAX = 16384                # CoCo 3: a disk ROM is 8 KB, under 16 to the FPGA
+PLATFORM = PLATFORMS["coco2"]
+
+
+def use_platform(key):
+    """Make every rule here the one machine's: its cartridge and ROM sizes,
+    its BASIC, its settings file.  Returns the key it replaced.  The rest of
+    this module reads these at call time, so one program serves all three."""
+    global PLATFORM
+    old = PLATFORM.key
+    PLATFORM = PLATFORMS[key]
+    globals().update(_COCO_RULES.get(key, _COCO_RULES["coco2"]))
+    return old
+
+
+class platform:
+    """`with platform("coco3"):` -- the rules of one machine for a while."""
+    def __init__(self, key):
+        self.key = key
+
+    def __enter__(self):
+        self.old = use_platform(self.key)
+        return PLATFORM
+
+    def __exit__(self, *exc):
+        use_platform(self.old)
+        return False
+
+
 NEWDSK_RE = re.compile(r"^NEW[0-9][0-9]\.DSK$")
 # The CoCo's printer: one file a print job, PRINT01.TXT up, in /PRINTS
 PRINTS_FOLDER = "PRINTS"
@@ -142,6 +231,9 @@ def rom_role(path=None, data=None, size=None):
         return "cart"
     if size < BASIC_MIN:
         return "cart"
+    if PLATFORM.key == "coco3":
+        # the CoCo 3 ROM: 32 KB, RESET into $8000-$FFFF ($8C1B in the real one)
+        return "basic" if tail[0] >= 0x80 else "cart"
     if 0xA0 <= tail[0] <= 0xBF:
         return "basic"
     if head == b"EX":
@@ -173,7 +265,8 @@ class Settings:
     """The FPGA's settings word, bit for bit (coco2/src/io/menu.v)."""
     artifact: int = 1          # bits 1:0  0 off, 1 phase A, 2 phase B
     aspect_169: bool = False   # bit 2
-    vdg_t1: bool = False       # bit 3     MC6847T1 lowercase
+    vdg_t1: bool = False       # bit 3     MC6847T1 lowercase; on a CoCo 3,
+                               #           MONITOR composite (1) or RGB (0)
     pal: bool = False          # bit 4     720x576p50
     kbd_pc: bool = False       # bit 5     PC MODERN layout
     hdmi_mute: bool = False    # bit 6     HDMI AUDIO off (headphones still play)
@@ -212,6 +305,11 @@ class Settings:
                    dvi=bool(w >> 13 & 1),
                    speed=min(w >> 14 & 3, 2))
 
+    @classmethod
+    def default(cls):
+        """What the machine starts with when its card has no settings file."""
+        return cls.from_word(PLATFORM.default_word)
+
 
 def cfg_bytes(settings, boot_cluster=0):
     """The 512 bytes of COCO2.CFG, laid out as sd_store.v's cfg_ch().
@@ -222,14 +320,14 @@ def cfg_bytes(settings, boot_cluster=0):
     zero from then until ROM sets.)  Bytes 14-17 are the first cluster of the
     last tape mounted.  Both are the FPGA's to write: this leaves them zero,
     and execute() keeps an existing card's."""
-    return (b"CC2CFG01" + struct.pack("<HI", settings.word(), boot_cluster)
+    return (PLATFORM.cfg_magic + struct.pack("<HI", settings.word(), boot_cluster)
             ).ljust(512, b"\0")
 
 
 def parse_cfg(data):
     """(Settings, bytes 10-13) from COCO2.CFG, or None if not valid.  The
     second value is what an older card left in the retired boot-ROM field."""
-    if len(data) < 14 or data[:8] != b"CC2CFG01":
+    if len(data) < 14 or data[:8] != PLATFORM.cfg_magic:
         return None
     word, boot = struct.unpack_from("<HI", data, 8)
     return Settings.from_word(word), boot
@@ -289,7 +387,8 @@ def sub_parts(sub):
 # --------------------------------------------------------------------------
 @dataclasses.dataclass
 class Item:
-    kind: str                 # cart / disk / tape / rom
+    kind: str                 # cart / disk / tape / rom / custom; "romset", a
+                              # file of a ROM set folder in /CUSTOM; "file", Nano09's
     card_name: str            # 8.3 name on the card
     size: int
     src: str = ""             # source path, "" for generated content
@@ -302,8 +401,12 @@ class Item:
 
     @property
     def where(self):
-        """CARTS/ARCADE -- the card folder this goes in."""
-        return join_sub(FOLDERS[self.kind][0], self.sub)
+        """CARTS/ARCADE -- the card folder this goes in.  A Nano09 file's is
+        its folder from the card's root, "" in the root itself."""
+        if self.kind == "file":
+            return self.sub
+        return join_sub(FOLDERS["custom" if self.kind == "romset" else self.kind][0],
+                        self.sub)
 
     @property
     def full(self):
@@ -394,7 +497,7 @@ def gather_sources(sources, left_out=None):
             continue
         for root, dirs, files in os.walk(top):
             dirs[:] = sorted((d for d in dirs if not d.startswith(".")
-                              and d.upper() not in BACKUP_SKIP
+                              and d.upper() not in SYSTEM_SKIP
                               and os.path.realpath(os.path.join(root, d)) not in tops),
                              key=str.lower)
             for f in sorted(files, key=str.lower):
@@ -424,6 +527,12 @@ def gather_sources(sources, left_out=None):
     if left_out is not None:
         left_out.extend(v for r, v in strays.items() if r not in seen)
     return out
+
+
+def kind_rank(kind):
+    """Where a kind sorts in the preview: the card's folders in menu order,
+    a ROM set's files after the custom ROMs, Nano09's files on their own."""
+    return ORDER.index(kind) if kind in ORDER else {"romset": len(ORDER)}.get(kind, 0)
 
 
 class Items(list):
@@ -590,7 +699,8 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         if size == 0:
             it.ok, it.note = False, "empty file"
         elif size > CART_MAX:
-            it.ok, it.note = False, f"{size // 1024} KB, larger than the 16 KB cartridge window"
+            it.ok, it.note = False, (f"{size // 1024} KB, larger than the "
+                                     f"{CART_MAX // 1024} KB cartridge window")
         items.append(it)
 
     for p, _, rel, came in found["disk"]:
@@ -636,20 +746,45 @@ def scan_sources(sources, blank_tapes=True, folders=True):
             items.append(Item("tape", name, BLANK_TAPE_SIZE, gen="blank",
                               sub=BLANK_FOLDER, note="blank tape for CSAVE"))
 
+    # A folder in the custom folder is a ROM SET (CoCo 2 only): a whole
+    # machine the CoCo's ROM SETS row switches to, so it goes on the card as
+    # a folder of /CUSTOM, not flattened in among the custom ROMs.
+    sets = []
+    if folders and PLATFORM.key == "coco2":
+        set_names = {}
+        for p, _, rel, came in found["custom"]:
+            if not rel:
+                continue
+            top = rel.split(os.sep)[0]
+            d = set_names.setdefault(top.upper(), folder_name(top, names_in("romset-dirs")))
+            sets.append(p)
+            stem, ext = os.path.splitext(os.path.basename(p))
+            ext = "CCC" if ext.lower() == ".ccc" else "ROM"
+            size = os.path.getsize(p)
+            base = ROM_NAMES.get(os.path.basename(p).lower()) or short_base(stem, "ROM")
+            it = Item("romset", unique_name(base, ext, names_in("romset", d)), size, p,
+                      sub=d, note="part of a ROM set")
+            if size == 0:
+                it.ok, it.note = False, "empty file"
+            elif size > ROM_MAX:
+                it.ok, it.note = False, f"{size // 1024} KB, larger than {ROM_MAX // 1024} KB"
+            items.append(it)
+
     # /ROMS and /CUSTOM are gathered together, because both hold ROM images
     # and which folder each one lands in is decided here: by the source folder
     # it came from first, then by what the image actually is.
     roms = [(p, "rom") for p, _, _, _ in found["rom"]] \
-         + [(p, "custom") for p, _, _, _ in found["custom"]]
+         + [(p, "custom") for p, _, _, _ in found["custom"] if p not in sets]
     # shallowest copy of each file name wins (roms/x.rom over roms/Backup/x.rom)
     roms.sort(key=lambda t: (t[0].count(os.sep), t[0].lower()))
     seen = {}
     for q, src in roms:
         seen.setdefault(os.path.basename(q).lower(), (q, src))
-    # The two halves of stock BASIC only count as such from the ROM folder:
-    # a bas13.rom put in the custom folder is a file the user wants listed.
+    # The machine's own ROMs only count as such from the ROM folder: a
+    # bas13.rom put in the custom folder is a file the user wants listed.
     builtin = {b: (seen[b][0] if b in seen and seen[b][1] == "rom" else None)
                for b in BUILTIN_ROMS}
+    coco3 = PLATFORM.key == "coco3"
     for low, (p, src) in sorted(seen.items()):
         if low in BUILTIN_ROMS and src == "rom":
             continue
@@ -663,16 +798,32 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         # where the CoCo's ROM SETS / CUSTOM ROMS row can see it.  Read from the
         # file, the same way the FPGA reads it -- see rom_role().
         role = rom_role(p) if BASIC_MIN <= size <= ROM_MAX else "cart"
-        system = (src == "rom"
-                  and (role in ("basic", "extended")
-                       or (role == "cart" and size < BASIC_SIZE
-                           and base.startswith("D"))))
+        if coco3:
+            system = (src == "rom"
+                      and (role == "basic"
+                           or (role == "cart" and size < DISK_ROM_MAX
+                               and base.startswith("D"))))
+        else:
+            system = (src == "rom"
+                      and (role in ("basic", "extended")
+                           or (role == "cart" and size < BASIC_SIZE
+                               and base.startswith("D"))))
         kind = "rom" if system else "custom"
         it = Item(kind, unique_name(base, ext, names_in(kind)), size, p)
         if size == 0:
             it.ok, it.note = False, "empty file"
         elif size > ROM_MAX:
-            it.ok, it.note = False, f"{size // 1024} KB, larger than 24 KB"
+            it.ok, it.note = False, f"{size // 1024} KB, larger than {ROM_MAX // 1024} KB"
+        elif coco3:
+            if role == "basic":
+                it.note = "a CoCo 3 ROM: the FPGA starts on this"
+            elif size > CART_MAX:
+                it.ok, it.note = False, (f"{size // 1024} KB, not a CoCo 3 ROM and "
+                                         "too big for a cartridge")
+            elif system:
+                it.note = "a disk ROM: loaded on top of BASIC at every power-up"
+            else:
+                it.note = "a custom ROM: load it from the CoCo's menu"
         elif size > BASIC_SIZE and role != "basic":
             it.ok, it.note = False, (f"{size // 1024} KB, and its first 16 KB "
                                      "is not a BASIC")
@@ -695,7 +846,16 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         if low == "disk11.rom" and it.ok and cart_dir is not None:
             items.append(Item("cart", unique_name("DISKBAS", "CCC", names_in("cart")),
                               size, p, note="Disk Extended BASIC as a cartridge"))
-    if builtin["bas13.rom"]:
+    if coco3:
+        if builtin["coco3.rom"]:
+            p = builtin["coco3.rom"]
+            size = os.path.getsize(p)
+            it = Item("rom", unique_name("COCO3", "ROM", names_in("rom")), size, p,
+                      note="the CoCo 3's ROM -- the FPGA starts on this")
+            if size != BASIC_SIZE or rom_role(p) != "basic":
+                it.ok, it.note = False, f"{size} bytes: not the 32 KB CoCo 3 ROM"
+            items.append(it)
+    elif builtin["bas13.rom"]:
         whole = bool(builtin["extbas11.rom"])
         items.append(Item("rom", unique_name("COCOBAS", "ROM", names_in("rom")),
                           BASIC_SIZE if whole else BASIC_MIN,
@@ -728,7 +888,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
     for it in items:
         if not it.note and not it.gen and it.src in where:
             it.note = notes.get(it.src, f"from {where[it.src]}")
-    items.sort(key=lambda it: (ORDER.index(it.kind), it.sub,
+    items.sort(key=lambda it: (kind_rank(it.kind), it.sub,
                                it.gen == "blank", it.card_name))
     items = Items(items)
     items.left_out = stray
@@ -954,6 +1114,10 @@ class Plan:
     # The categories this transfer rewrites in A-Z order: every one with
     # Tidy, otherwise only those that change or are out of order.
     tidy_kinds: set = dataclasses.field(default_factory=set)
+    # The settings file to write when the card has none -- the profile's
+    # remembered one, or the machine's defaults -- because the file is also
+    # what tells this program, next time, which machine the card is for.
+    cfg_fallback: bytes = b""
 
 
 def item_size(item):
@@ -1002,6 +1166,9 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
     Card files not in the source folders are added to `items` with
     gen="card", so each can be unticked; "oncard" is one left as it is.
     """
+    if PLATFORM.layout == "files":
+        return nano_plan(card, items, prune=prune, replace=replace,
+                         enabled=enabled, drop=drop, keep=keep)
     settings = settings or Settings()
     enabled = enabled or {k: True for k in FOLDERS}
     items[:] = [it for it in items if it.gen != "card"]
@@ -1214,6 +1381,45 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                 plan_kind(kind, True)
             tidy_kinds.add(kind)
 
+    # --- ROM sets: folders of /CUSTOM, each a whole machine ---------------
+    # Written into, never rewritten: the CoCo remembers the set it uses by
+    # its folder's first cluster (COCO2.CFG 10-13), so a set's folder is never
+    # removed and made again, and nothing in one is ever deleted.
+    sets = [it for it in items if it.kind == "romset"]
+    cust = fpga_folder(card, "custom") if have_card else None
+    on_card_sets = {}
+    if cust:
+        top = os.path.join(card, cust)
+        for n in os.listdir(top):
+            if os.path.isdir(os.path.join(top, n)) and not n.startswith("."):
+                on_card_sets.setdefault(n.upper(), n)
+    for it in sets:
+        it._card = None
+        if not it.ok:
+            it.status = "skip"
+            continue
+        if not it.include or not enabled.get("custom"):
+            it.status = "off"
+            continue
+        d = on_card_sets.get(it.sub.upper())
+        f = None
+        if d:
+            sd = os.path.join(card, cust, d)
+            n = next((n for n in os.listdir(sd) if n.upper() == it.card_name), None)
+            if n and os.path.isfile(os.path.join(sd, n)):
+                q = os.path.join(sd, n)
+                f = CardFile("custom", cust, n, q, os.path.getsize(q), d)
+        if f is None:
+            it.status = "new"
+        elif f.size == it.size and _digest_file(f.path) == _item_digest(it):
+            it.status = "same"
+        else:
+            it.status = "replace" if replace else "keep"
+        it._card = f
+    set_dirs = list(on_card_sets)
+    set_dirs += sorted({it.sub.upper() for it in sets if it.status == "new"} - set(set_dirs))
+    tops["custom"] = tops.get("custom", []) + [("custom", d + "/") for d in set_dirs]
+
     for kind in ORDER:
         catalogue += tops[kind]
 
@@ -1249,7 +1455,13 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
     if have_card and not enabled.get("rom"):
         got_basic = got_basic or any(rom_role(f.path) == "basic"
                                      for f in card_files(card, "rom"))
-    if not got_basic:
+    if not got_basic and PLATFORM.key == "coco3":
+        warnings.insert(0,
+            "Nothing in /ROMS is a CoCo 3 ROM, so this card carries no operating "
+            "system and the CoCo 3 will not start from it: it holds in reset and "
+            "shows its menu. Put coco3.rom, the 32 KB CoCo 3 ROM, in your ROMs "
+            "folder and it becomes COCO3.ROM.")
+    elif not got_basic:
         warnings.insert(0,
             "Nothing in /ROMS is a BASIC, so this card carries no operating "
             "system and the CoCo will not start from it: it holds in reset and "
@@ -1300,6 +1512,8 @@ def _write(path, data):
 
 def execute(card, plan, log=print, progress=None, cancel=None):
     """Carry out a plan.  Returns a list of problems (empty on success)."""
+    if PLATFORM.layout == "files":
+        return nano_execute(card, plan, log=log, progress=progress, cancel=cancel)
     problems = []
     progress = progress or (lambda frac, text: None)
     cancel = cancel or (lambda: False)
@@ -1480,34 +1694,63 @@ def execute(card, plan, log=print, progress=None, cancel=None):
         emit("")
         shutil.rmtree(stage, ignore_errors=True)
 
+    # ROM sets: into their folders in /CUSTOM, which are only ever added to
+    sets = [it for it in items if it.kind == "romset" and it.status in ("new", "replace")]
+    if sets:
+        folder, _ = card_folder(card, "custom")
+        top = os.path.join(card, folder)
+        os.makedirs(top, exist_ok=True)
+        have = {n.upper(): n for n in os.listdir(top)
+                if os.path.isdir(os.path.join(top, n))}
+        for it in sets:
+            step(f"{folder}/{it.full}")
+            d = have.get(it.sub.upper())
+            if d is None:
+                d = have[it.sub.upper()] = it.sub
+                os.makedirs(os.path.join(top, d), exist_ok=True)
+                log(f"made folder /{folder}/{d} (a ROM set)")
+            try:
+                target = it._card.path if it._card else os.path.join(top, d, it.card_name)
+                _write(target, it.content())
+                what = "replace" if it.status == "replace" else "copy "
+                log(f"{what} {folder}/{d}/{it.card_name} <- {os.path.basename(it.src)}")
+            except OSError as e:
+                problems.append(f"{folder}/{d}/{it.card_name}: {e}")
+                log(f"FAILED {folder}/{d}/{it.card_name}: {e}")
+
     # The CoCo's printer only prints to the card when there is a /PRINTS
     if not find_ci(card, PRINTS_ALIASES):
         os.makedirs(os.path.join(card, PRINTS_FOLDER), exist_ok=True)
         log(f"made folder /{PRINTS_FOLDER} (where the CoCo's printer files its print jobs)")
     os.sync()
 
+    cfg = card_cfg_path(card)
     if plan.write_cfg:
-        progress(done[0] / total, "COCO2.CFG")
+        progress(done[0] / total, PLATFORM.cfg_name)
         # No boot ROM: the CoCo works out what to load from /ROMS itself.
         data = cfg_bytes(plan.settings)
-        cfg = next((os.path.join(card, n) for n in os.listdir(card)
-                    if n.upper() == "COCO2.CFG"), None)
         if cfg and os.path.getsize(cfg) >= 512:
-            # Rewrite in place: same clusters, as the FPGA itself does.  Bytes
-            # 10-13 are the ROM set the CoCo was told to use and 14-17 the
-            # last tape it mounted, both put back at power-up; they belong to
-            # the machine, so they are kept.
+            # Rewrite in place: same clusters, as the FPGA itself does.  What
+            # the machine keeps in it for itself stays: on a CoCo 2, bytes
+            # 10-13 are the ROM set it was told to use and 14-17 the last tape
+            # it mounted, both put back at power-up; a CoCo 3 has only the tape.
+            keep_from = 10 if PLATFORM.key == "coco2" else 14
             with open(cfg, "r+b") as f:
                 old = f.read(512)
-                if old[:8] == b"CC2CFG01":
-                    data = data[:10] + old[10:18] + data[18:]
+                if old[:8] == PLATFORM.cfg_magic:
+                    data = data[:keep_from] + old[keep_from:18] + data[18:]
                 f.seek(0)
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
         else:
-            _write(os.path.join(card, "COCO2.CFG"), data)
-        log(f"write COCO2.CFG (settings ${plan.settings.word():04X})")
+            _write(os.path.join(card, PLATFORM.cfg_name), data)
+        log(f"write {PLATFORM.cfg_name} (settings ${plan.settings.word():04X})")
+        os.sync()
+    elif cfg is None and plan.cfg_fallback:
+        _write(os.path.join(card, PLATFORM.cfg_name), plan.cfg_fallback)
+        log(f"write {PLATFORM.cfg_name}, so the card says it is set up for the "
+            f"{PLATFORM.name}")
         os.sync()
     progress(1.0, "done")
     return problems
@@ -1587,101 +1830,946 @@ def fatscan(device):
 # --------------------------------------------------------------------------
 # Backup
 # --------------------------------------------------------------------------
-# Not part of what the CoCo uses, so never copied into a backup.
-BACKUP_SKIP = ("SYSTEM VOLUME INFORMATION", "$RECYCLE.BIN", "LOST.DIR")
+# Not the machine's: the card reader's own folders, never touched or synced.
+SYSTEM_SKIP = ("SYSTEM VOLUME INFORMATION", "$RECYCLE.BIN", "LOST.DIR")
 
 
-def card_tree(card):
-    """Every file on the card as (relative path, absolute path), in on-card
-    directory order.  The order is kept on purpose: the FPGA lists each folder
-    in the order its entries sit in the directory, so a backup unpacked onto a
-    fresh card in this order gives the same menu."""
-    out = []
+def _system(name):
+    return name.upper() in SYSTEM_SKIP or name.startswith(".")
 
-    def walk(rel):
-        here = os.path.join(card, rel) if rel else card
-        for e in os.scandir(here):
-            if e.name.upper() in BACKUP_SKIP or e.name.startswith(".Trash-"):
+
+def card_cfg_path(card, key=None):
+    """The card's settings file for a machine (the current one by default),
+    whatever is in it, or None."""
+    want = PLATFORMS[key or PLATFORM.key].cfg_name
+    try:
+        for n in os.listdir(card):
+            if n.upper() == want and os.path.isfile(os.path.join(card, n)):
+                return os.path.join(card, n)
+    except OSError:
+        pass
+    return None
+
+
+# --------------------------------------------------------------------------
+# Nano09: files anywhere on the card
+# --------------------------------------------------------------------------
+# Nano09's OS (nano09/os) is a command line over FAT32: programs are .BIN,
+# .BAS and .BAT files run by name from the root or any folder, and SAVE,
+# EDIT and COPY write files of their own.  So its profile is ONE folder,
+# copied onto the card's root as it is, folders and all, under 8.3 names.
+# The CoCos' folders and settings files are not Nano09's.
+COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} | set(PRINTS_ALIASES)
+NOT_NANO = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
+# NANO09.CFG as the OS writes it with nothing changed (menu.asm cfg_collect):
+# "N091", 40 columns, 28 rows, black on light green, border 0, HDMI 4:3, key
+# repeat after 28 frames.
+NANO_DEFAULT_CFG = (b"N091" + bytes([40, 28, 0xA0, 0, 0, 28])).ljust(16, b"\0")
+
+
+def nano_ext(ext):
+    return re.sub(r"[^A-Z0-9]", "", ext.upper())[:3]
+
+
+def scan_files(source):
+    """Items for a Nano09 profile's folder: every file in it and its folders,
+    each with the 8.3 name and folder it gets on the card.  A file name and a
+    folder name share one directory, as they do in FAT."""
+    items = Items([])
+    if not source or not os.path.isdir(source):
+        return items
+    taken = {}                      # card folder -> names used in it
+    card_dir = {"": ""}             # source rel dir -> card folder
+    for root, dirs, files in os.walk(source):
+        rel = os.path.relpath(root, source)
+        rel = "" if rel == "." else rel
+        here = card_dir.get(rel)
+        if here is None:
+            # a folder at the top named like one of the CoCos' (DISKS, ROMS):
+            # it would be taken for theirs, so it is listed and left out
+            top = rel.split(os.sep)[0]
+            for f in sorted(files, key=str.lower):
+                if not f.startswith("."):
+                    p = os.path.join(root, f)
+                    items.append(Item("file", f.upper()[:12], os.path.getsize(p), p,
+                                      ok=False, sub=short_base(top, "FOLDER"),
+                                      note=f"in {top}/, a folder name the CoCos use: "
+                                           "rename the folder to copy it"))
+            continue
+        names = taken.setdefault(here.upper(), set())
+        dirs[:] = sorted((d for d in dirs if not _system(d)), key=str.lower)
+        for d in dirs:
+            name = folder_name(d, names)
+            if not here and name in NOT_NANO:
+                card_dir[os.path.join(rel, d) if rel else d] = None
                 continue
-            r = os.path.join(rel, e.name) if rel else e.name
-            if e.is_dir(follow_symlinks=False):
-                walk(r)
-            elif e.is_file(follow_symlinks=False):
-                out.append((r, e.path))
-    walk("")
+            card_dir[os.path.join(rel, d) if rel else d] = join_sub(here, name)
+        for f in sorted(files, key=str.lower):
+            if f.startswith(".") or f.endswith("~") or f.endswith(".partial"):
+                continue
+            p = os.path.join(root, f)
+            if not os.path.isfile(p):
+                continue
+            stem, ext = os.path.splitext(f)
+            base, ext = short_base(stem, "FILE"), nano_ext(ext[1:])
+            if ext:
+                name = unique_name(base, ext, names)
+            else:
+                name = folder_name(base, names)
+            it = Item("file", name, os.path.getsize(p), p, sub=here)
+            if not here and name in NOT_NANO:
+                it.ok, it.note = False, "a name the card keeps for a machine's own use"
+            items.append(it)
+    items.sort(key=lambda it: (it.sub, it.card_name))
+    return items
+
+
+def nano_card_files(card):
+    """Nano09's files on the card: [CardFile] with `sub` the folder they are
+    in, as the card spells it."""
+    out = []
+    for rel, path in platform_files(card, "nano09"):
+        parts = rel.split("/")
+        out.append(CardFile("file", "", parts[-1], path, os.path.getsize(path),
+                            "/".join(parts[:-1])))
     return out
 
 
-def backup_name(card, label=""):
-    tag = re.sub(r"[^A-Za-z0-9_-]+", "", label or "") or "SD"
-    return f"COCO2-{tag}-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
+def nano_plan(card, items, *, prune=False, replace=True, enabled=None,
+              drop=(), keep=()):
+    """make_plan() for a Nano09 card: each file new, same, replaced or left,
+    and the card's own files kept unless pruned or unticked."""
+    items[:] = [it for it in items if it.gen != "card"]
+    have_card = bool(card) and os.path.isdir(card)
+    on = {}
+    for f in (nano_card_files(card) if have_card else []):
+        on.setdefault((f.sub.upper(), f.upper), f)
+    use = (enabled or {}).get("file", True)
+    used = set()
+    for it in items:
+        it._card = None
+        if not it.ok:
+            it.status = "skip"
+            continue
+        if not it.include or not use:
+            it.status = "off"
+            continue
+        f = on.get((it.sub.upper(), it.card_name))
+        if f is None:
+            it.status = "new"
+            continue
+        used.add((f.sub.upper(), f.upper))
+        it._card = f
+        if f.size == it.size and _digest_file(f.path) == _digest_file(it.src):
+            it.status = "same"
+        else:
+            it.status = "replace" if replace else "keep"
+    warnings = []
+    for k, f in on.items():
+        if k in used:
+            continue
+        if f.path in drop:
+            st, note = "remove", "unticked: deleted from the card"
+        elif prune and f.path not in keep:
+            st, note = "remove", "not in your folder"
+        else:
+            st, note = "oncard", "on the card"
+        items.append(Item("file", f.upper, f.size, f.path, gen="card", status=st,
+                          sub=f.sub, note=note))
+    if any(not is_short_name(f.name) for f in on.values()):
+        warnings.append("Some files on the card have long names; Nano09 lists "
+                        "them by their ~1-style short names.")
+    return Plan(items, False, prune, replace, False, Settings(), [], [], warnings, {})
 
 
-def backup_card(card, dest_dir, label="", log=print, progress=None, cancel=None):
-    """Copy every file on the card into one zip in dest_dir.  Read-only on the
-    card.  The zip is written under a temporary name, read back and checked
-    against the card, and only then given its real name, so a zip with the
-    final name is always a complete one.  Returns (zip path, files, bytes)."""
+def nano_execute(card, plan, log=print, progress=None, cancel=None):
+    problems = []
     progress = progress or (lambda frac, text: None)
     cancel = cancel or (lambda: False)
-    if not os.path.isdir(card):
-        raise RuntimeError(f"{card} is not a folder")
-    if os.path.realpath(dest_dir).startswith(os.path.realpath(card) + os.sep) \
-            or os.path.realpath(dest_dir) == os.path.realpath(card):
-        raise RuntimeError("the backup cannot go onto the card it is backing up")
-    os.makedirs(dest_dir, exist_ok=True)
-    final = os.path.join(dest_dir, backup_name(card, label))
-    files = card_tree(card)
-    if not files:
-        raise RuntimeError("the card has no files to back up")
-    total = sum(os.path.getsize(a) for _, a in files) or 1
-    tmp = final + ".partial"
-    done = 0
-    digests = {}
+    work = [it for it in plan.items if it.status in ("new", "replace", "remove")]
+    real = {}                       # UPPER card folder -> as the card spells it
+    for rel, _ in platform_files(card, "nano09", dirs=True):
+        real.setdefault(rel.upper(), rel)
+
+    def folder(sub):
+        out = ""
+        for part in sub_parts(sub):
+            want = join_sub(out, part)
+            out = real.get(want.upper(), want)
+            path = os.path.join(card, out)
+            if not os.path.isdir(path):
+                os.makedirs(path, exist_ok=True)
+                real[want.upper()] = out
+                log(f"made folder /{out}")
+        return os.path.join(card, out) if out else card
+
+    emptied = set()
+    for i, it in enumerate(work):
+        if cancel():
+            raise Cancelled()
+        progress(i / max(1, len(work)), it.full)
+        try:
+            if it.status == "remove":
+                os.remove(it.src)
+                emptied.add(it.sub)
+                log(f"remove {it.full}")
+            else:
+                target = it._card.path if it._card else \
+                    os.path.join(folder(it.sub), it.card_name)
+                _write(target, read(it.src))
+                log(f"{'replace' if it.status == 'replace' else 'copy '} {it.full} <- "
+                    f"{os.path.basename(it.src)}")
+        except OSError as e:
+            problems.append(f"{it.full}: {e}")
+            log(f"FAILED {it.full}: {e}")
+    for sub in sorted(emptied, key=lambda q: -len(sub_parts(q))):
+        while sub:
+            try:
+                os.rmdir(os.path.join(card, real.get(sub.upper(), sub)))
+                log(f"removed the empty folder /{sub}")
+            except OSError:
+                break
+            sub = "/".join(sub_parts(sub)[:-1])
+    if card_cfg_path(card) is None and plan.cfg_fallback:
+        _write(os.path.join(card, PLATFORM.cfg_name), plan.cfg_fallback)
+        log(f"write {PLATFORM.cfg_name}, so the card says it is set up for Nano09")
+    os.sync()
+    progress(1.0, "done")
+    return problems
+
+
+# --------------------------------------------------------------------------
+# Which machine a card is for, and what is the machine's on it
+# --------------------------------------------------------------------------
+def platform_files(card, key, dirs=False):
+    """[(path below the card, absolute path)] of every file that belongs to a
+    machine's layout, in directory order: for a CoCo everything in its five
+    folders (any alias, any depth) and its cartridges loose in the root; for
+    Nano09 everything else.  dirs=True lists the folders instead.  The card
+    reader's own folders and the settings files are never in it."""
+    out = []
+    coco = PLATFORMS[key].layout == "coco"
+
+    def walk(rel):
+        try:
+            entries = list(os.scandir(os.path.join(card, rel)))
+        except OSError:
+            return
+        for e in entries:
+            if _system(e.name):
+                continue
+            r = f"{rel}/{e.name}"
+            if e.is_dir(follow_symlinks=False):
+                if dirs:
+                    out.append((r, e.path))
+                walk(r)
+            elif e.is_file(follow_symlinks=False) and not dirs:
+                out.append((r, e.path))
+
     try:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-            for rel, path in files:
-                if cancel():
-                    raise Cancelled()
-                progress(done / total * 0.9, f"backing up {rel}")
-                data = read(path)
-                digests[rel] = hashlib.sha256(data).hexdigest()
-                # A zip cannot hold a date before 1980.  The files the CoCo
-                # makes itself -- PRINTnn.TXT, NEWnn.DSK, COCO2.CFG -- carry
-                # no date at all, which Linux shows as the first moment of
-                # 1980 in UTC: 31 December 1979 anywhere west of Greenwich.
-                # Those go in dated 1 January 1980; the bytes are unchanged.
-                when = max(time.localtime(os.path.getmtime(path))[:6],
-                           (1980, 1, 1, 0, 0, 0))
-                info = zipfile.ZipInfo(rel.replace(os.sep, "/"), when)
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, data)
-                done += len(data)
-                log(f"backup {rel}  ({len(data)} bytes)")
-        # Read it back: every file present, and byte-for-byte what the card has.
-        progress(0.95, "checking the backup")
-        with zipfile.ZipFile(tmp) as z:
-            bad = z.testzip()
-            if bad:
-                raise RuntimeError(f"the backup is damaged at {bad}")
-            names = z.namelist()
-            if len(names) != len(files):
-                raise RuntimeError(f"the backup holds {len(names)} files, the card {len(files)}")
-            for rel, _ in files:
-                if hashlib.sha256(z.read(rel.replace(os.sep, "/"))).hexdigest() != digests[rel]:
-                    raise RuntimeError(f"{rel} in the backup does not match the card")
+        top = list(os.scandir(card))
+    except OSError:
+        return out
+    for e in top:
+        up = e.name.upper()
+        if _system(e.name):
+            continue
+        if e.is_dir(follow_symlinks=False):
+            if (up in COCO_DIRS and up not in PRINTS_ALIASES) if coco else up not in COCO_DIRS:
+                if dirs:
+                    out.append((e.name, e.path))
+                walk(e.name)
+        elif e.is_file(follow_symlinks=False) and not dirs:
+            if coco and up.endswith(".CCC"):
+                out.append((e.name, e.path))
+            elif not coco and up not in NOT_NANO:
+                out.append((e.name, e.path))
+    return out
+
+
+def card_platform(card):
+    """(key, how) for the machine a card is set up for.
+
+    how is "cfg" when its settings file says so -- COCO2.CFG, COCO3.CFG or
+    NANO09.CFG in the root, each starting with its machine's own mark --
+    "guess" when there is none but its files look like one machine's (the
+    CoCo 2 only writes COCO2.CFG once a setting is saved), "several" when
+    more than one settings file is there, and (None, "empty") for a card
+    with nothing of any machine's on it."""
+    found = []
+    for k in PROFILE_ORDER:
+        p = card_cfg_path(card, k)
+        if p:
+            try:
+                with open(p, "rb") as f:
+                    head = f.read(8)
+            except OSError:
+                continue
+            if head.startswith(PLATFORMS[k].cfg_magic):
+                found.append(k)
+    coco_files = bool(platform_files(card, "coco2"))
+    nano_files = bool(platform_files(card, "nano09"))
+    if len(found) == 1:
+        return found[0], "cfg"
+    if len(found) > 1:
+        cocos = [k for k in found if PLATFORMS[k].layout == "coco"]
+        if cocos and (coco_files or not nano_files):
+            return cocos[0], "several"
+        return found[0], "several"
+    if coco_files:
+        roms = [p for _, p in platform_files(card, "coco2")
+                if p.upper().endswith(".ROM") and os.path.getsize(p) == 32768]
+        with platform("coco3"):
+            if any(rom_role(p) == "basic" for p in roms):
+                return "coco3", "guess"
+        return "coco2", "guess"
+    if nano_files:
+        return "nano09", "guess"
+    return None, "empty"
+
+
+# --------------------------------------------------------------------------
+# What the card and this computer last agreed on
+# --------------------------------------------------------------------------
+# A file that differs between the card and its profile could have changed on
+# either side: the machine saved to a disk, or a newer build of a game was
+# put in the folder here.  So after every transfer and every sync this
+# program keeps, for that card, the size and SHA-1 of every file of the
+# machine's that was on it then.  A card file still matching that record has
+# not been touched by the machine; one that does not, has.  The record lives
+# in ~/.config/coco2-sdcard/cards/, named by the card's FAT volume serial, so
+# reformatting a card starts it afresh.  With no record yet, the newer of the
+# two files' dates decides (the FPGA writes sectors in place and never dates
+# a file, so a card file keeps the date it was copied on).
+def card_id(card):
+    real = os.path.realpath(card)
+    try:
+        r = subprocess.run(["findmnt", "-n", "-o", "SOURCE,TARGET", "--target", real],
+                           capture_output=True, text=True, timeout=10)
+        src, tgt = (r.stdout.strip().split(None, 1) + [""])[:2]
+        if tgt == real and src.startswith("/dev/"):
+            u = subprocess.run(["lsblk", "-no", "UUID", src], capture_output=True,
+                               text=True, timeout=10).stdout.strip()
+            u = re.sub(r"[^A-Za-z0-9-]", "", u)
+            if u:
+                return "fat-" + u
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return "dir-" + hashlib.sha1(real.encode()).hexdigest()[:16]
+
+
+def records_dir():
+    return os.path.join(os.path.dirname(CONFIG_PATH), "cards")
+
+
+def _load_record_json(card, key):
+    try:
+        with open(os.path.join(records_dir(), card_id(card) + ".json")) as f:
+            rec = json.load(f)
+        if rec.get("platform") == key:
+            return rec
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {}
+
+
+def load_record(card, key):
+    """{path below the card, upper case: [size, sha1]} for the machine, or {}."""
+    return {k: list(v) for k, v in _load_record_json(card, key).get("files", {}).items()}
+
+
+def load_disk_bases(card, key):
+    """{path below the card, upper case: {NAME.EXT: sha1}}: what was in each
+    Disk BASIC disk when the two sides last agreed on it (for merging)."""
+    d = _load_record_json(card, key).get("disks", {})
+    return d if isinstance(d, dict) else {}
+
+
+def save_record(card, key, files, disks=None):
+    os.makedirs(records_dir(), exist_ok=True)
+    path = os.path.join(records_dir(), card_id(card) + ".json")
+    with open(path + ".tmp", "w") as f:
+        json.dump({"platform": key, "card": os.path.realpath(card),
+                   "saved": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": files,
+                   "disks": disks or {}}, f)
+    os.replace(path + ".tmp", path)
+
+
+def disk_listings(card, key, agreed):
+    """{rel, upper case: Disk BASIC listing} of each disk on the card whose
+    copy there is still what `agreed` ({rel: [size, sha1]}) says."""
+    out = {}
+    for rel, path in platform_files(card, key):
+        r = rel.upper()
+        if not r.endswith(".DSK") or r not in agreed:
+            continue
+        try:
+            data = read(path)
+        except OSError:
+            continue
+        if [len(data), hashlib.sha1(data).hexdigest()] != list(agreed[r]):
+            continue
+        lst = rsdos.listing(data)
+        if lst is not None:
+            out[r] = lst
+    return out
+
+
+def _sha1_hex(path):
+    return _digest_file(path).hex()
+
+
+def snapshot(card, key):
+    """The record of a card as it is now: every file of the machine's."""
+    return {rel.upper(): [os.path.getsize(p), _sha1_hex(p)]
+            for rel, p in platform_files(card, key)}
+
+
+def record_card(card, key):
+    """After a transfer: the card as written is what the two sides agree on."""
+    files = snapshot(card, key)
+    save_record(card, key, files, disk_listings(card, key, files))
+
+
+# --------------------------------------------------------------------------
+# Profiles
+# --------------------------------------------------------------------------
+PROFILE_HOME = os.path.join(os.path.expanduser("~"), "CoCo Nano profiles")
+SYNC_FOLDER = {"disk": "Disks", "tape": "Tapes", "custom": "Custom ROMs",
+               "file": "Files", "cart": "Cartridges", "rom": "System ROMs"}
+SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
+
+
+def default_profile(key):
+    p = PLATFORMS[key]
+    proj = fpga_project()
+    fw = os.path.join(os.path.dirname(proj), p.project, "release") if proj else ""
+    if p.layout == "files":
+        return {"sources": {"file": ""}, "enabled": {"file": True},
+                "replace": True, "prune": False, "firmware_dir": fw,
+                "card_cfg": ""}
+    if key == "coco2":
+        sources = default_sources()
+    else:
+        # The CoCo 3 runs the CoCo 2's cartridges, disks and tapes, so it
+        # starts out sharing those folders; its ROM is its own.
+        sources = {k: (v if k in ("cart", "disk", "tape") else "")
+                   for k, v in default_sources().items()}
+        roms = os.path.join(os.path.dirname(proj), p.project, "roms") if proj else ""
+        if roms and os.path.isfile(os.path.join(roms, "coco3.rom")):
+            sources["rom"] = roms
+    return {"sources": sources,
+            "enabled": {k: True for k in FOLDERS},
+            "blank_tapes": True, "folders": True,
+            "replace": True, "tidy": False, "prune": False,
+            "write_cfg": False,
+            "settings": dataclasses.asdict(Settings.from_word(p.default_word)),
+            "save_prints": True,
+            "prints_dir": os.path.join(os.path.expanduser("~"), f"{p.name.replace(' ', '')} prints"),
+            "firmware_dir": fw, "card_cfg": ""}
+
+
+def profile_sources(prof, key, need=()):
+    """The profile's folders, kind -> path.  A kind in `need` with no folder
+    chosen gets one under ~/CoCo Nano profiles/<machine>/, made now and kept in
+    the profile, so a sync always has somewhere to put what it brings back."""
+    src = dict(prof.get("sources") or {})
+    for kind in need:
+        if not src.get(kind):
+            src[kind] = os.path.join(PROFILE_HOME, PLATFORMS[key].name, SYNC_FOLDER[kind])
+            os.makedirs(src[kind], exist_ok=True)
+            prof.setdefault("sources", {})[kind] = src[kind]
+            prof.setdefault("enabled", {})[kind] = True
+        elif kind in need:
+            os.makedirs(src[kind], exist_ok=True)
+    return src
+
+
+def profile_cfg(prof, key):
+    """The settings file to put on a card for this profile that has none: the
+    one last synced off a card, with the clusters it held cleared (they point
+    into a card that has been rewritten since), else the settings chosen
+    here if they are to be written, else the machine's own defaults."""
+    p = PLATFORMS[key]
+    try:
+        data = bytes.fromhex(prof.get("card_cfg") or "")
+    except ValueError:
+        data = b""
+    if p.layout == "files":
+        return data[:16] if data.startswith(p.cfg_magic) else NANO_DEFAULT_CFG
+    if data.startswith(p.cfg_magic) and len(data) >= 18:
+        return (data[:10] + bytes(8) + data[18:512]).ljust(512, b"\0")
+    with platform(key):
+        if prof.get("write_cfg"):
+            return cfg_bytes(Settings.from_dict(prof.get("settings") or {}))
+        return cfg_bytes(Settings.default())
+
+
+# --------------------------------------------------------------------------
+# Sync: what the machine saved on the card, back into its profile
+# --------------------------------------------------------------------------
+@dataclasses.dataclass
+class SyncResult:
+    platform: str
+    copied: list = dataclasses.field(default_factory=list)     # (card path, PC path)
+    moved: list = dataclasses.field(default_factory=list)      # (from, to) on the card
+    kept: list = dataclasses.field(default_factory=list)       # (card path, why)
+    leftovers: list = dataclasses.field(default_factory=list)  # (card path, why)
+    conflicts: list = dataclasses.field(default_factory=list)  # card paths
+    merged: list = dataclasses.field(default_factory=list)     # (card path, PC path, [what])
+    problems: list = dataclasses.field(default_factory=list)
+    prints: list = dataclasses.field(default_factory=list)
+    cfg: bytes = b""
+
+
+def _all_zero(path):
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            if chunk.count(0) != len(chunk):
+                return False
+    return True
+
+
+def _copy_verified(src, dest, digest):
+    """Copy a card file to the PC and read it back.  A file it replaces is
+    kept beside it as NAME~, which no transfer copies."""
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".partial"
+    try:
+        shutil.copyfile(src, tmp)
         with open(tmp, "rb+") as f:
             os.fsync(f.fileno())
-        os.replace(tmp, final)
-    except BaseException:
-        try:
+        if _sha1_hex(tmp) != digest:
+            raise OSError(f"{dest}: the copy does not read back as the card's file")
+        if os.path.exists(dest):
+            os.replace(dest, dest + "~")
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def _free_name(name, taken_here, taken_there):
+    """A name for a tape in SAVES: its own if free on both sides, else the
+    next TAPEnn, as the CoCo would have called it."""
+    if name.upper() not in taken_here and name.upper() not in taken_there:
+        return name
+    stem, _, ext = name.upper().rpartition(".")
+    for i in range(100):
+        n = f"TAPE{i:02d}.{ext or 'CAS'}"
+        if n not in taken_here and n not in taken_there:
+            return n
+    return unique_name(short_base(stem, "TAPE"), ext or "CAS", taken_here | taken_there)
+
+
+def _list_upper(d):
+    try:
+        return {n.upper(): n for n in os.listdir(d)}
+    except OSError:
+        return {}
+
+
+def sync_card(card, key, prof, log=print, progress=None, cancel=None, switching=False,
+              all_disks=False, merge=None):
+    """Bring what the machine wrote on the card back into its profile.
+
+    Every disk and tape is compared with its source and with the record of
+    the last transfer (load_record):
+      * the same as the profile's                   nothing to do
+      * changed on the card                         copied over the profile's,
+                                                    which is kept as NAME~
+      * changed only on the PC                      left: the transfer that
+                                                    follows puts the PC's on
+      * on the card only (a NEW BLANK DISK, a disk  copied into the profile,
+        copied there by hand)                       in the same folder
+      * on the card only, but the record shows the  left: it was deleted here
+        PC had it and still unchanged
+    A tape in /TAPES/BLANK that is not a blank any more -- the CoCo renames a
+    blank TAPEnn when it records into it -- is MOVED: into SAVES in the
+    profile's tape folder and into /TAPES/SAVES on the card, so the blank
+    folder gets its blank back on the next transfer.  ROM set folders in
+    /CUSTOM come back too.  Cartridges and ROMs are never written by the
+    machine and do not come back; ones on the card only are listed in
+    `leftovers`, which a switch must ask about before it deletes them.  The
+    settings file comes back as bytes in result.cfg, for the profile.
+    Nothing on the card is deleted here.
+
+    all_disks (the Sync button's "all disks that differ"): every disk on the
+    card that is not the same as the copy here comes back, whatever the
+    record or the dates say, and those deleted here too; the copy here is
+    kept as NAME~.  Without it only the disks the machine changed come back.
+
+    merge (default: the profile's merge_disks, on): a Disk BASIC disk that
+    changed on BOTH sides -- a newer game here, its high scores saved on the
+    card -- is merged file by file (rsdos.merge) instead of one side winning:
+    ours with the files the machine saved put into it.  The disk here before
+    is kept as NAME~, and the card's as NAME.card~ if a file of it is not in
+    the result.  The same with no record, when the two simply differ."""
+    if merge is None:
+        merge = prof.get("merge_disks", True)
+    progress = progress or (lambda frac, text: None)
+    cancel = cancel or (lambda: False)
+    res = SyncResult(key)
+    rec = load_record(card, key)
+    bases = load_disk_bases(card, key)
+    agree = dict(rec)
+    p = PLATFORMS[key]
+    cfgp = card_cfg_path(card, key)
+    if cfgp:
+        res.cfg = read(cfgp)
+    with platform(key):
+        if p.layout == "coco":
+            srcs = profile_sources(prof, key, need=("disk", "tape"))
+            _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switching,
+                       all_disks, bases if merge else None)
+            if prof.get("save_prints") and prof.get("prints_dir") and card_prints(card):
+                try:
+                    res.prints = save_prints(card, prof["prints_dir"], log=log)
+                except (OSError, RuntimeError) as e:
+                    res.problems.append(f"printouts: {e}")
+        else:
+            srcs = profile_sources(prof, key, need=("file",))
+            _sync_files(card, srcs, rec, agree, res, log, progress, cancel)
+    if res.cfg:
+        prof["card_cfg"] = res.cfg[:512].hex()
+    save_record(card, key, agree, disk_listings(card, key, agree))
+    progress(1.0, "synced")
+    return res
+
+
+def _decide(rel, path, src, rec, res, log, force=False, can_merge=False):
+    """What to do with one card file that has a source: "same", "pc" (the
+    PC's goes on the card), "copy" (the card's comes back; always, if it
+    differs, with force), or "merge" (a disk changed on both sides, or with
+    no record, both Disk BASIC disks: see _merge_back)."""
+    size, c = os.path.getsize(path), _sha1_hex(path)
+    s = _sha1_hex(src)
+    if c == s:
+        return "same", c
+    if force:
+        return "copy", c
+    r = rec.get(rel.upper())
+    if r and r == [size, c]:
+        res.kept.append((rel, "changed on this computer since: the transfer puts it on"))
+        return "pc", c
+    if r and r[1] == s:
+        return "copy", c                    # only the machine changed it
+    if can_merge and _is_rsdos(path) and _is_rsdos(src):
+        return "merge", c
+    if not r and os.path.getmtime(src) > os.path.getmtime(path) + 2:
+        res.kept.append((rel, "the copy here is newer: the transfer puts it on"))
+        return "pc", c
+    if r and r[1] != s:
+        res.conflicts.append(rel)
+        log(f"note  {rel} changed on the card AND here; the card's is kept, "
+            f"the one here is now {os.path.basename(src)}~")
+    return "copy", c
+
+
+def _is_rsdos(path):
+    try:
+        if os.path.getsize(path) not in rsdos.SIZES:
+            return False
+        rsdos.read(read(path))
+        return True
+    except (OSError, rsdos.NotRSDOS):
+        return False
+
+
+def _write_verified(data, dest):
+    """Bytes to a file here, read back; the file it replaces kept as NAME~."""
+    tmp = dest + ".partial"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if _sha1_hex(tmp) != hashlib.sha1(data).hexdigest():
+            raise OSError(f"{dest}: the merged disk does not read back")
+        if os.path.exists(dest):
+            os.replace(dest, dest + "~")
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _merge_back(rel, path, src, digest, base, res, log, agree):
+    """A disk changed on both sides: ours with what the machine saved on the
+    card's copy merged into it, file by file.  The card's copy is then what
+    the two sides agree on (the next transfer puts the merged disk on)."""
+    try:
+        card_img, pc_img = read(path), read(src)
+        m = rsdos.merge(base, card_img, pc_img)
+    except (OSError, rsdos.NotRSDOS) as e:
+        res.problems.append(f"{rel}: {e}")
+        log(f"FAILED {rel}: {e}")
+        return
+    agree[rel.upper()] = [len(card_img), digest]
+    what = m.lines()
+    if m.card_lost:
+        try:
+            _copy_verified(path, src + ".card~", digest)
+            what.append(f"the card's whole disk kept as {os.path.basename(src)}.card~")
+        except OSError as e:
+            res.problems.append(f"{rel}: {e}")
+            return
+    if not m.changed():
+        res.kept.append((rel, "the copy here already has what the machine saved; "
+                              "the transfer puts it on"))
+        if m.card_lost:
+            res.merged.append((rel, src, what))
+        return
+    try:
+        _write_verified(m.image, src)
+    except OSError as e:
+        res.problems.append(f"{rel}: {e}")
+        log(f"FAILED {rel}: {e}")
+        return
+    res.merged.append((rel, src, what))
+    res.conflicts.extend(f"{rel}: {n}" for n in m.conflicts)
+    log(f"merge {rel} -> {src} (yours before it kept as {os.path.basename(src)}~)")
+    for line in what:
+        log(f"      {line}")
+
+
+def _bring_back(rel, path, dest, digest, res, log, agree):
+    try:
+        _copy_verified(path, dest, digest)
+        res.copied.append((rel, dest))
+        agree[rel.upper()] = [os.path.getsize(path), digest]
+        log(f"sync  {rel} -> {dest}")
+    except OSError as e:
+        res.problems.append(f"{rel}: {e}")
+        log(f"FAILED {rel}: {e}")
+
+
+def _new_home(root, sub_dirs, card_sub, name, digest):
+    """Where a file that is only on the card goes in the profile: the source
+    folder its card folder came from, else one named as the card's.  None if
+    an identical file is already there."""
+    d = sub_dirs.get(card_sub.upper())
+    if d is None:
+        d = os.path.join(root, *sub_parts(card_sub)) if card_sub else root
+    have = _list_upper(d)
+    if name.upper() in have:
+        q = os.path.join(d, have[name.upper()])
+        if os.path.isfile(q) and _sha1_hex(q) == digest:
+            return None
+        stem, _, ext = name.rpartition(".")
+        taken = set(have)
+        return os.path.join(d, unique_name(short_base(stem or name, "FILE"), ext or "DAT",
+                                           taken))
+    return os.path.join(d, name)
+
+
+def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switching,
+               all_disks=False, bases=None):
+    folders = prof.get("folders", True)
+    items = scan_sources(srcs, blank_tapes=True, folders=folders)
+    index, sub_dirs = {}, {}
+    for it in items:
+        kind = "custom" if it.kind == "romset" else it.kind
+        index[(it.kind, it.sub.upper(), it.card_name)] = it
+        if it.sub and it.src and not it.gen:
+            root = srcs.get(kind) or ""
+            if root and it.src.startswith(os.path.join(root, "")):
+                sub_dirs.setdefault((it.kind, it.sub.upper()), os.path.dirname(it.src))
+    alias_kind = {a: k for k, (_, alts) in FOLDERS.items() for a in alts}
+    files = platform_files(card, PLATFORM.key)
+    for i, (rel, path) in enumerate(files):
+        if cancel():
+            raise Cancelled()
+        progress(i / max(1, len(files)) * 0.95, f"comparing {rel}")
+        parts = rel.split("/")
+        name = parts[-1]
+        ext = name.upper().rsplit(".", 1)[-1] if "." in name else ""
+        if len(parts) == 1:
+            kind, sub = "cart", ""
+        else:
+            kind = alias_kind.get(parts[0].upper())
+            sub = "/".join(parts[1:-1])
+        depth = len(parts) - 2
+        if kind in FOLDER_KINDS and depth <= MAX_DEPTH and ext in ACCEPT[kind]:
+            pass
+        elif kind == "custom" and depth == 1 and ext in ACCEPT[kind]:
+            kind = "romset"
+        elif kind in ("rom", "custom") and depth <= 0 and ext in ACCEPT[kind]:
+            pass
+        else:
+            res.leftovers.append((rel, "a file the machine does not list"))
+            continue
+        syncable = kind in ("disk", "tape", "romset")
+
+        # a tape the machine recorded into, still in the blank folder
+        if kind == "tape" and sub.upper() == BLANK_FOLDER:
+            if name.upper() in BLANK_TAPES and _all_zero(path):
+                res.kept.append((rel, "a blank tape"))
+                continue
+            _move_named_tape(card, rel, path, srcs["tape"], res, log, agree)
+            continue
+
+        it = index.get((kind, sub.upper(), name.upper()))
+        if it is not None and it.gen:
+            # made here from the PC's files: a blank tape, COCOBAS.ROM, a
+            # converted WAV.  The next transfer makes it again.
+            res.kept.append((rel, "made from the files here"))
+            continue
+        if it is not None and it.src:
+            if not syncable:
+                if _sha1_hex(path) == _sha1_hex(it.src):
+                    agree[rel.upper()] = [os.path.getsize(path), _sha1_hex(path)]
+                continue                   # the machine never writes these
+            what, c = _decide(rel, path, it.src, rec, res, log,
+                              force=all_disks and kind == "disk",
+                              can_merge=bases is not None and kind == "disk")
+            if what == "same":
+                agree[rel.upper()] = [os.path.getsize(path), c]
+            elif what == "copy":
+                _bring_back(rel, path, it.src, c, res, log, agree)
+            elif what == "merge":
+                _merge_back(rel, path, it.src, c,
+                            bases.get(rel.upper()) if rel.upper() in rec else None,
+                            res, log, agree)
+            continue
+
+        # only on the card
+        c = _sha1_hex(path)
+        size = os.path.getsize(path)
+        if kind == "tape" and (protected_name("tape", name.upper()) or size == BLANK_TAPE_SIZE) \
+                and _all_zero(path):
+            res.kept.append((rel, "a blank tape"))
+            continue
+        r = rec.get(rel.upper())
+        if r and r == [size, c] and not (all_disks and kind == "disk"):
+            res.kept.append((rel, "deleted on this computer"))
+            continue
+        if not syncable:
+            res.leftovers.append((rel, f"a {KIND_NAME.get(kind, kind)} on the card only"))
+            continue
+        root_kind = "custom" if kind == "romset" else kind
+        dest = _new_home(srcs[root_kind] if srcs.get(root_kind)
+                         else profile_sources(prof, PLATFORM.key, need=(root_kind,))[root_kind],
+                         {s: d for (k, s), d in sub_dirs.items() if k == kind},
+                         sub, name, c)
+        if dest is None:
+            agree[rel.upper()] = [size, c]
+            continue
+        _bring_back(rel, path, dest, c, res, log, agree)
+
+
+def _move_named_tape(card, rel, path, tape_root, res, log, agree):
+    """TAPEnn.CAS in /TAPES/BLANK -> SAVES, on the card and in the profile."""
+    parts = rel.split("/")
+    card_saves_parent = os.path.join(card, parts[0])
+    have = _list_upper(card_saves_parent)
+    card_saves = os.path.join(card_saves_parent, have.get(SAVES_FOLDER, SAVES_FOLDER))
+    pc_have = _list_upper(tape_root)
+    pc_saves = os.path.join(tape_root, pc_have.get(SAVES_FOLDER, SAVES_FOLDER))
+    c = _sha1_hex(path)
+    here, there = set(_list_upper(card_saves)), set(_list_upper(pc_saves))
+    there_same = {n for n in there
+                  if os.path.isfile(os.path.join(pc_saves, _list_upper(pc_saves)[n]))
+                  and _sha1_hex(os.path.join(pc_saves, _list_upper(pc_saves)[n])) == c}
+    name = parts[-1].upper()
+    if name in there_same and name not in here:
+        new = name
+    else:
+        new = _free_name(name, here, there)
+    try:
+        if new not in there_same:
+            _copy_verified(path, os.path.join(pc_saves, new), c)
+        os.makedirs(card_saves, exist_ok=True)
+        target = os.path.join(card_saves, new)
+        os.rename(path, target)
+        new_rel = f"{parts[0]}/{os.path.basename(card_saves)}/{new}"
+        res.moved.append((rel, new_rel))
+        res.copied.append((rel, os.path.join(pc_saves, new)))
+        agree.pop(rel.upper(), None)
+        agree[new_rel.upper()] = [os.path.getsize(target), c]
+        log(f"move  {rel} -> {new_rel}, and into {pc_saves}")
+    except OSError as e:
+        res.problems.append(f"{rel}: {e}")
+        log(f"FAILED {rel}: {e}")
+
+
+def _sync_files(card, srcs, rec, agree, res, log, progress, cancel):
+    root = srcs["file"]
+    items = scan_files(root)
+    index, sub_dirs = {}, {}
+    for it in items:
+        index[(it.sub.upper(), it.card_name)] = it
+        if it.sub:
+            sub_dirs.setdefault(it.sub.upper(), os.path.dirname(it.src))
+    files = platform_files(card, "nano09")
+    for i, (rel, path) in enumerate(files):
+        if cancel():
+            raise Cancelled()
+        progress(i / max(1, len(files)) * 0.95, f"comparing {rel}")
+        parts = rel.split("/")
+        sub, name = "/".join(parts[:-1]), parts[-1]
+        it = index.get((sub.upper(), name.upper()))
+        if it is not None:
+            what, c = _decide(rel, path, it.src, rec, res, log)
+            if what == "same":
+                agree[rel.upper()] = [os.path.getsize(path), c]
+            elif what == "copy":
+                _bring_back(rel, path, it.src, c, res, log, agree)
+            continue
+        c, size = _sha1_hex(path), os.path.getsize(path)
+        r = rec.get(rel.upper())
+        if r and r == [size, c]:
+            res.kept.append((rel, "deleted on this computer"))
+            continue
+        dest = _new_home(root, sub_dirs, sub, name, c)
+        if dest is None:
+            agree[rel.upper()] = [size, c]
+            continue
+        _bring_back(rel, path, dest, c, res, log, agree)
+
+
+def switch_clear(card, key, res, drop_leftovers=False, log=print, cancel=None):
+    """After a sync, take one machine's files off the card so another's can
+    go on: every file of its layout, its settings file, and the folders they
+    leave empty.  `res` must be this card's sync for that machine, with no
+    problems.  Files the sync listed as leftovers are deleted only with
+    drop_leftovers; otherwise they stay where they are.  /PRINTS stays.
+    Returns a list of problems."""
+    cancel = cancel or (lambda: False)
+    if res.platform != key:
+        raise ValueError("the sync was for another machine")
+    if res.problems:
+        raise ValueError("the sync had problems, so nothing is deleted")
+    keep = set() if drop_leftovers else {rel.upper() for rel, _ in res.leftovers}
+    problems = []
+    n = 0
+    for rel, path in platform_files(card, key):
+        if cancel():
+            raise Cancelled()
+        if rel.upper() in keep:
+            continue
+        try:
+            os.remove(path)
+            n += 1
+        except OSError as e:
+            problems.append(f"{rel}: {e}")
+    for rel, path in sorted(platform_files(card, key, dirs=True),
+                            key=lambda t: -t[0].count("/")):
+        try:
+            os.rmdir(path)
         except OSError:
             pass
-        raise
-    progress(1.0, "backup done")
-    log(f"backed up {len(files)} files, {done} bytes, to {final}")
-    return final, len(files), done
+    cfgp = card_cfg_path(card, key)
+    if cfgp:
+        os.remove(cfgp)
+    os.sync()
+    log(f"took {n} {PLATFORMS[key].name} file(s) off the card"
+        + (f", left {len(keep)} it had only there" if keep else ""))
+    try:
+        os.remove(os.path.join(records_dir(), card_id(card) + ".json"))
+    except OSError:
+        pass
+    return problems
 
 
 # --------------------------------------------------------------------------
@@ -1757,10 +2845,32 @@ def udisks(*args):
     return r.stdout.strip()
 
 
+def mountpoint_of(path):
+    try:
+        return subprocess.run(["lsblk", "-no", "MOUNTPOINT", path], capture_output=True,
+                              text=True, timeout=10).stdout.strip().splitlines()[0]
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return ""
+
+
 def mount(card):
-    out = udisks("mount", "-b", card.path)
-    m = re.search(r" at (.+?)\.?$", out)
-    return m.group(1) if m else ""
+    """Mount a card through udisks.  A card just put in is often being
+    mounted by the desktop at the same moment, so a refusal is checked
+    against where the card is now, and tried once more."""
+    for attempt in range(2):
+        try:
+            out = udisks("mount", "-b", card.path)
+            m = re.search(r" at (.+?)\.?$", out)
+            if m:
+                return m.group(1)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            if attempt:
+                raise
+        mp = mountpoint_of(card.path)
+        if mp:
+            return mp
+        time.sleep(1.0)
+    return mountpoint_of(card.path)
 
 
 def eject(card):
@@ -1799,12 +2909,13 @@ CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".config", "coco2-sdcard",
 
 
 def default_sources():
-    # The folders beside the FPGA project -- fpga/cart, fpga/disks, ... --
-    # wherever this program is: inside the project (coco2/coco2_sdcard) or,
-    # as it was until 2026-10-02, beside it.
+    # The folders beside the FPGA project -- fpga/cart, fpga/disks, ... -- or
+    # in fpga/coco2nano/, wherever this program is: inside the project
+    # (coco2/coco2_sdcard) or, as it was until 2026-10-02, beside it.
     proj = fpga_project()
     bases = ([os.path.dirname(proj)] if proj else []) + [os.path.dirname(HERE)]
-    guess = {"cart": ("cart", "carts"), "disk": ("disks", "disk"),
+    bases += [os.path.join(b, "coco2nano") for b in list(bases)]
+    guess = {"cart": ("cart", "carts"), "disk": ("disks", "disk", "DISKS"),
              "tape": ("tape", "tapes"), "rom": ("roms", "rom"),
              "custom": ("custom", "customs")}
     out = {}
@@ -1815,31 +2926,44 @@ def default_sources():
 
 
 def load_config():
-    cfg = {"sources": default_sources(), "enabled": {k: True for k in FOLDERS},
-           "blank_tapes": True, "folders": True,
-           "replace": True, "tidy": False, "prune": False,
-           "write_cfg": False, "settings": dataclasses.asdict(Settings()),
-           "backup_dir": os.path.join(os.path.expanduser("~"), "CoCo2 SD backups"),
-           "save_prints": True,
-           "prints_dir": os.path.join(os.path.expanduser("~"), "CoCo2 prints"),
-           "firmware_dir": ""}
+    """{"profile": the one chosen, "profiles": {key: its folders, options,
+    settings and firmware folder}, "last_folder": ...}.  A config from before
+    profiles (2026-10-20) was the CoCo 2's, and becomes its profile."""
+    cfg = {"profile": "coco2", "last_folder": "", "sync_all": False,
+           "profiles": {k: default_profile(k) for k in PROFILE_ORDER}}
     try:
         with open(CONFIG_PATH) as f:
             saved = json.load(f)
-        for k in cfg:
-            if k in saved:
-                if isinstance(cfg[k], dict):
-                    cfg[k].update(saved[k])
-                else:
-                    cfg[k] = saved[k]
+        if not isinstance(saved, dict):
+            saved = {}
     except (OSError, ValueError):
-        pass
-    # Settings that have since been removed (tape_monitor and the sound
-    # troubleshooting bits) may still be in an old config file; Settings()
-    # refuses unknown fields, so drop them rather than fail to start.
-    known = {f.name for f in dataclasses.fields(Settings)}
-    cfg["settings"] = {k: v for k, v in cfg["settings"].items() if k in known}
+        saved = {}
+    if "profiles" not in saved:
+        saved = {"profile": "coco2", "last_folder": saved.get("last_folder", ""),
+                 "profiles": {"coco2": saved}}
+    if saved.get("profile") in PLATFORMS:
+        cfg["profile"] = saved["profile"]
+    cfg["last_folder"] = saved.get("last_folder") or ""
+    cfg["sync_all"] = bool(saved.get("sync_all", False))
+    for key, prof in cfg["profiles"].items():
+        got = (saved.get("profiles") or {}).get(key) or {}
+        for name in prof:
+            if name in got:
+                if isinstance(prof[name], dict) and isinstance(got[name], dict):
+                    prof[name].update(got[name])
+                else:
+                    prof[name] = got[name]
+        # Settings that have since been removed (tape_monitor and the sound
+        # troubleshooting bits) may still be in an old config file; Settings()
+        # refuses unknown fields, so drop them rather than fail to start.
+        if "settings" in prof:
+            known = {f.name for f in dataclasses.fields(Settings)}
+            prof["settings"] = {k: v for k, v in prof["settings"].items() if k in known}
     return cfg
+
+
+def current_profile(cfg):
+    return cfg["profiles"][cfg["profile"]]
 
 
 def save_config(cfg):
@@ -1892,11 +3016,30 @@ class Firmware:
     size: int             # of the bitstream
     sha256: str
     bitstream: str        # its name inside the zip
+    platform: str = ""    # the machine it is: a PLATFORMS key, "" if unknown
+    uf2: str = ""         # the Pico keyboard firmware inside it, if any
+
+
+def firmware_platform(manifest, bitstream):
+    """Which machine a firmware zip builds: its manifest's name, else its
+    bitstream's file name (Nano09's manifest has neither format nor name)."""
+    for k, p in PLATFORMS.items():
+        if manifest.get("name") == p.fw_name:
+            return k
+    for k, p in PLATFORMS.items():
+        if os.path.basename(bitstream) == p.bitstream:
+            return k
+    return ""
 
 
 def read_firmware(path):
     """Check a firmware zip and say what is in it.  Raises ValueError with a
-    sentence fit to show the user if it is not one, or is damaged."""
+    sentence fit to show the user if it is not one, or is damaged.
+
+    Two kinds of manifest are read: the CoCos' (tools/make_firmware.py:
+    format 1, device, bitstream, size, sha256) and Nano09's
+    (tools/make_release.py: only version and sha256, its bitstream the one
+    .fs in the zip), which is taken as format 0."""
     try:
         z = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as e:
@@ -1904,24 +3047,29 @@ def read_firmware(path):
     with z:
         names = set(z.namelist())
         if "manifest.json" not in names:
-            raise ValueError(f"{os.path.basename(path)} is not a CoCo 2 Nano "
+            raise ValueError(f"{os.path.basename(path)} is not a Nano "
                              "firmware zip: it has no manifest.json")
         try:
             m = json.loads(z.read("manifest.json"))
         except ValueError:
             raise ValueError("its manifest.json cannot be read") from None
-        if not isinstance(m, dict) or not isinstance(m.get("format"), int):
+        if not isinstance(m, dict) or not isinstance(m.get("format", 0), int) \
+                or not isinstance(m.get("sha256"), str):
             raise ValueError("its manifest.json is not a firmware manifest")
-        if m["format"] > FIRMWARE_FORMAT:
+        fmt = m.get("format", 0)
+        if fmt > FIRMWARE_FORMAT:
             raise ValueError(f"it is a newer kind of firmware zip (format "
-                             f"{m['format']}) than this program knows: update "
+                             f"{fmt}) than this program knows: update "
                              "the SD card program")
-        if m.get("device") != FIRMWARE_DEVICE:
+        if fmt >= 1 and m.get("device") != FIRMWARE_DEVICE:
             raise ValueError(f"it is for a {m.get('device') or 'different'} "
                              f"FPGA, not the Tang Nano 20K's {FIRMWARE_DEVICE}")
         fs = m.get("bitstream", "")
+        if fmt == 0 and not fs:
+            top = [n for n in names if n.lower().endswith(".fs") and "/" not in n]
+            fs = top[0] if len(top) == 1 else ""
         for need in (fs, "flash.sh"):
-            if need not in names:
+            if not need or need not in names:
                 raise ValueError(f"it is missing {need or 'its bitstream'}")
         h = hashlib.sha256()
         size = 0
@@ -1929,31 +3077,51 @@ def read_firmware(path):
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 h.update(chunk)
                 size += len(chunk)
-        if h.hexdigest() != m.get("sha256") or size != m.get("size"):
+        if h.hexdigest() != m.get("sha256") or size != m.get("size", size):
             raise ValueError("its bitstream does not match its manifest: the "
                              "zip is damaged, download or build it again")
+        uf2 = sorted((n for n in names if n.lower().endswith(".uf2") and "/" not in n),
+                     key=lambda n: n != PICO_UF2)
+        built = m.get("built") or ""
+        if not built:
+            info = z.getinfo(fs)
+            built = "%04d-%02d-%02dT%02d:%02d:%02d" % info.date_time
     return Firmware(path=os.path.abspath(path), version=str(m.get("version", "?")),
-                    built=str(m.get("built", "")), size=size,
-                    sha256=m["sha256"], bitstream=fs)
+                    built=str(built), size=size, sha256=m["sha256"], bitstream=fs,
+                    platform=firmware_platform(m, fs), uf2=uf2[0] if uf2 else "")
 
 
-def find_firmware(folder):
+def _zip_version(name):
+    m = re.search(r"(\d{8}\.\d+[a-z]?)", name)
+    return m.group(1) if m else ""
+
+
+def find_firmware(folder, key=None):
     """The firmware zips in a folder, newest build first (by the version in
-    the name, which sorts as a date), then newest file."""
+    the name, which sorts as a date), then newest file.  With a machine's
+    key, only that machine's (by the name its project gives its zips)."""
     try:
         names = os.listdir(folder)
     except OSError:
         return []
+    prefixes = [PLATFORMS[key].zip_prefix] if key else [p.zip_prefix for p in PLATFORMS.values()]
     zips = [os.path.join(folder, n) for n in names
-            if n.lower().endswith(".zip") and "firmware" in n.lower()]
-    return sorted(zips, key=lambda p: (os.path.basename(p), os.path.getmtime(p)),
-                  reverse=True)
+            if n.lower().endswith(".zip")
+            and (any(n.lower().startswith(q) for q in prefixes)
+                 or (not key and "firmware" in n.lower()))]
+    return sorted(zips, key=lambda p: (_zip_version(os.path.basename(p)),
+                                       os.path.getmtime(p)), reverse=True)
 
 
-def firmware_folder(project=None):
-    """Where a firmware zip is most likely to be: the project's release/."""
+def firmware_folder(project=None, key="coco2"):
+    """Where a machine's firmware zip is most likely to be: its project's
+    release/ folder, beside this one's."""
     project = project or fpga_project()
-    return os.path.join(project, "release") if project else None
+    if not project:
+        return None
+    if key == "coco2":
+        return os.path.join(project, "release")
+    return os.path.join(os.path.dirname(project), PLATFORMS[key].project, "release")
 
 
 def flash_firmware(path, mode="flash", log=print, cancel=None):
@@ -2004,3 +3172,70 @@ def flash_firmware(path, mode="flash", log=print, cancel=None):
         return proc.wait()
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------
+# The keyboard's Pico
+# --------------------------------------------------------------------------
+# The Pico that reads the USB keyboard runs ONE firmware for all three
+# machines (coco2/tools/pico/coco_kbd.c, from 2026-10-20): each machine's keys
+# go where only that machine reads them, so changing the board's machine never
+# means changing the Pico's.  Before that each machine had a fork, so a Pico
+# last flashed from one of those needs this one once.  A Pico held in BOOTSEL
+# as it is plugged in shows up as a drive, RPI-RP2, and takes a .uf2 copied
+# onto it, then restarts on it.
+PICO_UF2 = "coco_kbd.uf2"
+
+
+def pico_firmware(key=None, fw=None, project=None):
+    """(name, bytes) of the keyboard Pico's firmware: the one this project
+    builds (tools/pico/build/coco_kbd.uf2), else the coco_kbd.uf2 in a
+    firmware zip.  None if neither.  `key` is accepted for the callers that
+    still say which machine they are setting up; every machine takes the
+    same firmware.  A zip's other .uf2 (Nano09's old nano09_kbd.uf2) is a
+    fork from before, and is never offered."""
+    project = project or fpga_project()
+    if project:
+        p = os.path.join(project, "tools", "pico", "build", PICO_UF2)
+        if os.path.isfile(p):
+            return PICO_UF2, read(p)
+    if fw is not None and fw.uf2 == PICO_UF2:
+        with zipfile.ZipFile(fw.path) as z:
+            return fw.uf2, z.read(fw.uf2)
+    return None
+
+
+def pico_drives():
+    """Mount points of Picos waiting in BOOTSEL."""
+    out = []
+    user = os.environ.get("USER") or ""
+    for top in (f"/media/{user}", f"/run/media/{user}", "/media"):
+        try:
+            names = os.listdir(top)
+        except OSError:
+            continue
+        for n in names:
+            d = os.path.join(top, n)
+            try:
+                with open(os.path.join(d, "INFO_UF2.TXT")) as f:
+                    if "RP2" in f.read(400) and d not in out:
+                        out.append(d)
+            except OSError:
+                continue
+    return out
+
+
+def install_uf2(data, drive, name="firmware.uf2"):
+    """Copy a .uf2 onto a Pico in BOOTSEL.  It restarts on its new firmware
+    as soon as the last block lands, so the drive can vanish before the file
+    is closed; that is success, not a failure."""
+    if not data.startswith(b"UF2\n"):
+        raise ValueError("that is not a .uf2 file")
+    try:
+        with open(os.path.join(drive, name), "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError:
+        if os.path.isdir(drive) and os.path.isfile(os.path.join(drive, "INFO_UF2.TXT")):
+            raise

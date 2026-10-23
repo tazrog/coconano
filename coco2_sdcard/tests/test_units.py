@@ -229,10 +229,12 @@ with tempfile.TemporaryDirectory() as t:
     it = [i for i in its if i.src == pth]
     check(it and it[0].ok and it[0].kind == "rom",
           f"and it is copied to /ROMS ({[(i.kind, i.ok, i.note) for i in it]})")
-WORKSPACE = os.path.dirname(sdcore.fpga_project() or os.path.dirname(HERE))
-check(sdcore.rom_role(data=open(os.path.join(WORKSPACE, "roms", "bas13.rom"),
-                                "rb").read()) == "basic",
-      "and the real bas13.rom is a BASIC")
+REAL = os.path.join(sdcore.default_sources()["rom"] or "", "bas13.rom")
+if os.path.isfile(REAL):
+    check(sdcore.rom_role(data=open(REAL, "rb").read()) == "basic",
+          "and the real bas13.rom is a BASIC")
+else:
+    print("  skip no bas13.rom of your own beside the project")
 
 card2 = os.path.join(tmp, "card2")
 os.makedirs(os.path.join(card2, "ROMS"), exist_ok=True)
@@ -305,27 +307,7 @@ with tempfile.TemporaryDirectory() as d:
     check('10 PRINT "HELLO (WORLD)"' in txt and "\n69" in txt,
           "and its text reads back, brackets and all")
 
-# --- a backup of files the CoCo made, which have no date --------------------
 import zipfile  # noqa: E402
-with tempfile.TemporaryDirectory() as d:
-    card = os.path.join(d, "card")
-    os.makedirs(os.path.join(card, "PRINTS"))
-    p = os.path.join(card, "PRINTS", "PRINT01.TXT")
-    with open(p, "wb") as f:
-        f.write(b"10 PRINT 1\r\n")
-    # 1 January 1980 00:00 UTC: how Linux shows an FPGA-made file's empty
-    # date, and in any time zone west of Greenwich that is still 1979
-    t = 315532800 - 8 * 3600
-    os.utime(p, (t, t))
-    try:
-        zp, n, _ = sdcore.backup_card(card, os.path.join(d, "out"), log=lambda t: None)
-        with zipfile.ZipFile(zp) as z:
-            dt = z.getinfo("PRINTS/PRINT01.TXT").date_time
-            ok = n == 1 and z.read("PRINTS/PRINT01.TXT") == b"10 PRINT 1\r\n"
-        check(ok and dt == (1980, 1, 1, 0, 0, 0),
-              "a file dated before 1980 backs up, dated 1 January 1980")
-    except Exception as e:     # noqa: BLE001
-        check(False, f"a file dated before 1980 backs up ({e})")
 
 # --- firmware zips ------------------------------------------------------------
 import hashlib  # noqa: E402

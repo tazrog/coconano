@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Add "CoCo 2 SD Card" to the desktop's application menu, for this user only.
+# Add "Nano SD Card" to the desktop's application menu, for this user only.
 #
 #   ./install.sh            install (or update after moving this folder)
 #   ./install.sh --remove   take it out again
@@ -36,9 +36,9 @@ mkdir -p "$APPS"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
-Name=CoCo 2 SD Card
+Name=Nano SD Card
 GenericName=SD card builder
-Comment=Put cartridges, disks, tapes and ROMs on an SD card for the Tang Nano 20K CoCo 2
+Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2, CoCo 3 or Nano09
 Exec="$HERE/coco2_sdcard.py"
 Path=$HERE
 Icon=$HERE/icon.png
@@ -50,4 +50,4 @@ EOF
 chmod +x "$DESKTOP"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true
 echo "installed $DESKTOP"
-echo "Find \"CoCo 2 SD Card\" in the application menu, or run $HERE/coco2_sdcard.py"
+echo "Find \"Nano SD Card\" in the application menu, or run $HERE/coco2_sdcard.py"

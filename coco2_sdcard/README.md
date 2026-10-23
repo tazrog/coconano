@@ -1,12 +1,35 @@
-# CoCo 2 SD Card
+# Nano SD Card
 
-A desktop program that puts your cartridges, disks, tapes and ROMs on a microSD
-card for the Tang Nano 20K CoCo 2, in the folders and file names the FPGA
-reads — **including the subfolders you keep them in**, which the CoCo's menu
-opens. It can also write the settings file, `COCO2.CFG`, adds ten blank
-tapes, `BLANK0`–`BLANK9`, for `CSAVE` in `/TAPES/BLANK`,
-and will **program the FPGA build sitting next to it onto the board** — the
-card and the board being two halves of the same job.
+A desktop program that sets up one microSD card, and the board, for any of the
+three machines the Tang Nano 20K runs: the **CoCo 2**, the **CoCo 3** and
+**Nano09**. Each is a **profile** with its own folders, settings and firmware.
+For a CoCo it puts your cartridges, disks, tapes and ROMs on the card in the
+folders and file names its FPGA reads — **including the subfolders you keep
+them in**, which the CoCo's menu opens — writes its settings file, and adds
+ten blank tapes, `BLANK0`–`BLANK9`, for `CSAVE` in `/TAPES/BLANK`. For Nano09
+it copies one folder of programs and files onto the card's root. And it
+**programs the profile's firmware zip onto the board**, and the keyboard
+Pico's firmware (one for all three machines) onto the Pico, the card and the
+board being two halves of the same job.
+
+**What the machine saved comes back first.** Before anything is written to a
+card, its disks and tapes are **synced** into the profile of the machine the
+card is set up for: a game saved to a disk, a disk made with NEW BLANK DISK, a
+tape recorded with `CSAVE`. So one card can go from the CoCo 2 to Nano09 and
+back without losing anything (see [Sync](#sync) and
+[Switching machines](#switching-machines)).
+
+| Profile | On the card | Its settings file | Firmware zips |
+|---|---|---|---|
+| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` `/ROMS` `/CUSTOM` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
+| CoCo 3 | the same folders; 32 KB cartridges; the 32 KB `coco3.rom` as `/ROMS/COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip` |
+| Nano09 | one folder of yours, copied onto the root, folders and all, under 8.3 names | `NANO09.CFG` | `nano09/release/nano09-*.zip` |
+
+**The settings file says which machine a card is for.** The program reads it
+whenever a card is chosen and shows "The card is set up for the CoCo 2 (its
+COCO2.CFG says so)". A card with none yet is judged by its files, and every
+transfer writes one if the card has none: the profile's last one synced off
+a card, or the machine's own defaults.
 
 **The card carries the machine's operating system.** From FPGA build
 260920.02a the bitstream has no BASIC in it — Color BASIC and Extended Color
@@ -35,7 +58,7 @@ for part of the machine.
 
 It lives in the `coco2` project, as `coco2/coco2_sdcard` (it sat beside the
 project until 2026-10-02, and still works there). It does not need the rest
-of the project to run — not even **Flash FPGA…**, which programs a
+of the project to run — not even **Flash Nano…**, which programs a
 firmware zip from anywhere — except for `test_rtl.py`, which runs its
 `sd_store.v`. Your own
 cartridge, disk, tape and ROM folders are found beside the project
@@ -47,7 +70,7 @@ cartridge, disk, tape and ROM folders are found beside the project
 ./install.sh
 ```
 
-That adds **CoCo 2 SD Card** to your application menu (for your user only;
+That adds **Nano SD Card** to your application menu (for your user only;
 `./install.sh --remove` takes it out). You can also just run
 `./coco2_sdcard.py`.
 
@@ -57,18 +80,35 @@ convert WAV files, and `dosfstools` only for **Format FAT32**.
 
 ## Using it
 
-1. **SD card** — insert the card; it appears in the list (press refresh if
+The window has the machine and the card at the top, always in view, and the
+rest in tabs: **On the card** (what the transfer will do), **Folders**,
+**Options** (with the machine's settings and the printouts), **Sync**, and
+**Board** (flashing, and formatting a card). The log is under the tabs: drag
+the line between them to give either more room. The window remembers its
+size, the log's height and the tab it was on.
+
+1. **Machine** — the profile: CoCo 2, CoCo 3 or Nano09. Everything below
+   is that profile's and is remembered with it. The line beside it says which
+   machine the card is set up for now; if that is another one, the transfer
+   **switches** the card (the button says so).
+2. **SD card** — insert the card; it appears in the list (press refresh if
    not). It must be **FAT32**. Cards of 64 GB and more usually come as exFAT:
-   **Format FAT32…** erases the card and formats it, after asking for your
-   password. **Folder…** writes to any folder instead, for staging.
-2. **Copy from** — the five folders to copy. They start out as `cart`,
-   `disks`, `tape`, `roms` and `custom` next to this program's folder, and are
-   remembered. Untick a row to leave that folder on the card alone. You can
-   leave `custom` unset: a ROM that is not part of the machine goes to
-   `/CUSTOM` wherever you kept it.
-3. **Options** — see below.
-4. **What goes on the card** — every file, what will happen to it, and how
-   many menu entries the card will have. **A tick means "on the card after
+   **Format FAT32…** (the **Board** tab) erases the card and formats it,
+   after asking for your password. **Folder…** writes to any folder instead,
+   for staging.
+3. **Folders** — the five folders to copy (Nano09: one). The CoCo 2's start
+   out as `cart`, `disks`, `tape`, `roms` and `custom` next to the project or
+   in `coco2nano/`; the CoCo 3 starts out sharing the CoCo 2's cartridges,
+   disks and tapes, with its ROM from `coco3/roms`. Untick a row to leave that
+   folder on the card alone. You can leave `custom` unset: a ROM that is not
+   part of the machine goes to `/CUSTOM` wherever you kept it. A sync needs
+   somewhere to put disks and tapes, so if those are unset it makes
+   `~/CoCo Nano profiles/<machine>/Disks` and `Tapes` and uses them.
+4. **Options** — see below.
+5. **On the card** — every file, what will happen to it, and how
+   many menu entries the card will have, in tabs of their own: **Disks**,
+   **Tapes**, **ROMs** (`/ROMS` and `/CUSTOM`, ROM sets too), **Carts**, and
+   **All**, each with how many files it holds. **A tick means "on the card after
    the transfer"**, and every row can be unticked:
    - a file from your folders is not copied — and if the card already has it,
      the card's copy is deleted;
@@ -79,26 +119,109 @@ convert WAV files, and `dosfstools` only for **Format FAT32**.
    unticking their source row never deletes the card's copy — untick their
    *(on card)* row for that. Nothing is deleted until **Transfer**, which lists
    every deletion and asks first.
-5. **Transfer to card**, then **Eject** before removing the card.
+6. **Transfer to card** (it syncs first), then **Eject** before removing the
+   card.
 
-### Backing up a card
+### Sync
 
-**Back up…** saves every file on the card — cartridges, disks, tapes you have
-recorded, disks the CoCo made, `COCO2.CFG`, and any other folders — into one
-zip on this computer, named after the card and the time, for example
-`COCO2-MYDRIVE-backup-20260918-213000.zip`. It goes in `CoCo2 SD backups` in
-your home folder unless you pick somewhere else, and the choice is remembered.
+**Sync** — and the start of every transfer — brings what the machine wrote on
+the card back into the profile of the machine the card is set up for, **into
+your own folders**. Every disk and tape on the card is compared with the one
+it came from:
 
-The card is only read, never changed. The zip is written under a temporary
-name, read back and compared byte for byte with the card, and only then given
-its real name — so a backup zip you can see is a complete one. Cancelling, or
-any error, leaves nothing behind.
+| On the card | What happens |
+|---|---|
+| the same as yours | nothing |
+| changed by the machine (a saved game) | copied over yours; yours is kept beside it as `NAME~`, which no transfer copies |
+| changed only here (a newer build of a game) | left: the transfer puts yours on |
+| **changed on both sides** (a newer build here, its high scores saved on the card) | **merged, file by file**: see below |
+| on the card only (`NEW01.DSK`, a disk copied there by hand) | copied into your folder, in the folder it is in on the card |
+| on the card only, but deleted here since the last transfer | left, and **Remove card files…** takes it off |
+| a tape the CoCo recorded into in `/TAPES/BLANK` (it renames the blank `TAPEnn`) | **moved**: into `SAVES` in your tape folder, and into `/TAPES/SAVES` on the card; the next transfer puts a fresh blank back in `/TAPES/BLANK` |
+| a blank tape, `COCOBAS.ROM`, a converted WAV | nothing: they are made here |
 
-**To restore**, format a card FAT32 and unzip the backup onto it. The zip keeps
-the card's own file order, and the CoCo menu lists each folder in that order, so
-the menu comes back the same. Nothing has to be set up again afterwards: the
-CoCo works out its ROMs from `/ROMS` every time it is switched on, so a
-restored card behaves like the one it was copied from.
+**A disk changed on both sides is merged.** Yours is the base, so a newer
+game here stays the newer game, and what the machine saved goes into it:
+
+| A file in the disk | In the merged disk |
+|---|---|
+| changed only by the machine (`PGSCORES.DAT`, a saved game) | the card's |
+| changed only here | yours |
+| new on the card (a program you `SAVE`d) | added |
+| deleted on the machine (`KILL`), unchanged here | deleted |
+| changed on both sides, a data or text file | the card's: it is what you saved |
+| changed on both sides, a program (BASIC or machine code) | yours, the newer program |
+
+A file taken from the card goes back into the sectors yours had, so a game
+that reads its data file where it was put still finds it. Your disk from
+before is kept as `NAME~`, and, if anything of the card's is left out (a
+program changed on both sides), the card's whole disk as `NAME.card~`.
+Nothing is lost either way, and the **Sync** tab lists what happened to
+each file. To know what was in each disk when the two sides last agreed, the
+record (below) keeps each disk's file list too; with no record yet, a file
+that differs is treated as changed on both sides and none is deleted.
+
+Only clean Disk BASIC (RS-DOS) disks are merged: 35 or 40 tracks, every
+granule in use belonging to a file. An OS-9 disk, a copy-protected one, or
+one with lost granules is not, and goes by the old rule: the card's whole
+disk comes back and yours becomes `NAME~`. Untick **Merge a disk changed on
+both sides** on the Sync tab (it is remembered for each profile) for the old
+rule everywhere; `--no-merge` from a terminal.
+
+**The Sync button brings back the disks the machine changed** and leaves the
+rest, as the table says. Tick **all disks that differ** beside it to bring
+back every disk on the card that is not the same as yours instead, whatever
+the record and the dates say, including ones deleted here (yours kept as
+`NAME~`); the choice is remembered. The sync at the start of a transfer always
+goes by the table, so that a disk rebuilt here (a newer build of a game) is
+put on the card rather than overwritten. From a terminal: `--sync`, and
+`--sync --all-disks`.
+
+To tell "changed by the machine" from "changed here", the program keeps a
+record of every file it left on each card — size and SHA-1 — in
+`~/.config/coco2-sdcard/cards/`, named by the card's FAT serial number. A file
+still matching it has not been touched on the card. A card with no record yet
+(the first sync, or a card set up by an older version) goes by the files'
+dates: the FPGA writes disk sectors in place and never dates a file, so a
+card's file keeps the date it was copied on, and a newer file here wins
+(a Disk BASIC disk is merged instead, as above). If a file that cannot be
+merged changed on both sides, the card's is kept and yours becomes `NAME~`;
+the log says so.
+
+Each copy is read back and compared before it replaces anything. Nothing on
+the card is deleted by a sync; the one thing it changes there is moving a
+recorded tape to `/TAPES/SAVES`. Cartridges and ROMs never come back: the
+machine cannot write them. ROM set folders in `/CUSTOM` do, into folders of
+your custom folder, and the printouts in `/PRINTS` are saved too (below). The
+card's settings file is kept in the profile, so switching back to that machine
+later puts the same settings back.
+
+Nano09's sync is the same for every file of its own on the card: a program it
+`SAVE`d comes back into the profile's folder.
+
+### Switching machines
+
+**Choose another machine at the top and the program offers to switch the card
+there and then** ("Sync and switch the card", or "Not now"; a card with
+nothing on it is offered "Copy everything to the card"). Not now leaves the
+card alone, and **Transfer**, which now says **Switch card to …**, does it
+later. Either way:
+
+1. **syncs** the card into the profile of the machine it is set up for now;
+2. if anything on the card is neither brought back by the sync nor in that
+   profile's folders (a cartridge put on the card by hand), lists it and asks
+   whether to delete it or leave it on the card;
+3. takes that machine's files and settings file off the card: for a CoCo
+   its five folders and the cartridges in the root, for Nano09 everything
+   else. `/PRINTS` and the card reader's own folders stay;
+4. copies every file of the new machine's profile on, and its settings file —
+   its last one synced off a card (with the clusters in it cleared, since the
+   folders are new), or its defaults.
+
+The preview shows what goes on once the card is cleared. Afterwards it reminds
+you to **Flash Nano…** with the new machine's firmware. The keyboard Pico
+needs nothing: its firmware is the same for every machine.
+If the sync has any problem, nothing is deleted or written.
 
 ### The CoCo's printouts
 
@@ -108,8 +231,8 @@ job: `/PRINTS/PRINT01.TXT`, `PRINT02.TXT`, ... It only does so if the card has
 a `/PRINTS` folder, so **every transfer makes one**.
 
 **Save the CoCo's printouts, as text and PDF, to** (on by default) copies the
-card's print jobs to a folder on this computer at the start of each transfer —
-`CoCo2 prints` in your home folder unless you pick another — and **Save now**
+card's print jobs to a folder on this computer at each sync —
+`CoCo2 prints` (or `CoCo3 prints`) in your home folder unless you pick another — and **Save now**
 does it without a transfer. Each job comes as:
 
 - `PRINTnn.TXT`, exactly what the CoCo sent, with CR LF line ends;
@@ -137,7 +260,7 @@ copies are left where they are; delete them on the card when you are done.
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
 | Remove card files that are not in my folders | Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders, **inside the card's folders as well as at the top**. You are shown the list, with the folder each file is in, and asked first. A folder left empty by this is removed too, so the menu has no empty page. Disks the CoCo made (`NEWnn.DSK`) and tapes it records into (`CSAVE.CAS`, `BLANK0-9.CAS`, and `TAPEnn.CAS` -- a blank the CoCo renamed after a save), and the blank disks `BLANK0-9.DSK`, are always kept. |
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
-| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip, video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. |
+| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. Nano09 keeps its settings in its own F12 menu, so its profile has no such option. |
 
 **The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS` at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
@@ -145,26 +268,30 @@ disk ROM named `DECB11.ROM` or `DISK11.ROM` on top. Anything else — an
 HDB-DOS, a second BASIC — is loaded from **ROM SETS / CUSTOM ROMS** on the
 CoCo's own menu, for that session. A **folder** in `/CUSTOM` is a ROM set, a
 second machine. Picking one there is remembered in `COCO2.CFG` bytes 10-13,
-which this program keeps as they are whenever it writes the file. It does not
-yet copy sets from your PC (a subfolder of your custom folder goes loose into
-`/CUSTOM`), so make them on the card by hand. It never touches the folders
-inside `/CUSTOM`. Writing `COCO2.CFG` never asks for your password.
+which this program keeps as they are whenever it writes the file. **A folder
+in your custom folder is a ROM set** (CoCo 2): `custom/My Set/bas13.rom` goes
+to `/CUSTOM/MYSET/BAS13.ROM`. A set's folder is only ever added to, never
+removed and made again, because the CoCo remembers the set by where its
+folder is on the card; nothing in one is ever deleted. A set made on the card
+by hand comes back into your custom folder at the next sync. Writing
+`COCO2.CFG` never asks for your password.
 
-### Flash FPGA…
+### Flash Nano… and Flash keyboard Pico…
 
-Programs a **CoCo 2 Nano firmware zip** onto the Tang Nano 20K over USB.
-The FPGA project's `make` writes one for every build, as
-`release/coco2nano-firmware-<version>.zip`; it holds the bitstream, a
-`manifest.json` (version, device, size, SHA-256) and the project's own
-`flash.sh`, so a zip flashes on any PC, with or without the project.
-Released builds can be downloaded from
-[GitHub releases](https://github.com/tazrog/coco2nano/releases).
+**Flash Nano…** programs the profile's **firmware zip** onto the Tang Nano 20K
+over USB. Each machine's project writes one for every build in its
+`release/` folder (the table at the top); a zip holds the bitstream, a
+`manifest.json` with its SHA-256 and the project's own `flash.sh`, so it
+flashes on any PC, with or without the project. Released CoCo 2 builds can be
+downloaded from [GitHub releases](https://github.com/tazrog/coco2nano/releases).
+The line beside the button names the newest release found for the profile.
 
-The file chooser opens on the newest zip in the folder you last used, else the
-project's `release/`. Choose the zip as it is — no unzipping. The program
-checks the manifest (a Tang Nano 20K's GW2AR-18C, a format it knows, and a
-bitstream whose SHA-256 and size match) and refuses anything else, then shows
-the version and build date and asks. It goes to the board's **SPI flash**, so
+The file chooser opens on the profile's newest zip, in the folder you last
+used for it, else its project's `release/`. Choose the zip as it is — no
+unzipping. The program checks the manifest (a Tang Nano 20K's GW2AR-18C, a
+format it knows, and a bitstream whose SHA-256 and size match; Nano09's
+simpler manifest is read too) and refuses anything else, **including another
+machine's firmware**, then shows the version and build date and asks. It goes to the board's **SPI flash**, so
 it survives a power cycle and replaces what is on the board now. Power-cycle
 the board afterwards to start on it.
 
@@ -179,9 +306,22 @@ the JTAG interface — for which unplugging the board and plugging it back in is
 the fix. There is no cancel once the programmer is writing, because a
 half-written SPI flash leaves the board unbootable.
 
+**The keyboard's Pico runs one firmware for every machine**, `coco_kbd.uf2`
+(from 2026-10-20; [tools/pico/README.md](../tools/pico/README.md) says how each
+machine's keys travel where only that machine reads them), so switching the
+board's machine never touches the Pico. **Flash keyboard Pico…** is for when
+that firmware itself is updated, or for a Pico that still has one of the older
+per-machine ones. Take the keyboard off the Pico, hold the Pico's BOOTSEL
+button while plugging it into the PC, and it appears as a drive, `RPI-RP2`;
+the program waits up to two minutes for it and copies the `.uf2` on, and the
+Pico restarts on it. The `.uf2` is the one this project builds
+(`tools/pico/build/coco_kbd.uf2`), else the one in a CoCo 2 firmware zip; the
+`nano09_kbd.uf2` in Nano09's older zips is the old fork and is never used.
+
 From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
-`--flash` alone for the newest zip in the project's `release/`, and
-`--flash-sram` the same way to load it into the FPGA until the next power off.
+`--flash` alone for the profile's newest zip, and `--flash-sram` the same way
+to load it into the FPGA until the next power off; `--pico` copies the
+keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 
 ## What it does to your files
 
@@ -248,20 +388,28 @@ From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
 ./coco2_sdcard.py --cli /media/you/COCO2 --tidy --cfg --settings 0x0001
 ./coco2_sdcard.py --cli /media/you/COCO2 --no-folders   # five flat folders
 ./coco2_sdcard.py --cli /media/you/COCO2 --no-blank-tapes
-./coco2_sdcard.py --cli /media/you/COCO2 --backup ~/backups   # zip the whole card
+./coco2_sdcard.py --cli /media/you/COCO2 --sync      # bring the card's disks and tapes back
+./coco2_sdcard.py --cli /media/you/COCO2 --sync --no-merge   # a disk changed on both sides: the card's
+./coco2_sdcard.py --cli /media/you/COCO2 --profile nano09 --switch   # make it a Nano09 card
 ./coco2_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
-./coco2_sdcard.py --cli --flash                        # program the newest firmware zip
+./coco2_sdcard.py --cli --flash                        # program the profile's newest firmware zip
+./coco2_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
+./coco2_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
 ./coco2_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
 ./coco2_sdcard.py --cli --help
 ```
 
 `--dry-run` prints the plan, the home menu's entry count, and what opening
-each folder would come to.
+each folder would come to, without syncing. A real transfer syncs first; a
+card set up for another machine is refused unless `--switch` is given, and
+`--drop-leftovers` lets the switch delete what the sync does not bring back.
 
 ## Tests
 
 ```bash
 python3 tests/test_units.py     # settings word, names, folders, WAV conversion, printouts
+python3 tests/test_profiles.py  # the three machines, sync, switching, their firmware zips
+python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync that merges
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
 ```
@@ -275,8 +423,16 @@ blank tapes are the right size and in their own folder, and that
 copies a source tree with subfolders and reads the folders back off the image
 — every directory's folders first in A–Z order, then its files — checks that
 tidying keeps every file and a recording, that removing deletes only what it
-should, and that a backup holds every file byte for byte, in card order,
-without changing the card.
+should, and that a sync on FAT32 brings a saved game back and moves a
+recorded tape from `/TAPES/BLANK` to `/TAPES/SAVES`.
+
+`test_profiles.py` takes a card through what a user does: a CoCo 2 transfer,
+the machine saving to a disk, making one and recording a tape, a game rebuilt
+and one deleted here, then a sync and a transfer (each must go the right way);
+a switch to Nano09, Nano09 saving a program, and a switch back with
+everything restored; ROM sets; the dates deciding when there is no record;
+and each machine's firmware zip, and that every machine gets the one Pico
+firmware.
 
 **Every transfer leaves the CoCo's menus in A–Z order** (from 2026-10-01):
 in each folder, its folders first and then its files, with the blank tapes
@@ -290,6 +446,14 @@ because those transfers take longer. A category with nothing to change is not
 touched at all, and replacing a file keeps its place. `test_card.py` checks
 both: a plain transfer onto a card with disks added out of order comes out
 sorted, and a second one rewrites nothing.
+
+`test_merge.py` builds Disk BASIC disks and merges them: a game rebuilt here
+and its high score saved on the card, a program saved and one killed on the
+machine, files changed on both sides, no record at all, a merge too big for a
+disk, and disks that must be refused. Then a sync on a folder card merges
+one, keeps `NAME~`, and the transfer after puts the merged disk on. (A real
+PLANET GUARD disk was also merged this way and the game run off it in the
+emulator: it read the high score the game had saved on the card's copy.)
 
 `test_rtl.py` settles that last question -- whether the FPGA agrees. It writes
 a card with subfolders and blank tapes, then runs **the FPGA's own
@@ -306,7 +470,8 @@ missing; nothing else here depends on them.
 | | |
 |---|---|
 | `coco2_sdcard.py` | the window, and the `--cli` front end |
-| `sdcore.py` | everything else: scanning, naming, the plan, the transfer, COCO2.CFG |
+| `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync and switching, firmware |
+| `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password now |
 | `install.sh` | menu entry |

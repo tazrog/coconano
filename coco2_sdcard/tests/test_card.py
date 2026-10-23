@@ -97,8 +97,10 @@ def main():
         menu, full = catalogue(scan)
         want = [it for it in items if it.ok and it.include]
         top = [it for it in want if not it.sub]
-        check(len(full) == len(top) + 1,
-              f"menu has {len(full)} entries: {len(top)} files and the BLANK folder")
+        tops = {(it.kind, it.sub.split("/")[0]) for it in want if it.sub}
+        check(len(full) == len(top) + len(tops),
+              f"menu has {len(full)} entries: {len(top)} files and {len(tops)} folders "
+              "(BLANK among them)")
         check([bare(n) for n in full] == [n for _, n in plan.catalogue],
               "the menu is exactly what the tool predicted")
         check(len(full) <= sdcore.MAX_ENTRIES, f"fits the {sdcore.MAX_ENTRIES}-entry catalogue")
@@ -223,9 +225,11 @@ def main():
         menu, full = catalogue(scan)
         for kind in sdcore.ORDER:
             d = sdcore.FOLDERS[kind][0]
-            got = [n.split("/")[1] for n in full if n.startswith(d + "/")]
-            nonblank = [n for n in got if n not in sdcore.BLANK_TAPES]
-            check(nonblank == sorted(nonblank), f"{d} menu is A-Z")
+            got = [n.split("/", 1)[1] for n in full if n.startswith(d + "/")]
+            dirs = [n for n in got if n.endswith("/")]
+            nonblank = [n for n in got if not n.endswith("/") and n not in sdcore.BLANK_TAPES]
+            check(dirs == sorted(dirs) and nonblank == sorted(nonblank)
+                  and got[:len(dirs)] == dirs, f"{d} menu is A-Z, folders first")
         predicted = [n for _, n in plan3.catalogue]
         actual = [bare(n) for n in full]
         check(predicted == actual, "the tool's predicted menu is exactly what the card holds")
@@ -486,43 +490,52 @@ def main():
                  for k in sdcore.ORDER for f in sdcore.card_files(card, k)}
         check(after == stamp, "and no file on the card is rewritten")
 
-        print("\nbackup")
-        import zipfile
-        os.makedirs(os.path.join(card, "CARTS", "ARCADE"), exist_ok=True)
-        sdcore._write(os.path.join(card, "CARTS", "ARCADE", "DIGDUG.CCC"), b"x" * 8192)
-        before = {r: sdcore.read(a) for r, a in sdcore.card_tree(card)}
-        dest = os.path.join(tmp, "backups")
-        path, n, size = sdcore.backup_card(card, dest, label="COCOTEST",
-                                           log=lambda t: None)
-        check(os.path.basename(path).startswith("COCO2-COCOTEST-backup-")
-              and path.endswith(".zip"), "the backup is a dated zip")
-        check(not any(f.endswith(".partial") for f in os.listdir(dest)),
-              "no half-written file is left behind")
-        after = {r: sdcore.read(a) for r, a in sdcore.card_tree(card)}
-        check(after == before, "the card is unchanged by a backup")
-        with zipfile.ZipFile(path) as z:
-            got = {name: z.read(name) for name in z.namelist()}
-            order = z.namelist()
-        check(n == len(before) and got == {r.replace(os.sep, "/"): d
-                                           for r, d in before.items()},
-              f"all {n} files are in it, byte for byte")
-        check(order == [r.replace(os.sep, "/") for r, _ in sdcore.card_tree(card)],
-              "the zip keeps the card's directory order")
-        check(any(k.startswith("CARTS/ARCADE/") for k in got),
-              "subfolders are included")
-        try:
-            sdcore.backup_card(card, os.path.join(card, "BK"), log=lambda t: None)
-            check(False, "refuses to back up onto the card itself")
-        except RuntimeError:
-            check(not os.path.exists(os.path.join(card, "BK")),
-                  "refuses to back up onto the card itself, writing nothing")
-        cancelled = False
-        try:
-            sdcore.backup_card(card, dest, log=lambda t: None, cancel=lambda: True)
-        except sdcore.Cancelled:
-            cancelled = True
-        check(cancelled and len(os.listdir(dest)) == 1,
-              "a cancelled backup leaves nothing behind")
+        print("\nsync, on FAT32: what the CoCo saved comes back")
+        sdcore.CONFIG_PATH = os.path.join(tmp, "config", "config.json")
+        # a profile of its own in the scratch folder: a sync writes into its
+        # folders, so it must never be pointed at your real ones here
+        mine = os.path.join(tmp, "profile")
+        os.makedirs(os.path.join(mine, "disks", "Games"))
+        os.makedirs(os.path.join(mine, "tapes"))
+        sdcore._write(os.path.join(mine, "disks", "Games", "chess.dsk"), b"\x61" * 161280)
+        prof = sdcore.default_profile("coco2")
+        prof["sources"] = {"cart": "", "disk": os.path.join(mine, "disks"),
+                           "tape": os.path.join(mine, "tapes"), "rom": "", "custom": ""}
+        its = sdcore.scan_sources(prof["sources"])
+        p13 = sdcore.make_plan(card, its, write_cfg=False,
+                               enabled={k: bool(v) for k, v in prof["sources"].items()})
+        check(sdcore.execute(card, p13, log=lambda t: None) == [], "the profile goes on")
+        sdcore.record_card(card, "coco2")
+        chess = sdcore.file_on_card(card, "disk", "CHESS.DSK", "GAMES")
+        with open(chess, "r+b") as f:          # the CoCo saves into it in place
+            f.seek(512)
+            f.write(b"MOVE 12")
+        blank = sdcore.file_on_card(card, "tape", "BLANK1.CAS", "BLANK")
+        rec = os.path.join(os.path.dirname(blank), "TAPE07.CAS")
+        os.rename(blank, rec)                  # as the CoCo renames it after CSAVE
+        with open(rec, "r+b") as f:
+            f.write(b"\x55" * 128 + b"\x3c\x00RECORDED")
+        os.sync()
+        res = sdcore.sync_card(card, "coco2", prof, log=lambda t: None)
+        check(res.problems == [], f"no problems ({res.problems})")
+        check(b"MOVE 12" in sdcore.read(os.path.join(mine, "disks", "Games", "chess.dsk")),
+              "the saved game comes back into the profile's disk")
+        check(b"RECORDED" in sdcore.read(os.path.join(mine, "tapes", "SAVES", "TAPE07.CAS")),
+              "the recorded tape comes back into SAVES")
+        os.sync()
+        scan = sdcore.fatscan(img)
+        names = {f"{d}/{n}" for d, n, c, sz, isd in scan["listing"] if not isd}
+        check("TAPES/SAVES/TAPE07.CAS" in names and "TAPES/BLANK/TAPE07.CAS" not in names,
+              "on the FAT, the tape moved from /TAPES/BLANK to /TAPES/SAVES")
+        its = sdcore.scan_sources(prof["sources"])
+        p14 = sdcore.make_plan(card, its, write_cfg=False,
+                               enabled={k: bool(v) for k, v in prof["sources"].items()})
+        check(sdcore.execute(card, p14, log=lambda t: None) == [], "the transfer after it")
+        os.sync()
+        scan = sdcore.fatscan(img)
+        names = {f"{d}/{n}" for d, n, c, sz, isd in scan["listing"] if not isd}
+        check("TAPES/BLANK/BLANK1.CAS" in names, "puts the blank back in /TAPES/BLANK")
+        check(scan["lfn"] == [], "and the card still has no long names")
     finally:
         subprocess.run(["udisksctl", "unmount", "-b", loop, "--no-user-interaction"],
                        capture_output=True)
