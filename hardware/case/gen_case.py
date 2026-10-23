@@ -47,8 +47,8 @@ top one lining them up.  One M3 screw goes in from underneath, through the
 board's mounting hole (H1) into a standoff that comes down from the top
 onto the board's ground pad, which clamps the board and holds the halves
 together.  There is no room for any other: the case is as narrow as the
-board.  Vents over and under the Tang Nano, the one
-thing in here that gets warm.
+board.  Vents over the Tang Nano, the one thing in here
+that gets warm; the floor is solid.
 
 The one number worth measuring before printing is MODULE_Z: how far the
 underside of the Tang Nano and the Pico sit above the board.  It sets the
@@ -408,7 +408,7 @@ THROUGH += [(DIN_SPAN[0], DIN_SPAN[1], Y0 - W_T - 1.0, 18.9 + THROUGH_M)]
 # and the keyboard's OTG adapter stands up into the top too: a slot over it
 THROUGH += [(PICO_X - 6.2, PICO_X + 6.2, BH - 1.0, Y1 + 1.0)]
 OPEN_R = 3.0
-# vents: slots across the Tang Nano in the top, and under it in the floor
+# vents: slots across the Tang Nano in the top (the floor is solid)
 VENT_W = 1.8
 # Over the rest of the Nano, between the HDMI socket's opening and the SD
 # card's, the top comes back, thinned from below to GRILLE_T so the Nano's
@@ -416,7 +416,6 @@ VENT_W = 1.8
 GRILLE_T = 1.0
 GRILLE = (NANO_BOX[0] - THROUGH_M, NANO_BOX[1] + THROUGH_M, HDMI_DEPTH + 1.0, BH - 14.0)
 TOP_VENTS = [(NANO_X - 8.0, NANO_X + 8.0, y) for y in np.arange(16.5, BH - 16.0, 3.5)]
-FLOOR_VENTS = [(NANO_X - 5.0, NANO_X + 5.0, y) for y in np.arange(9.0, BH - 6.0, 4.0)]
 # the USB-C plug's window: the moulding round a USB-C plug is 12.4 x 6.8
 USB_C_WIN = (12.4 + 2 * WIN_M, 6.8 + 2 * WIN_M)
 
@@ -449,17 +448,6 @@ def supports_solid():
     parts += [cyl_z(x, y, POST_SR, FLOOR - 0.01, Z_PCB_BOT) for x, y in SUPPORTS]
     return union(parts)
 
-def floor_vents():
-    """The slots under the Nano that miss every support (one that met a post
-    would cut the post's foot away)."""
-    sup = supports_solid()
-    keep = []
-    for x0, x1, y in FLOOR_VENTS:
-        s = rbox(x0, x1, y - VENT_W / 2, y + VENT_W / 2, -1, FLOOR + 1, VENT_W / 2)
-        if (s ^ sup).volume() < 1e-6:
-            keep.append(s)
-    return keep
-
 def make_base():
     b = shell(0, Z_SPLIT) - inside(FLOOR, Z_SPLIT + 1)
     b += ring(W_T / 2, TONGUE_W, Z_SPLIT - 0.01, Z_SPLIT + TONGUE_H)
@@ -470,8 +458,6 @@ def make_base():
     b -= cyl_z(hx, hy, SCREW_CLR, -1, Z_PCB_BOT + 1)
     b -= cyl_z(hx, hy, HEAD_R, -1, HEAD_DEPTH)
     b -= cutters()
-    for v in floor_vents():
-        b -= v
     return b
 
 # --- the top half ------------------------------------------------------------------
@@ -765,10 +751,9 @@ def main():
     hx, hy = H1_AT
     ring_ = cyl_z(hx, hy, STAND_R + 0.01, Z_BT - 0.01, Z_BT + 0.05) - cyl_z(hx, hy, PILOT_R + 0.3, Z_BT - 1, Z_BT + 1)
     check((ring_ ^ lid).volume() > 0.1, "the standoff lands on the board's pad round H1")
-    nv = len(floor_vents())
-    check(nv >= 4 and len(TOP_VENTS) >= 4,
-          "%d vent slots in the top over the Tang Nano's FPGA, %d in the floor under it"
-          % (len(TOP_VENTS), nv))
+    check(len(TOP_VENTS) >= 4, "%d vent slots in the top over the Tang Nano's FPGA" % len(TOP_VENTS))
+    under = box(X0, X1, Y0, Y1, 0.0, FLOOR) - cyl_z(H1_AT[0], H1_AT[1], HEAD_R + 0.01, -1, 5)
+    check((under ^ base).volume() > 0.999 * under.volume(), "the floor is solid, but for the screw")
 
     if fails:
         print("FAILS %d -- nothing written" % fails)

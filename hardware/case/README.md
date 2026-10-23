@@ -102,7 +102,6 @@ out of the long side, at the label end's corner.
 | **Label end** (east) | the headphone jack |
 | **South side**, 1 mm from the board's south edge | notches, open at the top, for the keyboard's OTG adapter, into the Pico's micro-USB, and for the USB-C power plug, into the Tang Nano; the microSD card's and the reset button's openings come down it too |
 | **The top** | a wide opening (30 × 30 mm) over the Tang Nano's USB-C end, where the microSD card goes in under the Nano; it carries on through the south wall and down into the bottom half's wall, to the level of the board's top (`SD_NOTCH_Z`), so the card can be reached from the side as well as from above; an 11 mm one over the reset button, down the south wall to below its plunger (`RESET_NOTCH_Z`), which points straight out at the wall: press it from the side; 7 vent slots over the Nano's FPGA, where the top is thinned to 1 mm from below; an opening over the Nano's HDMI socket, which stands up through it; one over both joystick sockets; a slot over the OTG adapter |
-| **Under the Tang Nano** | 11 vent slots in the floor |
 
 The power plug and the OTG adapter reach only 3 mm in from the outside of
 the case to their sockets, so any plug fits.
