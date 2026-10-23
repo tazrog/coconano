@@ -6,7 +6,7 @@ both in two halves with the board lying flat in the bottom one:
 | Case | Closed | Made by | What it is |
 |---|---|---|---|
 | **Thin** | 107 × 61.1 × 23.5 mm | [`gen_case.py`](gen_case.py) | the length and thickness of a Color Computer Program Pak; the joystick and HDMI sockets stand up through the top; one screw |
-| **Tall** | 121.2 × 61.1 × 30 mm | [`gen_tall_case.py`](gen_tall_case.py) | covers everything; a window round each plug; four corner screws; an icon on the top for each connection |
+| **Tall** | 121.2 × 61.1 × 30 mm | [`gen_tall_case.py`](gen_tall_case.py) | covers everything; a window round each plug; four corner screws |
 
 PETG or PLA, 0.2 mm layers, no supports, for both. Each script runs its
 checks first and writes nothing if one fails.
@@ -28,7 +28,9 @@ board's own screw at H1 clamps it the same way. What is different:
 - **A window round each plug, closed all round**, sized to the plug with
   0.35 mm to spare: round holes for the two joystick plugs, a window for the
   HDMI plug (north), and for the keyboard's OTG adapter and the USB-C power
-  plug (south). There are no notches open at the top for the cables.
+  plug (south). There are no notches open at the top for the cables. The
+  HDMI window is 20.7 × 10.7 mm, for a plug moulding up to 20 × 10 mm
+  (`HDMI_PLUG`; the thin case's notch takes 21 × 11).
 - **The microSD card's opening is the thin case's**: 30 mm wide in the top
   over the Tang Nano's USB-C end, carried on down the south side to the
   board's top, so the card goes in from above or from the side.
@@ -45,13 +47,8 @@ board's own screw at H1 clamps it the same way. What is different:
   with the wall that close to their sockets, and the same goes for the HDMI,
   the USB-C plug and the OTG adapter. With the board's screw at H1 (M3 × 12),
   that is five screws in all.
-- **Icons sunk 0.6 mm into the top**, each by its connection: HDMI and the
-  two joysticks along the north side (**R** is J1, the right joystick port,
-  and **L** is J2, the left), the keyboard, power and the SD card along the
-  south side. The top half prints top down, so they are on the bed face; their
-  strokes are 1.6 mm wide at most, which the layer above bridges.
-- **Vents**: four slots in the top over the Tang Nano's FPGA, and the thin
-  case's slots in the floor under it.
+- **Vents**: the thin case's seven slots in the top over the Tang Nano's
+  FPGA. The floor is solid: no vents under it.
 
 ![the tall case from above](tall_preview_top.svg)
 
@@ -68,8 +65,8 @@ screws and the one at H1. Snug them up and stop.
 piece each, no overlap, the tongue in its groove, nothing on the board
 touching, every plug's and finger's way in, the supports, every screw's
 head and thread), and also that the top is closed over the joystick and
-HDMI sockets, that each corner boss meets its other half clear of the
-board, and that every icon is wholly sunk into the top and in no opening.
+HDMI sockets, and that each corner boss meets its other half clear of the
+board.
 
 ## The thin case
 
