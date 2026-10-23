@@ -1,14 +1,84 @@
-# A cartridge case for the CoCo2 Nano board
+# Cases for the CoCo2 Nano board
 
-Two halves the length of a Color Computer **Program Pak** and the width of the board, generated
-from the board's own footprint positions by [`gen_case.py`](gen_case.py):
+Two cases to print, both generated from the board's own footprint positions,
+both in two halves with the board lying flat in the bottom one:
+
+| Case | Closed | Made by | What it is |
+|---|---|---|---|
+| **Thin** | 107 × 61.1 × 23.5 mm | [`gen_case.py`](gen_case.py) | the length and thickness of a Color Computer Program Pak; the joystick and HDMI sockets stand up through the top; one screw |
+| **Tall** | 121.2 × 61.1 × 30 mm | [`gen_tall_case.py`](gen_tall_case.py) | covers everything; a window round each plug; four corner screws; an icon on the top for each connection |
+
+PETG or PLA, 0.2 mm layers, no supports, for both. Each script runs its
+checks first and writes nothing if one fails.
+
+## The tall case
 
 | File | What it is | Print it |
 |---|---|---|
-| `case_base.stl` | the bottom half, 12.7 mm deep, the board lies in it | floor down, as it comes |
-| `case_lid.stl` | the top half, 10.8 mm | as it comes: it is written upside down, top on the bed |
+| `tall_case_base.stl` | the bottom half, 14.2 mm deep, the board lies in it | floor down, as it comes |
+| `tall_case_lid.stl` | the top half, 15.8 mm | as it comes: it is written upside down, top on the bed |
 
-PETG or PLA, 0.2 mm layers, no supports. Closed, it is **107 × 61.1 × 23.5
+The board sits exactly as in the thin case, on the same supports, against
+the north side with its headphone jack at the east (label) end, and the
+board's own screw at H1 clamps it the same way. What is different:
+
+- **Nothing stands out of it.** It is 30 mm tall, so the joystick sockets
+  have 2.9 mm over them and the Tang Nano's HDMI socket 3.3 mm, under a
+  closed top.
+- **A window round each plug, closed all round**, sized to the plug with
+  0.35 mm to spare: round holes for the two joystick plugs, a window for the
+  HDMI plug (north), and for the keyboard's OTG adapter and the USB-C power
+  plug (south). There are no notches open at the top for the cables.
+- **The microSD card's opening is the thin case's**: 30 mm wide in the top
+  over the Tang Nano's USB-C end, carried on down the south side to the
+  board's top, so the card goes in from above or from the side.
+- **The reset button** has a 7 mm round hole in the south side, right at its
+  plunger: press it with a fingertip or a pen.
+- **The headphone jack** is 5.7 mm in from the east end, through an 8.5 mm
+  hole that takes the moulding of most 3.5 mm plugs. A plug with a moulding
+  fatter than that will not go in far enough.
+- **Four corner screws**, M3 × 20 from underneath, their heads in
+  counterbores, each up through a boss in the bottom half into a boss that
+  comes down from the top. They sit past the board's two ends, which is why
+  this case is 14 mm longer than the thin one. Its long sides stay where the
+  thin case's are, 1 mm from the board's edges: the joystick plugs only seat
+  with the wall that close to their sockets, and the same goes for the HDMI,
+  the USB-C plug and the OTG adapter. With the board's screw at H1 (M3 × 12),
+  that is five screws in all.
+- **Icons sunk 0.6 mm into the top**, each by its connection: HDMI and the
+  two joysticks along the north side (**R** is J1, the right joystick port,
+  and **L** is J2, the left), the keyboard, power and the SD card along the
+  south side. The top half prints top down, so they are on the bed face; their
+  strokes are 1.6 mm wide at most, which the layer above bridges.
+- **Vents**: four slots in the top over the Tang Nano's FPGA, and the thin
+  case's slots in the floor under it.
+
+![the tall case from above](tall_preview_top.svg)
+
+![closed](tall_preview_closed.svg)
+
+![from the south](tall_preview_south.svg)
+
+Fitting it: put both modules on the board, lay it in the bottom half with
+the joystick sockets against the north side and the headphone jack toward
+its hole, put the top half on, turn the case over and fit the four corner
+screws and the one at H1. Snug them up and stop.
+
+`gen_tall_case.py` checks everything `gen_case.py` checks (manifold, one
+piece each, no overlap, the tongue in its groove, nothing on the board
+touching, every plug's and finger's way in, the supports, every screw's
+head and thread), and also that the top is closed over the joystick and
+HDMI sockets, that each corner boss meets its other half clear of the
+board, and that every icon is wholly sunk into the top and in no opening.
+
+## The thin case
+
+| File | What it is | Print it |
+|---|---|---|
+| `thin_case_base.stl` | the bottom half, 12.7 mm deep, the board lies in it | floor down, as it comes |
+| `thin_case_lid.stl` | the top half, 10.8 mm | as it comes: it is written upside down, top on the bed |
+
+Closed, it is **107 × 61.1 × 23.5
 mm**: a real Program Pak's thickness, measured by the owner (2026-10-11),
 1 mm shorter than its 108, and only as wide as the board (the pak is 76).
 The headphone jack's barrel ends in its hole in the label end's wall. The
@@ -17,11 +87,11 @@ Nano's HDMI socket and the two joystick sockets stand up through openings in
 the top: the HDMI socket 1.4 mm above it, the joystick sockets 1.8 mm. There is no cartridge connector and no
 opening for one.
 
-![closed](preview_closed.svg)
+![closed](thin_preview_closed.svg)
 
-## Where everything is
+### Where everything is
 
-![from above](preview_top.svg)
+![from above](thin_preview_top.svg)
 
 The board is 100 × 55 mm. It lies along the case, the way a Program Pak's
 own board does, with its joystick end at the **label end**: the end that
@@ -40,9 +110,9 @@ out of the long side, at the label end's corner.
 The power plug and the OTG adapter reach only 3 mm in from the outside of
 the case to their sockets, so any plug fits.
 
-![the south side](preview_opening.svg)
+![the south side](thin_preview_opening.svg)
 
-## How it goes together
+### How it goes together
 
 - **The board lies on supports** in the bottom half: a ledge round its edge,
   ribs beside all four module header rows (pushing a module in is forty
@@ -59,7 +129,7 @@ the case to their sockets, so any plug fits.
 - **A tongue and groove** line the halves up: a 0.8 mm tongue along the bottom
   half's wall top, in a 1.1 mm groove in the top half's.
 
-![section](preview_section.svg)
+![section](thin_preview_section.svg)
 
 Fitting it: put both modules on the board, lay it in the bottom half with
 the joystick sockets against the north side and the headphone jack in its
@@ -68,7 +138,7 @@ screw. Snug it up and stop. Self-tapping screws for plastic are best;
 M3 machine screws cut their own thread. The bottom is flat: the screw's head
 sits in its counterbore, flush.
 
-## Height
+### Height
 
 The inside is 20.7 mm from floor to top. From the floor: 2.8 mm under the
 board, the 1.6 mm board, 11 mm to the modules' underside (`MODULE_Z`: 8.5 mm
@@ -82,7 +152,7 @@ their openings. If a part on your Nano is taller than 3.3 mm, change
 number to measure before printing. If yours differ, change it and run
 `gen_case.py` again: it refuses to write the STLs if anything would touch.
 
-## The checks
+### The checks
 
 `gen_case.py` writes nothing unless all of these pass:
 
@@ -101,7 +171,7 @@ number to measure before printing. If yours differ, change it and run
 
 ## Pictures
 
-`render_3d.sh` renders the board in the case with KiCad for the manual
+`render_3d.sh` renders the board in the thin case with KiCad for the manual
 (`docs/img/case_3d_cover.png`, the top see-through) and the closed case for
 the SD card program's icon (`docs/img/case_icon.png`; copy it to
 `coco2_sdcard/icon.png`). It needs the KiCad flatpak.

@@ -727,9 +727,20 @@ the OTG adapter. It is not a power input.</p>
 would be two regulators fighting. Everything else on the board runs from the
 Nano's 3.3 V.</p>
 
-<h3 class="sec" id="s-case">The printed case</h3>
+<h3 class="sec" id="s-case">The printed cases</h3>
 
-<p>The project includes a case to print, the thickness of a Color Computer
+<p>The project includes two cases to print, each in two halves with the
+board lying flat in the bottom one, on the same supports. PETG or PLA,
+0.2 mm layers, <b>no supports</b>, for both.</p>
+
+<table class="keep two">
+  <tr><td><b>Thin case</b></td><td>107 × 61.1 × 23.5 mm, a Program Pak's thickness. The joystick and HDMI sockets stand up through its top. One screw</td></tr>
+  <tr><td><b>Tall case</b></td><td>121.2 × 61.1 × 30 mm. It covers everything, with a window round each plug, four corner screws, and an icon on its top for each connection</td></tr>
+</table>
+
+<h4>The thin case</h4>
+
+<p>The thin case is the thickness of a Color Computer
 Program Pak, 1 mm shorter, and only as wide as the board: <b>107 × 61.1 × 23.5 mm</b>,
 in two halves. The board with both
 modules on it is taller than that inside, so the Tang Nano's HDMI socket and
@@ -747,13 +758,12 @@ button. There are vent slots over the Tang
 Nano's FPGA and under the Nano.</p>
 
 <table class="keep two">
-  <tr><td><code>hardware/case/case_base.stl</code></td><td>The bottom half, 12.7 mm deep. Print it floor down</td></tr>
-  <tr><td><code>hardware/case/case_lid.stl</code></td><td>The top half, 10.8 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
+  <tr><td><code>hardware/case/thin_case_base.stl</code></td><td>The bottom half, 12.7 mm deep. Print it floor down</td></tr>
+  <tr><td><code>hardware/case/thin_case_lid.stl</code></td><td>The top half, 10.8 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
 </table>
-<p>PETG or PLA, 0.2 mm layers, <b>no supports</b>.</p>
 
 <figure>
-  <img src="../hardware/case/preview_top.svg" alt="">
+  <img src="../hardware/case/thin_preview_top.svg" alt="">
   <figcaption>The case from above, to scale, the label end on the right. The
   board (dashed) lies along the case against the north side. The vents are
   over the Tang Nano's FPGA, its HDMI socket and the joystick sockets stand
@@ -779,7 +789,7 @@ bottom half's wall top fits a groove in the top half's, which lines the
 halves up.</p>
 
 <figure>
-  <img src="../hardware/case/preview_section.svg" alt="">
+  <img src="../hardware/case/thin_preview_section.svg" alt="">
   <figcaption>The case cut through the board's screw. Posts and ribs carry
   the board clear of every solder joint, and the screw goes up through it into
   the top half's standoff.</figcaption>
@@ -803,7 +813,41 @@ modules' own 2.5 mm header plastic. It sets the HDMI, keyboard and USB-C
 openings and the room under the vents over the Nano (0.8 mm, if no part on
 the Nano but its HDMI socket is taller than its 3.3 mm USB-C socket), and the
 Pico's top is 1.3 mm under the top. Change <code>MODULE_Z</code> in <code>hardware/case/gen_case.py</code>
-and run it again if yours differ.</p>
+and run it again if yours differ (the tall case's script takes it from there too).</p>
+
+<h4>The tall case</h4>
+
+<table class="keep two">
+  <tr><td><code>hardware/case/tall_case_base.stl</code></td><td>The bottom half, 14.2 mm deep. Print it floor down</td></tr>
+  <tr><td><code>hardware/case/tall_case_lid.stl</code></td><td>The top half, 15.8 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
+</table>
+
+<p>The tall case is 30 mm tall, so nothing stands out of it: the joystick
+sockets and the Tang Nano's HDMI socket are under a closed top. Every plug
+goes in through a window that fits round it with 0.35 mm to spare, closed
+all round. The microSD card's opening is the thin case's, 30 mm wide in the
+top and carried on down the south side. The reset button has a 7 mm round
+hole at its plunger: press it with a fingertip or a pen. The headphone jack
+is 5.7 mm in from the label end, through an 8.5 mm hole that takes the
+moulding of most 3.5 mm plugs.</p>
+
+<p>Four <b>M3 × 20</b> screws go in from underneath, one in each corner, into
+bosses that come down from the top, and the board's own M3 × 12 clamps it
+as in the thin case. The corners are past the board's two ends, so this case
+is longer than the thin one, not wider: the joystick plugs only seat with
+the long sides as close to their sockets as the thin case has them.</p>
+
+<p>Icons are sunk 0.6 mm into the top by each connection: HDMI and the
+joysticks along the north side (<b>R</b> is J1, the right joystick port;
+<b>L</b> is J2, the left), the keyboard, power and the SD card along the
+south side.</p>
+
+<figure>
+  <img src="../hardware/case/tall_preview_top.svg" alt="">
+  <figcaption>The tall case from above, to scale, the label end on the
+  right: the icons, the vents over the Tang Nano's FPGA, the microSD card's
+  opening, and in gold the four corner screws and the board's.</figcaption>
+</figure>
 
 <!-- ============================ PART FIVE ============================ -->
 <h2 class="part" data-hue="green" data-part="Part five · Programming" id="s-fpga">Programming the FPGA</h2>
@@ -844,8 +888,9 @@ The newest is the one marked <b>Latest</b>.</p>
   <tr><td><code>flash.sh</code></td><td>The project's own flashing script. It programs the <code>coco2.fs</code> beside it</td></tr>
   <tr><td><code>unbind-ftdi.sh</code>, <code>99-gowin-fpga.rules</code></td><td>The fixes for "Cable failed to open via the channel", below</td></tr>
   <tr><td><code>README.txt</code></td><td>How to flash it</td></tr>
+  <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo 2, the CoCo 3 and Nano09 (<a class="xref" href="#s-sdtool"></a>)</td></tr>
 </table>
-<p>The easy way to flash it is the SD card program's <b>Flash FPGA…</b>
+<p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
 button: choose the zip as it is, without unzipping it. The program checks the
 bitstream against the manifest before anything is written. From a terminal it
 is <code>./coco2_sdcard.py --cli --flash</code> followed by the zip's path, or
@@ -980,8 +1025,14 @@ one</b> — so folders are how you carry more than 128 files.</p>
 
 <p class="lede">A Linux desktop program, in the <code>coco2_sdcard</code>
 folder of the project, that turns your own folders of cartridges, disks,
-tapes and ROMs into a card the machine reads, and programs the board as
-well.</p>
+tapes and ROMs into a card the machine reads, brings back what the machine
+saved on it, and programs the board as well.</p>
+
+<p>The same board can also be a CoCo 3 or Nano09, from their own firmware, so
+the program keeps a <b>profile</b> for each machine: its folders, its settings
+and its firmware. One card can be switched between them without losing
+anything, because what the machine saved on the card is always copied back
+first.</p>
 
 <p>It needs Python 3 with GTK 3 (<code>python3-gi</code>,
 <code>gir1.2-gtk-3.0</code>) and <code>udisks2</code>, which Ubuntu and Pop!_OS
@@ -989,17 +1040,23 @@ already have. <code>python3-numpy</code> is only needed to convert WAV tapes and
 <code>dosfstools</code> only to format a card. Install it once:</p>
 <pre><code>cd coco2_sdcard
 ./install.sh</code></pre>
-<p>That adds <b>CoCo 2 SD Card</b> to your application menu
+<p>That adds <b>Nano SD Card</b> to your application menu
 (<code>./install.sh --remove</code> takes it out). <code>./coco2_sdcard.py</code>
 runs it without installing.</p>
 
 <h4>Making a card</h4>
+<p>The machine and the card are at the top of the window, always in view, and
+the rest is in tabs: <b>On the card</b>, <b>Folders</b>, <b>Options</b>,
+<b>Sync</b> and <b>Board</b>. The log is under the tabs; drag the line between
+them to give either more room. The window remembers its size, the log's height
+and its tab.</p>
 <table class="keep two">
-  <tr><td><b>1 · SD card</b></td><td>Insert the card and pick it from the list. It must be FAT32: cards of 64 GB and more usually come as exFAT, and <b>Format FAT32…</b> erases and formats one after asking for your password. <b>Folder…</b> writes to any folder instead, for staging</td></tr>
-  <tr><td><b>2 · Copy from</b></td><td>Your five source folders — cartridges, disks, tapes, ROMs and custom ROMs. They are remembered. Untick one to leave that part of the card alone</td></tr>
-  <tr><td><b>3 · Options</b></td><td>See the table below. The defaults never delete anything</td></tr>
-  <tr><td><b>4 · What goes on the card</b></td><td>Every file, where it is going, what will happen to it, and how many menu entries the card will have. <b>A tick means "on the card after the transfer"</b>: untick a file to leave it off, or to delete the card's copy</td></tr>
-  <tr><td><b>5 · Transfer to card</b></td><td>Lists every deletion and asks before it starts. Then <b>Eject</b> before you pull the card</td></tr>
+  <tr><td><b>1 · Machine</b></td><td>The profile: <b>CoCo 2</b> for this machine. The line beside it says which machine the card is set up for now, read from the settings file in its root (<code>COCO2.CFG</code>, <code>COCO3.CFG</code> or <code>NANO09.CFG</code>)</td></tr>
+  <tr><td><b>2 · SD card</b></td><td>Insert the card and pick it from the list. It must be FAT32: cards of 64 GB and more usually come as exFAT, and <b>Format FAT32…</b> on the <b>Board</b> tab erases and formats one after asking for your password. <b>Folder…</b> writes to any folder instead, for staging</td></tr>
+  <tr><td><b>3 · Folders</b></td><td>Your five source folders — cartridges, disks, tapes, ROMs and custom ROMs. They are remembered with the profile. Untick one to leave that part of the card alone</td></tr>
+  <tr><td><b>4 · Options</b></td><td>See the table below. The defaults never delete anything</td></tr>
+  <tr><td><b>5 · On the card</b></td><td>Every file, where it is going, what will happen to it, and how many menu entries the card will have, in tabs: <b>Disks</b>, <b>Tapes</b>, <b>ROMs</b> (<code>/ROMS</code> and <code>/CUSTOM</code>), <b>Carts</b> and <b>All</b>, each with its count. <b>A tick means "on the card after the transfer"</b>: untick a file to leave it off, or to delete the card's copy</td></tr>
+  <tr><td><b>6 · Transfer to card</b></td><td>Syncs the card first (below), lists every deletion and asks before it writes. Then <b>Eject</b> before you pull the card</td></tr>
 </table>
 
 <p><b>Each source folder supplies only its own kind.</b> The Cartridges folder
@@ -1019,16 +1076,18 @@ have nothing in <code>/ROMS</code> that can start the machine.</p>
 <p><b>Your subfolders become menu folders.</b> <code>disks/Games/zork.dsk</code>
 goes to <code>/DISKS/GAMES/ZORK.DSK</code>, and the CoCo's DISKS menu shows
 <code>GAMES</code> as a branch of its tree that opens. Two levels deep, because
-that is as far as the menu opens; ROMs always stay flat.</p>
+that is as far as the menu opens. ROMs stay flat, except that a folder in your
+custom folder becomes a ROM set, a folder of <code>/CUSTOM</code> (ROM sets, <a class="xref" href="#s-card"></a>).</p>
 
 <figure>
   <img src="img/sdtool_window.png" alt="" style="width:86%">
-  <figcaption>The window, with a card inserted and its source folders chosen.
-  The status line counts the printouts waiting on the card, and the row under
-  the options says where they are saved. The preview lists every file with the
-  card folder it goes to — here a cartridge subfolder, <code>ARCADE</code>, and
-  a disk one, <code>GAMES</code> — and counts the menu entries the card will
-  have.</figcaption>
+  <figcaption>The window, with a CoCo 2 card inserted and the CoCo 2 profile's
+  folders chosen. The line at the top says what the card is set up for, and
+  the status line under the card counts the printouts waiting on it. The
+  <b>On the card</b> tab lists every file with the card folder it goes to, a
+  tab for each kind — here the disks, with a disk subfolder, <code>GAMES</code>
+  — and counts the menu entries the card will have. The log is under the
+  tabs.</figcaption>
 </figure>
 
 <p><b>The CoCo's menus come out A–Z after every transfer</b> — in each folder,
@@ -1046,36 +1105,80 @@ alone.</p>
   <tr><td>Replace card files that differ</td><td>A card file with the same name but different contents is replaced. Identical files are always skipped</td></tr>
   <tr><td>Tidy every folder</td><td>Also rewrites the categories that did not change, gives long file names proper 8.3 names, and merges a hand-made <code>/cart</code> into <code>/CARTS</code>. Every file is kept</td></tr>
   <tr><td>Remove card files not in my folders</td><td>Off by default. Lists every file it would delete and asks first. Disks the CoCo made and tapes it records into are always kept</td></tr>
-  <tr><td>Save the CoCo's printouts</td><td>On by default. Every transfer copies the print jobs in the card's <code>/PRINTS</code> to a folder here (<code>CoCo2 prints</code> in your home folder, unless you pick another), each as its <code>.TXT</code> and as a PDF (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. The card's copies stay, and nothing already saved is overwritten</td></tr>
-  <tr><td>Write COCO2.CFG</td><td>Writes the eight settings chosen in <b>Settings…</b> — the same rows, with the same names, as the machine's SETTINGS menu (<a class="xref" href="#s-settings"></a>). <b>Read from card</b> loads the card's current ones</td></tr>
+  <tr><td>Save the CoCo's printouts</td><td>On by default. Every sync copies the print jobs in the card's <code>/PRINTS</code> to a folder here (<code>CoCo2 prints</code> in your home folder, unless you pick another), each as its <code>.TXT</code> and as a PDF (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. The card's copies stay, and nothing already saved is overwritten</td></tr>
+  <tr><td>Write COCO2.CFG</td><td>Writes the eight settings chosen in <b>Settings…</b> — the same rows, with the same names, as the machine's SETTINGS menu (<a class="xref" href="#s-settings"></a>). <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one, holding the machine's own defaults, so the card says what it is for</td></tr>
 </table>
 
-<h4>Backing up a card</h4>
-<p><b>Back up…</b> saves every file on the card — including tapes you recorded
-and disks the CoCo made — into one zip in <code>CoCo2 SD backups</code> in your
-home folder. The card is only read. The zip is checked byte for byte against the
-card before it gets its real name, so a backup you can see is a complete one. To
-restore, format a card FAT32 and unzip the backup onto it: the menu comes back
-in the same order and nothing has to be set up again.</p>
+<h4>Sync: what the machine saved comes back</h4>
+<p><b>Sync</b>, and the start of every transfer, copies what the machine wrote
+on the card back into <b>your own folders</b> on the PC: a game saved to a
+disk, a disk made with NEW BLANK DISK, a tape recorded with <code>CSAVE</code>.
+Each copy is read back before it replaces anything, and the file it replaces is
+kept beside it as <code>NAME~</code>.</p>
+<table class="two">
+  <caption>What a sync does with each disk and tape on the card</caption>
+  <tr><th>On the card</th><th>What happens</th></tr>
+  <tr><td>The same as yours</td><td>Nothing</td></tr>
+  <tr><td>Changed by the machine</td><td>Copied over yours</td></tr>
+  <tr><td>Changed only on the PC (a newer build of a game)</td><td>Left: the transfer puts yours on</td></tr>
+  <tr><td>A disk changed on both sides (a newer build of a game on the PC, its high scores saved on the card)</td><td><b>Merged, file by file</b>: yours, with the files the machine saved put into it</td></tr>
+  <tr><td>Only on the card, such as <code>NEW01.DSK</code></td><td>Copied into your folder, in the same subfolder</td></tr>
+  <tr><td>A tape recorded into in <code>/TAPES/BLANK</code></td><td>Moved into <code>SAVES</code>, both in your tape folder and as <code>/TAPES/SAVES</code> on the card. The next transfer puts a fresh blank back in <code>/TAPES/BLANK</code></td></tr>
+</table>
+<p><b>A disk changed on both sides is merged.</b> Yours is the base, so the
+newer game stays the newer game. A file in it that only the machine changed —
+the high scores, a saved game — is the card's; a file you <code>SAVE</code>d
+on the machine is added; one you <code>KILL</code>ed there is deleted. A file
+changed on both sides is the card's if it is data or text (it is what you
+saved) and yours if it is a program (it is the newer one). Your disk from
+before is kept as <code>NAME~</code>, and the card's whole disk as
+<code>NAME.card~</code> if any of it is left out; the <b>Sync</b> tab lists
+what happened to each file. Only clean Disk BASIC disks are merged: an OS-9
+disk, a copy-protected one or a damaged one comes back whole, the card's
+copy, as before. Untick <b>Merge a disk changed on both sides</b> on the Sync
+tab for that everywhere.</p>
+<p>To tell the two kinds of change apart, the program keeps a note of every
+file it left on each card, and of the files in each disk. Cartridges and ROMs never come back, because the
+machine cannot write them. The card's <code>COCO2.CFG</code> is kept in the
+profile. A sync deletes nothing from the card.</p>
+
+<h4>Switching the card to another machine</h4>
+<p>Pick another machine at the top, and the program offers to switch the card
+straight away (<b>Sync and switch the card</b>, or <b>Not now</b>, after which
+<b>Transfer</b> says <b>Switch card to…</b> and does it later). It syncs the
+card into the CoCo 2 profile, takes the CoCo 2's folders and
+<code>COCO2.CFG</code> off the card, and copies every file of the other
+machine's profile on.
+Before it deletes anything the sync did not bring back, such as a cartridge
+copied onto the card by hand, it lists it and asks. Switching back brings
+everything back the same way, including the settings. Then flash the board
+with the machine's firmware (below).</p>
 
 <h4>Programming the board from it</h4>
-<p><b>Flash FPGA…</b> programs a firmware zip
+<p><b>Flash Nano…</b> programs the profile's firmware zip
 (<a href="#s-firmware-zip">the firmware zip</a>) onto the board over the
 Nano's USB-C. It opens on the newest zip in the project's <code>release/</code>
 folder, or the folder you last chose one from, so a zip you were sent works
-just as well as one you built. It checks the zip, names the build and asks
-first, then runs the <code>flash.sh</code> inside the zip. It writes the SPI
-flash, so it survives a power cycle, and it cannot be cancelled once writing
-has started, because a half-written flash leaves the board unable to
-start.</p>
+just as well as one you built. It checks the zip, refuses another machine's,
+names the build and asks first, then runs the <code>flash.sh</code> inside the
+zip. It writes the SPI flash, so it survives a power cycle, and it cannot be
+cancelled once writing has started, because a half-written flash leaves the
+board unable to start.</p>
+<p>The <b>keyboard Pico</b> runs one firmware, <code>coco_kbd.uf2</code>, for
+every machine the board runs, so switching machines never touches it. When the
+firmware itself is updated, <b>Flash keyboard Pico…</b> puts it on: take the
+keyboard off the Pico, hold the Pico's BOOTSEL button while plugging it into
+the PC, and the program copies the firmware on as soon as the Pico's drive
+appears. The zip carries it too.</p>
 
 <h4>From a terminal</h4>
 <pre><code>./coco2_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
 ./coco2_sdcard.py --cli /media/$USER/COCO2 --cfg
-./coco2_sdcard.py --cli /media/$USER/COCO2 --backup ~/backups
+./coco2_sdcard.py --cli /media/$USER/COCO2 --sync      # bring saved disks and tapes back
 ./coco2_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints   # the printouts, .TXT + .pdf
 ./coco2_sdcard.py --cli --flash                       # program the newest firmware zip
 ./coco2_sdcard.py --cli --flash ~/coco2nano-firmware-20261002.02b.zip
+./coco2_sdcard.py --cli --pico                        # the keyboard Pico's firmware
 ./coco2_sdcard.py --cli --help</code></pre>
 
 <div class="box note">

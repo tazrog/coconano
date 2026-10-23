@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""A case for the CoCo2 Nano board the size and shape of a Color Computer
-Program Pak: two halves, the board lying flat in the bottom one.
+"""The THIN case for the CoCo2 Nano board, the size and shape of a Color
+Computer Program Pak: two halves, the board lying flat in the bottom one.
+(The tall case, which covers everything and has four corner screws, is
+gen_tall_case.py's; it uses this file's board model, supports and helpers.)
 
     python3 hardware/case/gen_case.py            # writes the STLs and previews
 
 Writes, next to this file:
 
-    case_base.stl    the bottom half, printed floor down, as it comes
-    case_lid.stl     the top half, printed UPSIDE DOWN (its top on the bed)
-    preview_*.svg    shaded views and drawings for checking without a slicer
+    thin_case_base.stl    the bottom half, printed floor down, as it comes
+    thin_case_lid.stl     the top half, printed UPSIDE DOWN (its top on the bed)
+    thin_preview_*.svg    shaded views and drawings for checking without a slicer
     (the clash check runs every time: see main())
 
 Everything is placed from ../joystick_board/board_geometry.json -- the same
@@ -561,7 +563,7 @@ def plug_paths():
     return out
 
 # --- output -------------------------------------------------------------------
-def write_stl(m, path):
+def write_stl(m, path, header="CoCo2 Nano thin case -- hardware/case/gen_case.py"):
     mesh = m.to_mesh()
     v = np.asarray(mesh.vert_properties)[:, :3]
     t = np.asarray(mesh.tri_verts)
@@ -572,7 +574,7 @@ def write_stl(m, path):
     rec["n"] = n
     rec["v"] = np.stack([a, b, c], axis=1)
     with open(path, "wb") as fh:
-        fh.write(b"CoCo2 Nano cartridge case -- hardware/case/gen_case.py".ljust(80, b" "))
+        fh.write(header.encode().ljust(80, b" "))
         fh.write(np.uint32(len(t)).tobytes())
         fh.write(rec.tobytes())
     return len(t)
@@ -771,31 +773,31 @@ def main():
     if fails:
         print("FAILS %d -- nothing written" % fails)
         return fails
-    nb = write_stl(base, os.path.join(HERE, "case_base.stl"))
+    nb = write_stl(base, os.path.join(HERE, "thin_case_base.stl"))
     lid_print = lid.rotate([180, 0, 0])            # printed top down
     lid_print = lid_print.translate([0, 0, -lid_print.bounding_box()[2]])
-    nl = write_stl(lid_print, os.path.join(HERE, "case_lid.stl"))
-    print("case_base.stl  %6d triangles  %.1f x %.1f x %.1f mm" % (nb, bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
-    print("case_lid.stl   %6d triangles  %.1f x %.1f x %.1f mm" % (nl, lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]))
+    nl = write_stl(lid_print, os.path.join(HERE, "thin_case_lid.stl"))
+    print("thin_case_base.stl  %6d triangles  %.1f x %.1f x %.1f mm" % (nb, bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
+    print("thin_case_lid.stl   %6d triangles  %.1f x %.1f x %.1f mm" % (nl, lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]))
     print("closed: %.2f x %.2f x %.2f mm; one M3 x %.0f from underneath" % (size + (H1_SCREW,)))
 
     base_c, top_c, green = (84, 84, 88), (200, 200, 202), (40, 150, 70)
-    top_map(os.path.join(HERE, "preview_top.svg"))
-    section_view(base, lid, board, os.path.join(HERE, "preview_section.svg"))
+    top_map(os.path.join(HERE, "thin_preview_top.svg"))
+    section_view(base, lid, board, os.path.join(HERE, "thin_preview_section.svg"))
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0))],
-             os.path.join(HERE, "preview_closed.svg"), az=-150, el=35,
+             os.path.join(HERE, "thin_preview_closed.svg"), az=-150, el=35,
              title="Closed, from the label end: the joystick side, the wide opening beyond")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 30))],
-             os.path.join(HERE, "preview_exploded.svg"), az=-150, el=30,
+             os.path.join(HERE, "thin_preview_exploded.svg"), az=-150, el=30,
              title="The top half lifted 30 mm")
     svg_view([(base, (232, 222, 196), (0, 0, 0)), (board, green, (0, 0, 0))],
-             os.path.join(HERE, "preview_base.svg"), az=-150, el=40,
+             os.path.join(HERE, "thin_preview_base.svg"), az=-150, el=40,
              title="The bottom half with the board in it")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0)), (board, green, (0, 0, 0))],
-             os.path.join(HERE, "preview_north.svg"), az=-180, el=12,
+             os.path.join(HERE, "thin_preview_north.svg"), az=-180, el=12,
              title="The north side: keyboard, HDMI, joysticks J1 and J2 by the label end")
     svg_view([(base, base_c, (0, 0, 0)), (lid, top_c, (0, 0, 0)), (board, green, (0, 0, 0))],
-             os.path.join(HERE, "preview_opening.svg"), az=-20, el=50,
+             os.path.join(HERE, "thin_preview_opening.svg"), az=-20, el=50,
              title="From the south: keyboard, USB-C power, the openings over the SD card and reset")
     print("FAILS", fails)
     return fails
