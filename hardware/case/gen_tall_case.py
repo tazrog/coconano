@@ -18,8 +18,10 @@ What is different from the thin case (the owner's asks, 2026-10-22):
     in through a window in a side that fits round it.  The windows are
     closed all round (the thin case's notches open at the top for cables are
     not needed).
-  * Four screws, one in each corner, from underneath.  The board's own
-    screw at H1 stays, so the board is clamped as before.  The corners are
+  * Four screws, one in each corner, from underneath, and no screw at H1:
+    a standoff from the top presses the board down onto a post under H1,
+    with a pin on its end in H1's hole so the board cannot slide.  The
+    corners are
     past the board's two ends: the case is 9 mm longer at the west end and
     5.7 mm at the east.  Its long sides stay where the thin case's are, 1 mm
     from the board's edges, because the joystick plugs only seat with the
@@ -56,7 +58,7 @@ from gen_case import (mf, np, box, cyl_z, cone_z, cyl_y, cyl_x, union, rbox, FP,
                       DIN_X, DIN_Z, DIN_D, DIN_TOP, JACK_Y, JACK_Z, SW_X, SW_Z, H1_AT,
                       WIN_M, OPEN_R, VENT_W,
                       SCREW_CLR, HEAD_R, HEAD_DEPTH, PILOT_R, BOSS_R, FOOT_R, FOOT_Z,
-                      STAND_R, STAND_FLARE, H1_SCREW, H1_PILOT, SHANK_Z0, NANO_TOP,
+                      STAND_R, SHANK_Z0, NANO_TOP,
                       NANO_BOX, NANO_PARTS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,7 +124,73 @@ CORNER_PILOT = 11.0
 # round it was only 0.4 mm thicker than it: a foot round each one, up past the
 # head, makes that wall a full one.
 CORNER_FOOT = (4.6, HEAD_DEPTH + 1.0)
-H1_FOOT = (4.0, HEAD_DEPTH + 0.6)    # notched round the leads under the board near it
+# No screw at H1 (owner, 2026-10-24): the top's standoff holds the board down
+# onto the post under it, and a pin on its end sits in H1's 3.2 mm hole.
+H1_HOLE_R = 1.6
+PIN_R, PIN_L = 1.4, 1.2               # 0.2 mm clear in the hole, into 1.6 mm of board
+
+# --- holding the board still ----------------------------------------------------------------
+# Nothing may rattle once the corner screws are in (owner, 2026-10-24), and a
+# print or a board is never exactly its drawing, so the board is held by
+# parts made to be crushed a little rather than by a nominal fit:
+#  * three pads on the standoff's end, CRUSH_Z proud, press the board down
+#    onto the post under H1 as the screws pull the halves together;
+#  * ribs on the long walls and stops at the two ends, wedge-tipped, reach
+#    CRUSH_XY past the board's edge, so it goes in with a push and the tips
+#    give.  All of them stand on the floor and stop CRUSH_TOP_GAP under the
+#    board's top, under the joystick sockets that overhang its north edge.
+CRUSH_Z = 0.3
+CRUSH_XY = 0.1
+CRUSH_TOP_GAP = 0.3
+PAD_R, PAD_AT = 0.5, 2.1               # on H1's copper ring, between the pin and its edge
+RIB_W = 1.6                            # along the wall, at the wall
+STOP_W = 2.0
+TIP_MM = 0.9                           # how much of each tip is thin by design
+# where each goes clear of the openings: the SD card's notch (south, x 23-53),
+# the reset button's hole (south, x 89-97), the headphone hole (east, y 23-31)
+RIBS_N = (8.0, 50.0, 92.0)             # x along the north wall
+RIBS_S = (8.0, 62.0, 82.0)             # x along the south wall
+STOPS_W = (14.0, 41.0)                 # y along the west end
+STOPS_E = (12.0, 42.0)                 # y along the east end
+
+TIP_Z = Z_PCB_BOT + 0.6                # the tip's top: lower than the rest, a lead-in
+
+def wedge(base_pts, tip_pts, z0, z1):
+    """A prism from a wide base, z0 to z1, to a line of tip, z0 to TIP_Z: its
+    top slopes down to the tip, so the board's edge rides in over it."""
+    (bx0, bx1, by0, by1), (tx0, tx1, ty0, ty1) = base_pts, tip_pts
+    return mf.Manifold.batch_hull([box(bx0, bx1, by0, by1, z0, z1), box(tx0, tx1, ty0, ty1, z0, TIP_Z)])
+
+def locators():
+    z0, z1 = FLOOR - 0.01, Z_BT - CRUSH_TOP_GAP
+    out = []
+    for x in RIBS_N:
+        out.append(wedge((x - RIB_W / 2, x + RIB_W / 2, Y0 - 0.5, Y0), (x - 0.005, x + 0.005, CRUSH_XY - 0.01, CRUSH_XY), z0, z1))
+    for x in RIBS_S:
+        out.append(wedge((x - RIB_W / 2, x + RIB_W / 2, Y1, Y1 + 0.5), (x - 0.005, x + 0.005, BH - CRUSH_XY, BH - CRUSH_XY + 0.01), z0, z1))
+    # the end stops: a solid block out from the end wall, wedge-tipped like the ribs
+    for y in STOPS_W:
+        out.append(box(X0 - 0.5, -1.0, y - STOP_W / 2, y + STOP_W / 2, z0, z1))
+        out.append(wedge((-1.01, -1.0, y - STOP_W / 2, y + STOP_W / 2), (CRUSH_XY - 0.01, CRUSH_XY, y - 0.005, y + 0.005), z0, z1))
+    for y in STOPS_E:
+        out.append(box(BW + 1.0, X1 + 0.5, y - STOP_W / 2, y + STOP_W / 2, z0, z1))
+        out.append(wedge((BW + 1.0, BW + 1.01, y - STOP_W / 2, y + STOP_W / 2), (BW - CRUSH_XY, BW - CRUSH_XY + 0.01, y - 0.005, y + 0.005), z0, z1))
+    return union(out)
+
+def crush_tips():
+    """The last TIP_MM of each rib and stop: thin on purpose, so it can give.
+    The thin-material check leaves these out, and nothing else."""
+    z0, z1, t = FLOOR - 0.1, Z_BT, TIP_MM
+    out = [box(x - 1, x + 1, CRUSH_XY - t, CRUSH_XY + 0.1, z0, z1) for x in RIBS_N]
+    out += [box(x - 1, x + 1, BH - CRUSH_XY - 0.1, BH - CRUSH_XY + t, z0, z1) for x in RIBS_S]
+    out += [box(CRUSH_XY - t, CRUSH_XY + 0.1, y - 1.2, y + 1.2, z0, z1) for y in STOPS_W]
+    out += [box(BW - CRUSH_XY - 0.1, BW - CRUSH_XY + t, y - 1.2, y + 1.2, z0, z1) for y in STOPS_E]
+    return union(out) ^ locators()
+
+def crush_pads():
+    hx, hy = H1_AT
+    return union([cyl_z(hx + PAD_AT * math.cos(math.radians(a)), hy + PAD_AT * math.sin(math.radians(a)),
+                        PAD_R, Z_BT - CRUSH_Z, Z_BT + 0.01, 24) for a in (90, 210, 330)])
 
 def corner_post(x, y, z0, z1):
     """A corner screw's boss joined to its corner: the round boss and a block
@@ -139,14 +207,6 @@ def corner_foot(x, y):
     ya = Y0 - 0.5 if y < BH / 2 else Y1 + 0.5
     return box(xa, x + (r if x < 0 else -r), ya, y + (r if y < BH / 2 else -r),
                FLOOR - 0.01, CORNER_FOOT[1]) ^ inside(-1, 50)
-
-def h1_foot():
-    hx, hy = H1_AT
-    f = cyl_z(hx, hy, H1_FOOT[0], FLOOR - 0.01, H1_FOOT[1])
-    for px, py, pr in g.PADS:
-        if math.hypot(px - hx, py - hy) < H1_FOOT[0] + pr + 1.0 and math.hypot(px - hx, py - hy) > 0.1:
-            f -= cyl_z(px, py, pr + 0.6, FOOT_Z, H1_FOOT[1] + 1, 24)
-    return f
 
 # --- the openings -------------------------------------------------------------------
 HEADPHONE_R = 4.25               # the moulding of most 3.5 mm plugs (8.5 mm) passes
@@ -305,16 +365,48 @@ def make_base():
     b += lip()
     b += g.supports_solid()
     hx, hy = H1_AT
-    b += cyl_z(hx, hy, BOSS_R, FLOOR - 0.01, Z_PCB_BOT)
-    b += h1_foot()
+    b += cyl_z(hx, hy, BOSS_R, FLOOR - 0.01, Z_PCB_BOT)      # the post the board is held on
+    b += locators()
     for x, y in CORNERS:
         b += corner_post(x, y, FLOOR - 0.01, Z_SPLIT)
         b += corner_foot(x, y)
-    for x, y in [H1_AT] + CORNERS:
+    for x, y in CORNERS:
         b -= cyl_z(x, y, SCREW_CLR, -1, Z_SPLIT + 1)
         b -= cyl_z(x, y, HEAD_R, -1, HEAD_DEPTH)
     b -= cutters()
     return b
+
+# --- the board's standoff, braced ---------------------------------------------------------
+# The standoff onto H1 hangs 22 mm from the top and prints upside down, a
+# pillar standing on the bed, so on its own it snapped off across its layers.
+# It holds the board down on the post under H1 (there is no screw there), with
+# a pin on its end in H1's hole.
+# It is braced where the board leaves room: thicker above the Tang Nano's header, a wide
+# cone at its root above the Tang Nano, and three fins -- east, north and
+# south; the Nano is under the west side -- running down it from the top.
+# Each is widest at the top, so it prints without support.  main() checks
+# that all of it stays BRACE_CLR clear of everything on the board.
+STAND_R2 = 3.0                       # the standoff above the Tang Nano's
+STAND_R2_Z = Z_BT + g.FEMALE_H + 0.7 #   header (8.5 mm), 1.3 mm west of it
+BRACE_R = 6.0                        # the root cone's radius at the top
+BRACE_Z = Z_BT + MODULE_Z + 1.6 + NANO_PARTS + 0.6   # ... down to over the Nano's parts
+FIN_T = 1.6                          # four lines of a 0.4 mm nozzle
+FINS = [(0, 8.0, Z_BT + 9.0 + 1.2),            # east, over C4 (9 mm tall)
+        (90, 5.0, Z_BT + 9.0 + 1.2),           # north, short of the joystick socket
+        (-90, 8.0, Z_BT + 9.0 + 1.2)]          # south, short of the SD card's opening
+BRACE_CLR = 0.5
+
+def stand_brace():
+    hx, hy = H1_AT
+    out = [cyl_z(hx, hy, STAND_R2, STAND_R2_Z, Z_CEIL + 0.01),
+           cone_z(hx, hy, STAND_R2, BRACE_R, BRACE_Z, Z_CEIL + 0.01)]
+    for ang, length, z0 in FINS:
+        r0 = STAND_R2 - 0.5
+        root = box(0, 0.01, -FIN_T / 2, FIN_T / 2, z0, Z_CEIL + 0.01)
+        tip = box(0, r0 + length, -FIN_T / 2, FIN_T / 2, Z_CEIL - 0.01, Z_CEIL + 0.01)
+        fin = mf.Manifold.batch_hull([root.translate([r0, 0, 0]), tip])
+        out.append(fin.rotate([0, 0, ang]).translate([hx, -hy, 0]))
+    return union(out)
 
 # --- the top half -------------------------------------------------------------------------
 def make_lid():
@@ -322,8 +414,9 @@ def make_lid():
     l -= lip_room()
     hx, hy = H1_AT
     l += cyl_z(hx, hy, STAND_R, Z_BT, Z_CEIL + 0.01)
-    l += cone_z(hx, hy, STAND_R, STAND_FLARE[0], Z_CEIL - STAND_FLARE[1], Z_CEIL + 0.01)
-    l -= cyl_z(hx, hy, PILOT_R, Z_BT - 1, Z_BT + H1_PILOT)
+    l += stand_brace()
+    l += cyl_z(hx, hy, PIN_R, Z_BT - PIN_L, Z_BT + 0.01)    # the pin into H1's hole
+    l += crush_pads()
     for x, y in CORNERS:
         l += corner_post(x, y, Z_SPLIT, Z_CEIL + 0.01) - lip_room()
         l -= cyl_z(x, y, PILOT_R, Z_SPLIT - 1, Z_SPLIT + CORNER_PILOT)
@@ -386,12 +479,12 @@ def top_map(path):
         d = " ".join("M" + " L".join("%.1f,%.1f" % (X(cx + u), Y(cy - v)) for u, v in pts) + " Z"
                      for pts in cs.to_polygons())
         o.append('<path d="%s" fill="#5b554a" fill-rule="evenodd"/>' % d)
-    for x, y in CORNERS + [H1_AT]:
+    for x, y in CORNERS:
         o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#c9a227" stroke-width="2.5"/>'
                  % (X(x), Y(y), 2.8 * S))
     lab = [(Y(-2), "north: joysticks J1 (right) and J2 (left), HDMI"),
            (Y(JACK_Y), "east, the label end: headphones"),
-           (Y(JACK_Y) + 20, "gold: four corner screws and the board's"),
+           (Y(JACK_Y) + 20, "gold: the four corner screws"),
            (Y(Y1) + 10, "south: keyboard, power, SD card, reset")]
     for y, t in lab:
         o.append('<text x="%.1f" y="%.1f" font-size="15" fill="#1c1a17">%s</text>' % (X(ox1) + 14, y, t))
@@ -454,6 +547,7 @@ def check(ok, what):
 
 def main():
     base, lid, board = make_base(), make_lid(), g.board_model()
+    board -= cyl_z(H1_AT[0], H1_AT[1], H1_HOLE_R, Z_PCB_BOT - 1, Z_BT + 1)     # H1 is a hole
     whole = base + lid
 
     print("checks")
@@ -479,12 +573,21 @@ def main():
         check((crossed and round_ok) or clear >= 2.0,
               "the seam at %.1f %s the %s (%.1f-%.1f)" % (Z_SPLIT, "crosses" if crossed else
                                                           "is %.1f mm from" % clear, name, z0, z1))
-    for name, m in (("bottom", base), ("top", lid)):
+    for name, m in (("bottom", base - crush_tips()), ("top", lid)):
         tv = thin_volume(m)
-        check(tv <= THIN_ALLOW, "the %s half: %.1f mm3 thinner than %.2f mm (round faces' rims; %.0f allowed)"
+        check(tv <= THIN_ALLOW, "the %s half: %.1f mm3 thinner than %.2f mm (round faces' rims, not the crush tips; %.0f allowed)"
               % (name, tv, THIN_MM, THIN_ALLOW))
-    check((base ^ board).volume() < 1e-3, "nothing on the board touches the bottom half")
-    check((lid ^ board).volume() < 1e-3, "nothing on the board touches the top half")
+    locs, pads = locators(), crush_pads()
+    check(((base - locs) ^ board).volume() < 1e-3, "nothing on the board touches the bottom half")
+    check(((lid - pads) ^ board).volume() < 1e-3, "nothing on the board touches the top half")
+    # what is made to touch it touches only the board itself, CRUSH_* into it
+    slab = box(0, BW, 0, BH, Z_PCB_BOT, Z_BT) - cyl_z(H1_AT[0], H1_AT[1], H1_HOLE_R, 0, 20)
+    parts_only = board - slab
+    for what, m, n, into in (("wall ribs and end stops", locs, len(RIBS_N + RIBS_S + STOPS_W + STOPS_E), CRUSH_XY),
+                             ("standoff's crush pads", pads, 3, CRUSH_Z)):
+        hits = [c for c in m.decompose() if (c ^ slab).volume() > 1e-4]
+        check(len(hits) == n and (m ^ parts_only).volume() < 1e-6,
+              "the %s: %d, each %.1f mm into the board itself and clear of its parts" % (what, len(hits), into))
     din, hdmi = Z_BT + DIN_TOP, ZM + NANO_TOP
     check(Z_CEIL - max(din, hdmi) >= 1.0,
           "everything is inside: %.1f mm over the joystick sockets, %.1f over the HDMI socket"
@@ -503,10 +606,21 @@ def main():
     touch = lambda m: (m ^ box(-5, BW + 5, -5, BH + 5, Z_PCB_BOT - 0.05, Z_BT + 0.05)).volume()
     check(touch(base) > 5 and touch(lid) > 0.5, "the bottom half carries the board and the top's standoff meets it")
     hx, hy = H1_AT
-    ring_ = cyl_z(hx, hy, STAND_R + 0.01, Z_BT - 0.01, Z_BT + 0.05) - cyl_z(hx, hy, PILOT_R + 0.3, Z_BT - 1, Z_BT + 1)
+    ring_ = cyl_z(hx, hy, STAND_R + 0.01, Z_BT - 0.01, Z_BT + 0.05) - cyl_z(hx, hy, H1_HOLE_R + 0.2, Z_BT - 1, Z_BT + 1)
     check((ring_ ^ lid).volume() > 0.1, "the standoff lands on the board's pad round H1")
-    screws = [(H1_AT, H1_SCREW, Z_BT, H1_PILOT, "the board's")] + \
-             [(c, CORNER_SCREW, Z_SPLIT, CORNER_PILOT, "corner %d's" % (k + 1)) for k, c in enumerate(CORNERS)]
+    pin = cyl_z(hx, hy, PIN_R + 0.15, Z_BT - PIN_L - 0.01, Z_BT - 0.01)
+    check((pin ^ board).volume() < 1e-6 and (pin ^ lid).volume() > 0.9 * math.pi * PIN_R ** 2 * PIN_L,
+          "the standoff's pin, %.1f mm, %.1f mm into H1's %.1f mm hole, %.2f mm clear"
+          % (2 * PIN_R, PIN_L, 2 * H1_HOLE_R, H1_HOLE_R - PIN_R))
+    post = cyl_z(hx, hy, BOSS_R - 0.2, Z_PCB_BOT - 0.05, Z_PCB_BOT - 0.01)
+    check((post ^ base).volume() > 0.9 * post.volume(), "the post under H1 carries the board where the standoff presses")
+    brace = stand_brace()
+    near = max((brace ^ board.translate(d)).volume() for d in
+               ([BRACE_CLR, 0, 0], [-BRACE_CLR, 0, 0], [0, BRACE_CLR, 0], [0, -BRACE_CLR, 0],
+                [0, 0, BRACE_CLR], [0, 0, 0]))
+    check(near < 1e-6, "the standoff's brace (cone %.0f mm, fins %.1f mm) %.1f mm clear of the board's parts"
+          % (2 * BRACE_R, FIN_T, BRACE_CLR))
+    screws = [(c, CORNER_SCREW, Z_SPLIT, CORNER_PILOT, "corner %d's" % (k + 1)) for k, c in enumerate(CORNERS)]
     for (x, y), length, z_in, pilot, name in screws:
         head = cyl_z(x, y, 2.8, 0.0, SHANK_Z0)
         shank = cyl_z(x, y, 1.2, SHANK_Z0, SHANK_Z0 + length)
@@ -542,7 +656,7 @@ def main():
             b = c2.offset(1.0, mf.JoinType.Round).translate([x2, -y2])
             check((a ^ b).area() < 1e-6, "the %s and %s icons 2 mm apart or more" % (n1, n2))
     check(CEIL - ICON_D >= 1.0, "%.1f mm of top left under the icons" % (CEIL - ICON_D))
-    under = box(X0, X1, Y0, Y1, 0.0, FLOOR) - cyl_z(H1_AT[0], H1_AT[1], HEAD_R + 0.01, -1, 5)
+    under = box(X0, X1, Y0, Y1, 0.0, FLOOR)
     for x, y in CORNERS:
         under -= cyl_z(x, y, HEAD_R + 0.01, -1, 5)
     check((under ^ base).volume() > 0.999 * under.volume(), "the floor is solid, but for the screws")
@@ -556,8 +670,8 @@ def main():
     nl = g.write_stl(lid_print, os.path.join(HERE, "tall_case_lid.stl"), HEADER)
     print("tall_case_base.stl  %6d triangles  %.1f x %.1f x %.1f mm" % (nb, bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
     print("tall_case_lid.stl   %6d triangles  %.1f x %.1f x %.1f mm" % (nl, lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]))
-    print("closed: %.2f x %.2f x %.2f mm; four M3 x %.0f in the corners and one M3 x %.0f at H1, "
-          "all from underneath" % (size + (CORNER_SCREW, H1_SCREW)))
+    print("closed: %.2f x %.2f x %.2f mm; four M3 x %.0f in the corners, from underneath; "
+          "no screw at H1" % (size + (CORNER_SCREW,)))
 
     base_c, top_c, green = (84, 84, 88), (200, 200, 202), (40, 150, 70)
     top_map(os.path.join(HERE, "tall_preview_top.svg"))

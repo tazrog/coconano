@@ -19,9 +19,8 @@
 <circle cx="68.0" cy="347.5" r="14.0" fill="none" stroke="#c9a227" stroke-width="2.5"/>
 <circle cx="618.0" cy="98.0" r="14.0" fill="none" stroke="#c9a227" stroke-width="2.5"/>
 <circle cx="618.0" cy="347.5" r="14.0" fill="none" stroke="#c9a227" stroke-width="2.5"/>
-<circle cx="359.8" cy="222.8" r="14.0" fill="none" stroke="#c9a227" stroke-width="2.5"/>
 <text x="660.0" y="75.0" font-size="15" fill="#1c1a17">north: joysticks J1 (right) and J2 (left), HDMI</text>
 <text x="660.0" y="220.2" font-size="15" fill="#1c1a17">east, the label end: headphones</text>
-<text x="660.0" y="240.2" font-size="15" fill="#1c1a17">gold: four corner screws and the board's</text>
+<text x="660.0" y="240.2" font-size="15" fill="#1c1a17">gold: the four corner screws</text>
 <text x="660.0" y="375.5" font-size="15" fill="#1c1a17">south: keyboard, power, SD card, reset</text>
 </svg>

@@ -19,8 +19,8 @@ checks first and writes nothing if one fails.
 | `tall_case_lid.stl` | the top half, 13 mm | as it comes: it is written upside down, top on the bed |
 
 The board sits exactly as in the thin case, on the same supports, against
-the north side with its headphone jack at the east (label) end, and the
-board's own screw at H1 clamps it the same way. What is different:
+the north side with its headphone jack at the east (label) end. What is
+different:
 
 - **Nothing stands out of it.** It is 30 mm tall, so the joystick sockets
   have 2.9 mm over them and the Tang Nano's HDMI socket 3.3 mm, under a
@@ -50,6 +50,30 @@ board's own screw at H1 clamps it the same way. What is different:
   free-standing one stood 0.1 mm off the walls), and each screw head's
   counterbore has a foot round it: it goes 1.4 mm up past the floor, and the
   boss round it had been only 0.4 mm thicker than it.
+- **No screw at H1: a standoff holds the board.** A standoff comes down
+  from the top onto the board's mounting hole (H1) and presses the board
+  onto a post in the bottom half when the corner screws close the case. A
+  2.8 mm pin on its end sits in the 3.2 mm hole, so the board cannot slide.
+  The standoff is 22 mm long, and it prints as a pillar standing on the
+  bed, so on its own it snapped off across its layers. It has a 12 mm cone at its root and three 1.6 mm fins down its east,
+  north and south sides (the Tang Nano is under its west side), and is
+  6 mm thick from just above the Nano's header up. All of it is widest at
+  the top, so it prints without supports, and the script checks it stays
+  0.5 mm clear of everything on the board.
+- **Held still with crush points.** A print and a board are never exactly
+  their drawings, so the board is not held by a nominal fit:
+  - three pads 0.3 mm proud on the standoff's end press it down as the
+    corner screws pull the halves together, and squash a little;
+  - six ribs on the long walls (three a side) and four end stops (two an
+    end) stand up from the floor round the board's edge, each wedge-tipped
+    0.1 mm into the board's outline, so the board presses in snugly and the
+    tips give.
+  
+  Their tops slope down to the tip, so the board's edge rides in. They stop
+  under the board's top, clear of the joystick sockets that overhang its
+  north edge, and away from the SD card's notch, the reset hole and the
+  headphone hole. With the pin in H1 as well, the board cannot slide, turn
+  or rattle.
 - **The microSD card's opening is the thin case's**: 30 mm wide in the top
   over the Tang Nano's USB-C end, carried on down the south side to the
   board's top, so the card goes in from above or from the side.
@@ -64,8 +88,7 @@ board's own screw at H1 clamps it the same way. What is different:
   this case is 14 mm longer than the thin one. Its long sides stay where the
   thin case's are, 1 mm from the board's edges: the joystick plugs only seat
   with the wall that close to their sockets, and the same goes for the HDMI,
-  the USB-C plug and the keyboard's plug. With the board's screw at H1 (M3 × 12),
-  that is five screws in all.
+  the USB-C plug and the keyboard's plug. Those four are the only screws.
 - **Icons sunk 0.8 mm into the top**, each by its connection: HDMI and the
   two joysticks along the north side (**R** is J1, the right joystick port,
   and **L** is J2, the left), the keyboard, power and the SD card along the
@@ -89,8 +112,10 @@ board's own screw at H1 clamps it the same way. What is different:
 
 Fitting it: put both modules on the board, lay it in the bottom half with
 the joystick sockets against the north side and the headphone jack toward
-its hole, put the top half on, turn the case over and fit the four corner
-screws and the one at H1. Snug them up and stop.
+its hole, and press it down past the ribs and stops until it sits on its
+supports (a snug push). Put the top half on, with the standoff's pin into
+the board's mounting hole, turn the case over and fit the four corner screws. Snug them
+up and stop.
 
 `gen_tall_case.py` checks everything `gen_case.py` checks (manifold, one
 piece each, no overlap, the joint's clearance, nothing on the board
