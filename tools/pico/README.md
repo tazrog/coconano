@@ -153,6 +153,21 @@ A fast blink with a keyboard plugged in almost always means VBUS: the Pico has
 to *supply* 5 V to the keyboard through pin 40, and a Pico powered from its own
 USB port is a device, not a host.
 
+## Wireless and NKRO keyboards
+
+Keyboards are read as a PC reads them: in report protocol, through each
+one's own report descriptor, so a key array, an NKRO bitmap and report IDs
+all work, and a keyboard spread over two interfaces types as one. Every HID
+interface is polled, the ones nothing here uses included, because a 2.4 GHz
+receiver can hold up its radio link waiting for one that is never read. Up
+to eight interfaces, and descriptors up to 1 KB. A boot keyboard whose
+descriptor cannot be followed is put into boot protocol instead.
+
+Before 2026-10-24 only the boot keyboard interface was read, switched to
+boot protocol, and the rest left unpolled. It was changed for a Kisnt KN85,
+whose 2.4 GHz receiver linked for about a second the old way and then
+dropped.
+
 ## Protocol
 
 Ten bytes per frame at 115200 8N1, idle high:

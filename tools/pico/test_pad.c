@@ -54,6 +54,117 @@ static const uint8_t RIDPAD[] = {
  0x16,0x00,0x80, 0x26,0xFF,0x7F, 0x75,0x10, 0x95,0x02, 0x81,0x02,
  0xC0 };
 
+// --- keyboards in report protocol ---------------------------------------------
+
+// The boot keyboard of the HID spec's appendix B: what nearly every wired
+// keyboard's boot interface says.
+static const uint8_t BOOTKBD[] = {
+ 0x05,0x01, 0x09,0x06, 0xA1,0x01, 0x05,0x07, 0x19,0xE0, 0x29,0xE7,
+ 0x15,0x00, 0x25,0x01, 0x75,0x01, 0x95,0x08, 0x81,0x02,
+ 0x95,0x01, 0x75,0x08, 0x81,0x01,
+ 0x95,0x05, 0x75,0x01, 0x05,0x08, 0x19,0x01, 0x29,0x05, 0x91,0x02,
+ 0x95,0x01, 0x75,0x03, 0x91,0x01,
+ 0x95,0x06, 0x75,0x08, 0x15,0x00, 0x25,0x65, 0x05,0x07, 0x19,0x00, 0x29,0x65, 0x81,0x00,
+ 0xC0 };
+
+// A 2.4 GHz receiver's interface: the keyboard as report 1, its media keys
+// as report 2, in one descriptor.
+static const uint8_t RIDKBD[] = {
+ 0x05,0x01, 0x09,0x06, 0xA1,0x01, 0x85,0x01,
+ 0x05,0x07, 0x19,0xE0, 0x29,0xE7, 0x15,0x00, 0x25,0x01, 0x75,0x01, 0x95,0x08, 0x81,0x02,
+ 0x95,0x01, 0x75,0x08, 0x81,0x01,
+ 0x95,0x06, 0x75,0x08, 0x15,0x00, 0x26,0xFF,0x00, 0x05,0x07, 0x19,0x00, 0x2A,0xFF,0x00, 0x81,0x00,
+ 0xC0,
+ 0x05,0x0C, 0x09,0x01, 0xA1,0x01, 0x85,0x02,
+ 0x15,0x00, 0x26,0xFF,0x03, 0x19,0x00, 0x2A,0xFF,0x03, 0x75,0x10, 0x95,0x01, 0x81,0x00,
+ 0xC0 };
+
+// An NKRO keyboard: the modifiers, then one bit for each of usages 0-$67.
+static const uint8_t NKRO[] = {
+ 0x05,0x01, 0x09,0x06, 0xA1,0x01, 0x05,0x07,
+ 0x19,0xE0, 0x29,0xE7, 0x15,0x00, 0x25,0x01, 0x75,0x01, 0x95,0x08, 0x81,0x02,
+ 0x19,0x00, 0x29,0x67, 0x95,0x68, 0x81,0x02,
+ 0xC0 };
+
+static bool same8(const uint8_t *a, const uint8_t *b) { return memcmp(a, b, 8) == 0; }
+
+static void test_keyboards(void) {
+  pad_t p; kbd_t k[2]; uint8_t found, out[8];
+
+  printf("boot keyboard, in report protocol\n");
+  memset(&p,0,sizeof p); memset(k,0,sizeof k);
+  found = parse_hid_descriptor(&p, &k[0], BOOTKBD, sizeof BOOTKBD);
+  CK(found == HID_IS_KBD, "found %u, want the keyboard only", found);
+  CK(k[0].nf == 2 && !k[0].numbered, "fields %u numbered %d", k[0].nf, k[0].numbered);
+  k[0].used = true;
+  { const uint8_t r[8] = {0x02, 0, 0x04, 0x1F, 0, 0, 0, 0};
+    CK(kbd_decode(&k[0], r, 8), "report not taken");
+    kbd_merge(k, 1, out);
+    const uint8_t want[8] = {0x02, 0, 0x04, 0x1F, 0, 0, 0, 0};
+    CK(same8(out, want), "Shift A 2 came out %02x %02x %02x %02x", out[0], out[2], out[3], out[4]); }
+  { const uint8_t r[8] = {0, 0, 1, 1, 1, 1, 1, 1};
+    kbd_decode(&k[0], r, 8); kbd_merge(k, 1, out);
+    CK(out[2] == 1 && out[7] == 1, "ErrorRollOver not passed on"); }
+
+  printf("receiver: keyboard as report 1, media keys as report 2\n");
+  memset(&p,0,sizeof p); memset(k,0,sizeof k);
+  found = parse_hid_descriptor(&p, &k[0], RIDKBD, sizeof RIDKBD);
+  CK(found == HID_IS_KBD, "found %u", found);
+  CK(k[0].numbered && k[0].nf == 2 && k[0].f[0].rid == 1 && k[0].f[1].rid == 1,
+     "numbered %d fields %u", k[0].numbered, k[0].nf);
+  k[0].used = true;
+  { const uint8_t r[9] = {1, 0x20, 0, 0x05, 0x04, 0, 0, 0, 0};
+    CK(kbd_decode(&k[0], r, 9), "report 1 not taken");
+    kbd_merge(k, 1, out);
+    CK(out[0] == 0x20 && out[2] == 0x05 && out[3] == 0x04 && out[4] == 0,
+       "right Shift B A came out %02x %02x %02x", out[0], out[2], out[3]); }
+  { const uint8_t r[3] = {2, 0xE9, 0x00};             // volume up
+    CK(!kbd_decode(&k[0], r, 3), "a media key read as the keyboard");
+    kbd_merge(k, 1, out);
+    CK(out[0] == 0x20 && out[2] == 0x05, "a media key changed the keys held"); }
+  { const uint8_t r[9] = {1, 0, 0, 0, 0, 0, 0, 0, 0};
+    kbd_decode(&k[0], r, 9); kbd_merge(k, 1, out);
+    const uint8_t none[8] = {0};
+    CK(same8(out, none), "all let go, still %02x %02x", out[0], out[2]); }
+
+  printf("NKRO bitmap, alongside a quiet boot interface\n");
+  memset(&p,0,sizeof p); memset(k,0,sizeof k);
+  parse_hid_descriptor(&p, &k[0], BOOTKBD, sizeof BOOTKBD);
+  found = parse_hid_descriptor(&p, &k[1], NKRO, sizeof NKRO);
+  CK(found == HID_IS_KBD && k[1].nf == 2 && k[1].f[1].bitmap && k[1].f[1].count == 0x68,
+     "NKRO fields %u", k[1].nf);
+  k[0].used = k[1].used = true;
+  { const uint8_t z[8] = {0};
+    kbd_decode(&k[0], z, 8);
+    uint8_t r[14] = {0};
+    r[0] = 0x02;            // left Shift
+    r[1] = 0x10;            // bit 12: usage 4, A
+    r[4] = 0x80;            // bit 39: usage $1F, 2
+    CK(kbd_decode(&k[1], r, 14), "NKRO report not taken");
+    kbd_merge(k, 2, out);
+    const uint8_t want[8] = {0x02, 0, 0x04, 0x1F, 0, 0, 0, 0};
+    CK(same8(out, want), "Shift A 2 came out %02x %02x %02x", out[0], out[2], out[3]);
+    r[1] = 0xF0;                                    // usages 4-7 and
+    for (int i = 1; i < 9; i++) r[1 + i] = 0xFF;    //   8-71 down: six of them
+    kbd_decode(&k[1], r, 14); kbd_merge(k, 2, out);
+    CK(out[2] && out[7] && out[2] != 1, "more than six: want six real keys, got %02x %02x %02x %02x %02x %02x", out[2], out[3], out[4], out[5], out[6], out[7]); }
+
+  printf("boot layout, for a keyboard whose descriptor could not be read\n");
+  memset(k,0,sizeof k);
+  kbd_boot_layout(&k[0]); k[0].used = true;
+  { const uint8_t r[8] = {0x01, 0, 0x29, 0, 0, 0, 0, 0};
+    kbd_decode(&k[0], r, 8); kbd_merge(k, 1, out);
+    CK(out[0] == 0x01 && out[2] == 0x29 && out[3] == 0, "Ctrl Esc came out %02x %02x", out[0], out[2]); }
+
+  printf("pads and mice are not keyboards\n");
+  memset(&p,0,sizeof p); memset(k,0,sizeof k);
+  CK(parse_hid_descriptor(&p, &k[0], GENERIC, sizeof GENERIC) == HID_IS_PAD, "generic joystick");
+  memset(&p,0,sizeof p); memset(k,0,sizeof k);
+  CK(parse_hid_descriptor(&p, &k[0], MOUSE, sizeof MOUSE) == 0, "mouse");
+  memset(&p,0,sizeof p);
+  CK(!parse_pad_descriptor(&p, BOOTKBD, sizeof BOOTKBD), "a keyboard taken for a pad");
+}
+
 int main(void){
   pad_t p; bool ok;
 
@@ -122,6 +233,7 @@ int main(void){
   p.ax=32; pad_decode(&p, s4, sizeof s4);
   CK(p.ax==32, "wrong report ID was decoded anyway -> %u", p.ax);
 
+  test_keyboards();
   printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
   return fails!=0;
 }
