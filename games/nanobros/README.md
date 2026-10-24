@@ -1,7 +1,7 @@
-# NANO BROS. — a side-scrolling platform game for the CoCo2 Nano
+# NANO BROS. — a side-scrolling platform game for the CoCo Nano
 
 A platform game in the style of the arcade and console classics, written for
-the CoCo2 Nano: run, jump, stomp, kick shells, break bricks, hit question
+the CoCo Nano: run, jump, stomp, kick shells, break bricks, hit question
 blocks, slide down the flagpole, beat the Lava King at the axe. World 1 is
 four levels: **1-1** the open air, **1-2** under the ground, **1-3** the
 treetops, high over a drop, with lifts, and **1-4** the castle, with lava,

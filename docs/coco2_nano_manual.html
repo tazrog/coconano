@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>CoCo2 Nano — Build and Operating Manual</title>
+<title>CoCo Nano — Build and Operating Manual</title>
 <!--
   SOURCE for docs/CoCo2_Nano_Manual.pdf.  Build it with tools/make_manual.sh.
 
@@ -27,7 +27,7 @@
   }
   @page {
     size: letter; margin: 16mm 15mm 19mm 15mm;
-    @bottom-left  { content: "CoCo2 Nano"; font: 900 8pt "Fira Sans", sans-serif; color: #1c1a17; }
+    @bottom-left  { content: "CoCo Nano"; font: 900 8pt "Fira Sans", sans-serif; color: #1c1a17; }
     @bottom-center { content: counter(page); font: 900 10pt "Fira Sans", sans-serif; color: #d8262e; }
     @bottom-right { content: "Build and Operating Manual"; font: 700 7.5pt "Fira Sans", sans-serif; color: #8a8373; }
   }
@@ -253,7 +253,7 @@
   <div class="band"><span>Build and Operating Manual</span><span>Catalog No. NANO-2</span></div>
   <div class="logo">
     <div class="bars"><i></i><i></i><i></i></div>
-    <h1>CoCo2 <span>Nano</span></h1>
+    <h1>CoCo <span>Nano</span></h1>
     <div class="sub">A Tandy Color Computer&nbsp;2, rebuilt in an FPGA &mdash; on its own circuit board, or on a breadboard.</div>
   </div>
   <div class="rainbow"><i></i><i></i><i></i><i></i><i></i></div>
@@ -264,7 +264,7 @@
     hand-solderable board powered by a single USB-C cable. <b>Or try it first on a
     breadboard,</b> built and tested in three stages, before you order a board at all.
   </div>
-  <div class="foot"><b>COCO2 NANO</b><span>firmware 20261002.02b &nbsp;·&nbsp; board rev 4 2026-10-10 &nbsp;·&nbsp; manual 10 October 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261002.02b &nbsp;·&nbsp; board rev 4 2026-10-10 &nbsp;·&nbsp; manual 10 October 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -281,7 +281,7 @@ use it, and part eight is cartridges, disks, tapes and programming in BASIC
 </div>
 
 <!-- ============================ PART ONE ============================ -->
-<h2 class="part" data-hue="red" data-part="Part one · The machine" id="s-what">What the CoCo2 Nano is</h2>
+<h2 class="part" data-hue="red" data-part="Part one · The machine" id="s-what">What the CoCo Nano is</h2>
 
 <p>A Tandy Color Computer 2 rebuilt in Verilog and run on a <b>Sipeed Tang Nano
 20K</b> — a Gowin GW2AR-18C FPGA on a module about the size of two sticks of
@@ -303,7 +303,7 @@ BASIC window <i>empty</i>, and the machine reads whatever is in the card's
 
 <p><b>The least it needs is Color BASIC, 8 KB.</b> Put the Extended half beside
 it and you get the full machine; add a disk ROM and you get one with drives.
-Nothing has to be selected — the CoCo2 Nano becomes whatever the card can make
+Nothing has to be selected — the CoCo Nano becomes whatever the card can make
 it. With no BASIC on the card at all, the CPU is held in reset and the menu
 says so plainly.</p>
 
@@ -822,6 +822,15 @@ and run it again if yours differ (the tall case's script takes it from there too
   <tr><td><code>hardware/case/tall_case_lid.stl</code></td><td>The top half, 13 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
 </table>
 
+<figure class="render">
+  <img src="img/case_3d_tall.png" alt="">
+  <figcaption>The tall case closed, from the south-west: the keyboard's window
+  on the left, the microSD card's opening down the middle with the Tang
+  Nano's USB-C socket inside it, the headphone hole in the label end, and the
+  icons on the top. Rendered by KiCad from the board and the case's own
+  files.</figcaption>
+</figure>
+
 <p>The tall case is 30 mm tall, so nothing stands out of it: the joystick
 sockets and the Tang Nano's HDMI socket are under a closed top. Every plug
 goes in through a window that fits round it with 0.35 mm to spare, closed
@@ -1039,7 +1048,7 @@ readable. The catalogue holds <b>128 entries</b>, and <b>a subfolder counts as
 one</b> — so folders are how you carry more than 128 files.</p>
 
 <div class="box stop">
-  <span class="h">Never remove the card while the CoCo2 Nano is on</span>
+  <span class="h">Never remove the card while the CoCo Nano is on</span>
   <p>Treat the microSD card the way you would a cartridge in a real CoCo 2:
   <b>switch off first</b>, then take it out or put it in. The machine writes to
   the card on its own — a disk <code>SAVE</code>, a <code>CSAVE</code>, a
@@ -2395,7 +2404,7 @@ disk (<a class="xref" href="#s-diskcmd"></a>).</p>
 
 <h3 class="sec" id="s-xmem">Extended memory, from assembly language</h3>
 
-<p>The CoCo2 Nano has <b>1 MB of memory more</b> than a CoCo 2: the Tang Nano
+<p>The CoCo Nano has <b>1 MB of memory more</b> than a CoCo 2: the Tang Nano
 20K's SDRAM, outside the 6809's 64 KB. The 6809 cannot run code from it or
 point at it directly. A program copies bytes in and out through four
 registers at <code>$FF50</code>–<code>$FF53</code>, in the cartridge I/O
@@ -2690,7 +2699,7 @@ reasoning behind every decision in it.</p>
 
 <div class="box">
   <span class="h">Licence and credits</span>
-  <p>The CoCo2 Nano's firmware, board, case and programs are free software under
+  <p>The CoCo Nano's firmware, board, case and programs are free software under
   the GNU General Public License version 3, the 6809 CPU in the firmware
   included. They build on others' work:</p>
   <ul>

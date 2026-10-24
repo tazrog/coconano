@@ -84,7 +84,7 @@ def run_basic(lines, keys, secs, direct, name, tapein=None, tapeout=None, disk=N
     # secs is the time it runs for once typed in; typing takes its own time.
     # Typed at the normal rate, not cocomini's -F: after ENTER on a long line
     # BASIC is still tokenising it when -F starts the next one, and the first
-    # keys of that line are lost.  -X: the CoCo2 Nano's extended memory.
+    # keys of that line are lost.  -X: the CoCo Nano's extended memory.
     total = (secs + 0.08 * len(typed) + 0.8 * typed.count('\\r')
              + 1.2 * typed.count('\\w') + 5)
     cmd = [COCO, '-X', '-t', '%.1f' % total, '-C', chrout_addr() + ':' + tr, '-k', typed]
@@ -400,7 +400,7 @@ def make_epub(pieces, toc, answers_html):
         body = re.sub(r'(img/[\w-]+)\.svg', r'\1.png', body)
         files.append((fid, fid + '.xhtml', title, to_xhtml(xhtml(title, body))))
     add('title', TITLE, '<div class="titlepage"><img src="img/nano-wave.png" alt="Nano waves hello"/>'
-        '<h1>Getting Started with<br/>COCO2 NANO BASIC</h1><p class="sub">A beginner\'s book of programming the CoCo2 Nano, '
+        '<h1>Getting Started with<br/>COCO2 NANO BASIC</h1><p class="sub">A beginner\'s book of programming the CoCo Nano, '
         'with Nano, Bug and Pixie</p></div>')
     add('front', 'Before you begin', open(os.path.join(HERE, 'front.html')).read())
     for p in pieces:
@@ -437,7 +437,7 @@ def make_epub(pieces, toc, answers_html):
     spine = ''.join('<itemref idref="%s"/>' % f[0] for f in files)
     opf = ('<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">'
            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">%s</dc:identifier>'
-           '<dc:title>%s</dc:title><dc:creator>The CoCo2 Nano Project</dc:creator><dc:language>en</dc:language>'
+           '<dc:title>%s</dc:title><dc:creator>The CoCo Nano Project</dc:creator><dc:language>en</dc:language>'
            '<meta property="dcterms:modified">%s</meta><meta name="cover" content="cover-image"/></metadata>'
            '<manifest>%s</manifest><spine>%s</spine></package>' % (uid, TITLE, now, manifest, spine))
     nav = ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '

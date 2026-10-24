@@ -1,6 +1,6 @@
 # The 6809 core and how it is checked
 
-`src/cpu/cpu6809e.v` is the CoCo2 Nano's own MC6809E, written for this
+`src/cpu/cpu6809e.v` is the CoCo Nano's own MC6809E, written for this
 project (GPL v3).  It replaced Greg Miller's `mc6809i.v`, which stays in
 `src/cpu/` only as the reference these tests compare against -- it is not in
 `build.tcl` and not in the bitstream.

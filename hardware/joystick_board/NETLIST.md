@@ -20,7 +20,7 @@ widest common M3) plus 0.2 mm, instead of the library's washer-sized 6.9 mm
 circle. So use **no washer on top**: the head bears on the ground pad. Four
 corner holes were tried first; every corner is taken, which made the board
 114 mm wide, and the owner chose to stay at 100 mm to save cost. The
-silkscreen carries `CoCo2 Nano by tazrog` and `PCB REV 5  2026-10-11`
+silkscreen carries `CoCo Nano by tazrog` and `PCB REV 5  2026-10-11`
 (`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`).
 
 Left to right: **Pico**, micro-USB overhanging the **south** edge (silk

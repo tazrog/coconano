@@ -8,7 +8,7 @@ but you use them just the same way.</div></div>
 <h3>Choosing a tape</h3>
 <p>Press <kbd>F3</kbd> to open the TAPES menu, and pick a tape. To save, pick one of the blank
 tapes, <code>BLANK0</code> to <code>BLANK9</code>. (Once you have saved on a blank tape it gets a
-name of its own, <code>TAPE01</code> and so on, so you can find it again. The CoCo2 Nano manual
+name of its own, <code>TAPE01</code> and so on, so you can find it again. The CoCo Nano manual
 tells you all about the menus.)</p>
 <h3>CSAVE and CLOAD</h3>
 <p><code>CSAVE "name"</code> saves the program in memory onto the tape. The name can be up to 8
@@ -84,9 +84,9 @@ FRIENDS, then another that reads them back and prints them.</p></try>
 <listing name="printer" title="Printing a times table" out="none">10 FOR N=1 TO 12
 20   PRINT #-2,N;"X 7 =";N*7
 30 NEXT</listing>
-<p>The CoCo2 Nano doesn't need a real printer: it keeps each printout as a text file in the
+<p>The CoCo Nano doesn't need a real printer: it keeps each printout as a text file in the
 <code>/PRINTS</code> folder of its card, <code>PRINT01.TXT</code>, <code>PRINT02.TXT</code> and so
-on, which you can read or print on a PC. The CoCo2 Nano's SD card tool even turns them into PDFs.</p>
+on, which you can read or print on a PC. The CoCo Nano's SD card tool even turns them into PDFs.</p>
 <try><p>Print the high scores of the last chapter on the printer.</p></try>
 <ans><p>Change line 40 of "Reading the scores" to <code>40 PRINT #-2,PLAYER$,SCORE</code>.</p></ans>
 </chapter>
@@ -98,7 +98,7 @@ name. No winding!</p>
 Like my tapes, my disks are files on my microSD card. Press <kbd>F2</kbd> for the DISKS menu to
 choose one; <b>NEW BLANK DISK</b> there makes a fresh one.</div></div>
 <p>The disk commands come from <b>NANO DOS</b>, COCO2 NANO BASIC's disk program. If it is on your
-CoCo2 Nano's card &mdash; inside <code>NANOBDOS.ROM</code>, the BASIC and NANO DOS in one file, or as
+CoCo Nano's card &mdash; inside <code>NANOBDOS.ROM</code>, the BASIC and NANO DOS in one file, or as
 the file <code>DISKNANO.ROM</code> in the <code>ROMS</code> folder, next to the BASIC &mdash; it says <code>NANO DOS 1.0</code> under the BASIC's name when it starts.</p>
 <h3>A new disk</h3>
 <p><code>DSKINI 0</code> makes the disk in drive 0 empty, ready to use. (It wipes everything on it,

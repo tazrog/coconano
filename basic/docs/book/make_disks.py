@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make_disks.py -- every program in the book on disks for the CoCo2 Nano.
+"""make_disks.py -- every program in the book on disks for the CoCo Nano.
 
     python3 make_disks.py          ->  ../../build/BOOK1.DSK, BOOK2.DSK
 

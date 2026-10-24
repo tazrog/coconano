@@ -1,6 +1,6 @@
-# CHOMP — an arcade maze game for the CoCo2 Nano
+# CHOMP — an arcade maze game for the CoCo Nano
 
-A Pac-Man-style game written for the CoCo2 Nano, as close to the arcade game
+A Pac-Man-style game written for the CoCo Nano, as close to the arcade game
 as the machine allows. It uses the same maze, speeds, ghost behaviour and
 timers, level by level, plus sound and the joystick. It runs from a Disk
 BASIC disk.

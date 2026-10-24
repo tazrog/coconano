@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# The board, and the board in its cartridge case, rendered by KiCad for the manual.
+# The board, and the board in its tall case, rendered by KiCad for the manual.
 #
-#   docs/img/case_3d_cover.png   the cover: the board in the case, the top
-#                                see-through
+#   docs/img/case_3d_cover.png   the cover: the board in the tall case, the
+#                                top see-through
+#   docs/img/case_3d_tall.png    the tall case closed, for its section
 #   docs/img/board_3d_angle.png  the bare board, for "The board in pictures"
-#   docs/img/case_icon.png       the closed TALL case, square, on nothing: the
+#   docs/img/case_icon.png       the closed tall case, square, on nothing: the
 #                                SD card program's icon, copied to
 #                                coco2_sdcard/icon.png as well
 #
-#   ./render_3d.sh               all three
+#   ./render_3d.sh               all four
 #   ./render_3d.sh icon          the icon only
 #
 # KiCad has no 3D models for the Tang Nano, the Lumberg DIN sockets or the
@@ -85,10 +86,8 @@ jx0 = [f for f in g.GEO["footprints"] if f["ref"] == "J3"][0]["bbox"]
 parts.append((box(g.BW - 11, g.BW - 0.2, jx0[1] + 0.3, jx0[1] + jx0[3] - 0.3, zs, zs + 6.2), black, 0))
 parts.append((g.cyl_x(g.JACK_Y, zs + g.JACK_Z, 3.0, g.BW - 1, g.BW + 3.3), metal, 0))
 wrl(parts, R + "/standins.wrl")
-# the cartridge case's two halves: a dark bottom, a light top
-wrl([(g.make_base(), (0.29, 0.29, 0.31), 0)], R + "/case_base.wrl")
-wrl([(g.make_lid(), (0.80, 0.79, 0.76), 0)], R + "/case_lid.wrl")
-# and the tall case's, for the icon (the board sits in it at the same place)
+# the tall case's two halves, a dark bottom and a light top (the board sits
+# in it where it sits in the thin case, so the stand-ins serve both)
 wrl([(t.make_base(), (0.29, 0.29, 0.31), 0)], R + "/tall_base.wrl")
 wrl([(t.make_lid(), (0.80, 0.79, 0.76), 0)], R + "/tall_lid.wrl")
 open(R + "/module_z.txt", "w").write("%.3f" % g.MODULE_Z)
@@ -101,7 +100,7 @@ R = sys.argv[1]
 MODULE_Z = float(open(R + "/module_z.txt").read())
 # the cover shows the board through a see-through top; the icon is closed
 for name, models in (("bare", [("standins.wrl", 1.0)]),
-                     ("open", [("standins.wrl", 1.0), ("case_base.wrl", 1.0), ("case_lid.wrl", 0.35)]),
+                     ("open", [("standins.wrl", 1.0), ("tall_base.wrl", 1.0), ("tall_lid.wrl", 0.35)]),
                      ("closed", [("standins.wrl", 1.0), ("tall_base.wrl", 1.0), ("tall_lid.wrl", 1.0)])):
     b = pcbnew.LoadBoard("../joystick_board/coco2_joystick.kicad_pcb")
     # the Pico's own model sits on the board; lift it onto its headers
@@ -125,24 +124,29 @@ if [ "$ONLY" != icon ]; then
 $K pcb render --side top --quality high --background transparent --perspective \
    --rotate "-40,0,-24" --zoom 0.34 --width 2600 --height 2600 \
    -o "$R/cover_raw.png" "$R/open.kicad_pcb" | tail -1
-python3 - "$R/cover_raw.png" "$IMG/case_3d_cover.png" <<'PYEOF'
+# The tall case closed, from the south-west, where its windows are.
+$K pcb render --side top --quality high --background transparent --perspective \
+   --rotate "-50,0,24" --zoom 0.34 --width 2400 --height 2400 \
+   -o "$R/tall_raw.png" "$R/closed.kicad_pcb" | tail -1
+python3 - "$R/cover_raw.png" "$IMG/case_3d_cover.png" "$R/tall_raw.png" "$IMG/case_3d_tall.png" <<'PYEOF'
 import sys, gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
-src = GdkPixbuf.Pixbuf.new_from_file(sys.argv[1])
-w, h, n, rs = src.get_width(), src.get_height(), src.get_n_channels(), src.get_rowstride()
-px = src.get_pixels()
-xs, ys = [], []
-for y in range(0, h, 3):
-    row = px[y * rs:y * rs + w * n]
-    for x in range(0, w, 3):
-        if row[x * n + 3] > 40:
-            xs.append(x); ys.append(y)
-m = 30
-x0, x1 = max(0, min(xs) - m), min(w, max(xs) + m)
-y0, y1 = max(0, min(ys) - m), min(h, max(ys) + m)
-src.new_subpixbuf(x0, y0, x1 - x0, y1 - y0).savev(sys.argv[2], "png", [], [])
-print("wrote", sys.argv[2], x1 - x0, "x", y1 - y0)
+for raw, out in zip(sys.argv[1::2], sys.argv[2::2]):
+    src = GdkPixbuf.Pixbuf.new_from_file(raw)
+    w, h, n, rs = src.get_width(), src.get_height(), src.get_n_channels(), src.get_rowstride()
+    px = src.get_pixels()
+    xs, ys = [], []
+    for y in range(0, h, 3):
+        row = px[y * rs:y * rs + w * n]
+        for x in range(0, w, 3):
+            if row[x * n + 3] > 40:
+                xs.append(x); ys.append(y)
+    m = 30
+    x0, x1 = max(0, min(xs) - m), min(w, max(xs) + m)
+    y0, y1 = max(0, min(ys) - m), min(h, max(ys) + m)
+    src.new_subpixbuf(x0, y0, x1 - x0, y1 - y0).savev(out, "png", [], [])
+    print("wrote", out, x1 - x0, "x", y1 - y0)
 PYEOF
 $K pcb render --side top --quality high --background opaque --perspective --floor \
    --rotate "-38,0,-22" --zoom 1.0 --width 1800 --height 1100 \
@@ -189,5 +193,5 @@ rm -rf "$R"
 if [ "$ONLY" = icon ]; then
     echo "wrote case_icon.png, and copied it to coco2_sdcard/icon.png"
 else
-    echo "wrote case_3d_cover.png, board_3d_angle.png and case_icon.png (copied to coco2_sdcard/icon.png)"
+    echo "wrote case_3d_cover.png, case_3d_tall.png, board_3d_angle.png and case_icon.png (copied to coco2_sdcard/icon.png)"
 fi

@@ -17,7 +17,7 @@ already scrapped two revisions.
 > [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), 59 pages, illustrated — a
 > picture for every assembly step, and a **breadboard build in three stages**
 > for anyone who wants to try the machine before ordering a board. The
-> assembled machine is called the **CoCo2 Nano**. Rebuild the PDF with
+> assembled machine is called the **CoCo Nano**. Rebuild the PDF with
 > `tools/make_manual.sh`.
 
 ---

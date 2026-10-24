@@ -1,4 +1,4 @@
-# TANK ZONE — a battlefield in green vectors for the CoCo2 Nano
+# TANK ZONE — a battlefield in green vectors for the CoCo Nano
 
 A tank game in the style of the 1980 arcade game Battlezone. You command a
 tank on a plain under a ring of mountains, a volcano and a crescent moon,

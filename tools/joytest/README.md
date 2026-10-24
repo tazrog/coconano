@@ -21,7 +21,7 @@ For each port — the right (JK1) and the left (JK2):
 **CLEAR** starts the lowest/highest and the counts again; **BREAK** stops it.
 
 It is plain Color BASIC, saved as an ASCII program, so it runs on a real
-CoCo 1 or 2 with Disk BASIC as well as on the CoCo2 Nano — the same stick on
+CoCo 1 or 2 with Disk BASIC as well as on the CoCo Nano — the same stick on
 both is a fair comparison. The buttons are read as games read them: every
 keyboard column high (`POKE 65282,255`), then `PEEK(65280)`, bit 0 low for
 the right port's button and bit 1 for the left's.

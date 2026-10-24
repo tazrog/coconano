@@ -1,4 +1,4 @@
-# PLANET GUARD — a planet's last defence, for the CoCo2 Nano
+# PLANET GUARD — a planet's last defence, for the CoCo Nano
 
 A game in the style of the 1981 arcade game Defender. You fly a ship over a
 planet's mountains, eight screens round, and the planet's ten humanoids are

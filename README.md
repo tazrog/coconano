@@ -17,7 +17,7 @@ card](#the-basic-rom-comes-off-the-card).
 Everything below that is marked working **builds, closes timing, and loads
 onto the board** (`Status Code 0x6020` — Done Final set, no CRC or ID errors).
 
-The assembled machine is the **CoCo2 Nano**.
+The assembled machine is the **CoCo Nano**.
 
 **Building one?** Two documents, same material at different lengths:
 

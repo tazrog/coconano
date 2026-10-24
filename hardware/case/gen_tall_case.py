@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The TALL case for the CoCo2 Nano board: two halves that cover everything
+"""The TALL case for the CoCo Nano board: two halves that cover everything
 on it, held together by four screws.  (The thin case, the thickness of a Program Pak, is
 gen_case.py's; this one shares its board model, supports and checks.)
 
@@ -60,7 +60,7 @@ from gen_case import (mf, np, box, cyl_z, cone_z, cyl_y, cyl_x, union, rbox, FP,
                       NANO_BOX, NANO_PARTS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HEADER = "CoCo2 Nano tall case -- hardware/case/gen_tall_case.py"
+HEADER = "CoCo Nano tall case -- hardware/case/gen_tall_case.py"
 
 # --- the shape -----------------------------------------------------------------
 # PCB coordinates, as gen_case.py's: x east, y SOUTH, z up.
@@ -536,6 +536,11 @@ def main():
               "the %s icon, %.0f x %.0f mm, %.1f mm deep, 1 mm clear of every opening, strokes "
               ">= %.1f mm and gaps >= %.1f mm (%.2f %.2f)" % (name, b_[2] - b_[0], b_[3] - b_[1], ICON_D,
                                                              ICON_MIN_STROKE, ICON_MIN_GAP, kept, shut))
+    for i, (n1, c1, x1, y1) in enumerate(ICONS):
+        for n2, c2, x2, y2 in ICONS[i + 1:]:
+            a = c1.offset(1.0, mf.JoinType.Round).translate([x1, -y1])
+            b = c2.offset(1.0, mf.JoinType.Round).translate([x2, -y2])
+            check((a ^ b).area() < 1e-6, "the %s and %s icons 2 mm apart or more" % (n1, n2))
     check(CEIL - ICON_D >= 1.0, "%.1f mm of top left under the icons" % (CEIL - ICON_D))
     under = box(X0, X1, Y0, Y1, 0.0, FLOOR) - cyl_z(H1_AT[0], H1_AT[1], HEAD_R + 0.01, -1, 5)
     for x, y in CORNERS:

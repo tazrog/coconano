@@ -1,6 +1,6 @@
 # Nano diagnostics disk
 
-`NANODIAG.DSK` tests the parts of the CoCo2 Nano a program uses. Copy it into
+`NANODIAG.DSK` tests the parts of the CoCo Nano a program uses. Copy it into
 the card's `DISKS` folder, mount it in drive 0 and:
 
 ```basic

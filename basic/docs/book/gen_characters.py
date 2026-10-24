@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """gen_characters.py -- the book's three helpers, as SVG, in every pose.
 
-  NANO   a cheerful little computer in the CoCo2 Nano's colours, whose
+  NANO   a cheerful little computer in the CoCo Nano's colours, whose
          green screen is its face.  It explains things.
   BUG    a round beetle with worried eyes.  It turns up with mistakes and
          error messages, and helps fix them.

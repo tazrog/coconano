@@ -1,6 +1,6 @@
 # COCO2 NANO BASIC
 
-An original BASIC for the CoCo2 Nano, written from scratch for this project
+An original BASIC for the CoCo Nano, written from scratch for this project
 (GPL v3), so the machine can run with no Microsoft or Tandy ROM at all.  It
 is a 16 KB ROM for `$8000-$BFFF`; a BASIC in `/ROMS` on the card still takes
 over, as before.
@@ -67,7 +67,7 @@ Also from Extended BASIC: the maths (`^`, `SQR`, `EXP`, `LOG`, `SIN`,
 `POS`, `&H`/`&O`, `LINE INPUT`, `DEL`, `PRINT USING`, `PLAY`, `CLOADM`/
 `CSAVEM`.
 
-On the CoCo2 Nano, number arrays live in **extended memory**: 1 MB of the
+On the CoCo Nano, number arrays live in **extended memory**: 1 MB of the
 board's SDRAM outside the 6809's 64K, through a port at `$FF50-$FF53`
 (three address bytes, high first, then a data byte; the address steps on
 after each read or write of the data byte).  So `DIM` of even a 50 KB array

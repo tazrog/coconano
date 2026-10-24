@@ -1,4 +1,4 @@
-# Cases for the CoCo2 Nano board
+# Cases for the CoCo Nano board
 
 Two cases to print, both generated from the board's own footprint positions,
 both in two halves with the board lying flat in the bottom one:
@@ -72,7 +72,8 @@ board's own screw at H1 clamps it the same way. What is different:
   south side, and a speaker over the headphone jack at the label end. The
   top half prints top down, so they are recesses in its
   first layers; every stroke is 1.2 mm wide or more and every gap between
-  strokes 1 mm or more (the script checks both), so a first layer squashed
+  strokes 1 mm or more, and every icon 2 mm or more from the next (the
+  script checks all three), so a first layer squashed
   a little wide does not close them. If they still come out filled, turn on
   your slicer's elephant's-foot compensation, or lower the first layer's
   flow.
@@ -203,8 +204,9 @@ number to measure before printing. If yours differ, change it and run
 
 ## Pictures
 
-`render_3d.sh` renders the board in the thin case with KiCad for the manual
-(`docs/img/case_3d_cover.png`, the top see-through), and the closed tall case
+`render_3d.sh` renders the board in the tall case with KiCad for the manual
+(`docs/img/case_3d_cover.png`, the top see-through, and
+`docs/img/case_3d_tall.png`, closed), and the closed tall case again
 for the SD card program's icon (`docs/img/case_icon.png`, which it copies to
 `coco2_sdcard/icon.png`; `./render_3d.sh icon` makes only that). It needs the
 KiCad flatpak.

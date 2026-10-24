@@ -31,9 +31,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "sim"))
 LISTINGS = {
     "hello": ([
         '10 CLS',
-        '20 PRINT "HELLO, I AM A COCO2 NANO"',
+        '20 PRINT "HELLO, I AM A COCO NANO"',
         '30 GOTO 20',
-    ], [None], ["HELLO, I AM A COCO2 NANO", "BREAK IN 20"]),
+    ], [None], ["HELLO, I AM A COCO NANO", "BREAK IN 20"]),
 
     "name": ([
         '10 CLS',
