@@ -15,8 +15,8 @@ checks first and writes nothing if one fails.
 
 | File | What it is | Print it |
 |---|---|---|
-| `tall_case_base.stl` | the bottom half, 14.2 mm deep, the board lies in it | floor down, as it comes |
-| `tall_case_lid.stl` | the top half, 15.8 mm | as it comes: it is written upside down, top on the bed |
+| `tall_case_base.stl` | the bottom half, 17 mm deep (18.6 with its lip), the board lies in it | floor down, as it comes |
+| `tall_case_lid.stl` | the top half, 13 mm | as it comes: it is written upside down, top on the bed |
 
 The board sits exactly as in the thin case, on the same supports, against
 the north side with its headphone jack at the east (label) end, and the
@@ -27,10 +27,29 @@ board's own screw at H1 clamps it the same way. What is different:
   closed top.
 - **A window round each plug, closed all round**, sized to the plug with
   0.35 mm to spare: round holes for the two joystick plugs, a window for the
-  HDMI plug (north), and for the keyboard's OTG adapter and the USB-C power
-  plug (south). There are no notches open at the top for the cables. The
-  HDMI window is 20.7 × 10.7 mm, for a plug moulding up to 20 × 10 mm
+  HDMI plug (north), and for the keyboard's plug and the USB-C power plug
+  (south). There are no notches open at the top for the cables. The HDMI
+  window is 20.7 × 10.7 mm, for a plug moulding up to 20 × 10 mm
   (`HDMI_PLUG`; the thin case's notch takes 21 × 11).
+- **The keyboard's window fits a micro-USB plug** (or a USB-C one, for a Pico
+  that has USB-C): 11.7 × 7.7 mm, for a moulding up to 11 × 7 mm
+  (`KEY_PLUG`). So use an **OTG cable** — a short lead with that plug on one
+  end and a USB-A socket on the other — not the block-shaped OTG adapter,
+  whose USB-A body will not go through. The plug's moulding has to come into
+  the wall, because the Pico's socket is 3 mm in from the outside.
+- **Split where nothing thin is left.** The halves meet at 17 mm, through the
+  keyboard's and the HDMI's windows and near the middle of the joystick holes,
+  with the headphone and reset holes wholly in the bottom half under 4 mm of
+  wall. Meeting lower, between the two groups, left the top half a strip
+  0.65 mm high under the keyboard's window with the joint cut into it.
+- **A stepped joint, not a tongue in a groove.** The inner part of the bottom
+  half's wall stands up 1.6 mm as a 0.9 mm lip, and the top half's wall comes
+  down outside it as a 0.95 mm skirt, 0.15 mm clear. A tongue in a groove left
+  the top half 0.45 mm either side of the groove, all the way round.
+- **Solid corners.** Each corner screw's boss is joined to its corner (a
+  free-standing one stood 0.1 mm off the walls), and each screw head's
+  counterbore has a foot round it: it goes 1.4 mm up past the floor, and the
+  boss round it had been only 0.4 mm thicker than it.
 - **The microSD card's opening is the thin case's**: 30 mm wide in the top
   over the Tang Nano's USB-C end, carried on down the south side to the
   board's top, so the card goes in from above or from the side.
@@ -45,7 +64,7 @@ board's own screw at H1 clamps it the same way. What is different:
   this case is 14 mm longer than the thin one. Its long sides stay where the
   thin case's are, 1 mm from the board's edges: the joystick plugs only seat
   with the wall that close to their sockets, and the same goes for the HDMI,
-  the USB-C plug and the OTG adapter. With the board's screw at H1 (M3 × 12),
+  the USB-C plug and the keyboard's plug. With the board's screw at H1 (M3 × 12),
   that is five screws in all.
 - **Vents**: the thin case's seven slots in the top over the Tang Nano's
   FPGA. The floor is solid: no vents under it.
@@ -62,11 +81,17 @@ its hole, put the top half on, turn the case over and fit the four corner
 screws and the one at H1. Snug them up and stop.
 
 `gen_tall_case.py` checks everything `gen_case.py` checks (manifold, one
-piece each, no overlap, the tongue in its groove, nothing on the board
+piece each, no overlap, the joint's clearance, nothing on the board
 touching, every plug's and finger's way in, the supports, every screw's
 head and thread), and also that the top is closed over the joystick and
-HDMI sockets, and that each corner boss meets its other half clear of the
-board.
+HDMI sockets, that each corner boss meets its other half clear of the
+board, that the seam either crosses each opening in a wall or is at least
+2 mm from it, and that neither half has more than a trace of material
+thinner than 0.85 mm (two lines of a 0.4 mm nozzle). That last one slices
+each half into 0.2 mm cubes and measures the solid through each along x, y
+and z; the rims of round faces read thin that way, which is the trace it
+allows. The previous tall case had 193 mm³ in the bottom half and 540 mm³
+in the top.
 
 ## The thin case
 

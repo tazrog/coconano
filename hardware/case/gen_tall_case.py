@@ -25,13 +25,20 @@ What is different from the thin case (the owner's asks, 2026-10-22):
     from the board's edges, because the joystick plugs only seat with the
     wall that close to their sockets (a DIN plug's shell is barely longer
     than the socket is deep), and the same goes for the HDMI, the USB-C and
-    the keyboard's OTG adapter.  At the east end the headphone plug now
+    the keyboard's plug.  At the east end the headphone plug now
     comes 5.7 mm further in, through a round hole wide enough for its
     moulding (HEADPHONE_R).
   * The microSD card's opening is the thin case's: 30 mm wide in the top,
     carried on down the south side to the board's top.
   * The reset button has a round hole in the south side at its plunger,
     just big enough for a fingertip (or a pen).
+
+And nothing thin to print (2026-10-23): the halves meet at 17 mm, where the
+seam crosses the keyboard's and the HDMI's windows instead of leaving a strip
+under them; the joint is a step (a lip on the bottom half, a skirt on the
+top), not a tongue in a groove; the corner bosses are joined to their
+corners and the screw heads' counterbores have feet.  main() measures every
+half's thickness and checks it.
 
 Needs the manifold3d package (pip install manifold3d).
 """
@@ -43,7 +50,7 @@ import gen_case as g
 from gen_case import (mf, np, box, cyl_z, cone_z, cyl_y, cyl_x, union, rbox, FP, BW, BH,
                       W_T, FLOOR, R_IN, PCB_T, Z_PCB_BOT, Z_BT, MODULE_Z, NANO_X, PICO_X,
                       DIN_X, DIN_Z, DIN_D, DIN_TOP, JACK_Y, JACK_Z, SW_X, SW_Z, H1_AT,
-                      TONGUE_W, TONGUE_H, GROOVE_W, GROOVE_H, WIN_M, OPEN_R, VENT_W,
+                      WIN_M, OPEN_R, VENT_W,
                       SCREW_CLR, HEAD_R, HEAD_DEPTH, PILOT_R, BOSS_R, FOOT_R, FOOT_Z,
                       STAND_R, STAND_FLARE, H1_SCREW, H1_PILOT, SHANK_Z0, NANO_TOP,
                       NANO_BOX, NANO_PARTS)
@@ -63,8 +70,13 @@ CEIL = 1.8                       # the top: thicker than the thin case's, a span
                                  # with nothing standing up through it
 Z_TOP = 30.0
 Z_CEIL = Z_TOP - CEIL
-Z_SPLIT = 14.2                   # the halves meet above the jack's and the reset's holes,
-                                 # below the HDMI's, the OTG's and the USB-C's windows
+# Where the halves meet: through the keyboard's and the HDMI's windows and near
+# the joystick holes' middles, so that no opening leaves a thin strip of either
+# half between it and the seam, and the headphone and reset holes are wholly in
+# the bottom half's wall, with 4 mm of wall over them.  (At 14.2, between the
+# two groups, the top half had 0.65 mm under the keyboard's window.)  The
+# thin-part check in main() is what chose it.
+Z_SPLIT = 17.0
 ZM = Z_BT + MODULE_Z
 
 # --- the walls, as gen_case.py's, round this case's own inside -------------------
@@ -77,14 +89,60 @@ def shell(z0, z1):
 def inside(z0, z1):
     return outline(0.0, z0, z1)
 
-def ring(d_mid, w, z0, z1):
-    return outline(d_mid + w / 2, z0, z1) - outline(d_mid - w / 2, z0 - 1, z1 + 1)
+def ring(d0, d1, z0, z1):
+    """The wall's part from d0 to d1 out from its inside face."""
+    return outline(d1, z0, z1) - outline(d0, z0 - 1, z1 + 1)
+
+# --- the joint ----------------------------------------------------------------------
+# A step, not a tongue in a groove: the inner part of the bottom half's wall
+# stands up as a lip, and the top half's wall comes down outside it as a
+# skirt.  Each is a full 0.9 mm or more; a tongue in a groove left the top
+# half 0.45 mm either side of the groove, all the way round.
+LIP_T = 0.9                      # the bottom half's lip, from the inside face
+LIP_CLR = 0.15                   # between the lip and the skirt
+LIP_H = 1.6                      # how far the lip stands up
+LIP_TOP = 0.3                    # room over it
+
+def lip():
+    return ring(0.0, LIP_T, Z_SPLIT - 0.01, Z_SPLIT + LIP_H)
+
+def lip_room():
+    return ring(-LIP_CLR, LIP_T + LIP_CLR, Z_SPLIT - 1, Z_SPLIT + LIP_H + LIP_TOP)
 
 # --- the screws -------------------------------------------------------------------
 CORNERS = [(X0 + CORNER_IN, Y0 + CORNER_IN), (X0 + CORNER_IN, Y1 - CORNER_IN),
            (X1 - CORNER_IN, Y0 + CORNER_IN), (X1 - CORNER_IN, Y1 - CORNER_IN)]
 CORNER_SCREW = 20.0              # M3 x 20, from underneath
 CORNER_PILOT = 11.0
+# Each counterbore goes 1.4 mm up past the floor into its boss, and the boss
+# round it was only 0.4 mm thicker than it: a foot round each one, up past the
+# head, makes that wall a full one.
+CORNER_FOOT = (4.6, HEAD_DEPTH + 1.0)
+H1_FOOT = (4.0, HEAD_DEPTH + 0.6)    # notched round the leads under the board near it
+
+def corner_post(x, y, z0, z1):
+    """A corner screw's boss joined to its corner: the round boss and a block
+    out to both walls (a free-standing boss stood 0.1 mm off them)."""
+    xa = X0 - 0.5 if x < 0 else X1 + 0.5
+    ya = Y0 - 0.5 if y < BH / 2 else Y1 + 0.5
+    return (cyl_z(x, y, BOSS_R, z0, z1) + box(xa, x, ya, y, z0, z1)) ^ outline(0.5, -1, 50)
+
+def corner_foot(x, y):
+    """Square, filling its corner, so it meets the walls square (a round one
+    meets them at a slant and leaves knife edges)."""
+    r = CORNER_FOOT[0]
+    xa = X0 - 0.5 if x < 0 else X1 + 0.5
+    ya = Y0 - 0.5 if y < BH / 2 else Y1 + 0.5
+    return box(xa, x + (r if x < 0 else -r), ya, y + (r if y < BH / 2 else -r),
+               FLOOR - 0.01, CORNER_FOOT[1]) ^ inside(-1, 50)
+
+def h1_foot():
+    hx, hy = H1_AT
+    f = cyl_z(hx, hy, H1_FOOT[0], FLOOR - 0.01, H1_FOOT[1])
+    for px, py, pr in g.PADS:
+        if math.hypot(px - hx, py - hy) < H1_FOOT[0] + pr + 1.0 and math.hypot(px - hx, py - hy) > 0.1:
+            f -= cyl_z(px, py, pr + 0.6, FOOT_Z, H1_FOOT[1] + 1, 24)
+    return f
 
 # --- the openings -------------------------------------------------------------------
 HEADPHONE_R = 4.25               # the moulding of most 3.5 mm plugs (8.5 mm) passes
@@ -93,15 +151,22 @@ SD_OPEN = g.OPENS[0]             # the thin case's SD card opening, as it is
 HDMI_PLUG = (20.0, 10.0)         # the HDMI plug's moulding, w x h (the thin case allows 21 x 11)
 HDMI_ZC = ZM + 4.9               # the socket's middle
 HDMI_Z = (HDMI_ZC - HDMI_PLUG[1] / 2 - WIN_M, HDMI_ZC + HDMI_PLUG[1] / 2 + WIN_M)
-OTG_Z = (ZM + 2.4 - 4.0 - WIN_M, ZM + 2.4 + 4.0 + WIN_M)     # the 12 x 8 adapter
+# The keyboard: a micro-USB (or a USB-C) plug into the Pico.  The window fits
+# the plug's moulding, which has to come into the wall for the plug to seat
+# (the socket is 3 mm inside the outside).
+KEY_PLUG = (11.0, 7.0)           # w x h: micro-USB and slim USB-C mouldings
+KEY_ZC = ZM + 2.4                # the Pico's socket's middle
+KEY_W = KEY_PLUG[0] + 2 * WIN_M
+KEY_Z = (KEY_ZC - KEY_PLUG[1] / 2 - WIN_M, KEY_ZC + KEY_PLUG[1] / 2 + WIN_M)
 USB_C_Z = ZM + 1.6 + 1.65
 
 def cutters():
+    """The openings, through both halves at once."""
     out = []
     for x in DIN_X:              # round, through the north side
         out.append(cyl_y(x, Z_BT + DIN_Z, DIN_D / 2, Y0 - W_T - 2, Y0 + 1))
     out.append(g.window_n(NANO_X, HDMI_PLUG[0] + 2 * WIN_M, HDMI_Z[0], HDMI_Z[1], 1.0))
-    out.append(g.window_s(PICO_X, 12.0 + 2 * WIN_M, OTG_Z[0], OTG_Z[1], 1.0))
+    out.append(g.window_s(PICO_X, KEY_W, KEY_Z[0], KEY_Z[1], 1.0))
     w, h = g.USB_C_WIN
     out.append(g.window_s(NANO_X, w, USB_C_Z - h / 2, USB_C_Z + h / 2, h / 2))
     x0, x1, _, _ = SD_OPEN
@@ -117,13 +182,14 @@ TOP_VENTS = g.TOP_VENTS
 # --- the bottom half --------------------------------------------------------------------
 def make_base():
     b = shell(0, Z_SPLIT) - inside(FLOOR, Z_SPLIT + 1)
-    b += ring(W_T / 2, TONGUE_W, Z_SPLIT - 0.01, Z_SPLIT + TONGUE_H)
+    b += lip()
     b += g.supports_solid()
     hx, hy = H1_AT
     b += cyl_z(hx, hy, BOSS_R, FLOOR - 0.01, Z_PCB_BOT)
-    b += cyl_z(hx, hy, FOOT_R, FLOOR - 0.01, FOOT_Z)
+    b += h1_foot()
     for x, y in CORNERS:
-        b += cyl_z(x, y, BOSS_R, FLOOR - 0.01, Z_SPLIT)
+        b += corner_post(x, y, FLOOR - 0.01, Z_SPLIT)
+        b += corner_foot(x, y)
     for x, y in [H1_AT] + CORNERS:
         b -= cyl_z(x, y, SCREW_CLR, -1, Z_SPLIT + 1)
         b -= cyl_z(x, y, HEAD_R, -1, HEAD_DEPTH)
@@ -133,13 +199,13 @@ def make_base():
 # --- the top half -------------------------------------------------------------------------
 def make_lid():
     l = shell(Z_SPLIT, Z_TOP) - inside(Z_SPLIT - 1, Z_CEIL)
-    l -= ring(W_T / 2, GROOVE_W, Z_SPLIT - 1, Z_SPLIT + GROOVE_H)
+    l -= lip_room()
     hx, hy = H1_AT
     l += cyl_z(hx, hy, STAND_R, Z_BT, Z_CEIL + 0.01)
     l += cone_z(hx, hy, STAND_R, STAND_FLARE[0], Z_CEIL - STAND_FLARE[1], Z_CEIL + 0.01)
     l -= cyl_z(hx, hy, PILOT_R, Z_BT - 1, Z_BT + H1_PILOT)
     for x, y in CORNERS:
-        l += cyl_z(x, y, BOSS_R, Z_SPLIT, Z_CEIL + 0.01)
+        l += corner_post(x, y, Z_SPLIT, Z_CEIL + 0.01) - lip_room()
         l -= cyl_z(x, y, PILOT_R, Z_SPLIT - 1, Z_SPLIT + CORNER_PILOT)
     l -= cutters()
     x0, x1, y0, y1 = SD_OPEN
@@ -156,7 +222,9 @@ def plug_paths():
         out.append(("DIN plug at x=%.0f" % x, cyl_y(x, Z_BT + DIN_Z, 7.0, -0.6, -far)))
     w, h = HDMI_PLUG
     out.append(("HDMI plug", box(NANO_X - w / 2, NANO_X + w / 2, -1.0, -far, HDMI_ZC - h / 2, HDMI_ZC + h / 2)))
-    out.append(("OTG adapter", box(PICO_X - 6.0, PICO_X + 6.0, BH + 0.3, BH + far, ZM + 2.4 - 4.0, ZM + 2.4 + 4.0)))
+    w, h = KEY_PLUG
+    out.append(("keyboard plug", box(PICO_X - w / 2, PICO_X + w / 2, BH + 0.3, BH + far,
+                                     KEY_ZC - h / 2, KEY_ZC + h / 2)))
     # the headphone plug's sleeve into the barrel, and its moulding (8 mm) up to it
     out.append(("headphone plug", cyl_x(JACK_Y, Z_BT + JACK_Z, 2.9, BW + 3.4, BW + far)
                 + cyl_x(JACK_Y, Z_BT + JACK_Z, 4.0, BW + 3.6, BW + far)))
@@ -204,6 +272,52 @@ def top_map(path):
     o.append("</svg>")
     open(path, "w").write("\n".join(o))
 
+# --- thin parts -----------------------------------------------------------------------------------
+# A half is sliced into 0.2 mm cubes, and each cube's thickness is the
+# shortest run of solid through it along x, y or z.  A wall reads its own
+# thickness; the rims of round faces read thin too (a chord near a tangent is
+# short), which is why the check allows a little.
+VOX = 0.2
+THIN_MM = 0.85                   # two lines of a 0.4 mm nozzle
+THIN_ALLOW = 25.0                # mm3 a half: round faces' rims
+
+def _voxels(m, v=VOX):
+    from PIL import Image, ImageDraw
+    x0, y0, z0, x1, y1, z1 = m.bounding_box()
+    nx, ny = int((x1 - x0) / v) + 3, int((y1 - y0) / v) + 3
+    zs = np.arange(z0 + v / 2, z1, v)
+    grid = np.zeros((len(zs), ny, nx), bool)
+    for k, z in enumerate(zs):
+        acc = np.zeros((ny, nx), bool)
+        for poly in m.slice(z).to_polygons():
+            if len(poly) >= 3:
+                im = Image.new("1", (nx, ny), 0)
+                ImageDraw.Draw(im).polygon([((p[0] - x0) / v + 1, (p[1] - y0) / v + 1) for p in poly], fill=1)
+                acc ^= np.array(im, bool)
+        grid[k] = acc
+    return grid
+
+def _runs(a, axis):
+    b = np.moveaxis(a, axis, -1)
+    sh = b.shape
+    flat = np.concatenate([b.reshape(-1, sh[-1]), np.zeros((b.size // sh[-1], 1), bool)], axis=1).ravel()
+    rid = np.cumsum(flat & ~np.concatenate([[False], flat[:-1]])) * flat
+    out = (np.bincount(rid)[rid] * flat).reshape(-1, sh[-1] + 1)[:, :-1].reshape(sh)
+    return np.moveaxis(out, -1, axis)
+
+def thin_volume(m, limit=THIN_MM, v=VOX):
+    """mm3 of m thinner than limit."""
+    g = _voxels(m, v)
+    t = np.minimum(np.minimum(_runs(g, 0), _runs(g, 1)), _runs(g, 2)) * v
+    return float((g & (t < limit - 1e-6)).sum()) * v ** 3
+
+def openings():
+    """(name, bottom, top) of each opening in a wall, for the seam check."""
+    zj = Z_BT + DIN_Z
+    return [("joystick holes", zj - DIN_D / 2, zj + DIN_D / 2), ("HDMI window",) + HDMI_Z,
+            ("keyboard window",) + KEY_Z, ("headphone hole", Z_BT + JACK_Z - HEADPHONE_R, Z_BT + JACK_Z + HEADPHONE_R),
+            ("reset hole", Z_BT + SW_Z - RESET_R, Z_BT + SW_Z + RESET_R)]
+
 # --- the checks ---------------------------------------------------------------------------------
 fails = 0
 def check(ok, what):
@@ -226,10 +340,23 @@ def main():
     check((base ^ lid).volume() < 1e-3, "the halves do not overlap")
     nb_, nl_ = len(base.decompose()), len(lid.decompose())
     check(nb_ == 1 and nl_ == 1, "each half is one piece (%d and %d)" % (nb_, nl_))
-    groove_free = (ring(W_T / 2, GROOVE_W, Z_SPLIT, Z_SPLIT + GROOVE_H)
-                   - ring(W_T / 2, TONGUE_W, Z_SPLIT - 1, Z_SPLIT + TONGUE_H)) - cutters()
-    check((groove_free ^ lid).volume() < 1e-3 and (groove_free ^ base).volume() < 1e-3,
-          "the tongue sits in the groove with %.2f mm a side" % ((GROOVE_W - TONGUE_W) / 2))
+    lp = lip() - cutters()
+    free = (ring(0.0, LIP_T + LIP_CLR, Z_SPLIT, Z_SPLIT + LIP_H + LIP_TOP) - ring(0.0, LIP_T, Z_SPLIT - 1, Z_SPLIT + LIP_H)) - cutters()
+    check((lp ^ base).volume() > 0.99 * lp.volume() and (free ^ lid).volume() < 1e-3 and (free ^ base).volume() < 1e-3,
+          "the joint: a %.1f mm lip on the bottom half, %.1f mm high, in the top half's skirt "
+          "(%.2f mm thick) with %.2f mm round it" % (LIP_T, LIP_H, W_T - LIP_T - LIP_CLR, LIP_CLR))
+    seam = (Z_SPLIT, Z_SPLIT + LIP_H + LIP_TOP)
+    for name, z0, z1 in openings():
+        crossed = z0 < seam[0] and z1 > seam[1]
+        clear = min(abs(z0 - seam[1]), abs(seam[0] - z1)) if z0 >= seam[1] or z1 <= seam[0] else 0
+        round_ok = not name.endswith("holes") or min(Z_SPLIT - z0, z1 - Z_SPLIT) > (z1 - z0) / 4
+        check((crossed and round_ok) or clear >= 2.0,
+              "the seam at %.1f %s the %s (%.1f-%.1f)" % (Z_SPLIT, "crosses" if crossed else
+                                                          "is %.1f mm from" % clear, name, z0, z1))
+    for name, m in (("bottom", base), ("top", lid)):
+        tv = thin_volume(m)
+        check(tv <= THIN_ALLOW, "the %s half: %.1f mm3 thinner than %.2f mm (round faces' rims; %.0f allowed)"
+              % (name, tv, THIN_MM, THIN_ALLOW))
     check((base ^ board).volume() < 1e-3, "nothing on the board touches the bottom half")
     check((lid ^ board).volume() < 1e-3, "nothing on the board touches the top half")
     din, hdmi = Z_BT + DIN_TOP, ZM + NANO_TOP
