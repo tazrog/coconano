@@ -4,9 +4,12 @@
 #   docs/img/case_3d_cover.png   the cover: the board in the case, the top
 #                                see-through
 #   docs/img/board_3d_angle.png  the bare board, for "The board in pictures"
-#   docs/img/case_icon.png       the closed case, square, on nothing: the SD
-#                                card program's icon (copy it to
-#                                coco2_sdcard/icon.png)
+#   docs/img/case_icon.png       the closed TALL case, square, on nothing: the
+#                                SD card program's icon, copied to
+#                                coco2_sdcard/icon.png as well
+#
+#   ./render_3d.sh               all three
+#   ./render_3d.sh icon          the icon only
 #
 # KiCad has no 3D models for the Tang Nano, the Lumberg DIN sockets or the
 # PJ-307 jack, so simple stand-ins are made here from the same dimensions the
@@ -24,6 +27,7 @@
 # Work files go in hardware/case/.render/ (the flatpak cannot see /tmp), which
 # is removed at the end.
 set -euo pipefail
+ONLY="${1:-all}"
 cd "$(dirname "$0")"
 R="$PWD/.render"; mkdir -p "$R"
 IMG="$PWD/../../docs/img"
@@ -31,6 +35,7 @@ IMG="$PWD/../../docs/img"
 python3 - "$R" <<'EOF'
 import sys, numpy as np
 import gen_case as g
+import gen_tall_case as t
 R = sys.argv[1]
 
 def wrl(shapes, path):
@@ -83,6 +88,9 @@ wrl(parts, R + "/standins.wrl")
 # the cartridge case's two halves: a dark bottom, a light top
 wrl([(g.make_base(), (0.29, 0.29, 0.31), 0)], R + "/case_base.wrl")
 wrl([(g.make_lid(), (0.80, 0.79, 0.76), 0)], R + "/case_lid.wrl")
+# and the tall case's, for the icon (the board sits in it at the same place)
+wrl([(t.make_base(), (0.29, 0.29, 0.31), 0)], R + "/tall_base.wrl")
+wrl([(t.make_lid(), (0.80, 0.79, 0.76), 0)], R + "/tall_lid.wrl")
 open(R + "/module_z.txt", "w").write("%.3f" % g.MODULE_Z)
 print("meshes written")
 EOF
@@ -94,7 +102,7 @@ MODULE_Z = float(open(R + "/module_z.txt").read())
 # the cover shows the board through a see-through top; the icon is closed
 for name, models in (("bare", [("standins.wrl", 1.0)]),
                      ("open", [("standins.wrl", 1.0), ("case_base.wrl", 1.0), ("case_lid.wrl", 0.35)]),
-                     ("closed", [("standins.wrl", 1.0), ("case_base.wrl", 1.0), ("case_lid.wrl", 1.0)])):
+                     ("closed", [("standins.wrl", 1.0), ("tall_base.wrl", 1.0), ("tall_lid.wrl", 1.0)])):
     b = pcbnew.LoadBoard("../joystick_board/coco2_joystick.kicad_pcb")
     # the Pico's own model sits on the board; lift it onto its headers
     for m in b.FindFootprintByReference("U2").Models():
@@ -111,6 +119,7 @@ print("render boards saved")
 EOF
 
 K="flatpak run --command=kicad-cli --filesystem=home org.kicad.KiCad"
+if [ "$ONLY" != icon ]; then
 # The case runs far past the board, which is what the camera centres on, so
 # the cover is rendered wide and cropped to what was drawn.
 $K pcb render --side top --quality high --background transparent --perspective \
@@ -138,7 +147,8 @@ PYEOF
 $K pcb render --side top --quality high --background opaque --perspective --floor \
    --rotate "-38,0,-22" --zoom 1.0 --width 1800 --height 1100 \
    -o "$IMG/board_3d_angle.png" "$R/bare.kicad_pcb" | tail -1
-# The icon: the closed case, seen from above its joystick corner, then
+fi
+# The icon: the closed tall case, seen from above its joystick corner, then
 # cropped to what was drawn and centred on a square.
 $K pcb render --side top --quality high --background transparent --perspective \
    --rotate "-52,0,-30" --zoom 0.30 --width 1600 --height 1600 \
@@ -174,5 +184,10 @@ src.copy_area(x0, y0, x1 - x0, y1 - y0, sq, (side - (x1 - x0)) // 2, (side - (y1
 sq.scale_simple(256, 256, GdkPixbuf.InterpType.HYPER).savev(sys.argv[2], "png", [], [])
 print("wrote", sys.argv[2])
 EOF
+cp "$IMG/case_icon.png" ../../coco2_sdcard/icon.png
 rm -rf "$R"
-echo "wrote case_3d_cover.png, board_3d_angle.png and case_icon.png"
+if [ "$ONLY" = icon ]; then
+    echo "wrote case_icon.png, and copied it to coco2_sdcard/icon.png"
+else
+    echo "wrote case_3d_cover.png, board_3d_angle.png and case_icon.png (copied to coco2_sdcard/icon.png)"
+fi

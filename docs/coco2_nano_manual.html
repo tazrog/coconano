@@ -398,7 +398,7 @@ footprints were drawn around.</p>
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>—</td><td>microSD card</td><td><b>FAT32.</b> Any size; the menu catalogues 128 entries</td></tr>
   <tr><td>1</td><td>—</td><td>USB keyboard</td><td>Wired, or a wireless receiver. It plugs into the <b>Pico</b>, not the FPGA</td></tr>
-  <tr><td>1</td><td>—</td><td>micro-USB <b>OTG</b> adapter</td><td>The keyboard's route into the Pico. A plain cable will not do — the Pico has to be the USB host</td></tr>
+  <tr><td>1</td><td>—</td><td>micro-USB <b>OTG</b> adapter or cable</td><td>The keyboard's route into the Pico. A plain cable will not do — the Pico has to be the USB host. For the tall case it must be a <b>cable</b>: the block-shaped adapter will not go through its window</td></tr>
   <tr><td>1</td><td>—</td><td>USB-C cable and 5 V supply</td><td>Powers the entire board through the Tang Nano</td></tr>
   <tr><td>1</td><td>—</td><td>HDMI cable and a display</td><td>See <a class="xref" href="#s-trouble"></a> if nothing appears</td></tr>
   <tr><td>—</td><td>—</td><td>Tandy joysticks</td><td>Optional. 26-3008 and every Deluxe — 26-3012, -3012A, -3012B — all work</td></tr>
@@ -668,8 +668,8 @@ still fires.</p>
     <p><b>J4 is optional</b>: a two-pin header just west of SW1, wired in
     parallel with it, for a reset button mounted somewhere else, on a pair of
     wires with a Dupont housing. Either pin order works for a plain push
-    button; the square pad is reset, the other ground. The printed case does
-    not need it: SW1 is in reach through the opening in its top.</p>
+    button; the square pad is reset, the other ground. The printed cases do
+    not need it: SW1 is in reach through an opening in each one's south side.</p>
   </div>
   <figure><img src="img/asm_step8.svg" alt=""><figcaption>Every part fitted. Only the three chips and modules are left to drop in.</figcaption></figure>
 </div>
@@ -735,7 +735,7 @@ board lying flat in the bottom one, on the same supports. PETG or PLA,
 
 <table class="keep two">
   <tr><td><b>Thin case</b></td><td>107 × 61.1 × 23.5 mm, a Program Pak's thickness. The joystick and HDMI sockets stand up through its top. One screw</td></tr>
-  <tr><td><b>Tall case</b></td><td>121.2 × 61.1 × 30 mm. It covers everything, with a window round each plug, and has four corner screws</td></tr>
+  <tr><td><b>Tall case</b></td><td>121.2 × 61.1 × 30 mm. It covers everything, with a window round each plug, has four corner screws, and an icon on its top for each connection</td></tr>
 </table>
 
 <h4>The thin case</h4>
@@ -834,18 +834,51 @@ hole at its plunger: press it with a fingertip or a pen. The headphone jack
 is 5.7 mm in from the label end, through an 8.5 mm hole that takes the
 moulding of most 3.5 mm plugs.</p>
 
+<p><b>Split where nothing is thin.</b> The halves meet 17 mm up, through the
+keyboard's and the HDMI's windows, so no thin strip of plastic is left under
+or over either. They meet in a <b>stepped joint</b>: the inner part of the
+bottom half's wall stands up 1.6 mm as a lip, and the top half's wall comes
+down outside it, 0.15 mm clear. Each corner screw's boss is joined to its
+corner, and each screw head's counterbore has a foot round it. The script
+checks that neither half has more than a trace of material thinner than two
+lines of a 0.4 mm nozzle, and writes nothing if it does.</p>
+
 <p>Four <b>M3 × 20</b> screws go in from underneath, one in each corner, into
 bosses that come down from the top, and the board's own M3 × 12 clamps it
 as in the thin case. The corners are past the board's two ends, so this case
 is longer than the thin one, not wider: the joystick plugs only seat with
 the long sides as close to their sockets as the thin case has them.</p>
 
+<p>Icons are sunk 0.8 mm into the top by each connection: HDMI and the
+joysticks along the north side (<b>R</b> is J1, the right joystick port;
+<b>L</b> is J2, the left), the keyboard, power and the SD card along the
+south side, and a speaker over the headphone jack at the label end. They print as recesses in the top half's first layers, drawn
+bold enough that a first layer squashed a little wide does not fill them;
+if yours still do, turn on your slicer's elephant's-foot compensation.</p>
+
 <figure>
   <img src="../hardware/case/tall_preview_top.svg" alt="">
   <figcaption>The tall case from above, to scale, the label end on the
-  right: the vents over the Tang Nano's FPGA, the microSD card's opening,
-  and in gold the four corner screws and the board's.</figcaption>
+  right: the icons, the vents over the Tang Nano's FPGA, the microSD card's
+  opening, and in gold the four corner screws and the board's.</figcaption>
 </figure>
+
+<figure>
+  <img src="../hardware/case/tall_preview_south.svg" alt="">
+  <figcaption>The tall case from the south: the windows for the keyboard's
+  plug and the USB-C power plug, the microSD card's opening running down from
+  the top, and the reset button's round hole.</figcaption>
+</figure>
+
+<ol>
+  <li>Fit both modules to the finished board.</li>
+  <li>Lay the board in the bottom half, joystick sockets against the north
+      side, the headphone jack toward its hole in the label end.</li>
+  <li>Put the top half on, its wall down outside the bottom half's lip.</li>
+  <li>Turn the case over. Fit the four <b>M3 × 20</b> screws in the corners
+      and the <b>M3 × 12</b> through the hole under the board. Snug them up
+      and stop: their heads sit in counterbores, so the bottom is flat.</li>
+</ol>
 
 <!-- ============================ PART FIVE ============================ -->
 <h2 class="part" data-hue="green" data-part="Part five · Programming" id="s-fpga">Programming the FPGA</h2>

@@ -66,8 +66,19 @@ board's own screw at H1 clamps it the same way. What is different:
   with the wall that close to their sockets, and the same goes for the HDMI,
   the USB-C plug and the keyboard's plug. With the board's screw at H1 (M3 × 12),
   that is five screws in all.
-- **Vents**: the thin case's seven slots in the top over the Tang Nano's
-  FPGA. The floor is solid: no vents under it.
+- **Icons sunk 0.8 mm into the top**, each by its connection: HDMI and the
+  two joysticks along the north side (**R** is J1, the right joystick port,
+  and **L** is J2, the left), the keyboard, power and the SD card along the
+  south side, and a speaker over the headphone jack at the label end. The
+  top half prints top down, so they are recesses in its
+  first layers; every stroke is 1.2 mm wide or more and every gap between
+  strokes 1 mm or more (the script checks both), so a first layer squashed
+  a little wide does not close them. If they still come out filled, turn on
+  your slicer's elephant's-foot compensation, or lower the first layer's
+  flow.
+- **Vents**: four slots in the top over the Tang Nano's FPGA (the power
+  icon has the place of the thin case's other three). The floor is solid:
+  no vents under it.
 
 ![the tall case from above](tall_preview_top.svg)
 
@@ -193,8 +204,9 @@ number to measure before printing. If yours differ, change it and run
 ## Pictures
 
 `render_3d.sh` renders the board in the thin case with KiCad for the manual
-(`docs/img/case_3d_cover.png`, the top see-through) and the closed case for
-the SD card program's icon (`docs/img/case_icon.png`; copy it to
-`coco2_sdcard/icon.png`). It needs the KiCad flatpak.
+(`docs/img/case_3d_cover.png`, the top see-through), and the closed tall case
+for the SD card program's icon (`docs/img/case_icon.png`, which it copies to
+`coco2_sdcard/icon.png`; `./render_3d.sh icon` makes only that). It needs the
+KiCad flatpak.
 
 Needs the manifold3d package (`pip install manifold3d`).

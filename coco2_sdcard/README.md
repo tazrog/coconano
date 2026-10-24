@@ -475,4 +475,4 @@ missing; nothing else here depends on them.
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password now |
 | `install.sh` | menu entry |
-| `icon.png` | its icon: the printed case, rendered by `coco2/hardware/case/render_3d.sh` |
+| `icon.png` | its icon: the tall printed case, rendered by `coco2/hardware/case/render_3d.sh icon` |
