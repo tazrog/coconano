@@ -1,4 +1,5 @@
-"""disk.py -- RS-DOS disk images (.dsk) and cassette images (.cas).
+"""dsk.py -- RS-DOS disk images (.dsk) and cassette images (.cas), for the
+games' and the test disks' build scripts (it was the game engine's cge/disk.py).
 
 A .dsk is 35 tracks of 18 sectors of 256 bytes, as Disk Extended Color
 BASIC writes them: the FAT in track 17 sector 2, the directory in sectors

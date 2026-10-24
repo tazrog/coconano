@@ -31,9 +31,9 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "gameengine"))
+sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "joytest"))
-from cge import disk  # noqa: E402
+import dsk as disk  # noqa: E402
 import make_joytest  # noqa: E402
 
 RES = 0x7F00                  # diagml.asm's block

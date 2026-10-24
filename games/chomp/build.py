@@ -23,9 +23,9 @@ The extended memory's layout (xmem.json says where each thing landed):
 import json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'gameengine'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 import maze as M, gfx, sprites as S, sounds
-from cge import disk
+import dsk as disk
 
 BUILD = os.path.join(HERE, 'build')
 VERSION = 2

@@ -42,7 +42,7 @@ interrupts off and put the PIAs, the direct page and the 6809's speed back.
 ## Making it
 
 ```bash
-python3 tools/nanodiag/make_nanodiag.py    # NANODIAG.DSK (needs lwasm and gameengine/cge)
+python3 tools/nanodiag/make_nanodiag.py    # NANODIAG.DSK (needs lwasm; tools/dsk.py writes the disk)
 python3 tools/nanodiag/test_nanodiag.py    # runs it in cocomini and checks it
 ```
 

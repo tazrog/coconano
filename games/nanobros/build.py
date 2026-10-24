@@ -34,11 +34,11 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'gameengine'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 import art
 import levels
 import music
-from cge import disk
+import dsk as disk
 
 BUILD = os.path.join(HERE, 'build')
 XLEV = 0x00000

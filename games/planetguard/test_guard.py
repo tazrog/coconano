@@ -17,7 +17,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'gameengine'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 import build
 import harness
 import sounds
@@ -417,7 +417,7 @@ def t_extra():
 
 def scores_on(dsk):
     """The hall of fame as it is on the disk's PGSCORES.DAT."""
-    from cge import disk
+    import dsk as disk
     d = open(dsk, 'rb').read()
     for f in disk.files(d):
         if f[0].strip() == 'PGSCORES':

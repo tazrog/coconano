@@ -27,8 +27,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "gameengine"))
-from cge import disk  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, ".."))
+import dsk as disk  # noqa: E402
 
 FIELD = 175          # a blue block: the stick's box
 DOT, HELD = 191, 207  # red: the stick; buff (white): its button held

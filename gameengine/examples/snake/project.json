@@ -1,6 +1,0 @@
-{
- "name": "SNAKE",
- "memory": "32K",
- "script": "game.cgs",
- "sprites": "sprites.json"
-}

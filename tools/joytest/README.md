@@ -29,7 +29,7 @@ the right port's button and bit 1 for the left's.
 ## Making it
 
 ```bash
-python3 tools/joytest/make_joytest.py    # JOYTEST.DSK (needs gameengine/cge)
+python3 tools/joytest/make_joytest.py    # JOYTEST.DSK (tools/dsk.py writes the disk)
 python3 tools/joytest/test_joytest.py    # runs it in cocomini and checks the screen
 ```
 

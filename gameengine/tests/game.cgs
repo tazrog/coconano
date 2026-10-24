@@ -1,8 +1,0 @@
-CLS 2
-' ...draw the background here...
-SAVESCREEN 0
-DO
-  LOADSCREEN 0
-  ' ...move things and draw the sprites...
-  FLIP
-LOOP UNTIL KEY(BREAK)

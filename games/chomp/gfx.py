@@ -109,10 +109,30 @@ def maze_screen(dots=True):
     return s
 
 # --- a picture of it, through the Nano's artifact filter -------------------------
+def artifact_row(bits, phase=0):
+    """One scan line of RG6 dots (0/1, 256 of them) as the Nano's artifact
+    filter shows it, phase 0 = A, 1 = B: a list of RGB.
+
+    luma: the dot and its two neighbours, 1-2-1.  chroma: five dots,
+    1-2-2-2-1 with alternating signs, its sign keyed to the dot's own parity
+    (the subcarrier is fixed by burst, not by the window)."""
+    n = len(bits)
+    at = lambda i: bits[i] if 0 <= i < n else 0
+    ytab = [0, 64, 128, 191, 255]
+    out = []
+    for x in range(n):
+        d2, d1, on, p1, p2 = at(x - 2), at(x - 1), at(x), at(x + 1), at(x + 2)
+        y = ytab[d1 + 2 * on + p1]
+        t = (d2 + 2 * on + p2) - (2 * d1 + 2 * p1)
+        flip = (x & 1) ^ (1 if phase == 0 else 0)
+        a = -t if flip else t
+        clamp = lambda v: 0 if v < 0 else 255 if v > 255 else v
+        out.append((clamp(y - 32 * a), y, clamp(y + 32 * a)))
+    return out
+
+
 def png(screen, path, scale=3, phase=0):
-    import sys, os, zlib, struct
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'gameengine'))
-    from cge.modes import artifact_row
+    import zlib, struct
     rows = []
     for line in screen.d:
         rgb = artifact_row(line, phase)

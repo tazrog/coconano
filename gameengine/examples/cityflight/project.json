@@ -1,6 +1,0 @@
-{
- "name": "CITY",
- "memory": "NANO",
- "script": "game.cgs",
- "sprites": "sprites.json"
-}

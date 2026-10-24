@@ -1,6 +1,0 @@
-{
- "name": "MAPPER",
- "memory": "NANO",
- "script": "game.cgs",
- "sprites": "sprites.json"
-}
