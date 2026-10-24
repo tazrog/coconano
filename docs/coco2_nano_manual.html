@@ -818,14 +818,17 @@ and run it again if yours differ (the tall case's script takes it from there too
 <h4>The tall case</h4>
 
 <table class="keep two">
-  <tr><td><code>hardware/case/tall_case_base.stl</code></td><td>The bottom half, 14.2 mm deep. Print it floor down</td></tr>
-  <tr><td><code>hardware/case/tall_case_lid.stl</code></td><td>The top half, 15.8 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
+  <tr><td><code>hardware/case/tall_case_base.stl</code></td><td>The bottom half, 17 mm deep, with a 1.6 mm lip round its top. Print it floor down</td></tr>
+  <tr><td><code>hardware/case/tall_case_lid.stl</code></td><td>The top half, 13 mm. It is written upside down: print it as it comes, top on the bed</td></tr>
 </table>
 
 <p>The tall case is 30 mm tall, so nothing stands out of it: the joystick
 sockets and the Tang Nano's HDMI socket are under a closed top. Every plug
 goes in through a window that fits round it with 0.35 mm to spare, closed
-all round; the HDMI one takes a plug whose moulding is up to 20 × 10 mm. The microSD card's opening is the thin case's, 30 mm wide in the
+all round; the HDMI one takes a plug whose moulding is up to 20 × 10 mm.
+The keyboard's window fits a micro-USB (or USB-C) plug whose moulding is up to
+11 × 7 mm, so use an <b>OTG cable</b> rather than the block-shaped OTG adapter,
+whose USB-A body will not go through. The microSD card's opening is the thin case's, 30 mm wide in the
 top and carried on down the south side. The reset button has a 7 mm round
 hole at its plunger: press it with a fingertip or a pen. The headphone jack
 is 5.7 mm in from the label end, through an 8.5 mm hole that takes the
@@ -1965,6 +1968,17 @@ what it connects to, under step 6 of <a class="xref" href="#s-assembly"></a>.</p
 <p>Trim a real stick to centre with:</p>
 <pre class="coco">PRINT JOYSTK(0);JOYSTK(1)</pre>
 
+<p><b>The joystick test disk</b>, <code>tools/joytest/JOYTEST.DSK</code> (and the
+first test on the diagnostics disk, <a class="xref" href="#s-trouble"></a>), shows
+both ports at once: copy it to the card's <code>DISKS</code>, mount it and type
+<code>RUN"JOYTEST"</code>. Each port has a box with a dot that follows the stick
+(white while its fire button is held), each axis's reading with the lowest and
+highest it has reached (a stick that cannot reach 0 or 63 shows it), and its
+button's state with a count of presses: a button that bounces counts more than
+once a press. <b>CLEAR</b> starts the counts again; <b>BREAK</b> stops it. It is
+plain Color BASIC, so it runs on a real CoCo too, which makes it a fair
+comparison between the two.</p>
+
 <p>The Deluxe's second (black) button did nothing on a real CoCo 1 or 2, and
 Tandy's own manual says so. This board wires it in parallel with the first
 button anyway — otherwise a Deluxe whose button sits on that contact would be a
@@ -2489,6 +2503,24 @@ at once, with no SDRAM timing; the timing above is the real hardware's.</p>
 
 <!-- ============================ PART EIGHT ============================ -->
 <h2 class="part" data-hue="green" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
+
+<h4>The diagnostics disk</h4>
+
+<p><code>tools/nanodiag/NANODIAG.DSK</code> tests the parts of the machine a
+program uses: copy it to the card's <code>DISKS</code>, mount it and type
+<code>RUN"DIAG"</code>. A menu, and four tests, each of which comes back to the
+menu with <b>X</b>:</p>
+<table class="keep two">
+  <tr><td><b>1 · Joysticks</b></td><td>Both ports live: a dot that follows each stick, each axis's reading and the lowest and highest it has reached, each fire button's state and its presses (the joystick test disk's program)</td></tr>
+  <tr><td><b>2 · Extended memory</b></td><td>All 1 MB written and read back twice, each byte its address's three bytes XORed together and then the same flipped, so every data bit is tried both ways and an address line stuck or shorted shows; then 4096 addresses picked at random, each set afresh. About a minute, with a row of progress blocks for each pass, green or red. <b>S</b> runs it with one wrong byte put in on purpose, at <code>$5A5A5</code>, and says whether the test found it</td></tr>
+  <tr><td><b>3 · Graphics</b></td><td>Eight screens, each named first: the character set, normal and inverse; SG4's eight colours and sixteen shapes; PMODE 0 to 4, with <b>SPACE</b> for the other colour set; and in PMODE 4's white set, two stripes in the two artifact colours</td></tr>
+  <tr><td><b>4 · Sound</b></td><td>A scale on <code>PLAY</code>, <code>SOUND</code> low to high, a 440 Hz tone on the 6-bit DAC at four levels, each twice the one before, and the same tone on the single-bit sound</td></tr>
+</table>
+<p>It is Disk Extended Color BASIC, with a little machine code for the memory
+test and the tones, so it needs Microsoft's ROMs in <code>/ROMS</code>. On a real
+CoCo 1 or 2 everything but the memory test runs too, which makes it a fair
+comparison: a fault on the Nano that a real CoCo does not show is the
+Nano's.</p>
 
 <h4>Nothing on the display</h4>
 
