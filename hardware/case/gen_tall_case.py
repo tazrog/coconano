@@ -8,6 +8,7 @@ gen_case.py's; this one shares its board model, supports and checks.)
 Writes, next to this file:
 
     tall_case_base.stl    the bottom half, printed floor down, as it comes
+    tall_case_base.3mf    the same, with its Cura settings (the Z seam hidden: CURA_SEAM)
     tall_case_lid.stl     the top half, printed UPSIDE DOWN (its top on the bed)
     tall_preview_*.svg    shaded views and a drawing from above
 
@@ -445,6 +446,55 @@ def openings():
             ("reset hole", Z_BT + SW_Z - RESET_R, Z_BT + SW_Z + RESET_R),
             ("SD card's slot", g.SD_NOTCH_Z, Z_CEIL)]
 
+# --- for Cura -------------------------------------------------------------------------------------
+# The bottom half is also written as a 3MF that carries its own Cura settings,
+# so it opens ready to slice with its Z seam hidden: every layer's walls start
+# at the back-left corner (the joystick side's corner at the end away from the
+# label), a rounded corner that no opening crosses at any height, on the side
+# that faces away in use.  Relative, so the seam follows the part wherever it
+# is moved on the plate.  Cura applies a 3MF object's "cura:" metadata as that
+# model's own settings (its 3MF reader, via Savitar).  The point aimed at is
+# just outside the corner: a point far off to the back left (Cura's "Back
+# Left") put the seam 30 mm along the back instead, when sliced with Cura
+# 5.13's own CuraEngine; this one puts it on the corner's curve (checked from
+# the G-code, every layer).
+CURA_SEAM = {"z_seam_type": "back",          # Z Seam Alignment: User Specified
+             "z_seam_relative": "True",      #   x, y from the part's centre (+y the back)
+             "z_seam_x": "%.1f" % -(CASE_L / 2 + 0.4),
+             "z_seam_y": "%.1f" % (CASE_W / 2 + 0.45)}
+CURA_PLATE = (220.0, 220.0)      # centred on an Ender-3 Pro's plate (Cura's 3MF origin is its front left)
+
+def write_3mf(m, path, settings, name):
+    import zipfile
+    mesh = m.to_mesh()
+    v = np.asarray(mesh.vert_properties)[:, :3].astype(float)
+    t = np.asarray(mesh.tri_verts)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    v = v - [(lo[0] + hi[0]) / 2 - CURA_PLATE[0] / 2, (lo[1] + hi[1]) / 2 - CURA_PLATE[1] / 2, lo[2]]
+    md = "".join('<metadata name="cura:%s" preserve="true">%s</metadata>' % kv for kv in settings.items())
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+             '<model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
+             'xmlns:cura="http://software.ultimaker.com/xml/cura/3mf/2015/10">'
+             '<metadata name="Title">%s</metadata><resources><object id="1" name="%s" type="model">'
+             '<metadatagroup>%s</metadatagroup><mesh><vertices>' % (name, name, md)
+             + "".join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % tuple(p) for p in v)
+             + '</vertices><triangles>'
+             + "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(f) for f in t)
+             + '</triangles></mesh></object></resources><build><item objectid="1"/></build></model>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml",
+                   '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.'
+                   'openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType='
+                   '"application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+        z.writestr("_rels/.rels",
+                   '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.'
+                   'org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" '
+                   'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr("3D/3dmodel.model", model)
+    return len(t)
+
 # --- the checks ---------------------------------------------------------------------------------
 fails = 0
 def check(ok, what):
@@ -571,6 +621,7 @@ def main():
         print("FAILS %d -- nothing written" % fails)
         return fails
     nb = g.write_stl(base, os.path.join(HERE, "tall_case_base.stl"), HEADER)
+    write_3mf(base, os.path.join(HERE, "tall_case_base.3mf"), CURA_SEAM, "tall_case_base")
     lid_print = lid.rotate([180, 0, 0])
     lid_print = lid_print.translate([0, 0, -lid_print.bounding_box()[2]])
     nl = g.write_stl(lid_print, os.path.join(HERE, "tall_case_lid.stl"), HEADER)

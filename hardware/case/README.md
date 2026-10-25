@@ -16,7 +16,22 @@ checks first and writes nothing if one fails.
 | File | What it is | Print it |
 |---|---|---|
 | `tall_case_base.stl` | the bottom half, 17 mm deep (18.6 with its lip), the board lies in it | floor down, as it comes |
+| `tall_case_base.3mf` | the same bottom half, with its own Cura settings | open it in Cura instead of the STL: its Z seam is hidden (below) |
 | `tall_case_lid.stl` | the top half, 13 mm | as it comes: it is written upside down, top on the bed |
+
+**The base's seam, in Cura.** Every layer's outside wall starts and ends
+somewhere, and lined up they leave a vertical seam. `tall_case_base.3mf`
+carries the settings that put it on the curve of the back-left corner (the
+joystick side's corner at the end away from the label), which faces away
+in use and is not crossed by any opening: Z Seam Alignment **User
+Specified**, **Z Seam Relative** on, Z Seam X **−61**, Z Seam Y **31** (from
+the part's centre, +Y the back of the plate). They are the model's own
+settings in Cura (per-model settings), so they go wherever it is moved on
+the plate; keep it as it loads, joystick side to the back. With the STL, set
+the same four by hand. A point aimed further off (Cura's own "Back Left")
+puts the seam 30 mm along the back instead. Checked by slicing with Cura
+5.13's own CuraEngine for an Ender-3 Pro: the seam is on the corner's curve
+on every layer.
 
 The board sits exactly as in the thin case, on the same supports, against
 the north side with its headphone jack at the east (label) end. What is
