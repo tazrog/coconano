@@ -28,8 +28,9 @@ What is different from the thin case (the owner's asks, 2026-10-22):
     wall that close to their sockets (a DIN plug's shell is barely longer
     than the socket is deep), and the same goes for the HDMI, the USB-C and
     the keyboard's plug.  At the east end the headphone plug now
-    comes 5.7 mm further in, through a round hole wide enough for its
-    moulding (HEADPHONE_R).
+    comes 5.7 mm further in, through a notch in the bottom half's wall wide
+    enough for its moulding (HEADPHONE_W), round under the jack and open
+    all the way up to the top half, which closes it.
   * The microSD card is reached through a slot in the south side, 30 mm
     wide, from the board's top to just under the top.  The top itself is
     closed there (2026-10-25: the thin case's opening went on through the
@@ -76,8 +77,9 @@ Z_TOP = 30.0
 Z_CEIL = Z_TOP - CEIL
 # Where the halves meet: through the keyboard's and the HDMI's windows and near
 # the joystick holes' middles, so that no opening leaves a thin strip of either
-# half between it and the seam, and the headphone and reset holes are wholly in
-# the bottom half's wall, with 4 mm of wall over them.  (At 14.2, between the
+# half between it and the seam, and the reset hole is wholly in the bottom
+# half's wall, with 4 mm of wall over it (the headphone notch is open up to
+# the seam, in the bottom half only).  (At 14.2, between the
 # two groups, the top half had 0.65 mm under the keyboard's window.)  The
 # thin-part check in main() is what chose it.
 Z_SPLIT = 17.0
@@ -145,7 +147,7 @@ RIB_W = 1.6                            # along the wall, at the wall
 STOP_W = 2.0
 TIP_MM = 0.9                           # how much of each tip is thin by design
 # where each goes clear of the openings: the SD card's notch (south, x 23-53),
-# the reset button's hole (south, x 89-97), the headphone hole (east, y 23-31)
+# the reset button's hole (south, x 89-97), the headphone notch (east, y 21.5-32.5)
 RIBS_N = (8.0, 50.0, 92.0)             # x along the north wall
 RIBS_S = (8.0, 62.0, 82.0)             # x along the south wall
 STOPS_W = (14.0, 41.0)                 # y along the west end
@@ -207,7 +209,7 @@ def corner_foot(x, y):
                FLOOR - 0.01, CORNER_FOOT[1]) ^ inside(-1, 50)
 
 # --- the openings -------------------------------------------------------------------
-HEADPHONE_R = 4.25               # the moulding of most 3.5 mm plugs (8.5 mm) passes
+HEADPHONE_W = 11.0               # the headphone notch: wide enough for a fat moulding
 RESET_R = 3.5                    # a fingertip's worth, at the plunger
 SD_OPEN = g.OPENS[0]             # the thin case's SD card opening: its width only, a slot in the side
 HDMI_PLUG = (20.0, 10.0)         # the HDMI plug's moulding, w x h (the thin case allows 21 x 11)
@@ -234,8 +236,15 @@ def cutters():
     x0, x1, _, _ = SD_OPEN
     out.append(g.window_s((x0 + x1) / 2, x1 - x0, g.SD_NOTCH_Z, Z_CEIL, OPEN_R))   # (the top stays)
     out.append(cyl_y(SW_X, Z_BT + SW_Z, RESET_R, Y1 - 1, Y1 + W_T + 2))
-    out.append(cyl_x(JACK_Y, Z_BT + JACK_Z, HEADPHONE_R, X1 - 1, X1 + W_T + 2))
     return union(out)
+
+def headphone_notch():
+    """The headphone plug's way in: a notch in the bottom half's east wall,
+    round under the jack and open up through the top of that half, lip and
+    all.  Not in cutters(): the top half's wall stays whole over it."""
+    zc, r = Z_BT + JACK_Z, HEADPHONE_W / 2
+    return (cyl_x(JACK_Y, zc, r, X1 - 1, X1 + W_T + 2)
+            + box(X1 - 1, X1 + W_T + 2, JACK_Y - r, JACK_Y + r, zc, Z_SPLIT + LIP_H + 1))
 
 # vents, in the top only (the floor is solid): one evenly spaced row of the
 # thin case's slots, all the same, over the Tang Nano from its FPGA to its
@@ -276,6 +285,7 @@ def make_base():
         b -= cyl_z(x, y, SCREW_CLR, -1, Z_SPLIT + 1)
         b -= cyl_z(x, y, HEAD_R, -1, HEAD_DEPTH)
     b -= cutters()
+    b -= headphone_notch()
     return b
 
 # --- the board's standoff, braced ---------------------------------------------------------
@@ -431,7 +441,7 @@ def openings():
     """(name, bottom, top) of each opening in a wall, for the seam check."""
     zj = Z_BT + DIN_Z
     return [("joystick holes", zj - DIN_D / 2, zj + DIN_D / 2), ("HDMI window",) + HDMI_Z,
-            ("keyboard window",) + KEY_Z, ("headphone hole", Z_BT + JACK_Z - HEADPHONE_R, Z_BT + JACK_Z + HEADPHONE_R),
+            ("keyboard window",) + KEY_Z,
             ("reset hole", Z_BT + SW_Z - RESET_R, Z_BT + SW_Z + RESET_R),
             ("SD card's slot", g.SD_NOTCH_Z, Z_CEIL)]
 
@@ -458,7 +468,7 @@ def main():
     check((base ^ lid).volume() < 1e-3, "the halves do not overlap")
     nb_, nl_ = len(base.decompose()), len(lid.decompose())
     check(nb_ == 1 and nl_ == 1, "each half is one piece (%d and %d)" % (nb_, nl_))
-    lp = lip() - cutters()
+    lp = lip() - cutters() - headphone_notch()
     free = (ring(0.0, LIP_T + LIP_CLR, Z_SPLIT, Z_SPLIT + LIP_H + LIP_TOP) - ring(0.0, LIP_T, Z_SPLIT - 1, Z_SPLIT + LIP_H)) - cutters()
     check((lp ^ base).volume() > 0.99 * lp.volume() and (free ^ lid).volume() < 1e-3 and (free ^ base).volume() < 1e-3,
           "the joint: a %.1f mm lip on the bottom half, %.1f mm high, in the top half's skirt "
@@ -471,6 +481,15 @@ def main():
         check((crossed and round_ok) or clear >= 2.0,
               "the seam at %.1f %s the %s (%.1f-%.1f)" % (Z_SPLIT, "crosses" if crossed else
                                                           "is %.1f mm from" % clear, name, z0, z1))
+    # the headphone notch: open right up through the bottom half, the top half
+    # whole over it (as much of it there as along a plain stretch of that wall)
+    r = HEADPHONE_W / 2
+    zb = Z_BT + JACK_Z - r
+    over = lambda y: (box(X1, X1 + W_T, y - r, y + r, Z_SPLIT - 0.5, Z_SPLIT + 4) ^ lid).volume()
+    check((headphone_notch() ^ base).volume() < 1e-3 and abs(over(JACK_Y) - over(JACK_Y - 12)) < 0.01 * over(JACK_Y - 12)
+          and zb - FLOOR >= 1.0,
+          "the headphone notch, %.1f mm wide, from %.1f mm up through the bottom half's top (%.1f), "
+          "the top half whole over it" % (HEADPHONE_W, zb, Z_SPLIT + LIP_H))
     for name, m in (("bottom", base - crush_tips()), ("top", lid)):
         tv = thin_volume(m)
         check(tv <= THIN_ALLOW, "the %s half: %.1f mm3 thinner than %.2f mm (round faces' rims, not the crush tips; %.0f allowed)"

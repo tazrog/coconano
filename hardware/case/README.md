@@ -39,8 +39,8 @@ different:
   the wall, because the Pico's socket is 3 mm in from the outside.
 - **Split where nothing thin is left.** The halves meet at 17 mm, through the
   keyboard's and the HDMI's windows and near the middle of the joystick holes,
-  with the headphone and reset holes wholly in the bottom half under 4 mm of
-  wall. Meeting lower, between the two groups, left the top half a strip
+  with the reset hole wholly in the bottom half under 4 mm of wall (the
+  headphone notch is open up to the seam, in the bottom half only). Meeting lower, between the two groups, left the top half a strip
   0.65 mm high under the keyboard's window with the joint cut into it.
 - **A stepped joint, not a tongue in a groove.** The inner part of the bottom
   half's wall stands up 1.6 mm as a 0.9 mm lip, and the top half's wall comes
@@ -72,7 +72,7 @@ different:
   Their tops slope down to the tip, so the board's edge rides in. They stop
   under the board's top, clear of the joystick sockets that overhang its
   north edge, and away from the SD card's notch, the reset hole and the
-  headphone hole. With the pin in H1 as well, the board cannot slide, turn
+  headphone notch. With the pin in H1 as well, the board cannot slide, turn
   or rattle.
 - **The microSD card's slot** is in the south side: 30 mm wide at the Tang
   Nano's USB-C end, from the board's top up to just under the top, so the
@@ -85,9 +85,10 @@ different:
   clip or a toothpick finds it: hold it down while plugging the Pico into a
   PC to update the keyboard's firmware, without opening the case. Its place
   comes from KiCad's 3D model of the Pico.
-- **The headphone jack** is 5.7 mm in from the east end, through an 8.5 mm
-  hole that takes the moulding of most 3.5 mm plugs. A plug with a moulding
-  fatter than that will not go in far enough.
+- **The headphone jack** is 5.7 mm in from the east end, through an 11 mm
+  notch in the bottom half's wall: round under the jack and open right up
+  through the top of the bottom half, so a fat moulding goes in. The top
+  half's wall is whole and closes the notch over it.
 - **Four corner screws**, M3 × 20 from underneath, their heads in
   counterbores, each up through a boss in the bottom half into a boss that
   comes down from the top. They sit past the board's two ends, which is why
