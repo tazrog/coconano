@@ -1394,7 +1394,8 @@ def gui():
             d.format_secondary_text(
                 "Take the keyboard's adapter off the Pico's USB socket. Hold the "
                 "Pico's white BOOTSEL button while you plug it into this computer "
-                "with a USB cable, then let go. It shows up as a drive named "
+                "with a USB cable, then let go (in the tall case, press it through "
+                "the small hole in the top with a paper clip). It shows up as a drive named "
                 "RPI-RP2, and the firmware is copied as soon as it does.")
             state = {"left": 240, "done": None}
 

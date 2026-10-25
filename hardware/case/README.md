@@ -74,11 +74,17 @@ different:
   north edge, and away from the SD card's notch, the reset hole and the
   headphone hole. With the pin in H1 as well, the board cannot slide, turn
   or rattle.
-- **The microSD card's opening is the thin case's**: 30 mm wide in the top
-  over the Tang Nano's USB-C end, carried on down the south side to the
-  board's top, so the card goes in from above or from the side.
+- **The microSD card's slot** is in the south side: 30 mm wide at the Tang
+  Nano's USB-C end, from the board's top up to just under the top, so the
+  card goes in from the side. The top is closed over it but for vents, with
+  a solid band 5.5 mm wide along the south wall over the slot.
 - **The reset button** has a 7 mm round hole in the south side, right at its
   plunger: press it with a fingertip or a pen.
+- **The Pico's BOOTSEL button** has a 2.5 mm hole in the top over it, and a
+  tube down from the top to 1 mm over its plunger, so a straightened paper
+  clip or a toothpick finds it: hold it down while plugging the Pico into a
+  PC to update the keyboard's firmware, without opening the case. Its place
+  comes from KiCad's 3D model of the Pico.
 - **The headphone jack** is 5.7 mm in from the east end, through an 8.5 mm
   hole that takes the moulding of most 3.5 mm plugs. A plug with a moulding
   fatter than that will not go in far enough.
@@ -89,20 +95,8 @@ different:
   thin case's are, 1 mm from the board's edges: the joystick plugs only seat
   with the wall that close to their sockets, and the same goes for the HDMI,
   the USB-C plug and the keyboard's plug. Those four are the only screws.
-- **Icons sunk 0.8 mm into the top**, each by its connection: HDMI and the
-  two joysticks along the north side (**R** is J1, the right joystick port,
-  and **L** is J2, the left), the keyboard, power and the SD card along the
-  south side, and a speaker over the headphone jack at the label end. The
-  top half prints top down, so they are recesses in its
-  first layers; every stroke is 1.2 mm wide or more and every gap between
-  strokes 1 mm or more, and every icon 2 mm or more from the next (the
-  script checks all three), so a first layer squashed
-  a little wide does not close them. If they still come out filled, turn on
-  your slicer's elephant's-foot compensation, or lower the first layer's
-  flow.
-- **Vents**: four slots in the top over the Tang Nano's FPGA (the power
-  icon has the place of the thin case's other three). The floor is solid:
-  no vents under it.
+- **Vents**: one evenly spaced row of ten slots in the top over the Tang
+  Nano, all 16 × 1.8 mm, from its FPGA to its USB-C end. The floor is solid: no vents under it.
 
 ![the tall case from above](tall_preview_top.svg)
 

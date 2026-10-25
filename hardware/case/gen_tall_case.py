@@ -30,14 +30,12 @@ What is different from the thin case (the owner's asks, 2026-10-22):
     the keyboard's plug.  At the east end the headphone plug now
     comes 5.7 mm further in, through a round hole wide enough for its
     moulding (HEADPHONE_R).
-  * The microSD card's opening is the thin case's: 30 mm wide in the top,
-    carried on down the south side to the board's top.
+  * The microSD card is reached through a slot in the south side, 30 mm
+    wide, from the board's top to just under the top.  The top itself is
+    closed there (2026-10-25: the thin case's opening went on through the
+    top), but for the vents, with a solid band over the slot.
   * The reset button has a round hole in the south side at its plunger,
     just big enough for a fingertip (or a pen).
-  * Icons sunk ICON_D into the top by each connection: HDMI, the two
-    joysticks (R = J1, the right port; L = J2, the left), the keyboard,
-    power, the SD card and the sound (over the headphone jack) -- bold enough
-    to print top down (see ICONS).
 
 And nothing thin to print (2026-10-23): the halves meet at 17 mm, where the
 seam crosses the keyboard's and the HDMI's windows instead of leaving a strip
@@ -211,7 +209,7 @@ def corner_foot(x, y):
 # --- the openings -------------------------------------------------------------------
 HEADPHONE_R = 4.25               # the moulding of most 3.5 mm plugs (8.5 mm) passes
 RESET_R = 3.5                    # a fingertip's worth, at the plunger
-SD_OPEN = g.OPENS[0]             # the thin case's SD card opening, as it is
+SD_OPEN = g.OPENS[0]             # the thin case's SD card opening: its width only, a slot in the side
 HDMI_PLUG = (20.0, 10.0)         # the HDMI plug's moulding, w x h (the thin case allows 21 x 11)
 HDMI_ZC = ZM + 4.9               # the socket's middle
 HDMI_Z = (HDMI_ZC - HDMI_PLUG[1] / 2 - WIN_M, HDMI_ZC + HDMI_PLUG[1] / 2 + WIN_M)
@@ -234,130 +232,34 @@ def cutters():
     w, h = g.USB_C_WIN
     out.append(g.window_s(NANO_X, w, USB_C_Z - h / 2, USB_C_Z + h / 2, h / 2))
     x0, x1, _, _ = SD_OPEN
-    out.append(g.window_s((x0 + x1) / 2, x1 - x0, g.SD_NOTCH_Z, Z_TOP + 5, OPEN_R))
+    out.append(g.window_s((x0 + x1) / 2, x1 - x0, g.SD_NOTCH_Z, Z_CEIL, OPEN_R))   # (the top stays)
     out.append(cyl_y(SW_X, Z_BT + SW_Z, RESET_R, Y1 - 1, Y1 + W_T + 2))
     out.append(cyl_x(JACK_Y, Z_BT + JACK_Z, HEADPHONE_R, X1 - 1, X1 + W_T + 2))
     return union(out)
 
-# vents: the thin case's slots over the Tang Nano's FPGA, in the top only (the
-# floor is solid), as far south as the power icon lets them come
-TOP_VENTS = [v for v in g.TOP_VENTS if v[2] <= 28.0]
+# vents, in the top only (the floor is solid): one evenly spaced row of the
+# thin case's slots, all the same, over the Tang Nano from its FPGA to its
+# USB-C end, with a solid band EDGE_SOLID wide left along the south wall over
+# the SD card's slot
+EDGE_SOLID = 5.5
+VENT_N, VENT_Y0, VENT_Y1 = 10, 16.5, 49.5
+TOP_VENTS = [(g.TOP_VENTS[0][0], g.TOP_VENTS[0][1], VENT_Y0 + k * (VENT_Y1 - VENT_Y0) / (VENT_N - 1))
+             for k in range(VENT_N)]
 
-# --- the icons ------------------------------------------------------------------------
-# Sunk into the top by each connection.  The top half prints top down, so they
-# are recesses in its first layers, and a first layer squashed wide (the
-# "elephant's foot") closes fine ones: so every stroke is 1.2 mm wide or more,
-# every gap between strokes 1 mm or more (main() checks both), and they go
-# ICON_D deep.  Drawn in a frame of their own, in mm: u east, v NORTH, so they
-# read upright with the joystick side away from you.
-ICON_D = 0.8
-STROKE = 1.3
-ICON_MIN_STROKE, ICON_MIN_GAP = 1.2, 1.0
-CS = mf.CrossSection
-
-def dot(u, v, r):
-    return CS.circle(r, 32).translate([u, v])
-
-def line(pts, w=STROKE):
-    """A stroke along a polyline, round at its ends and corners."""
-    segs = [CS.batch_hull([dot(*a, w / 2), dot(*b, w / 2)]) for a, b in zip(pts, pts[1:])]
-    return CS.batch_boolean(segs, mf.OpType.Add) if len(segs) > 1 else segs[0]
-
-def poly(pts):
-    area = sum(u0 * v1 - u1 * v0 for (u0, v0), (u1, v1) in zip(pts, pts[1:] + pts[:1]))
-    return CS([pts if area > 0 else pts[::-1]])       # (a clockwise outline is empty)
-
-def outline2(pts, w=STROKE):
-    """A closed outline drawn as a stroke."""
-    p = poly(pts)
-    return p.offset(w / 2, mf.JoinType.Round) - p.offset(-w / 2, mf.JoinType.Round)
-
-def rrect(u0, u1, v0, v1, r):
-    return CS.square([u1 - u0 - 2 * r, v1 - v0 - 2 * r]).translate([u0 + r, v0 + r]).offset(r, mf.JoinType.Round)
-
-def union2(parts):
-    return CS.batch_boolean(parts, mf.OpType.Add)
-
-def icon_keyboard():
-    """An outline, three keys and a space bar."""
-    p = [rrect(-7.0, 7.0, -4.5, 4.5, 1.2) - rrect(-5.7, 5.7, -3.2, 3.2, 0.4)]
-    for u in (-3.4, 0.0, 3.4):
-        p.append(rrect(u - 0.9, u + 0.9, 0.6, 2.0, 0.6))
-    p.append(rrect(-3.5, 3.5, -1.95, -0.65, 0.6))
-    return union2(p)
-
-def icon_joystick(letter):
-    """A base, the stick and its ball, and the port's letter, R or L."""
-    p = [rrect(-4.2, 4.2, -4.8, -2.4, 0.6), line([(0.0, -2.4), (0.0, 1.4)], 1.3),
-         dot(0.0, 3.0, 1.8)]
-    lu, lv, lh = 6.0, -4.8, 6.0           # the letter: 6 mm high, east of the stick
-    if letter == "R":
-        p.append(line([(lu, lv), (lu, lv + lh), (lu + 2.2, lv + lh), (lu + 3.4, lv + lh - 1.2),
-                       (lu + 3.4, lv + lh - 2.0), (lu + 2.2, lv + lh - 3.2), (lu, lv + lh - 3.2)], 1.2))
-        p.append(line([(lu + 2.4, lv + lh - 3.2), (lu + 3.6, lv)], 1.2))
-    else:
-        p.append(line([(lu, lv + lh), (lu, lv), (lu + 3.2, lv)], 1.2))
-    return union2(p)
-
-def icon_hdmi():
-    """The socket's face: wide at the top, its lower corners cut in."""
-    shape = [(-6.0, 2.3), (6.0, 2.3), (6.0, 0.4), (4.2, -2.3), (-4.2, -2.3), (-6.0, 0.4)]
-    return outline2(shape)
-
-def icon_sd():
-    """A card with its corner cut, and two contacts."""
-    card = [(-4.5, -5.25), (4.5, -5.25), (4.5, 3.0), (2.25, 5.25), (-4.5, 5.25)]
-    p = [outline2(card, 1.2)]
-    for u in (-1.4, 1.4):
-        p.append(line([(u, 0.8), (u, 2.4)], 1.2))
-    return union2(p)
-
-def icon_power():
-    """The power symbol: a ring open at the top, a bar down into it."""
-    r, a = 3.8, math.radians(50)
-    ring_ = CS.circle(r + STROKE / 2, 64) - CS.circle(r - STROKE / 2, 64)
-    ring_ -= poly([(0, 0), (-8 * math.sin(a), 8 * math.cos(a)), (8 * math.sin(a), 8 * math.cos(a))])
-    caps = [dot(r * math.sin(s * a), r * math.cos(s * a), STROKE / 2) for s in (-1, 1)]
-    return union2([ring_] + caps + [line([(0.0, 0.3), (0.0, 5.4)])])
-
-def icon_sound():
-    """A speaker, and two waves coming off it."""
-    cone = poly([(-4.2, -1.5), (-2.6, -1.5), (0.0, -3.6), (0.0, 3.6), (-2.6, 1.5), (-4.2, 1.5)])
-    p = [cone.offset(-0.65, mf.JoinType.Round).offset(0.65, mf.JoinType.Round)]   # no sharp tips
-    a = math.radians(45)
-    for r in (2.4, 4.6):
-        arc = CS.circle(r + 0.6, 64) - CS.circle(r - 0.6, 64)
-        arc ^= poly([(0, 0), (8 * math.cos(a), -8 * math.sin(a)), (8, 0), (8 * math.cos(a), 8 * math.sin(a))])
-        p.append(arc)
-        p += [dot(r * math.cos(a), s_ * r * math.sin(a), 0.6) for s_ in (-1, 1)]   # round ends
-    return union2(p)
-
-# where each sits: (name, drawing, centre x, centre y) in PCB coordinates
-ICONS = [("HDMI", icon_hdmi(), NANO_X, 6.0),
-         ("joystick R (J1)", icon_joystick("R"), DIN_X[0] - 1.5, 7.0),
-         ("joystick L (J2)", icon_joystick("L"), DIN_X[1] - 1.5, 7.0),
-         ("keyboard", icon_keyboard(), PICO_X, 49.5),
-         ("power", icon_power(), NANO_X, 35.2),
-         ("SD card", icon_sd(), SD_OPEN[1] + 6.5, 49.0),
-         ("sound", icon_sound(), BW + 1.5, JACK_Y)]     # over the headphone jack
-
-def icon_solid(cs, x, y):
-    return cs.extrude(ICON_D + 1.0).translate([x, -y, Z_TOP - ICON_D])
-
-def icons():
-    return union([icon_solid(cs, x, y) for _, cs, x, y in ICONS])
-
-def icon_print_ok(cs):
-    """(narrowest stroke kept, narrowest gap kept): a stroke under
-    ICON_MIN_STROKE is lost when the drawing is shrunk by half of it and grown
-    back; a gap under ICON_MIN_GAP closes when it is grown by half of it and
-    shrunk back."""
-    a = cs.area()
-    w = ICON_MIN_STROKE / 2 - 0.01
-    opened = cs.offset(-w, mf.JoinType.Round).offset(w, mf.JoinType.Round)
-    gq = ICON_MIN_GAP / 2 - 0.01
-    closed = cs.offset(gq, mf.JoinType.Round).offset(-gq, mf.JoinType.Round)
-    return opened.area() / a, closed.area() / a
+# The Pico's BOOTSEL button, held down to load the keyboard's firmware: a
+# small hole in the top over it, and a tube down from the top that leads a
+# pin (a straightened paper clip, a toothpick) onto its plunger.  Where it is
+# comes from the Pico's 3D model (KiCad's RaspberryPi_Pico.step): the plunger,
+# 2.3 x 1.2 mm, is 13.5 mm from the Pico's middle towards its USB end and
+# 3.5 mm to one side (east, as it sits here, USB end south), and stands 3.5 mm
+# over the Pico's underside.
+assert round(abs(g.FP["U2"]["rot"])) % 360 == 180
+PICO_Y = (g.FP["U2"]["pads"][0]["at"][1] + g.FP["U2"]["pads"][20]["at"][1]) / 2
+BOOT_XY = (PICO_X + 3.5, PICO_Y + 13.5)
+BOOT_Z = ZM + 3.5                # the plunger's top
+BOOT_R = 1.25                    # the hole: 2.5 mm
+BOOT_TUBE_R = BOOT_R + 1.2       # the tube's outside
+BOOT_TUBE_Z = BOOT_Z + 1.0       # its end, 1 mm over the plunger
 
 # --- the bottom half --------------------------------------------------------------------
 def make_base():
@@ -421,11 +323,11 @@ def make_lid():
         l += corner_post(x, y, Z_SPLIT, Z_CEIL + 0.01) - lip_room()
         l -= cyl_z(x, y, PILOT_R, Z_SPLIT - 1, Z_SPLIT + CORNER_PILOT)
     l -= cutters()
-    x0, x1, y0, y1 = SD_OPEN
-    l -= rbox(x0, x1, y0, y1, Z_CEIL - 1, Z_TOP + 1, OPEN_R)
+    bx, by = BOOT_XY             # the BOOTSEL hole and its tube
+    l += cyl_z(bx, by, BOOT_TUBE_R, BOOT_TUBE_Z, Z_CEIL + 0.01)
+    l -= cyl_z(bx, by, BOOT_R, BOOT_TUBE_Z - 1, Z_TOP + 1)
     for vx0, vx1, y in TOP_VENTS:
         l -= rbox(vx0, vx1, y - VENT_W / 2, y + VENT_W / 2, Z_CEIL - 1, Z_TOP + 1, VENT_W / 2)
-    l -= icons()
     return l
 
 # --- what each plug, and a finger, needs ------------------------------------------------------
@@ -447,14 +349,14 @@ def plug_paths():
             + cyl_y(NANO_X - 2.8, zc, 3.4, BH + 1.0, BH + far)
             + cyl_y(NANO_X + 2.8, zc, 3.4, BH + 1.0, BH + far))
     out.append(("USB-C plug", plug))
-    out.append(("finger at the SD card", cyl_z(NANO_X, BH + 3.0, 7.5, ZM - 4.0, Z_TOP + 10)))
+    out.append(("finger at the SD card, from the south", cyl_y(NANO_X, ZM - 3.5, 7.0, BH + 0.5, BH + far)))
     out.append(("fingertip at reset", cyl_y(SW_X, Z_BT + SW_Z, 3.0, Y1 - 0.5, BH + far)))
+    out.append(("1 mm pin down to the Pico's BOOTSEL button", cyl_z(*BOOT_XY, 0.5, BOOT_Z + 0.05, Z_TOP + 10)))
     return out
 
 # --- pictures -------------------------------------------------------------------------------------
 def top_map(path):
-    """From above, to scale: the board, the openings, the vents, the icons,
-    the screws."""
+    """From above, to scale: the board, the vents, the screws."""
     S, M = 5.0, 40
     ox0, ox1, oy0, oy1 = X0 - W_T, X1 + W_T, Y0 - W_T, Y1 + W_T
     W, H = int((ox1 - ox0) * S + 2 * M + 300), int((oy1 - oy0) * S + 2 * M + 40)
@@ -469,22 +371,17 @@ def top_map(path):
              'stroke-width="1.5"/>' % (X(ox0), Y(oy0), (ox1 - ox0) * S, (oy1 - oy0) * S, (R_IN + W_T) * S))
     o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#2f8a4a" '
              'stroke-width="2" stroke-dasharray="7 4"/>' % (X(0), Y(0), BW * S, BH * S))
-    x0, x1, y0, y1 = SD_OPEN
-    o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="#2b2b2e"/>'
-             % (X(x0), Y(y0), (x1 - x0) * S, (min(y1, oy1) - y0) * S, OPEN_R * S))
     for vx0, vx1, y in TOP_VENTS:
         o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f" fill="#2b2b2e"/>'
                  % (X(vx0), Y(y - VENT_W / 2), (vx1 - vx0) * S, VENT_W * S, VENT_W / 2 * S))
-    for name, cs, cx, cy in ICONS:          # one path an icon, so its holes stay holes
-        d = " ".join("M" + " L".join("%.1f,%.1f" % (X(cx + u), Y(cy - v)) for u, v in pts) + " Z"
-                     for pts in cs.to_polygons())
-        o.append('<path d="%s" fill="#5b554a" fill-rule="evenodd"/>' % d)
+    o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#2b2b2e"/>' % (X(BOOT_XY[0]), Y(BOOT_XY[1]), BOOT_R * S))
     for x, y in CORNERS:
         o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="#c9a227" stroke-width="2.5"/>'
                  % (X(x), Y(y), 2.8 * S))
     lab = [(Y(-2), "north: joysticks J1 (right) and J2 (left), HDMI"),
            (Y(JACK_Y), "east, the label end: headphones"),
            (Y(JACK_Y) + 20, "gold: the four corner screws"),
+           (Y(JACK_Y) + 40, "the small hole: the Pico's BOOTSEL button"),
            (Y(Y1) + 10, "south: keyboard, power, SD card, reset")]
     for y, t in lab:
         o.append('<text x="%.1f" y="%.1f" font-size="15" fill="#1c1a17">%s</text>' % (X(ox1) + 14, y, t))
@@ -535,7 +432,8 @@ def openings():
     zj = Z_BT + DIN_Z
     return [("joystick holes", zj - DIN_D / 2, zj + DIN_D / 2), ("HDMI window",) + HDMI_Z,
             ("keyboard window",) + KEY_Z, ("headphone hole", Z_BT + JACK_Z - HEADPHONE_R, Z_BT + JACK_Z + HEADPHONE_R),
-            ("reset hole", Z_BT + SW_Z - RESET_R, Z_BT + SW_Z + RESET_R)]
+            ("reset hole", Z_BT + SW_Z - RESET_R, Z_BT + SW_Z + RESET_R),
+            ("SD card's slot", g.SD_NOTCH_Z, Z_CEIL)]
 
 # --- the checks ---------------------------------------------------------------------------------
 fails = 0
@@ -594,8 +492,10 @@ def main():
           % (Z_CEIL - din, Z_CEIL - hdmi))
     # covered: the top is solid over the sockets that came up through the thin case's
     for name, (x0, x1, y0, y1) in (("joystick sockets", (DIN_X[0] - 10.5, DIN_X[1] + 10.5, -0.4, 18.9)),
-                                   ("HDMI socket", (NANO_X - 7.5, NANO_X + 7.5, -0.9, g.HDMI_DEPTH))):
-        col = box(x0, x1, y0, y1, Z_CEIL + 0.05, Z_TOP - ICON_D - 0.05)
+                                   ("HDMI socket", (NANO_X - 7.5, NANO_X + 7.5, -0.9, g.HDMI_DEPTH)),
+                                   ("SD card's slot, %.1f mm in from the wall" % EDGE_SOLID,
+                                    (SD_OPEN[0], SD_OPEN[1], Y1 - EDGE_SOLID, Y1 + W_T))):
+        col = box(x0, x1, y0, y1, Z_CEIL + 0.05, Z_TOP - 0.05)
         top = (col ^ lid).volume()
         check(top > 0.98 * col.volume(), "the top is closed over the %s" % name)
     for name, path in plug_paths():
@@ -635,27 +535,14 @@ def main():
         check((meet ^ base).volume() > 0.5 and (meet ^ lid).volume() > 0.5 and clear >= 0.9,
               "the corner boss at (%.1f, %.1f) meets its other half, %.1f mm clear of the board"
               % (x, y, clear))
-    check(len(TOP_VENTS) >= 4, "%d vent slots in the top over the Tang Nano's FPGA" % len(TOP_VENTS))
-    # the icons: each wholly sunk into the top, in no opening, and printable
-    opens = cutters() + rbox(SD_OPEN[0], SD_OPEN[1], SD_OPEN[2], SD_OPEN[3], 0, 40, OPEN_R)
-    for vx0, vx1, y in TOP_VENTS:
-        opens += rbox(vx0, vx1, y - VENT_W / 2, y + VENT_W / 2, 0, 40, VENT_W / 2)
-    for name, cs, x, y in ICONS:
-        sol = icon_solid(cs, x, y) ^ box(-50, 200, -50, 120, Z_TOP - ICON_D, Z_TOP)
-        cut = sol.volume() - (sol ^ lid).volume()
-        clear = (icon_solid(cs.offset(1.0, mf.JoinType.Round), x, y) ^ opens).volume()
-        kept, shut = icon_print_ok(cs)
-        b_ = cs.bounds()
-        check(cut > 0.98 * sol.volume() and clear < 1e-6 and kept > 0.97 and shut < 1.03,
-              "the %s icon, %.0f x %.0f mm, %.1f mm deep, 1 mm clear of every opening, strokes "
-              ">= %.1f mm and gaps >= %.1f mm (%.2f %.2f)" % (name, b_[2] - b_[0], b_[3] - b_[1], ICON_D,
-                                                             ICON_MIN_STROKE, ICON_MIN_GAP, kept, shut))
-    for i, (n1, c1, x1, y1) in enumerate(ICONS):
-        for n2, c2, x2, y2 in ICONS[i + 1:]:
-            a = c1.offset(1.0, mf.JoinType.Round).translate([x1, -y1])
-            b = c2.offset(1.0, mf.JoinType.Round).translate([x2, -y2])
-            check((a ^ b).area() < 1e-6, "the %s and %s icons 2 mm apart or more" % (n1, n2))
-    check(CEIL - ICON_D >= 1.0, "%.1f mm of top left under the icons" % (CEIL - ICON_D))
+    gaps = [b[2] - a[2] for a, b in zip(TOP_VENTS, TOP_VENTS[1:])]
+    check(len(set(round(v[1] - v[0], 3) for v in TOP_VENTS)) == 1 and max(gaps) - min(gaps) < 1e-6,
+          "%d vent slots in the top over the Tang Nano, all %.0f x %.1f mm, %.2f mm apart"
+          % (len(TOP_VENTS), TOP_VENTS[0][1] - TOP_VENTS[0][0], VENT_W, gaps[0]))
+    bx, by = BOOT_XY
+    check(abs(bx - PICO_X) < 10.5 and BOOT_TUBE_Z - BOOT_Z >= 0.9,
+          "a %.1f mm hole over the Pico's BOOTSEL button at (%.1f, %.1f), its tube ending %.1f mm over the "
+          "plunger, %.1f mm under the outside" % (2 * BOOT_R, bx, by, BOOT_TUBE_Z - BOOT_Z, Z_TOP - BOOT_Z))
     under = box(X0, X1, Y0, Y1, 0.0, FLOOR)
     for x, y in CORNERS:
         under -= cyl_z(x, y, HEAD_R + 0.01, -1, 5)

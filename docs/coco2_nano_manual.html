@@ -735,7 +735,7 @@ board lying flat in the bottom one, on the same supports. PETG or PLA,
 
 <table class="keep two">
   <tr><td><b>Thin case</b></td><td>107 × 61.1 × 23.5 mm, a Program Pak's thickness. The joystick and HDMI sockets stand up through its top. One screw</td></tr>
-  <tr><td><b>Tall case</b></td><td>121.2 × 61.1 × 30 mm. It covers everything, with a window round each plug, has four corner screws, and an icon on its top for each connection</td></tr>
+  <tr><td><b>Tall case</b></td><td>121.2 × 61.1 × 30 mm. It covers everything, with a window round each plug, and has four corner screws</td></tr>
 </table>
 
 <h4>The thin case</h4>
@@ -825,9 +825,9 @@ and run it again if yours differ (the tall case's script takes it from there too
 <figure class="render">
   <img src="img/case_3d_tall.png" alt="">
   <figcaption>The tall case closed, from the south-west: the keyboard's window
-  on the left, the microSD card's opening down the middle with the Tang
+  on the left, the microSD card's slot in the middle with the Tang
   Nano's USB-C socket inside it, the headphone hole in the label end, and the
-  icons on the top. Rendered by KiCad from the board and the case's own
+  vents in the top. Rendered by KiCad from the board and the case's own
   files.</figcaption>
 </figure>
 
@@ -837,9 +837,13 @@ goes in through a window that fits round it with 0.35 mm to spare, closed
 all round; the HDMI one takes a plug whose moulding is up to 20 × 10 mm.
 The keyboard's window fits a micro-USB (or USB-C) plug whose moulding is up to
 11 × 7 mm, so use an <b>OTG cable</b> rather than the block-shaped OTG adapter,
-whose USB-A body will not go through. The microSD card's opening is the thin case's, 30 mm wide in the
-top and carried on down the south side. The reset button has a 7 mm round
-hole at its plunger: press it with a fingertip or a pen. The headphone jack
+whose USB-A body will not go through. The microSD card goes in through a 30 mm slot in the south side, at the
+Tang Nano's USB-C end; the top over it has vent slots, with a solid band
+along the edge. The reset button has a 7 mm round
+hole at its plunger: press it with a fingertip or a pen. A 2.5 mm hole in the
+top, near the keyboard's window, is over the Pico's BOOTSEL button, with a
+tube under it that leads a straightened paper clip or a toothpick onto the
+button, for updating the keyboard's firmware without opening the case. The headphone jack
 is 5.7 mm in from the label end, through an 8.5 mm hole that takes the
 moulding of most 3.5 mm plugs.</p>
 
@@ -866,25 +870,18 @@ whatever the printer's and the board maker's tolerances. The corners are past th
 is longer than the thin one, not wider: the joystick plugs only seat with
 the long sides as close to their sockets as the thin case has them.</p>
 
-<p>Icons are sunk 0.8 mm into the top by each connection: HDMI and the
-joysticks along the north side (<b>R</b> is J1, the right joystick port;
-<b>L</b> is J2, the left), the keyboard, power and the SD card along the
-south side, and a speaker over the headphone jack at the label end. They print as recesses in the top half's first layers, drawn
-bold enough that a first layer squashed a little wide does not fill them;
-if yours still do, turn on your slicer's elephant's-foot compensation.</p>
-
 <figure>
   <img src="../hardware/case/tall_preview_top.svg" alt="">
   <figcaption>The tall case from above, to scale, the label end on the
-  right: the icons, the vents over the Tang Nano's FPGA, the microSD card's
-  opening, and in gold the four corner screws.</figcaption>
+  right: the row of vents over the Tang Nano, the small
+  hole over the Pico's BOOTSEL button and, in gold, the four corner screws.</figcaption>
 </figure>
 
 <figure>
   <img src="../hardware/case/tall_preview_south.svg" alt="">
   <figcaption>The tall case from the south: the windows for the keyboard's
-  plug and the USB-C power plug, the microSD card's opening running down from
-  the top, and the reset button's round hole.</figcaption>
+  plug and the USB-C power plug, the microSD card's slot round it, and the
+  reset button's round hole.</figcaption>
 </figure>
 
 <ol>
@@ -1218,7 +1215,8 @@ board unable to start.</p>
 every machine the board runs, so switching machines never touches it. When the
 firmware itself is updated, <b>Flash keyboard Pico…</b> puts it on: take the
 keyboard off the Pico, hold the Pico's BOOTSEL button while plugging it into
-the PC, and the program copies the firmware on as soon as the Pico's drive
+the PC (in the tall case, press it through the small hole in the top near the
+keyboard's window, with a straightened paper clip or a toothpick), and the program copies the firmware on as soon as the Pico's drive
 appears. The zip carries it too.</p>
 
 <h4>From a terminal</h4>
