@@ -10,6 +10,7 @@ Writes, next to this file:
     tall_case_base.stl    the bottom half, printed floor down, as it comes
     tall_case_base.3mf    the same, with its Cura settings (the Z seam hidden: CURA_SEAM)
     tall_case_lid.stl     the top half, printed UPSIDE DOWN (its top on the bed)
+    tall_case_lid.3mf     the same, with its Cura settings (CURA_SEAM_LID)
     tall_preview_*.svg    shaded views and a drawing from above
 
 What is different from the thin case (the owner's asks, 2026-10-22):
@@ -462,6 +463,10 @@ CURA_SEAM = {"z_seam_type": "back",          # Z Seam Alignment: User Specified
              "z_seam_relative": "True",      #   x, y from the part's centre (+y the back)
              "z_seam_x": "%.1f" % -(CASE_L / 2 + 0.4),
              "z_seam_y": "%.1f" % (CASE_W / 2 + 0.45)}
+# The top half prints upside down, turned over end to end, so its joystick
+# side is at the FRONT of the plate: the same corner (and so one seam line
+# down that corner of the closed case) is its front left.
+CURA_SEAM_LID = dict(CURA_SEAM, z_seam_y="%.1f" % -(CASE_W / 2 + 0.45))
 CURA_PLATE = (220.0, 220.0)      # centred on an Ender-3 Pro's plate (Cura's 3MF origin is its front left)
 
 def write_3mf(m, path, settings, name):
@@ -625,6 +630,7 @@ def main():
     lid_print = lid.rotate([180, 0, 0])
     lid_print = lid_print.translate([0, 0, -lid_print.bounding_box()[2]])
     nl = g.write_stl(lid_print, os.path.join(HERE, "tall_case_lid.stl"), HEADER)
+    write_3mf(lid_print, os.path.join(HERE, "tall_case_lid.3mf"), CURA_SEAM_LID, "tall_case_lid")
     print("tall_case_base.stl  %6d triangles  %.1f x %.1f x %.1f mm" % (nb, bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]))
     print("tall_case_lid.stl   %6d triangles  %.1f x %.1f x %.1f mm" % (nl, lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]))
     print("closed: %.2f x %.2f x %.2f mm; four M3 x %.0f in the corners, from underneath; "

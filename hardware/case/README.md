@@ -18,6 +18,7 @@ checks first and writes nothing if one fails.
 | `tall_case_base.stl` | the bottom half, 17 mm deep (18.6 with its lip), the board lies in it | floor down, as it comes |
 | `tall_case_base.3mf` | the same bottom half, with its own Cura settings | open it in Cura instead of the STL: its Z seam is hidden (below) |
 | `tall_case_lid.stl` | the top half, 13 mm | as it comes: it is written upside down, top on the bed |
+| `tall_case_lid.3mf` | the same top half, with its own Cura settings | open it in Cura instead of the STL: its Z seam is hidden too |
 
 **The base's seam, in Cura.** Every layer's outside wall starts and ends
 somewhere, and lined up they leave a vertical seam. `tall_case_base.3mf`
@@ -32,6 +33,14 @@ the same four by hand. A point aimed further off (Cura's own "Back Left")
 puts the seam 30 mm along the back instead. Checked by slicing with Cura
 5.13's own CuraEngine for an Ender-3 Pro: the seam is on the corner's curve
 on every layer.
+
+**The lid's seam** goes on the same corner, so the closed case has one seam
+line, down the joystick side's corner at the end away from the label. The
+lid prints upside down, turned over end to end, so in Cura that corner is
+its **front** left: `tall_case_lid.3mf` carries Z Seam X **−61**, Z Seam Y
+**−31**, the rest as the base's. Keep it as it loads, joystick side to the
+front. Checked the same way: every layer of its walls starts on that
+corner's curve (the other path ends are inside its openings).
 
 The board sits exactly as in the thin case, on the same supports, against
 the north side with its headphone jack at the east (label) end. What is
