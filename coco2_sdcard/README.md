@@ -31,10 +31,10 @@ COCO2.CFG says so)". A card with none yet is judged by its files, and every
 transfer writes one if the card has none: the profile's last one synced off
 a card, or the machine's own defaults.
 
-**The card carries the machine's operating system.** From FPGA build
-260920.02a the bitstream has no BASIC in it — Color BASIC and Extended Color
-BASIC are Microsoft's and Tandy's — so a card needs a BASIC in `/ROMS` or the
-CoCo will not start at all. The least it takes is **Color BASIC, 8 KB**: give
+**The card carries the machine's operating system.** The bitstream has no
+BASIC in it — Color BASIC and Extended Color BASIC are Microsoft's and
+Tandy's — so a card needs a BASIC in `/ROMS` or the CoCo will not start at
+all. The least it takes is **Color BASIC, 8 KB**: give
 this program your own `bas13.rom` and it writes `/ROMS/COCOBAS.ROM`. Add
 `extbas11.rom` beside it and the two are joined into the full 16 KB image, with
 Extended BASIC as well. It warns you before the transfer if a card would end up
@@ -56,9 +56,8 @@ folder you kept it in. The preview shows where each file is going before
 anything is written. Keeping them apart is what stops an HDB-DOS being taken
 for part of the machine.
 
-It lives in the `coco2` project, as `coco2/coco2_sdcard` (it sat beside the
-project until 2026-10-02, and still works there). It does not need the rest
-of the project to run — not even **Flash Nano…**, which programs a
+It lives in the `coco2` project, as `coco2/coco2_sdcard`. It does not need
+the rest of the project to run — not even **Flash Nano…**, which programs a
 firmware zip from anywhere — except for `test_rtl.py`, which runs its
 `sd_store.v`. Your own
 cartridge, disk, tape and ROM folders are found beside the project
@@ -225,7 +224,7 @@ If the sync has any problem, nothing is deleted or written.
 
 ### The CoCo's printouts
 
-The FPGA has a virtual printer (build 20261002.02b on). Whatever the CoCo
+The FPGA has a virtual printer. Whatever the CoCo
 prints — `LLIST`, `PRINT #-2` — it files on the card as one text file a print
 job: `/PRINTS/PRINT01.TXT`, `PRINT02.TXT`, ... It only does so if the card has
 a `/PRINTS` folder, so **every transfer makes one**.
@@ -254,7 +253,7 @@ copies are left where they are; delete them on the card when you are done.
 
 | Option | What it does |
 |---|---|
-| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROMS` and `/CUSTOM`, which is what FPGA builds before 260919.01a need. |
+| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROMS` and `/CUSTOM`. |
 | Add blank tapes BLANK0–BLANK9 | Ten empty 256 KB tapes in `/TAPES/BLANK`, a folder of their own so they cost the menu **one** entry instead of ten. Mount one on the CoCo and `CSAVE` records into it; after the save the CoCo renames it `TAPEnn`, in the same folder. A blank tape already on the card is **never** overwritten, because it may hold a recording. One thing a tape in a folder does not do: the CoCo puts the tape it remembers back on the deck at power-up only from the top of `/TAPES`. |
 | Replace card files that differ | A card file with the same name but different contents is replaced. Off: the card's copy stays. Identical files are always skipped. |
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
@@ -307,16 +306,16 @@ the fix. There is no cancel once the programmer is writing, because a
 half-written SPI flash leaves the board unbootable.
 
 **The keyboard's Pico runs one firmware for every machine**, `coco_kbd.uf2`
-(from 2026-10-20; [tools/pico/README.md](../tools/pico/README.md) says how each
-machine's keys travel where only that machine reads them), so switching the
+([tools/pico/README.md](../tools/pico/README.md) says how each machine's keys
+travel where only that machine reads them), so switching the
 board's machine never touches the Pico. **Flash keyboard Pico…** is for when
-that firmware itself is updated, or for a Pico that still has one of the older
-per-machine ones. Take the keyboard off the Pico, hold the Pico's BOOTSEL
+that firmware itself is updated. Take the keyboard off the Pico, hold the Pico's BOOTSEL
 button while plugging it into the PC, and it appears as a drive, `RPI-RP2`;
 the program waits up to two minutes for it and copies the `.uf2` on, and the
 Pico restarts on it. The `.uf2` is the one this project builds
-(`tools/pico/build/coco_kbd.uf2`), else the one in a CoCo 2 firmware zip; the
-`nano09_kbd.uf2` in Nano09's older zips is the old fork and is never used.
+(`tools/pico/build/coco_kbd.uf2`), else the one in a CoCo 2 firmware zip.
+Unplug the board's own power first: the PC powers the board through the Pico
+while it is plugged in.
 
 From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
 `--flash` alone for the profile's newest zip, and `--flash-sram` the same way
@@ -331,7 +330,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 | `/DISKS` | `.dsk` `.jvc` `.vdk` → `.DSK` | at most 256 KB (35/40-track single-sided); bigger disks are refused because the FPGA cannot mount them |
 | `/TAPES` | `.cas` `.wav` | WAV must be 8-bit mono PCM at 8000/11025/22050/44100/48000 Hz — anything else is **converted** on the way |
 | `/ROMS` | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
-| `/CUSTOM` | `.rom` `.ccc` | **Every other ROM** — HDB-DOS, EDTASM, a replacement BASIC. This is the folder the CoCo's `LOAD CUSTOM ROM` row lists, and nothing in it is ever taken for part of the machine. A ROM goes here whichever source folder you kept it in, decided by reading the image, so you do not have to sort them yourself. |
+| `/CUSTOM` | `.rom` `.ccc` | **Every other ROM** — HDB-DOS, EDTASM, a replacement BASIC. This is the folder the CoCo's `ROM SETS / CUSTOM ROMS` row lists, and nothing in it is ever taken for part of the machine. A ROM goes here whichever source folder you kept it in, decided by reading the image, so you do not have to sort them yourself. |
 
 - **Subfolders are searched too**, however deep, and **each folder supplies
   only its own kind**: the Cartridges folder `.ccc` `.bin` `.rom`, the Disks
@@ -354,8 +353,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
   - **No folders for ROMs.** The menu lists none in `/ROMS`, so ROMs are
     always copied flat, whatever folder they were in.
 
-  Untick **Keep my subfolders** to go back to five flat folders, which is what
-  FPGA builds before 260919.01a read.
+  Untick **Keep my subfolders** for five flat folders.
 - **Names** become eight upper-case letters and digits, because that is all
   the CoCo menu can show: `dungeonsofdaggorath.ccc` becomes `DUNGEONS.CCC`.
   Clashes get a number (`EDTASM1.CCC`). Files that are exact copies of one
@@ -374,8 +372,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
   puts its contents in place of that whole card folder's own list, so each
   folder is really a menu of its own with its own 128 — the preview counts the
   home menu, and warns separately about a folder too full to open. Anything
-  past 128 does not appear. (FPGA builds before 260918.04a list only 64; this
-  program assumes the newer build.) The preview shows the count in red when
+  past 128 does not appear. The preview shows the count in red when
   you are over, and marks the entries that would be cut off.
 - **Two folders with one meaning** (`/cart` and `/CARTS`): the FPGA reads only
   the one that comes later on the card, so new files go into that one. Tidy
@@ -434,7 +431,7 @@ everything restored; ROM sets; the dates deciding when there is no record;
 and each machine's firmware zip, and that every machine gets the one Pico
 firmware.
 
-**Every transfer leaves the CoCo's menus in A–Z order** (from 2026-10-01):
+**Every transfer leaves the CoCo's menus in A–Z order**:
 in each folder, its folders first and then its files, with the blank tapes
 last. FAT puts a new file in the first free directory slot, which may be a hole
 left by a file deleted earlier, so a file can only be put in its place by
@@ -451,9 +448,7 @@ sorted, and a second one rewrites nothing.
 and its high score saved on the card, a program saved and one killed on the
 machine, files changed on both sides, no record at all, a merge too big for a
 disk, and disks that must be refused. Then a sync on a folder card merges
-one, keeps `NAME~`, and the transfer after puts the merged disk on. (A real
-PLANET GUARD disk was also merged this way and the game run off it in the
-emulator: it read the high score the game had saved on the card's copy.)
+one, keeps `NAME~`, and the transfer after puts the merged disk on.
 
 `test_rtl.py` settles that last question -- whether the FPGA agrees. It writes
 a card with subfolders and blank tapes, then runs **the FPGA's own
@@ -473,6 +468,6 @@ missing; nothing else here depends on them.
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync and switching, firmware |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
-| `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password now |
+| `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |
 | `install.sh` | menu entry |
 | `icon.png` | its icon: the tall printed case, rendered by `coco2/hardware/case/render_3d.sh icon` |

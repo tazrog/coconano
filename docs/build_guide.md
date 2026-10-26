@@ -30,7 +30,7 @@ joysticks through their own DIN sockets. It powers from one USB-C cable and
 runs standalone once flashed — no PC attached.
 
 You supply the ROMs. Nothing in this project contains Color BASIC; see
-[The BASIC ROM comes off the card](../README.md#the-basic-rom-comes-off-the-card).
+[The BASIC ROM comes off the card](../README.md#roms).
 
 ---
 
@@ -40,7 +40,7 @@ You supply the ROMs. Nothing in this project contains Color BASIC; see
 
 | Qty | Item | Note |
 |---|---|---|
-| 1 | PCB, 100 × 55 mm, 2-layer, REV 2 | gerbers in [`../hardware/joystick_board/`](../hardware/joystick_board/) |
+| 1 | PCB, 100 × 55 mm, 2-layer, REV 2 | gerbers in [`../hardware/coconanopcb/`](../hardware/coconanopcb/) |
 
 ### Modules — not soldered, they sit on header
 
@@ -125,13 +125,13 @@ Boards from the current files read `1=V+ 2=GND 3=X` / `4=FIRE 5=Y 8=FIRE2`,
 confirmed on 2026-09-27 by buzzing a real socket out on a breadboard, pad by pad, and a stick working on it. Buzzing a socket out before you
 solder it is still two minutes well spent: with a joystick plugged in, the plug
 identifies every contact for you. The procedure is under "Buzzing it out" in
-[`../hardware/joystick_board/NETLIST.md`](../hardware/joystick_board/NETLIST.md).
+[`../hardware/coconanopcb/NETLIST.md`](../hardware/coconanopcb/NETLIST.md).
 
 ---
 
 ## Getting the board made
 
-Upload [`../hardware/joystick_board/coco2_joystick-fab.zip`](../hardware/joystick_board/) —
+Upload [`../hardware/coconanopcb/coconanopcb-fab.zip`](../hardware/coconanopcb/) —
 it holds F.Cu, B.Cu, both silkscreens, both solder masks, Edge.Cuts and
 separate PTH/NPTH Excellon drill files.
 
@@ -345,7 +345,7 @@ Plug in HDMI, then USB-C.
 SPI flash — 7.26 Mbit at 25 MHz, about 0.3 s, before any of this design
 exists (it was three seconds at the old 2.5 MHz rate). Most of what is left is
 the display finding the signal; see [Where the boot time
-goes](../README.md#where-the-boot-time-goes).
+goes](../README.md#power-up).
 
 Then you should see the menu, with the build stamp — `yyyymmdd.NNb` — at the
 right-hand end of its title bar, and the machine coming up as whatever
@@ -423,7 +423,7 @@ them either.
 
 | | |
 |---|---|
-| Board files, netlist, the reasoning behind every net | [`../hardware/joystick_board/NETLIST.md`](../hardware/joystick_board/NETLIST.md) |
+| Board files, netlist, the reasoning behind every net | [`../hardware/coconanopcb/NETLIST.md`](../hardware/coconanopcb/NETLIST.md) |
 | Where to buy each part | [`../../parts/README.md`](../../parts/README.md) |
 | Joystick bring-up, trimming, what the Deluxe's levers do | [`joysticks.md`](joysticks.md) |
 | The headphone filter, measured | [`headphones.md`](headphones.md) |

@@ -2,8 +2,8 @@
 
 An original BASIC for the CoCo Nano, written from scratch for this project
 (GPL v3), so the machine can run with no Microsoft or Tandy ROM at all.  It
-is a 16 KB ROM for `$8000-$BFFF`; a BASIC in `/ROMS` on the card still takes
-over, as before.
+is a 16 KB ROM for `$8000-$BFFF`, put on the card in `/ROMS` or a ROM-set
+folder like any other BASIC.
 
 It keeps Color BASIC's language and everything other software relies on --
 so Color BASIC programs, cartridges and tapes work -- and modernises the
@@ -78,7 +78,7 @@ element is copied into a 5-byte cell in the direct page to be used, so
 `VARPTR` of such an element gives that cell's address.  String arrays stay
 in main memory.  The cold start looks for the port (it writes `$A5` to
 `$FF52` and reads it back), and on a real CoCo, or anywhere without it, every
-array stays in main memory as before.  `tools/cocomini -X` emulates the port;
+array stays in main memory.  `tools/cocomini -X` emulates the port;
 `XMEM=1 tools/runtests.sh` runs every test with it.
 
 Variables are stored with their whole names: a simple variable is a byte
@@ -113,9 +113,9 @@ Disks come instead from **NANO DOS** (`dos/nanodos.asm`, built as
 
 **The easy way is one file:** `build/nanobdos.rom` (24 KB) is the BASIC and
 NANO DOS from the same build, back to back. Put it in `/ROMS`, or alone in a
-ROM-set folder such as `/CUSTOM/NANO`. FPGA builds from 20261011 on put its
-first 16 KB at `$8000` and the last 8 KB in the cartridge window as the disk
-ROM, and HARD RESET and the menu's ROM row load both again. If `/ROMS` also
+ROM-set folder such as `/CUSTOM/NANO`. The FPGA puts its first 16 KB at
+`$8000` and the last 8 KB in the cartridge window as the disk ROM, and HARD
+RESET and the menu's ROM row load both again. If `/ROMS` also
 holds a `D…` disk ROM, that one goes on top instead, as it would over any
 BASIC, so take any `DECB11.ROM` or `DISK11.ROM` out.
 

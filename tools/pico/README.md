@@ -1,7 +1,7 @@
 # Keyboard bridge on a Raspberry Pi Pico
 
-A USB keyboard host for the CoCo 2 core. The Pico reads a USB keyboard and
-sends the CoCo's key matrix to the FPGA over one wire.
+The CoCo Nano's USB keyboard host. The Pico reads a USB keyboard (and USB
+gamepads) and sends the CoCo's key matrix to the FPGA over one wire.
 
 ## One firmware for every machine on the board
 
@@ -21,8 +21,6 @@ read:
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
 | `0xA9` | the keyboard's HID report as it is | Nano09 |
 
-The CoCo 3's keys moved from byte 1 to byte 2 on 2026-10-20 when the three
-firmwares were made one (its FPGA reads byte 2 from build 20261020.01b).
 **This folder is the one source.** `coco3/tools/pico/` and `nano09/pico/`
 hold copies of `coco_kbd.c`, so each project still builds on its own; change
 it here and copy it there.
@@ -39,12 +37,11 @@ the PIA instantly, and the bridge sends the state whenever it changes and every
 A CoCo is not told which character was typed; it scans the switches and works
 it out. Color BASIC, measured on its own ROM in `sim/coco_tb.py`, needs a key
 down for about 10 ms before it takes it, and then reads SHIFT separately a few
-milliseconds later. The bridge used to send whatever was held at each 10 ms
-tick, so a fast typist's quick Shift -- let go a few milliseconds after the
-key -- reached the CoCo as the unshifted key: Shift-2 gave `2`, not `"`.
+milliseconds later. Sending only what is held at each 10 ms tick would turn a
+fast typist's quick Shift -- let go a few milliseconds after the key -- into
+the unshifted key.
 
-A PC decides Shift once, when the key goes down, and so does this now (from
-build of 2026-09-26):
+So the bridge decides Shift once, when the key goes down, as a PC does:
 
 - Each key press is a **stroke** with the Shift state of the USB report the key
   first appeared in -- exactly what a PC would use.
@@ -61,19 +58,18 @@ build of 2026-09-26):
 
 `./run_tests.sh` checks all of it against the firmware's own code, and
 `python3 ../typing_sim.py` types a line with a sloppy fast Shift into the real
-ROM through the old bridge and the new one: the old one typed the closing
-quote as `2`; the new one types what a PC would every time.
+ROM through the bridge's logic and checks it comes out as a PC would type it.
 
 ## Wiring
 
-Three connections. The Pico has to *supply* 5 V to the keyboard, which is the
-one part that differs from wiring up the Pi.
+Three connections, all made by the PCB. The Pico has to *supply* 5 V to the
+keyboard.
 
 | Pico | | |
 |---|---|---|
 | pin 1 — GP0 / UART0 TX | → | Tang Nano **pin 31** |
 | pin 3 — GND | → | Tang Nano GND |
-| pin 40 — VBUS | ← | 5 V supply |
+| pin 40 — VBUS | ← | the Tang Nano's 5 V |
 
 The keyboard plugs into the Pico's micro-USB socket through an OTG adapter
 (micro-B male → USB-A female). On a stock Pico, pin 40 (VBUS) is wired straight
@@ -135,8 +131,11 @@ real filesystem — the Pico writes the image to flash and reboots at once, so
 the window closes and the file never appears on the drive. A `.uf2` it could
 not use would leave the drive sitting there instead.
 
-Flash first, then rewire for host mode; the same socket does both jobs. To get
-back to the bootloader later, hold BOOTSEL while plugging it in.
+The same socket does both jobs: flashing, then the keyboard. To get back to
+the bootloader later, hold BOOTSEL while plugging it in. **Unplug the board's
+own power first**: a PC plugged into the Pico while the board is powered puts
+the PC's VBUS onto the Nano's 5 V rail. With the board unpowered, the PC
+powers it through the Pico. The tall case has a hole over BOOTSEL for this.
 
 ## Is it running?
 
@@ -163,10 +162,9 @@ receiver can hold up its radio link waiting for one that is never read. Up
 to eight interfaces, and descriptors up to 1 KB. A boot keyboard whose
 descriptor cannot be followed is put into boot protocol instead.
 
-Before 2026-10-24 only the boot keyboard interface was read, switched to
-boot protocol, and the rest left unpolled. It was changed for a Kisnt KN85,
-whose 2.4 GHz receiver linked for about a second the old way and then
-dropped.
+Reading only the boot keyboard interface is not enough for some wireless
+keyboards: a Kisnt KN85's 2.4 GHz receiver links for about a second that way
+and then drops.
 
 ## Protocol
 
@@ -181,7 +179,8 @@ sync | 8 payload bytes | XOR of those 8
 | `0xA5` | natural CoCo layout — the key does what the CoCo key in that position does, so SHIFT-2 is a quote mark |
 | `0xA6` | modern PC layout — the key does what is printed on it, so SHIFT-2 is `@` |
 | `0xA7` | gamepad axes and buttons — sent only while a pad is attached |
-| `0xA8` | payload byte 0: bits 0-2 the volume keys (F9 mute, F10 down, F11 up), 3-5 CARTS/DISKS/TAPES (F1-F3, left Ctrl, Super, left Alt), 6 SETTINGS (F4), 7 Tab — SETTINGS only in the natural layout; in the modern one the FPGA ignores it and Tab types the right arrow |
+| `0xA8` | payload byte 0: bits 0-2 the volume keys (F9 mute, F10 down, F11 up), 3-5 CARTS/DISKS/TAPES (F1-F3, left Ctrl, Super, left Alt), 6 SETTINGS (F4), 7 Tab — SETTINGS only in the natural layout; in the modern one the FPGA ignores it and Tab types the right arrow. Byte 1: F8, Page Up, Page Down (CoCo 2); byte 2: the CoCo 3's keys |
+| `0xA9` | the keyboard's HID report as it is (Nano09) |
 
 For `0xA5`/`0xA6` the payload is seven bytes of the 7x8 matrix — bit *n* is
 matrix position `row*8+column` — then one byte of menu keys (F12, Up, Down,
@@ -205,9 +204,8 @@ crashed bridge cannot leave a key stuck.
 
 ## Gamepads
 
-Plug a USB gamepad in and it drives the CoCo's joystick ports. No extra
-hardware, and **no bitstream change** — `kbd_bridge.v` has always accepted
-`0xA7` frames; this firmware just did not send them until now.
+Plug a USB gamepad in and it drives the CoCo's joystick ports, with no extra
+hardware: `kbd_bridge.v` takes them as `0xA7` frames.
 
 | Pads | Drives |
 |---|---|

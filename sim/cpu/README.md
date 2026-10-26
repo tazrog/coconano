@@ -10,8 +10,8 @@ project (GPL v3).  It replaced Greg Miller's `mc6809i.v`, which stays in
 - **One state per bus cycle.**  Everything happens on `e_fall`, the machine's
   end-of-bus-cycle strobe from `sam.v`: the cycle on the bus finishes and the
   next one's address, R/W and data are set up.  The core runs on `pclk` alone;
-  E and Q are not clocks.  (`mc6809i` clocked itself on E and Q, which is how
-  the first-DIR NMI fault happened: see the 2026-09-30 note in `mc6809i.v`.)
+  E and Q are not clocks: a latch clocked by a register output can drop its
+  first edge after power-up on this part, which no simulator shows.
 - **Bus cycles are the data sheet's** -- MC6809E Figure 17, cycle-by-cycle
   performance, and Figures 6, 9 and 16 for RESET, interrupts and SYNC.  Every
   dummy cycle reads the address given there.
@@ -50,13 +50,12 @@ prefixes; `known+cwai` also drops CWAI (see below).  A seed stops at its first
 difference, which is reported by the instruction that was running and whether
 that instruction is documented.
 
-Results on 2026-10-03, 100 000 cycles a seed: **no documented instruction
-differs** with the lines idle (768 seeds), and with interrupts toggling the
-only differences left are the known ones below and an NMI edge landing in the
-very cycle S is first changed after reset (`mc6809i` arms one cycle later).
-`undef_test.py`: 122 of 122 undefined cases as XRoar.  On the board, firmware
-20261003.02b -- the first built with this core -- boots BASIC, runs disks and
-carts and was flashed as the release.
+Results, 100 000 cycles a seed: **no documented instruction differs** with
+the lines idle (768 seeds), and with interrupts toggling the only differences
+left are the known ones below and an NMI edge landing in the very cycle S is
+first changed after reset (`mc6809i` arms one cycle later).
+`undef_test.py`: 122 of 122 undefined cases as XRoar.  On the board it boots
+BASIC and runs disks and cartridges.
 
 ## Where the cores differ, and why `cpu6809e` is the one that is right
 

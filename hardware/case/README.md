@@ -64,23 +64,20 @@ different:
 - **Split where nothing thin is left.** The halves meet at 17 mm, through the
   keyboard's and the HDMI's windows and near the middle of the joystick holes,
   with the reset hole wholly in the bottom half under 4 mm of wall (the
-  headphone notch is open up to the seam, in the bottom half only). Meeting lower, between the two groups, left the top half a strip
-  0.65 mm high under the keyboard's window with the joint cut into it.
-- **A stepped joint, not a tongue in a groove.** The inner part of the bottom
-  half's wall stands up 1.6 mm as a 0.9 mm lip, and the top half's wall comes
-  down outside it as a 0.95 mm skirt, 0.15 mm clear. A tongue in a groove left
-  the top half 0.45 mm either side of the groove, all the way round.
-- **Solid corners.** Each corner screw's boss is joined to its corner (a
-  free-standing one stood 0.1 mm off the walls), and each screw head's
-  counterbore has a foot round it: it goes 1.4 mm up past the floor, and the
-  boss round it had been only 0.4 mm thicker than it.
+  headphone notch is open up to the seam, in the bottom half only).
+- **A stepped joint.** The inner part of the bottom half's wall stands up
+  1.6 mm as a 0.9 mm lip, and the top half's wall comes down outside it as a
+  0.95 mm skirt, 0.15 mm clear, so neither wall is split thin.
+- **Solid corners.** Each corner screw's boss is joined to its corner, and
+  each screw head's counterbore has a foot round it, since it goes 1.4 mm up
+  past the floor.
 - **No screw at H1: a standoff holds the board.** A standoff comes down
   from the top onto the board's mounting hole (H1) and presses the board
   onto a post in the bottom half when the corner screws close the case. A
   2.8 mm pin on its end sits in the 3.2 mm hole, so the board cannot slide.
-  The standoff is 22 mm long, and it prints as a pillar standing on the
-  bed, so on its own it snapped off across its layers. It has a 12 mm cone at its root and three 1.6 mm fins down its east,
-  north and south sides (the Tang Nano is under its west side), and is
+  The standoff is 22 mm long and prints as a pillar standing on the bed, so
+  it is braced against snapping across its layers: a 12 mm cone at its root
+  and three 1.6 mm fins down its east, north and south sides (the Tang Nano is under its west side), and is
   6 mm thick from just above the Nano's header up. All of it is widest at
   the top, so it prints without supports, and the script checks it stays
   0.5 mm clear of everything on the board.
@@ -146,8 +143,7 @@ board, that the seam either crosses each opening in a wall or is at least
 thinner than 0.85 mm (two lines of a 0.4 mm nozzle). That last one slices
 each half into 0.2 mm cubes and measures the solid through each along x, y
 and z; the rims of round faces read thin that way, which is the trace it
-allows. The previous tall case had 193 mm³ in the bottom half and 540 mm³
-in the top.
+allows.
 
 ## The thin case
 
@@ -157,8 +153,8 @@ in the top.
 | `thin_case_lid.stl` | the top half, 10.8 mm | as it comes: it is written upside down, top on the bed |
 
 Closed, it is **107 × 61.1 × 23.5
-mm**: a real Program Pak's thickness, measured by the owner (2026-10-11),
-1 mm shorter than its 108, and only as wide as the board (the pak is 76).
+mm**: a real Program Pak's thickness, 1 mm shorter than its 108, and only as
+wide as the board (the pak is 76).
 The headphone jack's barrel ends in its hole in the label end's wall. The
 board with both modules on it is taller than that inside, so the Tang
 Nano's HDMI socket and the two joystick sockets stand up through openings in
