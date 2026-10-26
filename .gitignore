@@ -58,3 +58,6 @@ sim/cpu/ref6809
 basic/docs/book/.cache/
 basic/docs/book/.book_built.html
 basic/tools/cocomini
+
+# The games (games/) are kept out of this repository.
+games/
