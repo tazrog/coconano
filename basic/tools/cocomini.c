@@ -65,6 +65,7 @@ static int     have_cart, cart_size;
 static int     ty;                       /* SAM map type: 1 = all RAM */
 
 /* --- MC6821 ----------------------------------------------------------- */
+static int line_cyc, line;          /* (the picture's line: see tick) */
 struct pia {
 	uint8_t ddr[2], out[2], cr[2];
 	int     irq1[2];                     /* C1 flag, bit 7 of the control reg */
@@ -164,7 +165,7 @@ static int motor(void) { return (pia1.cr[0] & 0x38) == 0x38; }
 static void pia_write(struct pia *p, int reg, uint8_t v) {
 	int port = reg >> 1;
 	if (p == &pia1 && reg == 0 && (p->cr[0] & 4) && motor()) rec_dac(v, cycles);
-	if (p == &pia1 && reg == 2 && (p->cr[1] & 4) && vid_log) fprintf(stderr, "ff22 %02x\n", v);
+	if (p == &pia1 && reg == 2 && (p->cr[1] & 4) && vid_log) fprintf(stderr, "ff22 %02x line %d cyc %d\n", v, line, line_cyc);
 	if (p == &pia1 && reg == 0 && (p->cr[0] & 4) && dac_log && ndaclog < 4000) {
 		ndaclog++; fprintf(stderr, "dac %llu %02x\n", cycles, v);
 	}
@@ -347,6 +348,12 @@ static void wr(uint16_t a, uint8_t v) {
 #define LINES 262
 static int line_cyc, line;
 static int vid_line(void) { return line; }
+/* $FF22 as each picture line had it, taken half-way along the line: a
+   program may change the VDG's mode between lines (the Nano's VDG takes its
+   mode pins live, as the real one does), and render() draws each line in
+   its own. */
+static uint8_t lmode[LINES];
+static int lmode_taken;
 
 static long long aacc; static int acnt; static unsigned aphase;
 static int16_t abuf[2048]; static int alen;
@@ -365,12 +372,24 @@ static void tick(void) {
 		}
 	}
 	line_cyc += step;
+	if (!lmode_taken && line_cyc >= CYC_PER_LINE) {
+		lmode[line] = pia1.out[1];
+		lmode_taken = 1;
+	}
 	if (line_cyc >= 2 * CYC_PER_LINE) {
+		lmode_taken = 0;
 		line_cyc -= 2 * CYC_PER_LINE;
 		pia_c1(&pia0, 0, 0);                 /* HS: a short low pulse */
 		pia_c1(&pia0, 0, 1);
 		if (++line == LINES) line = 0;
 		pia_c1(&pia0, 1, line < 192);        /* FS falls after the picture */
+		if ((line == 192 || line == 0 || line == 100) && getenv("COCOMINI_FSLOG")) {   /* (debugging) */
+			static int fsn; unsigned a = strtoul(getenv("COCOMINI_FSLOG"), NULL, 16);
+			if (line == 192) fsn++;
+			if (line == 192 && getenv("COCOMINI_FSERR")) fprintf(stderr, "fserr %d\n", (int)(signed char)(uint8_t)(ram[0x0111] + 1 - 6 - ram[a]));
+			if (fsn % 60 == 0) fprintf(stderr, "line %d: rp %02x, at %04x: %02x %02x %02x %02x %02x\n",
+				line, ram[0x0111], a, ram[a], ram[a + 1], ram[a + 2], ram[a + 3], ram[a + 4]);
+		}
 	}
 	cpu->irq = pia_irq(&pia0);
 	cpu->firq = pia_irq(&pia1);
@@ -496,8 +515,24 @@ static uint16_t ring[64]; static unsigned rpos;
  * first reaches -Q ADDR */
 static const char *proff; static unsigned long long *prof, prof_last;
 static int prof_on, prof_pc = -1; static unsigned prof_start = 0x10000, prof_stop = 0x10000;
+/* COCOMINI_GAP=ADDR,CYCLES (debugging): when the code at ADDR has not run
+   for CYCLES, print where the CPU has been since (a PC every 256 cycles) */
+static unsigned gap_pc = 0x10000, gap_max; static unsigned long long gap_last, gap_samp;
+static uint16_t gap_ring[256]; static unsigned gap_n;
 static void ihook(void *sptr, uint32_t pc) {
 	(void)sptr;
+	if (gap_pc != 0x10000) {
+		if (cycles - gap_samp >= 256) { gap_samp = cycles; gap_ring[gap_n++ & 255] = pc; }
+		if (pc == gap_pc) {
+			if (gap_last && cycles - gap_last > gap_max) {
+				unsigned k = (unsigned)((cycles - gap_last) / 256); if (k > 255) k = 255;
+				fprintf(stderr, "gap %llu:", cycles - gap_last);
+				for (unsigned i = gap_n - k; i != gap_n; i++) fprintf(stderr, " %04x", gap_ring[i & 255]);
+				fprintf(stderr, "\n");
+			}
+			gap_last = cycles; gap_n = 0;
+		}
+	}
 	if (prof) {
 		if (!prof_on && (prof_start == 0x10000 || pc == prof_start)) { prof_on = 1; prof_last = cycles; }
 		if (prof_on == 1) {
@@ -555,11 +590,22 @@ static void render(void) {
 	uint8_t ff22 = pia1.out[1];
 	int ag = ff22 >> 7, gm = (ff22 >> 4) & 7, css = (ff22 >> 3) & 1;
 	int v = sam_vf & 7, base = (sam_vf >> 3) << 9;
-	int bpr = (!ag || gm == 2 || gm == 4 || gm == 6 || gm == 7) ? 32 : 16;
+	int bpr;
 	static const int even_l[4] = {12, 3, 2, 1}, odd_l[4] = {3, 2, 1, 1};
 	const uint8_t *bord = ag ? (css ? BUFF : GREEN) : BLACK;
 	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) px(x, y, bord);
+	if (getenv("COCOMINI_LMODE")) {                /* (debugging: the modes by line) */
+		static int lmn;
+		if (++lmn % 60 == 0) {
+			fprintf(stderr, "lmode");
+			for (int y = 0; y < 192; y++) if (!y || lmode[y] != lmode[y - 1]) fprintf(stderr, " %d:%02x", y, lmode[y]);
+			fprintf(stderr, "\n");
+		}
+	}
 	for (int y = 0; y < 192; y++) {
+		ff22 = lmode[y];                      /* this line's own mode */
+		ag = ff22 >> 7; gm = (ff22 >> 4) & 7; css = (ff22 >> 3) & 1;
+		bpr = (!ag || gm == 2 || gm == 4 || gm == 6 || gm == 7) ? 32 : 16;
 		int row_base = (v & 1) ? (y / odd_l[v >> 1]) * bpr : (y / even_l[v >> 1]) * 32;
 		int line = y % 12;
 		const uint8_t *src = ram + ((base + row_base) & 0xffff);
@@ -670,6 +716,7 @@ int main(int argc, char **argv) {
 	char *dumps[16]; int ndump = 0;
 	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
 	const char *charromf = NULL, *audiocmd = NULL;
+	if (getenv("COCOMINI_GAP")) sscanf(getenv("COCOMINI_GAP"), "%x,%u", &gap_pc, &gap_max);
 	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:")) != -1) {
 		switch (opt) {
 		case 'G': live = 1; charromf = optarg; break;

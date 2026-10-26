@@ -28,6 +28,9 @@ RTL := $(shell sed -n 's|^add_file -type verilog \./||p' build.tcl)
 impl/pnr/coco2.fs: $(RTL) \
                    constraints/coco2.cst constraints/coco2.sdc \
                    src/mem/rom_basic.hex src/video/charrom.hex
+	# coco_memory.v reads both by bare name, which Gowin resolves against
+	# the project root: real copies there, not symlinks, so the folder backs up
+	cp src/mem/rom_basic.hex src/video/charrom.hex .
 	python3 tools/check_states.py
 	python3 tools/version.py next
 	$(GW_SH) build.tcl
