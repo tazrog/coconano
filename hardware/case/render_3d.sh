@@ -102,7 +102,7 @@ MODULE_Z = float(open(R + "/module_z.txt").read())
 for name, models in (("bare", [("standins.wrl", 1.0)]),
                      ("open", [("standins.wrl", 1.0), ("tall_base.wrl", 1.0), ("tall_lid.wrl", 0.35)]),
                      ("closed", [("standins.wrl", 1.0), ("tall_base.wrl", 1.0), ("tall_lid.wrl", 1.0)])):
-    b = pcbnew.LoadBoard("../joystick_board/coco2_joystick.kicad_pcb")
+    b = pcbnew.LoadBoard("../coconanopcb/coconanopcb.kicad_pcb")
     # the Pico's own model sits on the board; lift it onto its headers
     for m in b.FindFootprintByReference("U2").Models():
         m.m_Offset.z = m.m_Offset.z + MODULE_Z

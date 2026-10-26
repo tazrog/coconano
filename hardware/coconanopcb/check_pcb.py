@@ -17,7 +17,7 @@ capability before any money is spent.
 import sys, pcbnew
 
 T = pcbnew.ToMM
-BRD = 'coco2_joystick.kicad_pcb'
+BRD = 'coconanopcb.kicad_pcb'
 SRC = 'netlist.json'
 
 # --- what build_pcb.py says the nets are -------------------------------------

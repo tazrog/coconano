@@ -63,7 +63,7 @@
     "ssh_key": ""
   },
   "meta": {
-    "filename": "coco2_joystick.kicad_prl",
+    "filename": "coconanopcb.kicad_prl",
     "version": 5
   },
   "net_inspector_panel": {

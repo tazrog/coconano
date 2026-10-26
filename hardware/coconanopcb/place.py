@@ -40,7 +40,7 @@ for a,z in [((0,0),(W,0)),((W,0),(W,H)),((W,H),(0,H)),((0,H),(0,0))]:
     s.SetEnd(pcbnew.VECTOR2I(MM(z[0]),MM(z[1])))
     s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(MM(0.1)); b.Add(s)
 
-b.Save('coco2_joystick.kicad_pcb')
+b.Save('coconanopcb.kicad_pcb')
 
 # --- report where every pad landed -------------------------------------------
 print('%-6s %-4s %8s %8s' % ('ref','pad','x','y'))

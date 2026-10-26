@@ -536,7 +536,7 @@ left until last they simply failed. The router's edge keepout came down from
 
 ## Fabrication
 
-`fab/` holds the plotted output and `coco2_joystick-fab.zip` is the upload
+`fab/` holds the plotted output and `coconanopcb-fab.zip` is the upload
 bundle: F.Cu, B.Cu, both silkscreens, both solder masks, Edge.Cuts, and
 separate PTH/NPTH Excellon drill files. Stock 2-layer settings at any fab —
 1.6 mm, 1 oz copper, HASL — are within spec.
@@ -546,13 +546,13 @@ Regenerate with:
     flatpak run --command=python3 org.kicad.KiCad build_pcb.py
     flatpak run --command=kicad-cli org.kicad.KiCad pcb drc \
         --severity-error --severity-warning --exit-code-violations \
-        -o coco2_joystick-drc.rpt coco2_joystick.kicad_pcb
+        -o coconanopcb-drc.rpt coconanopcb.kicad_pcb
     flatpak run --command=kicad-cli org.kicad.KiCad pcb export gerbers --output fab/ \
         --layers F.Cu,B.Cu,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts \
-        coco2_joystick.kicad_pcb
+        coconanopcb.kicad_pcb
     flatpak run --command=kicad-cli org.kicad.KiCad pcb export drill --output fab/ \
-        --excellon-separate-th --format excellon coco2_joystick.kicad_pcb
-    (cd fab && zip -q ../coco2_joystick-fab.zip *)
+        --excellon-separate-th --format excellon coconanopcb.kicad_pcb
+    (cd fab && zip -q ../coconanopcb-fab.zip *)
 
 `pcb drc` without `--exit-code-violations` returns 0 whatever it finds, so the
 flag matters if this is ever scripted.

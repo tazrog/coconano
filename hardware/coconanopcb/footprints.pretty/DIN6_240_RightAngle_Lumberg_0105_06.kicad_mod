@@ -1,5 +1,5 @@
 (footprint "DIN6_240_RightAngle_Lumberg_0105_06"
-  (version 20240108) (generator "coco2_joystick") (layer "F.Cu")
+  (version 20240108) (generator "coconanopcb") (layer "F.Cu")
   (descr "6-pin DIN 45322 240deg right-angle PCB socket, Lumberg 0105 06 -- CoCo joystick port")
   (tags "DIN 45322 6-pin 240 right-angle joystick coco")
   (attr through_hole)

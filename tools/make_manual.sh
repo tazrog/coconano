@@ -19,11 +19,11 @@
 # Chrome is the flatpak, so it needs --filesystem to see the project: its
 # sandbox carries xdg-documents and xdg-download only.  The whole coco2 tree,
 # not just docs/, because the design section shows the copper plots straight
-# out of hardware/joystick_board/.
+# out of hardware/coconanopcb/.
 #
 # If the board changes, re-export its geometry first so the assembly pictures
 # follow it:
-#     cd hardware/joystick_board
+#     cd hardware/coconanopcb
 #     flatpak run --command=python3 org.kicad.KiCad export_geometry.py
 set -e
 cd "$(dirname "$0")/.."

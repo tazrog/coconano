@@ -1,5 +1,5 @@
 (footprint "PJ-307_Horizontal"
-  (version 20240108) (generator "coco2_joystick") (layer "F.Cu")
+  (version 20240108) (generator "coconanopcb") (layer "F.Cu")
   (descr "PJ-307 3.5mm stereo jack, horizontal through-hole. Drawn from the manufacturer's drilling plan in parts/headphone_jack.png: five 1.5x0.8mm blade slots at x=3.5 (pin 1) and x=8.5 (pins 2-5) on 2.5mm centres, five 1.2mm non-plated locating holes, datum at the mounting-flange face with the barrel toward -X. Plain PJ-307 wiring: 1 = sleeve, 2+3 bridged, 4+5 bridged. Silkscreen is an open-fronted rectangle: the flange face mounts ON a board edge with the barrel overhanging, so the edge closes the outline. Front stubs were tried and clash with the mask openings of the two forward locating holes.")
   (tags "jack 3.5mm stereo audio headphone PJ-307 through-hole")
   (attr through_hole)

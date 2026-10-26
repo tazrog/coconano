@@ -5,12 +5,12 @@
       "Application": "Pcbnew",
       "Version": "10.0.7"
     },
-    "CreationDate": "2026-10-11T13:05:53-07:00"
+    "CreationDate": "2026-10-25T17:38:36-07:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
-      "Name": "coco2_joystick",
-      "GUID": "636f636f-325f-46a6-9f79-737469636b2e",
+      "Name": "coconanopcb",
+      "GUID": "636f636f-6e61-46e6-9f70-63622e6b6963",
       "Revision": "rev?"
     },
     "Size": {
@@ -34,37 +34,37 @@
   ],
   "FilesAttributes": [
     {
-      "Path": "coco2_joystick-F_Cu.gtl",
+      "Path": "coconanopcb-F_Cu.gtl",
       "FileFunction": "Copper,L1,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "coco2_joystick-B_Cu.gbl",
+      "Path": "coconanopcb-B_Cu.gbl",
       "FileFunction": "Copper,L2,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "coco2_joystick-F_Silkscreen.gto",
+      "Path": "coconanopcb-F_Silkscreen.gto",
       "FileFunction": "Legend,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "coco2_joystick-B_Silkscreen.gbo",
+      "Path": "coconanopcb-B_Silkscreen.gbo",
       "FileFunction": "Legend,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "coco2_joystick-F_Mask.gts",
+      "Path": "coconanopcb-F_Mask.gts",
       "FileFunction": "SolderMask,Top",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "coco2_joystick-B_Mask.gbs",
+      "Path": "coconanopcb-B_Mask.gbs",
       "FileFunction": "SolderMask,Bot",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "coco2_joystick-Edge_Cuts.gm1",
+      "Path": "coconanopcb-Edge_Cuts.gm1",
       "FileFunction": "Profile",
       "FilePolarity": "Positive"
     }

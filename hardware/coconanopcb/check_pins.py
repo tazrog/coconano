@@ -96,7 +96,7 @@ for ref in ("SW1", "J4"):
     want(ref, "1", "RESET_N", "reset"); want(ref, "2", "GND", "reset return")
 
 # --- hole spacing out of the drill file ------------------------------------------
-drl = open(os.path.join(HERE, "fab", "coco2_joystick-PTH.drl")).read()
+drl = open(os.path.join(HERE, "fab", "coconanopcb-PTH.drl")).read()
 tools = {m.group(1): float(m.group(2)) for m in re.finditer(r"^T(\d+)C([\d.]+)", drl, re.M)}
 holes, cur = {}, None
 for line in drl.splitlines():

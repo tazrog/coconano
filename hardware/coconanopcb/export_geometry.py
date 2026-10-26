@@ -18,7 +18,7 @@ import os
 import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-board = pcbnew.LoadBoard(os.path.join(HERE, "coco2_joystick.kicad_pcb"))
+board = pcbnew.LoadBoard(os.path.join(HERE, "coconanopcb.kicad_pcb"))
 
 def mm(v):
     return round(pcbnew.ToMM(v), 3)

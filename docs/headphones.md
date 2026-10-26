@@ -31,7 +31,7 @@ Seven components, none of them critical, all of them common.
 **On the PCB these have different refs**, because `C1`-`C6` there are already
 the ADC's capacitors: R1→R10, R2→R11, C1→C10, C2→C11, C3→C12, R3→R12, JK→J3.
 The network is on the east edge of the joystick board; see
-`hardware/joystick_board/NETLIST.md`. The board's J3 footprint is a CUI
+`hardware/coconanopcb/NETLIST.md`. The board's J3 footprint is a CUI
 SJ1-3533NG rather than a PJ-307, because the library has no PJ-307 pattern --
 check the part before ordering boards.
 

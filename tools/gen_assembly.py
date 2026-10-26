@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assembly pictures for the manual, traced from the real board.
 
-Reads hardware/joystick_board/board_geometry.json -- written by
+Reads hardware/coconanopcb/board_geometry.json -- written by
 export_geometry.py inside KiCad -- and draws one panel per assembly step:
 parts fitted earlier in grey, this step's parts in colour with their values,
 parts still to come as bare pads.  Every position and pad is the board's own,
@@ -18,7 +18,7 @@ import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEOM = os.path.join(HERE, "..", "hardware", "joystick_board", "board_geometry.json")
+GEOM = os.path.join(HERE, "..", "hardware", "coconanopcb", "board_geometry.json")
 OUT = os.path.join(HERE, "..", "docs", "img")
 
 STEPS = [

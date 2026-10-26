@@ -95,7 +95,7 @@ worth a meter check either way.
 > drawing rather than a physical view. Identify pins from the numbers moulded
 > into the socket, or buzz out a known-good joystick with a meter — do not
 > infer them from the picture.
-> `hardware/joystick_board/NETLIST.md` has the meter procedure: with a stick
+> `hardware/coconanopcb/NETLIST.md` has the meter procedure: with a stick
 > plugged in, the plug identifies each contact by its resistance signature.
 
 ### Confirmed against Tandy's own jack drawings

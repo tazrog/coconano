@@ -666,7 +666,7 @@ for layer in (pcbnew.F_Cu,pcbnew.B_Cu):
     for x,y in [(0.3,0.3),(W-0.3,0.3),(W-0.3,H-0.3),(0.3,H-0.3)]: o.Append(MM(x),MM(y))
     b.Add(z)
 pcbnew.ZONE_FILLER(b).Fill(b.Zones())
-b.Save('coco2_joystick.kicad_pcb')
+b.Save('coconanopcb.kicad_pcb')
 
 print('board %g x %g mm' % (W,H))
 for f in sorted(b.GetFootprints(),key=lambda f:f.GetReference()):

@@ -4,7 +4,7 @@
 #   1. build_pcb.py places, routes and pours          (KiCad's python)
 #   2. DRC, errors AND warnings, must be zero
 #   3. check_pcb.py: net list, connectivity, zones
-#   4. Gerbers + drill -> fab/ and coco2_joystick-fab.zip
+#   4. Gerbers + drill -> fab/ and coconanopcb-fab.zip
 #   5. every copper pad's net read back out of the Gerbers' own %TO attributes
 #      and compared with netlist.json -- independent of KiCad's database
 #   6. check_pins.py: the net table itself against Sipeed's pin labels,
@@ -23,18 +23,18 @@ tail -2 build.log
 grep -q "UNROUTED: NONE" build.log || { echo "routing incomplete"; exit 1; }
 
 $K pcb drc --severity-error --severity-warning --exit-code-violations \
-   -o coco2_joystick-drc.rpt coco2_joystick.kicad_pcb | tail -2
+   -o coconanopcb-drc.rpt coconanopcb.kicad_pcb | tail -2
 
 $PY check_pcb.py 2>&1 | tail -1
 
 rm -f fab/*
 $K pcb export gerbers --output fab/ \
    --layers F.Cu,B.Cu,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts \
-   coco2_joystick.kicad_pcb > /dev/null
+   coconanopcb.kicad_pcb > /dev/null
 $K pcb export drill --output fab/ --excellon-separate-th --format excellon \
-   coco2_joystick.kicad_pcb > /dev/null
-rm -f coco2_joystick-fab.zip
-(cd fab && zip -q ../coco2_joystick-fab.zip ./*)
+   coconanopcb.kicad_pcb > /dev/null
+rm -f coconanopcb-fab.zip
+(cd fab && zip -q ../coconanopcb-fab.zip ./*)
 
 python3 - <<'EOF'
 import json, re, sys
@@ -42,7 +42,7 @@ want = {(r, str(n)): net for net, mem in json.load(open("netlist.json")).items()
 bad = 0
 for layer in ("F_Cu.gtl", "B_Cu.gbl"):
     got, P = {}, None
-    for line in open("fab/coco2_joystick-" + layer):
+    for line in open("fab/coconanopcb-" + layer):
         m = re.match(r"%TO\.P,([^,*]+),([^,*]+)", line)
         if m: P = (m.group(1), m.group(2))
         m = re.match(r"%TO\.N,([^*]*)\*%", line)
@@ -63,9 +63,9 @@ python3 check_pins.py
 
 mkdir -p .pngtmp
 $K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
-   -l F.Cu,F.Silkscreen,Edge.Cuts -o .pngtmp/top.svg coco2_joystick.kicad_pcb > /dev/null
+   -l F.Cu,F.Silkscreen,Edge.Cuts -o .pngtmp/top.svg coconanopcb.kicad_pcb > /dev/null
 $K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
-   -l B.Cu,B.Silkscreen,Edge.Cuts -o .pngtmp/bot.svg coco2_joystick.kicad_pcb > /dev/null
+   -l B.Cu,B.Silkscreen,Edge.Cuts -o .pngtmp/bot.svg coconanopcb.kicad_pcb > /dev/null
 ( cd .pngtmp
   for n in top bot; do
     echo "<html><body style=\"margin:0;background:#fff\"><img src=\"$n.svg\" style=\"display:block;width:1800px;height:990px\"></body></html>" > $n.html

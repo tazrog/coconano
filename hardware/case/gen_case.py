@@ -13,7 +13,7 @@ Writes, next to this file:
     thin_preview_*.svg    shaded views and drawings for checking without a slicer
     (the clash check runs every time: see main())
 
-Everything is placed from ../joystick_board/board_geometry.json -- the same
+Everything is placed from ../coconanopcb/board_geometry.json -- the same
 footprint positions the PCB is built from -- so if the board moves, re-export
 the geometry (see make_manual.sh) and run this again.
 
@@ -77,7 +77,7 @@ except ImportError:
                      "(or point CASE_PYLIB at a directory holding it)")
 import numpy as np
 
-GEO = json.load(open(os.path.join(HERE, "..", "joystick_board", "board_geometry.json")))
+GEO = json.load(open(os.path.join(HERE, "..", "coconanopcb", "board_geometry.json")))
 FP = {f["ref"]: f for f in GEO["footprints"]}
 BW, BH = GEO["board"]["w"], GEO["board"]["h"]          # 100.1 x 55.1
 
