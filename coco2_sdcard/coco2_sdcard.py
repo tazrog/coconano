@@ -57,6 +57,16 @@ def cli(argv):
                     help="write the settings file (COCO2.CFG or COCO3.CFG)")
     ap.add_argument("--settings", type=lambda s: int(s, 0), default=None,
                     help="settings word for it (default: the profile's settings)")
+    ap.add_argument("--auto", metavar="FILE",
+                    help="CoCo 2 and Nano09: the program the machine starts by itself "
+                         "at power-up (CoCo 2: a disk, tape or cartridge; Nano09: a "
+                         ".BIN, .BAT or .BAS), kept in the profile; '' for none")
+    ap.add_argument("--auto-program", metavar="NAME",
+                    help="with --auto and a disk: the program on it to start "
+                         "(default: its first BASIC program)")
+    ap.add_argument("--auto-how", choices=("run", "exec"),
+                    help="with --auto and a WAV tape: CLOAD then RUN (run) or "
+                         "CLOADM:EXEC (exec)")
     ap.add_argument("--dry-run", action="store_true",
                     help="show what would happen; nothing is synced or written")
     ap.add_argument("--sync", action="store_true",
@@ -226,9 +236,20 @@ def cli(argv):
             items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
                                         folders=not a.no_folders)
     plan_card = "" if (switching and a.dry_run) else a.card
+    if a.auto is not None:
+        spec = {"on": bool(a.auto), "src": os.path.abspath(a.auto) if a.auto else "",
+                "how": a.auto_how or "", "program": (a.auto_program or "").upper()}
+        if a.auto and not spec["program"] and not spec["how"]:
+            c = sdcore.auto_choices(spec["src"])
+            if c:
+                spec["how"], spec["program"] = c[0]["how"], c[0]["program"]
+        prof["autostart"] = spec
+        if not a.dry_run:
+            sdcore.save_config(conf)
+    auto = prof.get("autostart") if key in sdcore.AUTO_PLATFORMS else None
     plan = sdcore.make_plan(plan_card, items, tidy=a.tidy, prune=a.prune,
                             replace=not a.no_replace, write_cfg=a.cfg,
-                            settings=settings, enabled=enabled)
+                            settings=settings, enabled=enabled, auto=auto)
     plan.cfg_fallback = sdcore.profile_cfg(prof, key)
     for it in items:
         print(f"{it.status:<8} {it.where + '/':<16} {it.card_name:<13} "
@@ -237,6 +258,10 @@ def cli(argv):
         print(f"\nmenu entries: {len(plan.catalogue)} / {sdcore.MAX_ENTRIES}")
         for place, n in sorted(plan.views.items()):
             print(f"  opening /{place}: {n} / {sdcore.MAX_ENTRIES}")
+    if plan.auto is not None and plan.auto.card_name:
+        print(f"auto     {sdcore.AUTO_FOLDER + '/':<16} {plan.auto.card_name:<13} "
+              f"{plan.auto.status:<8} {os.path.basename(plan.auto.src)}"
+              + (f"  types {plan.auto.typed}" if plan.auto.typed else ""))
     for w in plan.warnings:
         print("warning:", w)
     if a.dry_run:
@@ -576,6 +601,38 @@ def gui():
             self.prow.pack_start(prow, False, False, 0)
             box.pack_start(self.prow, False, False, 0)
 
+            # --- tab: the program the CoCo starts by itself ---------------------
+            box = page("Auto start", "One program the machine starts by itself at power-up")
+            self.auto_tab = self.tabs.get_nth_page(self.tabs.get_n_pages() - 1)
+            box.pack_start(self.heading("Start a program at power-up"), False, False, 0)
+            self.auto_note = Gtk.Label(xalign=0, wrap=True)
+            box.pack_start(self.auto_note, False, False, 0)
+            row = Gtk.Box(spacing=8)
+            self.opt_auto = Gtk.CheckButton(label="Start")
+            self.opt_auto.connect("toggled", lambda *_: self.auto_changed())
+            row.pack_start(self.opt_auto, False, False, 0)
+            self.auto_btn = Gtk.FileChooserButton(
+                title="The program the CoCo starts at power-up",
+                action=Gtk.FileChooserAction.OPEN)
+            self.auto_btn.set_hexpand(True)
+            self.auto_btn.connect("file-set", lambda *_: self.auto_file_set())
+            self.auto_src = ""
+            row.pack_start(self.auto_btn, True, True, 0)
+            box.pack_start(row, False, False, 0)
+            row = Gtk.Box(spacing=8)
+            self.auto_by = Gtk.Label(label="by typing")
+            row.pack_start(self.auto_by, False, False, 0)
+            self.auto_how = Gtk.ComboBoxText()
+            self.auto_how.set_tooltip_text(
+                "How it is started. On the CoCo 2, what it types once it is at OK: "
+                "a disk's choices are the BASIC programs (RUN) and machine code "
+                "(LOADM) on it.")
+            self.auto_how.connect("changed", lambda *_: self.auto_changed())
+            row.pack_start(self.auto_how, False, False, 0)
+            box.pack_start(row, False, False, 0)
+            self.auto_label = Gtk.Label(xalign=0, wrap=True, selectable=True)
+            box.pack_start(self.auto_label, False, False, 0)
+
             # --- tab: sync ------------------------------------------------------
             box = page("Sync", "What the machine saved on the card, back into its profile")
             row = Gtk.Box(spacing=8)
@@ -842,6 +899,8 @@ def gui():
                 self.opt_cfg.set_label(f"Write {cfg}")
                 self.read_cfg_btn.set_tooltip_text(f"Load the settings already in the card's {cfg}")
                 self.update_cfg_label()
+            if self.key in sdcore.AUTO_PLATFORMS:
+                self.load_auto_widgets()
             self.header.set_subtitle(f"Tang Nano 20K — {sdcore.PLATFORM.name}")
             self.update_fw_label()
 
@@ -865,6 +924,7 @@ def gui():
             vis(self.prow, coco)
             vis(self.count_label, coco)
             vis(self.opt_merge, coco)
+            vis(self.auto_tab, self.key in sdcore.AUTO_PLATFORMS)
             self.kind_tabs.set_show_tabs(coco)
             if not coco:
                 self.kind_tabs.set_current_page(len(self.GROUPS) - 1)
@@ -927,6 +987,10 @@ def gui():
             self.fw_label.set_markup(f"<small>{GLib.markup_escape_text(text)}</small>")
 
         def save_conf(self):
+            # Not while a profile is going into the widgets: a box ticked on
+            # the way (merge) would save the ones not filled in yet.
+            if getattr(self, "loading", False):
+                return
             p = self.prof
             p.update({"sources": dict(p.get("sources") or {}, **self.sources()),
                       "enabled": dict(p.get("enabled") or {}, **self.enabled()),
@@ -942,6 +1006,8 @@ def gui():
                     "merge_disks": self.opt_merge.get_active(),
                     "prints_dir": self.prints_btn.get_filename() or p.get("prints_dir", ""),
                     "settings": dataclasses.asdict(self.settings)})
+            if self.key in sdcore.AUTO_PLATFORMS:
+                p["autostart"] = self.auto_spec()
             self.conf["profile"] = self.key
             if hasattr(self, "opt_syncall"):
                 self.conf["sync_all"] = self.opt_syncall.get_active()
@@ -960,6 +1026,7 @@ def gui():
                       self.opt_replace, self.opt_tidy, self.opt_prune,
                       self.opt_cfg, self.read_cfg_btn, *self.src_check.values(),
                       self.opt_prints, self.prints_btn, self.prints_now_btn, self.opt_merge,
+                      self.opt_auto, self.auto_btn, self.auto_how,
                       *self.src_btn.values()):
                 w.set_sensitive(not busy)
             self.go_btn.set_label("Cancel" if busy else self.go_label())
@@ -1514,8 +1581,10 @@ def gui():
                 prune=self.opt_prune.get_active(),
                 replace=self.opt_replace.get_active(),
                 write_cfg=self.opt_cfg.get_active(), settings=self.settings,
-                enabled=self.enabled(), drop=self.drop, keep=self.keep)
+                enabled=self.enabled(), drop=self.drop, keep=self.keep,
+                auto=self.auto_spec() if self.key in sdcore.AUTO_PLATFORMS else None)
             self.plan.cfg_fallback = sdcore.profile_cfg(self.prof, self.key)
+            self.show_auto_plan()
             cut = {n for k, n in self.plan.hidden if k != "root"}
 
             def past_end(it):
@@ -1608,6 +1677,101 @@ def gui():
                         if sdcore.same_card_path(q, it.kind, it.sub, it.card_name):
                             self.drop.discard(q)
             self.replan()
+
+        # --- auto start ----------------------------------------------------
+        def auto_spec(self):
+            """The auto start setting as the window shows it."""
+            how, _, prog = (self.auto_how.get_active_id() or "").partition("|")
+            return {"on": self.opt_auto.get_active(), "src": self.auto_src,
+                    "how": how, "program": prog}
+
+        AUTO_NOTE = {
+            "coco2": "The CoCo starts this one program by itself each time the board "
+                     "is switched on. It goes on the card in a folder of its own, "
+                     "/AUTO, beside the menus' copies. Hold <b>SHIFT</b> while the "
+                     "board starts to skip it: the CoCo stays at OK with nothing "
+                     "loaded. A disk's saved files and high scores come back to the "
+                     "file chosen here at every sync. Needs CoCo 2 firmware "
+                     "20261027.01b or later.",
+            "nano09": "Nano09 starts this one program (.BIN, .BAT or .BAS) by itself "
+                      "each time the board is switched on. It goes on the card as "
+                      "/AUTO/AUTO.BIN (.BAT, .BAS), before any AUTOEXEC in the root. "
+                      "Hold <b>SHIFT</b> while the board starts to skip it. A BASIC "
+                      "program saved over on the card comes back to the file chosen "
+                      "here at every sync. Needs Nano09 firmware newer than 20261027.02.",
+        }
+
+        def load_auto_widgets(self):
+            self.auto_note.set_markup(f"<small>{self.AUTO_NOTE[self.key]}</small>")
+            self.auto_by.set_text("by typing" if self.coco() else "as")
+            for f in self.auto_btn.list_filters():
+                self.auto_btn.remove_filter(f)
+            flt = Gtk.FileFilter()
+            if self.coco():
+                flt.set_name("Disks, tapes and cartridges")
+                exts = sdcore.AUTO_KIND
+            else:
+                flt.set_name("Programs, scripts and BASIC")
+                exts = sdcore.NANO_AUTO
+            for ext in exts:
+                flt.add_pattern(f"*.{ext}")
+                flt.add_pattern(f"*.{ext.upper()}")
+            self.auto_btn.add_filter(flt)
+            spec = self.prof.get("autostart") or {}
+            # Held here, not read back from the button: a FileChooserButton
+            # answers get_filename() with None until the main loop has run.
+            src = self.auto_src = spec.get("src") or ""
+            if src and os.path.isfile(src):
+                self.auto_btn.set_filename(src)
+            else:
+                self.auto_btn.unselect_all()
+            self.fill_auto_how(src, f"{spec.get('how', '')}|{spec.get('program', '')}")
+            self.opt_auto.set_active(bool(spec.get("on")) and bool(src))
+
+        def fill_auto_how(self, src, want=""):
+            self.auto_how.remove_all()
+            for c in (sdcore.auto_choices(src) if src else []):
+                self.auto_how.append(f"{c['how']}|{c['program']}", c["label"])
+            if not (want and self.auto_how.set_active_id(want)):
+                self.auto_how.set_active(0)
+
+        def auto_file_set(self):
+            loading, self.loading = getattr(self, "loading", False), True
+            self.auto_src = self.auto_btn.get_filename() or ""
+            self.fill_auto_how(self.auto_src)
+            self.opt_auto.set_active(True)
+            self.loading = loading
+            self.auto_changed()
+
+        def auto_changed(self):
+            if getattr(self, "loading", False):
+                return
+            self.save_conf()
+            self.replan()
+
+        def show_auto_plan(self):
+            ap = self.plan.auto if self.plan else None
+            if ap is None or self.key not in sdcore.AUTO_PLATFORMS:
+                return
+            esc = GLib.markup_escape_text
+            if ap.status == "bad":
+                text = f"<span foreground='#c01c28'>{esc(ap.problem)} /AUTO is left as it is.</span>"
+            elif not ap.card_name:
+                text = "No auto start: the machine starts at its prompt."
+                if ap.remove:
+                    text += f" The transfer takes /AUTO/{esc(ap.remove[0])} off the card."
+            else:
+                what = {"cart": "the CoCo loads the cartridge, which starts itself",
+                        "disk": f"the CoCo puts it in drive 0 and types <b>{esc(ap.typed)}</b>",
+                        "tape": f"the CoCo puts it on the deck and types <b>{esc(ap.typed)}</b>",
+                        "file": "Nano09 runs it"}[ap.kind]
+                text = (f"On the card as <b>/AUTO/{esc(ap.card_name)}</b>. At power-up "
+                        f"{what}. "
+                        + {"new": "It goes on at the next transfer.",
+                           "replace": "The next transfer puts this copy on in place "
+                                      "of the card's.",
+                           "same": "It is on the card already."}.get(ap.status, ""))
+            self.auto_label.set_markup(text)
 
         # --- transfer ------------------------------------------------------
         def transfer(self, from_profile=False):

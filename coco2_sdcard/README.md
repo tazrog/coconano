@@ -81,8 +81,8 @@ convert WAV files, and `dosfstools` only for **Format FAT32**.
 
 The window has the machine and the card at the top, always in view, and the
 rest in tabs: **On the card** (what the transfer will do), **Folders**,
-**Options** (with the machine's settings and the printouts), **Sync**, and
-**Board** (flashing, and formatting a card). The log is under the tabs: drag
+**Options** (with the machine's settings and the printouts), **Auto start**
+(CoCo 2 and Nano09), **Sync**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
 the line between them to give either more room. The window remembers its
 size, the log's height and the tab it was on.
 
@@ -275,6 +275,54 @@ folder is on the card; nothing in one is ever deleted. A set made on the card
 by hand comes back into your custom folder at the next sync. Writing
 `COCO2.CFG` never asks for your password.
 
+### Auto start
+
+The **Auto start** tab (CoCo 2 and Nano09) chooses one program the CoCo starts by itself
+each time the board is switched on: a disk, a tape or a cartridge from
+anywhere on this computer. **Holding SHIFT while the board starts skips it**,
+and the CoCo stays at `OK` with nothing loaded. It needs CoCo 2 firmware
+20261027.01b or later.
+
+The program goes on the card in a folder of its own, `/AUTO`, which no menu
+lists, and is the only file in it. Its name there tells the CoCo what to do:
+
+| Chosen here | On the card | At power-up the CoCo |
+|---|---|---|
+| a disk, a BASIC program on it (`APEX.BAS`) | `/AUTO/APEX.DSK` | puts it in drive 0 and types `RUN"APEX"` |
+| a disk, machine code on it (`APEXGAME.BIN`) | `/AUTO/APEXGAME.DSM` | puts it in drive 0 and types `LOADM"APEXGAME":EXEC` |
+| a BASIC tape | `/AUTO/NAME.CAS` | puts it on the deck, types `CLOAD`, and `RUN` once it has loaded |
+| a machine-code tape | `/AUTO/NAME.CAM` | puts it on the deck and types `CLOADM:EXEC` |
+| a cartridge (`.ccc`, `.rom`, `.bin`) | `/AUTO/NAME.CCC` | loads it, and it starts itself |
+
+**by typing** lists what the file can be started with: a disk's BASIC
+programs (`.BAS`) and machine code (`.BIN`), its BASIC ones first; a tape's
+kind is read from its name block (a WAV's cannot be, so both are offered). A
+program whose name has anything but letters, digits and `-` cannot be typed
+and is not offered. The line under it says what the transfer will put on
+the card and what the CoCo will type.
+
+**The sync brings the auto-start program back to the file chosen here**, not
+to a copy in a disk folder: a high score the game saved on the card comes back
+into that file like any disk's, merged file by file if the file here changed
+too (see Sync). The menus' own copy of the same disk in `/DISKS` is a separate
+file on the card; the transfer after the sync gives it the saved files too.
+If the file chosen here is gone, a disk the CoCo changed comes into your disks
+folder instead, so nothing it saved is lost.
+
+**On Nano09** the program is a `.BIN`, a `.BAT` script or a `.BAS` BASIC
+program, and goes on as `/AUTO/AUTO.BIN` (`.BAT`, `.BAS`) whatever it is
+called here; Nano09's OS runs it at power-up before any `AUTOEXEC` in the
+root, after a second in which SHIFT skips it. `/AUTO` is not one of the files
+copied from your folder, so removing card files that are not in it never
+touches it. A BASIC program saved over on the card comes back to the file
+chosen here. It needs Nano09 firmware newer than 20261027.02.
+
+Unticking **Start** takes `/AUTO` off the card at the next transfer (after the
+sync has brought back what was saved). The CoCo needs one of its 128
+catalogue entries free to find the program; the preview warns if the menus
+take them all. Switching the card to another machine takes `/AUTO` off with
+the CoCo 2's other files.
+
 ### Flash Nano… and Flash keyboard Pico…
 
 **Flash Nano…** programs the profile's **firmware zip** onto the Tang Nano 20K
@@ -389,6 +437,9 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 ./coco2_sdcard.py --cli /media/you/COCO2 --sync --no-merge   # a disk changed on both sides: the card's
 ./coco2_sdcard.py --cli /media/you/COCO2 --profile nano09 --switch   # make it a Nano09 card
 ./coco2_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
+./coco2_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk   # start APEX at power-up
+./coco2_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk --auto-program APEXGAME
+./coco2_sdcard.py --cli /media/you/COCO2 --auto ''     # no auto start
 ./coco2_sdcard.py --cli --flash                        # program the profile's newest firmware zip
 ./coco2_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
 ./coco2_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
@@ -400,6 +451,9 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 each folder would come to, without syncing. A real transfer syncs first; a
 card set up for another machine is refused unless `--switch` is given, and
 `--drop-leftovers` lets the switch delete what the sync does not bring back.
+`--auto FILE` sets the CoCo 2's or Nano09's auto-start program in the profile (and `--auto ''`
+clears it); `--auto-program` picks the program on a disk, `--auto-how run` or
+`exec` the kind of a WAV tape.
 
 ## Tests
 
@@ -407,6 +461,7 @@ card set up for another machine is refused unless `--switch` is given, and
 python3 tests/test_units.py     # settings word, names, folders, WAV conversion, printouts
 python3 tests/test_profiles.py  # the three machines, sync, switching, their firmware zips
 python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync that merges
+python3 tests/test_autostart.py # the auto-start program: its name in /AUTO, and its sync
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
 ```
@@ -450,13 +505,21 @@ machine, files changed on both sides, no record at all, a merge too big for a
 disk, and disks that must be refused. Then a sync on a folder card merges
 one, keeps `NAME~`, and the transfer after puts the merged disk on.
 
+`test_autostart.py` offers a disk's programs and a tape's kind, names each
+kind of program in `/AUTO`, refuses what cannot go on, writes, replaces and
+removes it on a folder card, and syncs: a high score saved on the card's copy
+comes back to the file chosen here, a disk changed on both sides is merged,
+and with that file gone the disk still comes back.
+
 `test_rtl.py` settles that last question -- whether the FPGA agrees. It writes
 a card with subfolders and blank tapes, then runs **the FPGA's own
 `sd_store.v`** over the image (Icarus Verilog, with the SD card model from the
 `coco2` project) and has it build its menu: the home page, and every folder it
 can open. Every entry, its order and where each category ends must match
 what this program predicted, and fsck.vfat must find nothing wrong with the
-card afterwards. It needs `iverilog`
+card afterwards. The card carries an auto-start disk too: the FPGA must find
+it in `/AUTO` past every list, as a disk to `RUN` under its own name, and put
+it in drive 0 when asked. It needs `iverilog`
 and the `coco2` project around it, and says so and stops if either is
 missing; nothing else here depends on them.
 

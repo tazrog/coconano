@@ -148,7 +148,8 @@ module menu (
     output reg         ren_edit,         // the editor is open
     output reg  [3:0]  ren_pos,          // characters typed so far
     output reg         ren_fail,         // the last rename result was a failure
-    output reg  [2:0]  msg               // transient notice, see MSG_*
+    output reg  [2:0]  msg,              // transient notice, see MSG_*
+    output wire        boot_guard        // the power-up guard is running
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
@@ -268,6 +269,7 @@ module menu (
     // it takes itself off again the moment one arrives.
     reg        self_open;
     wire       booting = (boot_hold != 27'd0);
+    assign     boot_guard = booting;     // the auto start waits for it too
 
     // --- helpers -------------------------------------------------------------
     wire        on_file  = (level != L_ROOT) && (level != L_SET)

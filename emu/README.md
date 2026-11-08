@@ -1,0 +1,155 @@
+# CoCo Nano Emulator
+
+The CoCo Nano on a Linux PC: a Color Computer 2 in a window, running from an
+SD card folder laid out exactly as the Nano's card is, with the Nano's own F12
+menu, settings and keys. A card set up for the board works here, and what the
+emulator saves onto it -- disks, recorded tapes, print jobs, settings -- goes
+back to the board.
+
+![the menu](../sim/menu_scene0.png)
+
+## Install
+
+```bash
+./install.sh
+```
+
+That builds it if needed and adds **CoCo Nano Emulator** to the application
+menu (`./install.sh --remove` takes it out). It needs `build-essential`,
+`libsdl2-dev` and `python3`, and `zenity` to choose the card folder from a
+window:
+
+```bash
+sudo apt install build-essential libsdl2-dev python3 zenity
+```
+
+`./build.sh` alone builds `build/coconano-emu`. Its 6809 is XRoar's (GPL v3
+or later, like this project), compiled from XRoar 1.12.1's source, which is
+not in this repository: the script uses `$XROAR_SRC`,
+`~/Downloads/xroar-1.12.1` or `build/xroar-1.12.1`, and downloads it into
+`build/` if none is there.
+
+## The card
+
+The first time, it asks where the SD card is; after that it opens the same
+folder each time. To change it:
+
+- **SETTINGS > SD CARD FOLDER** in the F12 menu. Selected, it shows the whole
+  path under the list; **Enter** opens a folder window, starting at the card
+  in use, while the CoCo keeps running. The machine is rebuilt from the new
+  card at once (the cartridge, disks and tape are let go), and the choice is
+  remembered. A folder that cannot be opened, or a cancelled window, leaves
+  the card as it was.
+- From a terminal:
+
+  ```bash
+  build/coconano-emu /path/to/card     # this card, remembered from now on
+  build/coconano-emu --choose-card     # the folder window first
+  ```
+
+If the remembered folder is not there when it starts (a microSD card not
+plugged in, say), the menu opens on SD CARD FOLDER and says so.
+
+The folder is the Nano's card layout:
+
+```
+CARTS/  DISKS/  TAPES/    cartridges, disks and tapes; folders two levels deep
+ROMS/                     the machine: Color BASIC, the Extended half, a disk ROM
+CUSTOM/                   ROM sets (folders) and single ROMs
+PRINTS/                   print jobs land here
+COCO2.CFG                 the settings, shared with a real card
+```
+
+- **Your ROMs.** None comes with it. `ROMS/` is read by the Nano's rules: a
+  16 KB `COCOBAS.ROM`, or `bas13.rom` and `extbas11.rom` as two files, and a
+  disk ROM whose name begins `D` (`DECB11.ROM`, `DISK11.ROM`) for drives.
+  With no BASIC the menu opens on ROM SETS and says so: put one in `ROMS/`
+  and press **F5**.
+- **Any card works**: a mounted microSD card, a folder the
+  [SD card program](../coco2_sdcard/README.md) staged with **Folder…**, or a
+  folder of your own. Folder names are matched in any case, and the SD card
+  program's source folders (`cart`, `disks`, `tape`, `roms`, `custom`) are
+  taken as well, so a folder of sources works as a card.
+- **Files of any name.** The menu shows each as an 8.3 name, as the Nano does.
+
+## Using it
+
+It is the Nano: see the [main README](../README.md#using-it) and the manual
+for the menu, ROM sets, disks, tapes and settings. In short:
+
+| Key | |
+|---|---|
+| **F12** | the menu; in it, back to the home page |
+| **F1 F2 F3 F4** (or left **Ctrl**, **Super**, left **Alt**, **Tab** in COCO NATURAL) | CARTS, DISKS, TAPES, SETTINGS |
+| **F6 / F8** in TAPES | rewind / wind past the last recording |
+| **Page Up / Down** | a page of the menu |
+| **F9 / F10 / F11** | mute / volume down / up |
+| **Home** | CLEAR; **Escape** is BREAK |
+| **F5** | the reset button: tap for a warm reset, hold a second for a cold start |
+| **F7** | full screen |
+
+**Gamepads** drive the joysticks: the first is the right joystick (its second
+stick, if it has one, the left), the second the left. Any button is fire.
+
+**Settings** are the Nano's eight and are saved to `COCO2.CFG`. On a PC,
+DISPLAY picks the picture's width (HDMI TV 720, PC MONITOR 640), ASPECT RATIO
+the window's shape, and HDMI AUDIO OFF mutes the sound.
+
+What it remembers between runs -- the card, the ROM set, the last tape -- is
+in `~/.config/coconano-emu/state`. The Nano keeps the last two in `COCO2.CFG`
+by cluster number; the emulator leaves those bytes as they are.
+
+## How close it is
+
+It runs the Nano's machine, from `basic/tools/cocomini.c` and the Nano's RTL:
+
+- the SAM's map types, P1 (only with the 64K memory size set, as the Nano
+  gates it) and both rate bits, the speed poke setting, and the boot turbo;
+- the VDG drawn into the Nano's 720-wide raster, each line in its own mode,
+  with the MC6847T1's lower case, artifact colour from a five-pixel window,
+  and the graphics modes' blend;
+- the WD1793 on four drives, 35 or 40 tracks, JVC headers, each sector written
+  back to its file at once, and `DSKINI` keeping the sectors as the Nano does;
+- tapes that stay where they stopped, leader until the CoCo is listening,
+  `CSAVE` onto `CSAVE`, `BLANKn` and `TAPEnn`, a `BLANKn` renamed `TAPEnn`
+  once recorded on, and the `*`, `<<<` and `>>>` marks;
+- the virtual printer, decoded as `printer_rx.v` decodes it;
+- the 1 MB extended memory at `$FF50-$FF53`;
+- the keyboard as the Pico bridge makes it, from `tools/pico/coco_kbd.c`'s own
+  tables, with its strokes timed in the CoCo's own time.
+
+It is an emulator, not the gates: the CPU is XRoar's rather than
+`cpu6809e.v`, sound is a simpler model of the analogue bus, a mid-line
+colour-set split (Dragonfire's) is drawn a line at a time, and the CPU runs
+at the Nano's 0.8969 MHz.
+
+## Files
+
+| | |
+|---|---|
+| `src/machine.c` | the CoCo 2: CPU glue, SAM, PIAs, VDG, sound, WD1793, tape, printer, extended memory |
+| `src/card.c` | the card folder: catalogue, ROM rules, COCO2.CFG, new disks, renames, the emulator's state |
+| `src/menu.c` | the F12 menu, as `menu_overlay.v` draws it |
+| `src/keys.c` | the keyboard, as the Pico bridge makes it |
+| `src/main.c` | the window, sound, keys, gamepads, and the test script |
+| `build.sh`, `install.sh` | build; menu entry |
+| `make_icon.py` | `icon.png`, in the VDG's own letters |
+| `test_emu.py` | the tests |
+
+## Tests
+
+```bash
+python3 test_emu.py
+```
+
+runs the emulator headless (`--script`) against cards it lays out from your
+own ROMs (`$COCO_ROMS`, or `../../coco2nano/roms`): BASIC from three ROM files,
+typing, NEW BLANK DISK and a program saved and read back in a new session,
+`CSAVE` onto a blank tape and `CLOAD` back after F6, the printer, a rename,
+the T1 setting in `COCO2.CFG`, the pitch of `SOUND`, a card with no BASIC,
+and a ROM set.
+
+A script is lines of `FIELD COMMAND ...`: `key NAME`, `keydown NAME`,
+`keyup NAME`, `text "..."` (`\r` for ENTER), `shot FILE.ppm`, `screen`,
+`dump ADDR LEN` (hex), `wav FILE` (raw 16-bit 48 kHz from then on) and
+`quit`. Key names are SDL's (`F12`, `Down`, `Return`, `Escape`).

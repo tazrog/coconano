@@ -27,6 +27,9 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
   * /PRINTS, where the virtual printer files every print job as PRINTnn.TXT
     (FPGA build 20261002.02b on).  The CoCo only prints to the card if the
     folder is there, so every transfer makes it.
+  * /AUTO, the one program the CoCo 2 or Nano09 starts by itself at power-up
+    unless SHIFT is held (CoCo 2 FPGA build 20261027.01b on; Nano09 firmware
+    after 20261027.02).  Its name says how: see auto_plan.
 
 One card serves three machines on the same board, each a PROFILE here with
 its own folders, settings and firmware (PLATFORMS below):
@@ -198,6 +201,7 @@ NEWDSK_RE = re.compile(r"^NEW[0-9][0-9]\.DSK$")
 PRINTS_FOLDER = "PRINTS"
 PRINTS_ALIASES = ("PRINTS", "PRINT")        # what sd_store.v accepts
 PRINT_RE = re.compile(r"^PRINT[0-9][0-9]\.TXT$", re.IGNORECASE)
+AUTO_FOLDER = "AUTO"                        # sd_store.v's hit_auto
 TAPENN_RE = re.compile(r"^TAPE[0-9][0-9]\.CAS$")
 
 
@@ -1118,6 +1122,7 @@ class Plan:
     # remembered one, or the machine's defaults -- because the file is also
     # what tells this program, next time, which machine the card is for.
     cfg_fallback: bytes = b""
+    auto: object = None        # AutoPlan: what /AUTO becomes
 
 
 def item_size(item):
@@ -1149,7 +1154,8 @@ def child_dirs(subs, parent):
 
 
 def make_plan(card, items, *, tidy=False, prune=False, replace=True,
-              write_cfg=True, settings=None, enabled=None, drop=(), keep=()):
+              write_cfg=True, settings=None, enabled=None, drop=(), keep=(),
+              auto=None):
     """Decide what happens to every source file and every file already on the
     card, and predict the menu the FPGA will build.
 
@@ -1167,8 +1173,12 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
     gen="card", so each can be unticked; "oncard" is one left as it is.
     """
     if PLATFORM.layout == "files":
-        return nano_plan(card, items, prune=prune, replace=replace,
+        plan = nano_plan(card, items, prune=prune, replace=replace,
                          enabled=enabled, drop=drop, keep=keep)
+        plan.auto = auto_plan(card if card and os.path.isdir(card) else "", auto)
+        if plan.auto.status == "bad":
+            plan.warnings.append(f"Auto start: {plan.auto.problem} /AUTO is left as it is.")
+        return plan
     settings = settings or Settings()
     enabled = enabled or {k: True for k in FOLDERS}
     items[:] = [it for it in items if it.gen != "card"]
@@ -1492,8 +1502,255 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                         + ", ".join("/" + r for r in resort)
                         + (" is" if len(resort) == 1 else " are")
                         + " rewritten in order: files are kept, but the transfer takes longer.")
+    ap = auto_plan(card if have_card else "", auto)
+    if ap.status == "bad":
+        warnings.append(f"Auto start: {ap.problem} /AUTO is left as it is.")
+    elif ap.card_name and len(catalogue) >= MAX_ENTRIES:
+        warnings.append(f"Auto start needs one of the {MAX_ENTRIES} menu entries "
+                        "free, and the menus take them all: the CoCo will not find "
+                        f"{ap.card_name}.")
     return Plan(items, tidy, prune, replace, write_cfg, settings, catalogue,
-                hidden, warnings, order, dirs, views, tidy_kinds)
+                hidden, warnings, order, dirs, views, tidy_kinds, auto=ap)
+
+
+# --------------------------------------------------------------------------
+# Auto start
+# --------------------------------------------------------------------------
+# One program the CoCo 2 starts by itself at power-up, unless SHIFT is held
+# (FPGA build 20261027 on): the one file in /AUTO.  The FPGA reads what to do
+# from its name (sd_store.v, autostart.v):
+#
+#   NAME.CCC   a cartridge: loaded, and it starts itself
+#   NAME.DSK   a disk in drive 0, then it types RUN"NAME"
+#   NAME.DSM   ... LOADM"NAME":EXEC
+#   NAME.CAS   a tape on the deck, CLOAD, and once it has loaded RUN
+#   NAME.CAM   ... CLOADM:EXEC
+#
+# so a disk's card name is the name of the program on it that starts it.
+#
+# Nano09's OS runs /AUTO/AUTO.BIN, AUTO.BAT (a script) or AUTO.BAS (BASIC)
+# at power-up, before the root's AUTOEXEC.BIN or AUTOEXEC.BAT; the program
+# goes on under that name, whatever it is called here.
+#
+# The profile keeps the program's own file here, and a sync brings the card's
+# copy back to it (_sync_auto).
+AUTO_PLATFORMS = ("coco2", "nano09")
+NANO_AUTO = {"bin": "a program", "bat": "a script", "bas": "a BASIC program"}
+# what autostart.v can type: A-Z, 0-9 and -, eight at most
+TYPEABLE_RE = re.compile(r"^[A-Z0-9-]{1,8}$")
+AUTO_KIND = {"dsk": "disk", "jvc": "disk", "vdk": "disk",
+             "cas": "tape", "wav": "tape",
+             "ccc": "cart", "rom": "cart", "bin": "cart"}
+
+
+def auto_kind(path):
+    """cart / disk / tape for a file that can start the machine (Nano09:
+    "file"), else None."""
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    if PLATFORM.layout == "files":
+        return "file" if ext in NANO_AUTO else None
+    return AUTO_KIND.get(ext)
+
+
+def auto_card_kind(name):
+    """What the FPGA takes a file in /AUTO for, by its extension."""
+    if PLATFORM.layout == "files":
+        return "file"
+    ext = name.upper().rsplit(".", 1)[-1] if "." in name else ""
+    if ext.startswith("DS"):
+        return "disk"
+    if ext.startswith("CA") or ext == "WAV":
+        return "tape"
+    return "cart"
+
+
+def cas_type(data):
+    """The file type in a .CAS image's name block: 0 BASIC, 1 data, 2
+    machine code; None if there is no name block to read."""
+    i = data.find(b"\x55\x3C\x00")
+    if i < 0 or len(data) < i + 4 + 9:
+        return None
+    return data[i + 4 + 8]
+
+
+def disk_programs(data):
+    """[(NAME, "run" | "exec")] of the programs on a Disk BASIC disk that
+    RUN"NAME" or LOADM"NAME" starts: NAME.BAS saved as a program, NAME.BIN
+    as machine code.  Empty if it is not a Disk BASIC disk."""
+    data = data[len(data) % 256:]           # a JVC header, if any
+    try:
+        files = rsdos.read(data)
+    except rsdos.NotRSDOS:
+        return []
+    out = []
+    for key, f in sorted(files.items()):
+        name, _, ext = key.partition(".")
+        if not TYPEABLE_RE.match(name):
+            continue
+        if ext == "BAS" and f.type == 0:
+            out.append((name, "run"))
+        elif ext == "BIN" and f.type == 2:
+            out.append((name, "exec"))
+    out.sort(key=lambda t: t[1] != "run")   # BASIC first: it usually loads the rest
+    return out
+
+
+def auto_typed(kind, how, program=""):
+    """What the CoCo types to start it."""
+    if kind == "disk":
+        return f'RUN"{program}"' if how == "run" else f'LOADM"{program}":EXEC'
+    if kind == "tape":
+        return "CLOAD, then RUN" if how == "run" else "CLOADM:EXEC"
+    return ""
+
+
+def auto_choices(path):
+    """How a file can be started: [{"how", "program", "label"}], the likely
+    one first.  Empty if nothing in it can be."""
+    kind = auto_kind(path)
+    if kind == "file":
+        ext = os.path.splitext(path)[1].lower().lstrip(".")
+        return [{"how": "run", "program": "", "label": f"run it ({NANO_AUTO[ext]})"}]
+    try:
+        data = read(path)
+    except OSError:
+        return []
+    if kind == "disk":
+        return [{"how": how, "program": name, "label": auto_typed(kind, how, name)}
+                for name, how in disk_programs(data)]
+    if kind == "tape":
+        t = cas_type(data) if path.lower().endswith(".cas") else None
+        hows = ["run"] if t == 0 else ["exec"] if t == 2 else ["run", "exec"]
+        return [{"how": h, "program": "", "label": auto_typed(kind, h)} for h in hows]
+    if kind == "cart":
+        return [{"how": "cart", "program": "", "label": "starts by itself"}]
+    return []
+
+
+@dataclasses.dataclass
+class AutoPlan:
+    src: str = ""              # the program's own file here
+    card_name: str = ""        # NAME.EXT in /AUTO; "" for no auto start
+    kind: str = ""             # cart / disk / tape
+    typed: str = ""            # what the CoCo types to start it
+    status: str = "none"       # new / replace / same / none / bad
+    problem: str = ""          # with "bad": why it cannot go on
+    folder: str = ""           # the card's /AUTO as it is spelled there, "" none
+    remove: list = dataclasses.field(default_factory=list)   # names in it that go
+    convert: bool = False      # a WAV the FPGA cannot play as it is
+
+    def content(self):
+        return convert_wav(self.src) if self.convert else read(self.src)
+
+
+def auto_target(spec):
+    """(card name, kind, typed, convert) for an auto start setting
+    ({"src", "how", "program"}), or ValueError saying why it cannot be."""
+    src = spec.get("src") or ""
+    if not os.path.isfile(src):
+        raise ValueError(f"{src or 'no file'} is not there.")
+    kind = auto_kind(src)
+    if kind is None:
+        raise ValueError(f"{os.path.basename(src)} is not "
+                         + ("a .BIN, .BAT or .BAS." if PLATFORM.layout == "files"
+                            else "a cartridge, disk or tape."))
+    if kind == "file":
+        return "AUTO." + os.path.splitext(src)[1].upper().lstrip("."), kind, "", False
+    size = os.path.getsize(src)
+    how = spec.get("how") or ""
+    convert = False
+    if kind == "cart":
+        if size > CART_MAX:
+            raise ValueError(f"{os.path.basename(src)} is {size} bytes, more than a "
+                             f"{CART_MAX // 1024} KB cartridge.")
+        return short_base(os.path.splitext(os.path.basename(src))[0]) + ".CCC", kind, "", False
+    if kind == "disk":
+        if size > DISK_MAX:
+            raise ValueError(f"{os.path.basename(src)} is too big for a disk.")
+        prog = (spec.get("program") or "").upper()
+        progs = dict(disk_programs(read(src)))
+        if not prog and progs:
+            prog = next(iter(progs))
+        if not prog:
+            raise ValueError(f"{os.path.basename(src)} has no BASIC program or "
+                             "machine code to start.")
+        if not TYPEABLE_RE.match(prog):
+            raise ValueError(f"{prog} cannot be typed: letters, digits and - only.")
+        if progs and prog not in progs:
+            raise ValueError(f"{prog} is not on {os.path.basename(src)} any more.")
+        how = progs.get(prog, how or "run")
+        return f"{prog}.{'DSK' if how == 'run' else 'DSM'}", kind, \
+            auto_typed(kind, how, prog), False
+    if src.lower().endswith(".wav"):
+        convert = not wav_info(src)[0]
+    else:
+        t = cas_type(read(src))
+        how = "run" if t == 0 else "exec" if t == 2 else (how or "run")
+    how = how if how in ("run", "exec") else "run"
+    name = short_base(os.path.splitext(os.path.basename(src))[0])
+    return f"{name}.{'CAS' if how == 'run' else 'CAM'}", kind, auto_typed(kind, how), convert
+
+
+def auto_plan(card, spec):
+    """What /AUTO becomes: the program the setting names, only it, or (no
+    setting, another machine) nothing at all."""
+    p = AutoPlan()
+    got = find_ci(card, (AUTO_FOLDER,)) if card else []
+    p.folder = got[0] if got else ""
+    there = []
+    if p.folder:
+        d = os.path.join(card, p.folder)
+        there = [n for n in os.listdir(d) if os.path.isfile(os.path.join(d, n))]
+    if not (spec and spec.get("on") and spec.get("src")) or \
+            PLATFORM.key not in AUTO_PLATFORMS:
+        p.remove = there
+        return p
+    try:
+        p.card_name, p.kind, p.typed, p.convert = auto_target(spec)
+    except (ValueError, OSError) as e:
+        p.status, p.problem = "bad", str(e)
+        return p
+    p.src = spec["src"]
+    p.remove = [n for n in there if n.upper() != p.card_name]
+    same = [n for n in there if n.upper() == p.card_name]
+    if not same:
+        p.status = "new"
+    else:
+        q = os.path.join(card, p.folder, same[0])
+        data = p.content()
+        p.status = "same" if read(q) == data else "replace"
+    return p
+
+
+def write_auto(card, ap, log=print):
+    """Carry out an AutoPlan.  Returns a list of problems."""
+    problems = []
+    if ap is None or ap.status == "bad":
+        return problems
+    d = os.path.join(card, ap.folder or AUTO_FOLDER)
+    for n in ap.remove:
+        try:
+            os.remove(os.path.join(d, n))
+            log(f"remove {AUTO_FOLDER}/{n}")
+        except OSError as e:
+            problems.append(f"{AUTO_FOLDER}/{n}: {e}")
+    if ap.card_name and ap.status in ("new", "replace"):
+        try:
+            os.makedirs(d, exist_ok=True)
+            _write(os.path.join(d, ap.card_name), ap.content())
+            log(f"{'replace' if ap.status == 'replace' else 'copy '} "
+                f"{AUTO_FOLDER}/{ap.card_name} <- {os.path.basename(ap.src)}"
+                + (f" (the CoCo types {ap.typed})" if ap.typed else ""))
+        except (OSError, RuntimeError) as e:
+            problems.append(f"{AUTO_FOLDER}/{ap.card_name}: {e}")
+            log(f"FAILED {AUTO_FOLDER}/{ap.card_name}: {e}")
+    elif not ap.card_name and ap.folder:
+        try:
+            os.rmdir(d)
+            log(f"removed folder /{ap.folder} (no auto start)")
+        except OSError:
+            pass
+    return problems
 
 
 # --------------------------------------------------------------------------
@@ -1718,6 +1975,8 @@ def execute(card, plan, log=print, progress=None, cancel=None):
                 problems.append(f"{folder}/{d}/{it.card_name}: {e}")
                 log(f"FAILED {folder}/{d}/{it.card_name}: {e}")
 
+    problems += write_auto(card, plan.auto, log=log)
+
     # The CoCo's printer only prints to the card when there is a /PRINTS
     if not find_ci(card, PRINTS_ALIASES):
         os.makedirs(os.path.join(card, PRINTS_FOLDER), exist_ok=True)
@@ -1859,7 +2118,8 @@ def card_cfg_path(card, key=None):
 # EDIT and COPY write files of their own.  So its profile is ONE folder,
 # copied onto the card's root as it is, folders and all, under 8.3 names.
 # The CoCos' folders and settings files are not Nano09's.
-COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} | set(PRINTS_ALIASES)
+COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} | set(PRINTS_ALIASES) \
+    | {AUTO_FOLDER}
 NOT_NANO = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
 # NANO09.CFG as the OS writes it with nothing changed (menu.asm cfg_collect):
 # "N091", 40 columns, 28 rows, black on light green, border 0, HDMI 4:3, key
@@ -1893,8 +2153,9 @@ def scan_files(source):
                     p = os.path.join(root, f)
                     items.append(Item("file", f.upper()[:12], os.path.getsize(p), p,
                                       ok=False, sub=short_base(top, "FOLDER"),
-                                      note=f"in {top}/, a folder name the CoCos use: "
-                                           "rename the folder to copy it"))
+                                      note=f"in {top}/, a folder name the card keeps "
+                                           "for the machines' own use: rename the "
+                                           "folder to copy it"))
             continue
         names = taken.setdefault(here.upper(), set())
         dirs[:] = sorted((d for d in dirs if not _system(d)), key=str.lower)
@@ -1928,7 +2189,7 @@ def nano_card_files(card):
     """Nano09's files on the card: [CardFile] with `sub` the folder they are
     in, as the card spells it."""
     out = []
-    for rel, path in platform_files(card, "nano09"):
+    for rel, path in platform_files(card, "nano09", auto=False):
         parts = rel.split("/")
         out.append(CardFile("file", "", parts[-1], path, os.path.getsize(path),
                             "/".join(parts[:-1])))
@@ -1988,7 +2249,7 @@ def nano_execute(card, plan, log=print, progress=None, cancel=None):
     cancel = cancel or (lambda: False)
     work = [it for it in plan.items if it.status in ("new", "replace", "remove")]
     real = {}                       # UPPER card folder -> as the card spells it
-    for rel, _ in platform_files(card, "nano09", dirs=True):
+    for rel, _ in platform_files(card, "nano09", dirs=True, auto=False):
         real.setdefault(rel.upper(), rel)
 
     def folder(sub):
@@ -2030,6 +2291,7 @@ def nano_execute(card, plan, log=print, progress=None, cancel=None):
             except OSError:
                 break
             sub = "/".join(sub_parts(sub)[:-1])
+    problems += write_auto(card, plan.auto, log=log)
     if card_cfg_path(card) is None and plan.cfg_fallback:
         _write(os.path.join(card, PLATFORM.cfg_name), plan.cfg_fallback)
         log(f"write {PLATFORM.cfg_name}, so the card says it is set up for Nano09")
@@ -2041,12 +2303,14 @@ def nano_execute(card, plan, log=print, progress=None, cancel=None):
 # --------------------------------------------------------------------------
 # Which machine a card is for, and what is the machine's on it
 # --------------------------------------------------------------------------
-def platform_files(card, key, dirs=False):
+def platform_files(card, key, dirs=False, auto=True):
     """[(path below the card, absolute path)] of every file that belongs to a
     machine's layout, in directory order: for a CoCo everything in its five
     folders (any alias, any depth) and its cartridges loose in the root; for
     Nano09 everything else.  dirs=True lists the folders instead.  The card
-    reader's own folders and the settings files are never in it."""
+    reader's own folders and the settings files are never in it.  /AUTO,
+    the auto-start program's, is in it for both (auto=False: for Nano09,
+    not, where its own files are meant)."""
     out = []
     coco = PLATFORMS[key].layout == "coco"
 
@@ -2075,7 +2339,9 @@ def platform_files(card, key, dirs=False):
         if _system(e.name):
             continue
         if e.is_dir(follow_symlinks=False):
-            if (up in COCO_DIRS and up not in PRINTS_ALIASES) if coco else up not in COCO_DIRS:
+            nano_auto = not coco and auto and up == AUTO_FOLDER and key in AUTO_PLATFORMS
+            if nano_auto or ((up in COCO_DIRS and up not in PRINTS_ALIASES) if coco
+                             else up not in COCO_DIRS):
                 if dirs:
                     out.append((e.name, e.path))
                 walk(e.name)
@@ -2108,7 +2374,7 @@ def card_platform(card):
             if head.startswith(PLATFORMS[k].cfg_magic):
                 found.append(k)
     coco_files = bool(platform_files(card, "coco2"))
-    nano_files = bool(platform_files(card, "nano09"))
+    nano_files = bool(platform_files(card, "nano09", auto=False))
     if len(found) == 1:
         return found[0], "cfg"
     if len(found) > 1:
@@ -2201,7 +2467,9 @@ def disk_listings(card, key, agreed):
     out = {}
     for rel, path in platform_files(card, key):
         r = rel.upper()
-        if not r.endswith(".DSK") or r not in agreed:
+        is_disk = r.endswith(".DSK") or (r.startswith(AUTO_FOLDER + "/")
+                                         and auto_card_kind(r) == "disk")
+        if not is_disk or r not in agreed:
             continue
         try:
             data = read(path)
@@ -2247,7 +2515,8 @@ def default_profile(key):
     if p.layout == "files":
         return {"sources": {"file": ""}, "enabled": {"file": True},
                 "replace": True, "prune": False, "firmware_dir": fw,
-                "card_cfg": ""}
+                "card_cfg": "",
+                "autostart": {"on": False, "src": "", "how": "", "program": ""}}
     if key == "coco2":
         sources = default_sources()
     else:
@@ -2266,7 +2535,9 @@ def default_profile(key):
             "settings": dataclasses.asdict(Settings.from_word(p.default_word)),
             "save_prints": True,
             "prints_dir": os.path.join(os.path.expanduser("~"), f"{p.name.replace(' ', '')} prints"),
-            "firmware_dir": fw, "card_cfg": ""}
+            "firmware_dir": fw, "card_cfg": "",
+            # the program the machine starts at power-up: see auto_plan
+            "autostart": {"on": False, "src": "", "how": "", "program": ""}}
 
 
 def profile_sources(prof, key, need=()):
@@ -2429,7 +2700,7 @@ def sync_card(card, key, prof, log=print, progress=None, cancel=None, switching=
                     res.problems.append(f"printouts: {e}")
         else:
             srcs = profile_sources(prof, key, need=("file",))
-            _sync_files(card, srcs, rec, agree, res, log, progress, cancel)
+            _sync_files(card, prof, srcs, rec, agree, res, log, progress, cancel)
     if res.cfg:
         prof["card_cfg"] = res.cfg[:512].hex()
     save_record(card, key, agree, disk_listings(card, key, agree))
@@ -2583,6 +2854,9 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
         progress(i / max(1, len(files)) * 0.95, f"comparing {rel}")
         parts = rel.split("/")
         name = parts[-1]
+        if parts[0].upper() == AUTO_FOLDER:
+            _sync_auto(rel, path, prof, srcs, rec, agree, res, log, all_disks, bases)
+            continue
         ext = name.upper().rsplit(".", 1)[-1] if "." in name else ""
         if len(parts) == 1:
             kind, sub = "cart", ""
@@ -2658,6 +2932,45 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
         _bring_back(rel, path, dest, c, res, log, agree)
 
 
+def _sync_auto(rel, path, prof, srcs, rec, agree, res, log, all_disks, bases):
+    """The auto-start program comes back to the file it was copied from,
+    which the profile names: a disk the machine saved on is copied or merged
+    into it as any disk is, and so is a Nano09 program (a BASIC one can be
+    saved over).  With no such file any more, one it changed comes into the
+    disks (Nano09: files) folder; a cartridge or a tape never changes."""
+    kind = auto_card_kind(rel)
+    size, c = os.path.getsize(path), _sha1_hex(path)
+    src = (prof.get("autostart") or {}).get("src") or ""
+    if src and os.path.isfile(src) and auto_kind(src) == kind:
+        if kind not in ("disk", "file"):
+            if not src.lower().endswith(".wav") and _sha1_hex(src) == c:
+                agree[rel.upper()] = [size, c]
+            return
+        what, c = _decide(rel, path, src, rec, res, log, force=all_disks,
+                          can_merge=bases is not None and kind == "disk")
+        if what == "same":
+            agree[rel.upper()] = [size, c]
+        elif what == "copy":
+            _bring_back(rel, path, src, c, res, log, agree)
+        elif what == "merge":
+            _merge_back(rel, path, src, c,
+                        bases.get(rel.upper()) if rel.upper() in rec else None,
+                        res, log, agree)
+        return
+    r = rec.get(rel.upper())
+    if kind not in ("disk", "file") or (r and r == [size, c]):
+        res.kept.append((rel, "the auto-start program, not changed on the card"))
+        return
+    name = os.path.basename(rel)
+    if kind == "disk":
+        name = os.path.splitext(name)[0] + ".DSK"
+    dest = _new_home(srcs["disk" if kind == "disk" else "file"], {}, "", name, c)
+    if dest is None:
+        agree[rel.upper()] = [size, c]
+        return
+    _bring_back(rel, path, dest, c, res, log, agree)
+
+
 def _move_named_tape(card, rel, path, tape_root, res, log, agree):
     """TAPEnn.CAS in /TAPES/BLANK -> SAVES, on the card and in the profile."""
     parts = rel.split("/")
@@ -2693,7 +3006,7 @@ def _move_named_tape(card, rel, path, tape_root, res, log, agree):
         log(f"FAILED {rel}: {e}")
 
 
-def _sync_files(card, srcs, rec, agree, res, log, progress, cancel):
+def _sync_files(card, prof, srcs, rec, agree, res, log, progress, cancel):
     root = srcs["file"]
     items = scan_files(root)
     index, sub_dirs = {}, {}
@@ -2701,7 +3014,10 @@ def _sync_files(card, srcs, rec, agree, res, log, progress, cancel):
         index[(it.sub.upper(), it.card_name)] = it
         if it.sub:
             sub_dirs.setdefault(it.sub.upper(), os.path.dirname(it.src))
-    files = platform_files(card, "nano09")
+    for rel, path in platform_files(card, "nano09"):
+        if rel.upper().startswith(AUTO_FOLDER + "/"):
+            _sync_auto(rel, path, prof, srcs, rec, agree, res, log, False, None)
+    files = platform_files(card, "nano09", auto=False)
     for i, (rel, path) in enumerate(files):
         if cancel():
             raise Cancelled()

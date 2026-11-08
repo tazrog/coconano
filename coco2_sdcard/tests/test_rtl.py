@@ -63,6 +63,8 @@ def parse(out):
     """The simulation's dump -> [(where, [(is_dir, name), ...], bounds)]."""
     lists, place, cur, bounds = [], None, None, None
     for line in out.splitlines():
+        if line.startswith("AUTO"):
+            continue
         if line.startswith("OPEN2 "):
             _, cat, a, b = line.split(None, 3)
             place = (int(cat), a.strip(), b.strip())
@@ -102,6 +104,15 @@ def main():
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "wb") as f:
             f.write(data)
+    # the auto-start program: a Disk BASIC disk with GAME.BAS on it
+    sys.path.insert(0, os.path.join(COCO2, "tools"))
+    import dsk
+    d = dsk.blank()
+    dsk.put(d, "GAME", "BAS", b"\x26\x00\x00\x0a\x87\x20\x22\x48\x49\x22\x00\x00\x00",
+            0, False)
+    autodisk = os.path.join(tree, "disks", "Games", "game1.dsk")
+    with open(autodisk, "wb") as f:
+        f.write(d)
     with open(img, "wb") as f:
         f.truncate(40 * 1024 * 1024)
     subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO2", img],
@@ -114,7 +125,12 @@ def main():
         settings = sdcore.Settings()
         items = sdcore.scan_sources(sources)
         plan = sdcore.make_plan(card, items, tidy=True, write_cfg=True,
-                                settings=settings)
+                                settings=settings,
+                                auto={"on": True, "src": autodisk,
+                                      "how": "run", "program": "GAME"})
+        check(plan.auto.card_name == "GAME.DSK" and plan.auto.typed == 'RUN"GAME"',
+              f"the auto start goes on as /AUTO/GAME.DSK, RUN\"GAME\" "
+              f"({plan.auto.card_name}, {plan.auto.typed})")
         problems = sdcore.execute(card, plan, log=lambda t: None)
         check(problems == [], f"the transfer ran ({problems})")
         os.sync()
@@ -181,6 +197,14 @@ def main():
     everywhere = {(k, p) for (k, p) in plan.order if p}
     check(seen == everywhere,
           f"the FPGA opened every folder the tool made ({sorted(everywhere - seen)})")
+
+    print("\nthe auto-start program")
+    auto = next((l.split() for l in sim.stdout.splitlines() if l.startswith("AUTO ")), [])
+    check(auto[1:6] == ["1", str(len(plan.catalogue)), "1", "0", "GAME"],
+          f"the FPGA finds /AUTO/GAME.DSK past every list, a disk, RUN, named GAME "
+          f"({' '.join(auto[1:])})")
+    go = next((l.split() for l in sim.stdout.splitlines() if l.startswith("AUTOGO ")), [])
+    check(go[1:3] == ["1", "1"], f"asked for, it goes into drive 0 ({' '.join(go[1:])})")
 
     fsck = subprocess.run(["fsck.vfat", "-n", img], capture_output=True, text=True)
     check(fsck.returncode == 0, "fsck.vfat finds nothing wrong with the card")

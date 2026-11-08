@@ -86,7 +86,7 @@ module tb_tape;
         .tape_head(tape_head), .tape_moved(tape_moved),
         .tape_rew_req(rew_req), .tape_end_req(end_req), .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(),
-        .status(status), .err(err)
+        .au_go(1'b0), .status(status), .err(err)
     );
 
     // The CPU side of a CLOAD: the motor, and reads of $FF20 once listening.

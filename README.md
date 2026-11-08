@@ -33,8 +33,9 @@ it, how to use it, and how it is put together.
 - [Hardware](#hardware): the PCB, the case, wiring, the keyboard bridge,
   joysticks, headphones
 - [The SD card](#the-sd-card) and [ROMs](#roms)
-- [Using it](#using-it): power-up, keys, the menu, cartridges, disks, tape,
+- [Using it](#using-it): power-up, auto start, keys, the menu, cartridges, disks, tape,
   the printer, settings, if a display shows nothing
+- [The emulator](#the-emulator)
 - [How it is put together](#how-it-is-put-together)
 - [Testing](#testing)
 - [Repository layout](#repository-layout)
@@ -279,6 +280,7 @@ which builds this layout:
 /CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
 /CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
 /PRINTS/              print jobs, one PRINTnn.TXT each
+/AUTO/                the one program started at power-up (see Auto start)
 /COCO2.CFG            the settings, 512 bytes
 ```
 
@@ -375,6 +377,29 @@ seconds -- and at the normal rate for everything a program could time.
 The display is kept dark until the settings are read, so it sees exactly one
 video mode. Nothing opens the menu in the first two seconds, so keys meant for
 BASIC never land in it.
+
+### Auto start
+
+A card can carry one program the machine starts by itself: the only file in
+`/AUTO`. When the two-second guard ends -- BASIC has been at `OK` for about a
+second -- the program is loaded as the menu would load it, and the keys that
+start it are typed into the keyboard matrix, each held 39 ms:
+
+| In `/AUTO` | What happens |
+|---|---|
+| `NAME.CCC` (or any other extension) | the cartridge is loaded, which resets the CoCo and starts it |
+| `NAME.DSK` | the disk goes in drive 0, then `RUN"NAME"` |
+| `NAME.DSM` | the disk goes in drive 0, then `LOADM"NAME":EXEC` |
+| `NAME.CAS` | the tape goes on the deck, then `CLOAD`, and `RUN` once the motor has stayed stopped for 0.3 s |
+| `NAME.CAM` | the tape goes on the deck, then `CLOADM:EXEC` |
+
+`NAME` is the file's own eight-character name, so the program on a disk must
+have the disk file's name (letters, digits and `-`). **SHIFT held at any time
+before then skips it**: nothing is loaded and nothing typed. Opening the menu
+first skips it too, and opening it while the keys are typed stops them. The
+auto-start tape is not remembered as the last tape. The SD card program puts
+the program there, names it, and syncs a disk the game saved on back to the
+file it came from.
 
 ### Keys
 
@@ -579,6 +604,16 @@ and no RTL can change that. In order of how likely each is to help:
 
 ---
 
+## The emulator
+
+[`emu/`](emu/README.md) is the CoCo Nano on a Linux PC: a CoCo 2 in a window,
+running from an SD card folder in the Nano's layout, with the Nano's F12
+menu, ROM rules, settings and keys. A card made for the board works in it, and
+what it saves goes back to the board. `emu/install.sh` builds it and adds
+**CoCo Nano Emulator** to the application menu.
+
+---
+
 ## How it is put together
 
 ### One clock
@@ -670,6 +705,9 @@ printer.
   bytes; NitrOS-9 depends on it.
 - **The WD1793** implements the seven status bits Disk BASIC tests, and
   generates the index pulse at 300 RPM; seeks and spin-up are instant.
+- **Auto start.** `/AUTO` is walked once, last, at power-up. Its first file is
+  catalogued past `n_total`, where no list reaches it, and `src/io/autostart.v`
+  asks for it through the menu's own load, mount and tape requests.
 - **Creating files** (NEW BLANK DISK, `COCO2.CFG`, print jobs) uses contiguous
   free clusters only, so a chain is computed rather than stored. The FAT is
   written before the directory entry, so an interrupted creation leaves lost
@@ -744,6 +782,7 @@ src/io/sam.v             MC6883 SAM
 src/io/pia6821.v         MC6821 PIA
 src/io/fdc1793.v         WD1793 disk controller
 src/io/menu.v            the menu: folders, settings, actions
+src/io/autostart.v       the /AUTO program at power-up, and the keys that start it
 src/io/kbd_bridge.v      the keyboard bridge's serial link
 src/io/coco_joystick.v   DAC and comparator joystick model
 src/io/joystick_adc.v    the MCP3008
@@ -760,6 +799,7 @@ src/mem/coco_memory.v    64 KB RAM, BASIC ROM, character generator, cartridge st
 src/mem/xmem.v           the extended-memory port
 basic/                   COCO2 NANO BASIC and NANO DOS
 coco2_sdcard/            the SD card program
+emu/                     the CoCo Nano emulator for Linux
 hardware/coconanopcb/    the PCB
 hardware/case/           the printable cases
 docs/                    manual, build guide, joysticks, headphones

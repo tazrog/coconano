@@ -668,7 +668,15 @@ module coco2_top (
         end
     endgenerate
 
-    wire [6:0] kb_rows = br_rows;
+    // The auto start's typing: one key, and SHIFT with it, pressed into the
+    // rows as the keyboard would.  See autostart.v.
+    wire       au_inj, au_inj_sh;
+    wire [5:0] au_inj_pos;
+    wire       au_key = au_inj && !cols_hi[au_inj_pos[2:0]];
+    wire       au_shk = au_inj && au_inj_sh && !cols_hi[7];
+    wire [6:0] kb_rows = br_rows
+                       & ~({7{au_key}} & (7'd1 << au_inj_pos[5:3]))
+                       & ~{au_shk, 6'd0};
 
     // The bridge reports menu keys as levels; the menu wants press events.
     reg  [7:0] br_menu_d;
@@ -1005,6 +1013,19 @@ module coco2_top (
     // The settings menu wins: it is modal, the volume indicator is transient.
     wire [23:0] rgb_out = ovl_on ? ovl_rgb : vol_on ? vol_rgb : rgb;
 
+    // The program in /AUTO, started at power-up unless SHIFT is held
+    wire        au_ready, au_ml, au_go, boot_guard;
+    wire [6:0]  au_idx;
+    wire [1:0]  au_kind;
+    wire [47:0] au_name;
+    autostart auto_start (
+        .clk(pclk), .rst_n(rst_n),
+        .ready(au_ready), .kind(au_kind), .ml(au_ml), .name(au_name),
+        .guard(boot_guard), .shift(br_matrix[55]), .menu_open(menu_open),
+        .motor(pia1_cra[5] && pia1_ca2),
+        .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
+    );
+
     sd_store store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
@@ -1012,8 +1033,10 @@ module coco2_top (
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
-        .load_req(act_load), .mount_req(act_mount), .tape_req(act_tape),
-        .mount_drv(act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
+        .load_req(act_load || (au_go && (au_kind == 2'd0))),
+        .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
+        .tape_req(act_tape || (au_go && (au_kind == 2'd2))),
+        .mount_drv(au_go ? 2'd0 : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
         .mkdisk_req(act_mkdisk), .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(act_cd), .cd_up(act_cdup), .cd_home(act_cdhome), .cd_cat(act_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(cat_dir_bits),
@@ -1024,7 +1047,9 @@ module coco2_top (
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
         .rset_req(act_rset), .rset_std(act_rstd), .rs_idx(rs_idx), .rs_seen(rs_seen),
         .rs_std(rs_std), .rs_busy(rs_busy),
-        .act_idx(act_idx),
+        .act_idx(au_go ? au_idx : act_idx),
+        .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
+        .au_name(au_name), .au_go(au_go),
         .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(e_falling),
         .wr_addr(ldr_addr), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
@@ -1150,7 +1175,7 @@ module coco2_top (
         .act_cd(act_cd), .act_cdup(act_cdup), .act_cdhome(act_cdhome), .act_cat(act_cat),
         .act_reset(act_reset), .act_hard(act_hard), .act_basic(act_basic),
         .act_rset(act_rset), .act_rstd(act_rstd),
-        .msg(menu_msg)
+        .msg(menu_msg), .boot_guard(boot_guard)
     );
 
     // -----------------------------------------------------------------------

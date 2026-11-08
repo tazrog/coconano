@@ -24,6 +24,9 @@
 //   * files whatever the CoCo prints as /PRINTS/PRINTnn.TXT, one a print job
 //     (see "the virtual printer").
 //
+//   * finds the auto-start program: the one file in /AUTO, catalogued after
+//     everything else so no list shows it (see "auto start").
+//
 //   * loads and saves COCO2.CFG, a pre-allocated 512-byte file in the root.
 //     Rewriting its first sector in place needs no FAT or directory update,
 //     which is what makes persistent settings possible without a FAT32 writer.
@@ -237,6 +240,22 @@ module sd_store #(
     output wire        prn_busy,
 
     // --- card state --------------------------------------------------------
+    // --- auto start -----------------------------------------------------------
+    // The file in /AUTO: its entry, what it is (0 cartridge, 1 disk, 2 tape:
+    // the extension's first two letters, DS or CA/WA, anything else is a
+    // cartridge), whether it is machine code (the extension ends in M: LOADM
+    // rather than RUN), and its name, six bits a character ({b6, b4-b0}, see
+    // autostart.v).  au_ready from the end of the power-up scan until a
+    // re-scan moves the catalogue.  tape_req with au_go is the auto-start
+    // tape, which is not remembered as the last tape.
+    output reg         au_ready,
+    output reg  [6:0]  au_idx,
+    output reg  [1:0]  au_kind,
+    output reg         au_ml,
+    output reg  [47:0] au_name,
+    input  wire        au_go,
+
+    // --- card state --------------------------------------------------------
     output reg  [3:0]  status,
     output reg  [3:0]  err
 );
@@ -429,8 +448,12 @@ module sd_store #(
     reg [2:0]  stage;                  // 0 root, 1 carts, 2 disks, 3 tapes, 4 roms
     reg [4:0]  nw_cnt;
     reg        nw_active;
-    reg [31:0] sub_clust [0:5];        // 5 is /PRINTS
-    reg [5:0]  sub_have;
+    reg [31:0] sub_clust [0:6];        // 5 is /PRINTS, 6 /AUTO
+    reg [6:0]  sub_have;
+    // /AUTO is walked once, at the end of the power-up scan, and its file is
+    // catalogued past n_total, where no list reaches.  au_done keeps every
+    // later scan out of it: they rebuild the lists, not the power-up.
+    reg        au_done, au_found;
     reg [31:0] cfg_clust;
 
     // --- subfolders ----------------------------------------------------------
@@ -1066,7 +1089,7 @@ module sd_store #(
     // dot, which no real 8.3 name can.  Not at the second level either,
     // where a folder could not be opened.
     wire accept_dir = ent_live && ent_dir && (stage != 3'd0) && (stage != 3'd4)
-                   && (stage != 3'd6)
+                   && (stage[2:1] != 2'b11)
                    && (dname[0] != ".") && !dattr[1]
                    && !(walk_ov && (fold_depth == 2'd2));
 
@@ -1081,7 +1104,8 @@ module sd_store #(
          (stage == 3'd2) ? is_dsk :
          (stage == 3'd3) ? (is_cas || is_wav) :
          (stage == 3'd4) ? (is_rom || is_ccc) :
-         (stage == 3'd5) ? (is_rom || is_ccc) : 1'b0);
+         (stage == 3'd5) ? (is_rom || is_ccc) :
+         (stage[0] && !dattr[1]));        // /AUTO: any file not hidden
 
     // PRINTnn.TXT, a finished print job, so the next one gets a new number
     wire is_printnn = (dname[0]=="P") && (dname[1]=="R") && (dname[2]=="I")
@@ -1114,6 +1138,8 @@ module sd_store #(
     wire hit_prints = ent_live && ent_dir &&
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO2   ");
+    // The auto-start program's folder
+    wire hit_auto  = ent_live && ent_dir && (name8 == "AUTO    ");
     // The Extended half, by the only mark a directory entry carries.
     // What is actually loaded is still checked for "EX" before it counts.
     wire hit_ext = ent_live && !ent_dir && (dsize >= 32'h2000)
@@ -1286,7 +1312,8 @@ module sd_store #(
             acmd_tries<= 16'd0;
             cmd_byte  <= 3'd0;
             stage     <= 3'd0;
-            sub_have  <= 6'd0;
+            sub_have  <= 7'd0;
+            au_done   <= 1'b0; au_found <= 1'b0; au_ready <= 1'b0;
             found     <= 8'd0;
             phase     <= PH_NONE;
             load_pending  <= 1'b0;
@@ -1431,7 +1458,9 @@ module sd_store #(
             end
             if (wbuf_we || sec_req || secw_req) fdc_quiet <= 24'd0;
             else if (!fdc_idle)                 fdc_quiet <= fdc_quiet + 24'd1;
-            if (tape_req)  begin tapem_pending <= 1'b1; tapem_idx   <= act_idx; end
+            if (tape_req)  begin
+                tapem_pending <= 1'b1; tapem_idx <= act_idx; tape_auto <= au_go;
+            end
             // The category is latched with the request: the menu's level can
             // have moved on by the time it is served.  cd_busy goes up at
             // once, so the menu takes no Enter on a list about to change.
@@ -1755,6 +1784,8 @@ module sd_store #(
                     sub_clust[4] <= dclust; sub_have[4] <= 1'b1;
                 end else if (stage == 3'd0 && hit_prints) begin
                     sub_clust[5] <= dclust; sub_have[5] <= 1'b1;
+                end else if (stage == 3'd0 && hit_auto) begin
+                    sub_clust[6] <= dclust; sub_have[6] <= !au_done;
                 end else if (stage == 3'd0 && hit_cfg) begin
                     cfg_clust   <= dclust;
                     set_present <= 1'b1;
@@ -1809,6 +1840,16 @@ module sd_store #(
                             && (dclust == tape_clust)) begin
                             tboot_idx   <= found[6:0];
                             tboot_found <= 1'b1;
+                        end
+                        // the auto-start program, the first file in /AUTO
+                        if ((stage == 3'd7) && !au_found) begin
+                            au_found <= 1'b1;
+                            au_idx   <= found[6:0];
+                            au_kind  <= (ext3[23:8] == "DS") ? 2'd1
+                                      : ((ext3[23:8] == "CA") || is_wav) ? 2'd2 : 2'd0;
+                            au_ml    <= (ext3[7:0] == "M");
+                            for (k = 0; k < 8; k = k + 1)
+                                au_name[6*k +: 6] <= {dname[7-k][6], dname[7-k][4:0]};
                         end
                         meta_scr   <= (stage == 3'd3) && !accept_dir
                                                        && (is_csave || is_blank || is_tapenn);
@@ -2304,10 +2345,15 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                // /PRINTS is walked last, after /CUSTOM, and adds nothing to
-                // the catalogue: `found` is where /CUSTOM left it.
-                end else if (stage == 3'd6) begin
-                    n_total <= found;
+                // /PRINTS is walked after /CUSTOM, and adds nothing to the
+                // catalogue: `found` is where /CUSTOM left it.  Then /AUTO,
+                // at power-up only, whose file goes in past n_total.
+                end else if ((stage[2:1] == 2'b11) && (stage[0] || !sub_have[6])) begin
+                    if (!stage[0]) n_total <= found;
+                    if (stage[0]) begin
+                        au_done  <= 1'b1;
+                        au_ready <= au_found;
+                    end
                     status  <= ST_RDY;
                     phase   <= PH_NONE;
                     // A re-scan after creating a file goes back to finish
@@ -2357,6 +2403,7 @@ module sd_store #(
                     stage   <= 3'd3;
                     rs_walk <= 1'b0;
                 end else if (sub_have[stage] || rs_go) begin
+                    if (stage == 3'd6) n_total <= found;
                     rs_walk      <= rs_go;
                     rs_first     <= rs_go;
                     cur_cluster  <= rs_go ? {4'd0, rs_clust}
@@ -2430,7 +2477,9 @@ module sd_store #(
                     status       <= ST_LOAD;
                     decb_pos     <= 4'd0;
                     decb_hit     <= 1'b0;
-                    was_rom      <= ({1'b0, pending_idx} >= b_rom);
+                    // not the auto-start cartridge, past n_total
+                    was_rom      <= ({1'b0, pending_idx} >= b_rom)
+                                 && ({1'b0, pending_idx} < n_total);
                     rom_nocart   <= 1'b0;
                     st           <= H_LOADW;
                 end else if (mount_pending && n_total != 8'd0) begin
@@ -2715,7 +2764,7 @@ module sd_store #(
                 // belongs afterwards if it turns out to be part of a BASIC.
                 // rl_mode is that second pass, and its destination is known.
                 to_rom       <= (rl_mode != 2'd0) ||
-                                (({1'b0, pending_idx} >= b_rom) && (ms_q >= 32'h4000));
+                                (was_rom && (ms_q >= 32'h4000));
                 to_half      <= (rl_mode == 2'd2);
                 vec_hi       <= 8'd0;
                 ecb_sig      <= 2'd0;
@@ -3346,7 +3395,8 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 6'd0;
+                sub_have      <= 7'd0;
+                au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
                 tboot_found   <= 1'b0;
@@ -3782,7 +3832,8 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 6'd0;
+                sub_have      <= 7'd0;
+                au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
                 tboot_found   <= 1'b0;

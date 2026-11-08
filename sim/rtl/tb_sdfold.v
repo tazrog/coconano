@@ -93,7 +93,7 @@ module tb_sdfold;
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(),
         .tape_need(1'b0), .tape_pos(32'd0), .tape_ready(),
         .tape_addr(8'd0), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(),
-        .status(status), .err(err)
+        .au_go(1'b0), .status(status), .err(err)
     );
 
     // ---- bookkeeping -------------------------------------------------------
