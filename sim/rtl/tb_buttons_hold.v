@@ -3,7 +3,8 @@
 // moves on.  A hold is only a hold: S2 switches HDMI TV / PC MONITOR (bit 13),
 // S1 switches 480p NTSC / 576p PAL (bit 4), each saved, and the press that
 // began it does nothing -- so holding again switches back, every time.  The
-// hold time is 1 ms here (1.5 s on the board).
+// hold time is 1 ms here (1.5 s on the board), and the
+// button tick 1 us (1 ms).
 `timescale 1ns/1ps
 `default_nettype none
 module tb_buttons_hold;
@@ -15,13 +16,17 @@ module tb_buttons_hold;
     reg set_valid = 0;
     reg s1 = 0, s2 = 0;                      // the debounced levels
     wire s1_tap, s2_tap, vid_cycle, std_cycle;
+    // The ticks are 1 us here (1 ms on the board), so 1000 of them still
+    // make the 1 ms hold this bench has always used.
+    wire tick;
+    button_ms_tick #(.CLK_HZ(27_000)) tk (.clk(clk), .rst_n(rst_n), .tick(tick));
     wire [15:0] settings;
     wire set_save, menu_open;
     wire [2:0] level;
     wire [7:0] sel;
 
-    button_tap #(.HOLD_N(27000)) t1 (.clk(clk), .rst_n(rst_n), .level(s1), .tap(s1_tap), .hold(std_cycle));
-    button_tap #(.HOLD_N(27000)) t2 (.clk(clk), .rst_n(rst_n), .level(s2), .tap(s2_tap), .hold(vid_cycle));
+    button_tap #(.HOLD_N(1000)) t1 (.clk(clk), .rst_n(rst_n), .tick(tick), .level(s1), .tap(s1_tap), .hold(std_cycle));
+    button_tap #(.HOLD_N(1000)) t2 (.clk(clk), .rst_n(rst_n), .tick(tick), .level(s2), .tap(s2_tap), .hold(vid_cycle));
 
     menu dut (
         .clk(clk), .rst_n(rst_n),

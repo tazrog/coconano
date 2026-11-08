@@ -270,12 +270,16 @@ module coco2_top (
     // configuration pin, and 79 did not work either -- so the one switch that
     // does work carries both jobs, which is what a real CoCo's single reset
     // button does anyway.
-    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .btn_n(btn_reset_n),
+    // one millisecond tick times every button (see buttons.v)
+    wire btn_tick;
+    button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
+
+    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_reset_n),
                           .level(rst_btn_level), .press(rst_btn_press));
 
-    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s1_n),
+    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n),
                           .level(s1_level), .press(s1_press));
-    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s2_n),
+    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s2_n),
                           .level(s2_level), .press(s2_press));
 
     // --- blind display-mode recovery ----------------------------------------
@@ -295,8 +299,8 @@ module coco2_top (
     // one hold, the next hold's press switched the mode and the hold switched
     // it straight back.
     wire s1_tap, s2_tap, vid_cycle, std_cycle;
-    button_tap tap1 (.clk(pclk), .rst_n(rst_n), .level(s1_level), .tap(s1_tap), .hold(std_cycle));
-    button_tap tap2 (.clk(pclk), .rst_n(rst_n), .level(s2_level), .tap(s2_tap), .hold(vid_cycle));
+    button_tap tap1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .level(s1_level), .tap(s1_tap), .hold(std_cycle));
+    button_tap tap2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .level(s2_level), .tap(s2_tap), .hold(vid_cycle));
 
     wire        menu_open;
     wire [2:0]  menu_level;
@@ -1064,7 +1068,7 @@ module coco2_top (
         .sec_ack(fdc_sec_ack), .sec_err(fdc_sec_err),
         .secw_req(fdc_secw_req), .secw_ack(fdc_secw_ack), .secw_err(fdc_secw_err),
         .rec_stb(rec_stb), .rec_byte(rec_byte), .rec_idle(rec_idle),
-        .rec_armed(rec_armed),
+        .rec_armed(rec_armed), .rec_busy(rec_busy),
         .wbuf_we(fdc_wbuf_we), .wbuf_addr(fdc_wbuf_addr), .wbuf_data(fdc_wbuf_data),
         .dsk_mounted(dsk_mounted), .dsk_idx(dsk_idx), .dsk_secs(dsk_secs),
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
@@ -1093,11 +1097,12 @@ module coco2_top (
     // What CSAVE is putting on the cassette output, decoded back into bytes
     // for sd_store to write to the tape file.
     wire [7:0]  rec_byte;
-    wire        rec_stb, rec_idle, rec_armed;
+    wire        rec_stb, rec_idle, rec_armed, rec_busy;
     tape_record #(.CLK_HZ(27_000_000)) recorder (
         .clk(pclk), .rst_n(coco_rst_n),
         .dac(pia1_pa_out),
         .motor(pia1_cra[5] && pia1_ca2),
+        .hold(rec_busy),
         .byte_out(rec_byte), .byte_stb(rec_stb), .synced(),
         .idle(rec_idle)
     );
@@ -1148,8 +1153,8 @@ module coco2_top (
         // F4 in either layout; Tab (bit 7) only in the natural one, because
         // in the modern layout the Pico types Tab as the right arrow.
         .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
-        .key_rew  (br_menu_press[7]),    // F6: rewind, in TAPES
-        .key_tend (br_extra_press[8]),   // F8: past the last recording, in TAPES
+        .key_rew  (br_menu_press[7]),    // F6: rewind the tape, any time
+        .key_tend (br_extra_press[8]),   // F8: fast-forward it, any time
         .key_pgup (br_extra_press[9]),   // Page Up / Down: a page of the list
         .key_pgdn (br_extra_press[10]),
         .no_basic(menu_nobas),

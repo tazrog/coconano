@@ -33,7 +33,8 @@ impl/pnr/coco2.fs: $(RTL) \
 	cp src/mem/rom_basic.hex src/video/charrom.hex .
 	python3 tools/check_states.py
 	python3 tools/version.py next
-	$(GW_SH) build.tcl
+	# gw_sh still starts Qt; headless, it must not look for a display
+	QT_QPA_PLATFORM=offscreen $(GW_SH) build.tcl
 	test impl/pnr/coco2.fs -nt VERSION
 	python3 tools/version.py built
 	python3 tools/make_firmware.py

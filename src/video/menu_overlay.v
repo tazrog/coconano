@@ -184,6 +184,10 @@ module menu_overlay (
     //   d       folder depth, 0 at the top of a category
     //   tr_col  the column the branch hangs from: 4, 6, 8
     //   n_col   where the name starts, two to the right of it
+    // (Declared before tr_d, which uses it.)  Inside a subfolder of the category this list belongs to: row 0 reads
+    // "< UP" and the title bar names the folders open.
+    wire fold_in  = ((level == L_CART) || (level == L_DISK) || (level == L_TAPE))
+                 && (fold_depth != 2'd0) && (fold_cat == (level[1:0] - 2'd1));
     wire [1:0] tr_d   = fold_in ? fold_depth : 2'd0;
     wire [5:0] tr_col = 6'd4 + {3'd0, tr_d, 1'b0};
     wire [5:0] n_col  = tr_col + 6'd2;
@@ -203,10 +207,6 @@ module menu_overlay (
 
     // A folder row ends its label with ">", as the root's category rows do.
     wire row_dir  = on_file_row && dir_bits[file_ix[6:0]];
-    // Inside a subfolder of the category this list belongs to: row 0 reads
-    // "< UP" and the title bar names the folders open.
-    wire fold_in  = ((level == L_CART) || (level == L_DISK) || (level == L_TAPE))
-                 && (fold_depth != 2'd0) && (fold_cat == (level[1:0] - 2'd1));
     // Title bar, after the category: col 19 ">", 21-28 the first folder's
     // name, col 30 ">", 32-39 the second's.  The names are kept by sd_store
     // in the name RAM after the catalogue, entries 128 and 129.
@@ -517,6 +517,11 @@ module menu_overlay (
         "ENTER SELECT  ESC BACK  RIGHT RENAME    ";
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
+    // In TAPES the two tape keys are what is worth knowing: F6 winds the tape
+    // on the deck back to its start, F8 fast-forwards it past its last
+    // recording, ready for the next CSAVE.  ENTER needs no saying there.
+    localparam [8*40-1:0] HELPTAPE =
+        "ESC BACK  F6 REWIND  F8 FAST FORWARD    ";
 
     // --- character for this cell --------------------------------------------
     reg [7:0] fixed_ascii;
@@ -552,7 +557,8 @@ module menu_overlay (
             end
         end else if (trow == ROW_HELP) begin
             if (tcol >= 6'd2 && tcol < 6'd42)
-                fixed_ascii = (ren_edit ? HELPREN : HELPLINE) >> (8 * (6'd41 - tcol));
+                fixed_ascii = (ren_edit ? HELPREN : (level == L_TAPE) ? HELPTAPE : HELPLINE)
+                              >> (8 * (6'd41 - tcol));
         end else if (entry_ok && (tcol == C_CUR)) begin
             fixed_ascii = is_sel ? ">" : " ";
         end else if (entry_ok && (tcol == 6'd3)) begin

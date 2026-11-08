@@ -68,6 +68,8 @@ model instead when the IDE is installed.
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
+| `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once | by hand |
+| `tb_tape_keys.v` | F6 / F8 working the tape at any time, menu closed or on any page | by hand |
 | `tb_menu_colours.v` | `menu_overlay.v` drawing whole frames | `tools/menu_render.py` (writes `sim/menu_scene*.png`) |
 
 The menu testbenches need no card image and run in under a minute:

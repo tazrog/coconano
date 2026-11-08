@@ -167,6 +167,7 @@ module sd_store #(
     input  wire [7:0]  rec_byte,
     input  wire        rec_idle,
     output wire        rec_armed,      // the scratch file is mounted
+    output wire        rec_busy,       // a recorded window is not on the card yet
 
     input  wire        wbuf_we,        // the FDC filling the buffer from the CPU
     input  wire [7:0]  wbuf_addr,
@@ -343,6 +344,7 @@ module sd_store #(
     // TAPEnn once something has been saved on it.
     reg        meta_blank;
 
+    reg [31:0] dclust, dsize;
     always @(posedge clk) begin
         if (meta_we) begin
             meta_clust[meta_waddr] <= dclust;
@@ -371,14 +373,15 @@ module sd_store #(
     // the block RAM is entirely spoken for.
     reg [7:0] obuf [0:255];
     reg [7:0] ob_q;
+    reg       ob_we;
+    reg [7:0] ob_waddr, ob_wdata;
+    reg [8:0]  didx;
     always @(posedge clk) begin
         if (ob_we) obuf[ob_waddr] <= ob_wdata;
         ob_q <= obuf[didx[7:0]];
     end
-    reg [7:0] ob_waddr, ob_wdata;
     reg [7:0] rbuf_addr, rbuf_data;
     reg       rbuf_we;
-    reg       ob_we;
     reg [7:0] db_q;
     reg [7:0] db_waddr, db_wdata;
     reg       db_we;
@@ -386,6 +389,8 @@ module sd_store #(
     // One read port, shared: the drive owns it unless a tape is playing.
     // While a disk sector is being written the buffers are addressed by the
     // byte about to go out, not by the FDC.
+    reg        secw_pending, wr_disk;
+    reg        wr_meta;                // a FAT or directory read-modify-write
     wire [7:0] db_raddr = (wr_disk || wr_meta) ? didx[7:0]
                         : tape_mounted ? tape_addr : buf_addr;
 
@@ -397,9 +402,11 @@ module sd_store #(
     end
     assign buf_data = db_q;
 
+    reg        tape_scratch;           // the mounted tape may be recorded into
     assign rec_armed = tape_mounted && tape_scratch;
     // Never write past the end of the scratch file: beyond it lies whatever
     // else is on the card.
+    reg [31:0] rec_pos;
     wire rec_room = (rec_pos + 32'd256) <= tape_size;
 
     // --- volume geometry ----------------------------------------------------
@@ -412,7 +419,6 @@ module sd_store #(
 
     // --- streaming ----------------------------------------------------------
     reg [31:0] lba;
-    reg [8:0]  didx;
     reg [3:0]  phase;
     localparam PH_MBR=4'd0, PH_VBR=4'd1, PH_DIR=4'd2, PH_FAT=4'd3,
                PH_FILE=4'd4, PH_CFG=4'd5, PH_SEC=4'd6, PH_HDR=4'd7,
@@ -426,7 +432,6 @@ module sd_store #(
     // --- directory entry under construction ---------------------------------
     reg [7:0]  dname [0:10];
     reg [7:0]  dattr;
-    reg [31:0] dclust, dsize;
     reg        eval;
     // "CSAVE   CAS" in an 8.3 directory entry
     wire is_csave = (dname[0]=="C") && (dname[1]=="S") && (dname[2]=="A")
@@ -557,7 +562,14 @@ module sd_store #(
     // recognised by name so a real tape can never be overwritten.
     reg        rec_pending, rec_write;
     reg [7:0]  rec_idx;
-    reg [31:0] rec_pos;
+    // A full window waiting to be written, or being written: until it is on
+    // the card, dbuf still holds it, so tape_record holds back its made-up
+    // leader and $3C (the only bytes that come faster than the card).
+    // It has to be up in the very clock the window's last byte arrives: the
+    // recorder sends one burst byte a clock, so a hold that only follows
+    // rec_pending let one more byte through, onto byte 0 of the full window.
+    assign rec_busy  = rec_pending || rec_write
+                    || (rec_stb && rec_armed && (rec_idx == 8'hFF));
     reg        rec_follow;             // the tape has played since: start at its head
     reg        rec_fill;               // padding the last window out with leader
     reg        tseek_want, tseek_rew;  // wind the player: to rec_pos, or to 0
@@ -569,6 +581,7 @@ module sd_store #(
     // the gap an earlier F8 left between two files.)  The head goes on the
     // second, the first left blank between -- or to 0, on a blank tape.
     reg        tend_want, tend_on, tend_nz, tend_z;
+    reg [31:0] tape_first, tape_want;
     wire [31:0] tend_next = tape_want + 32'd256;   // the window after
     // The same walk is made, quietly (tend_q: the head left where it is),
     // when a recordable tape is mounted, for `tape_last`: the end of the
@@ -579,12 +592,9 @@ module sd_store #(
     reg [21:0] tape_last;
     assign tape_atend = (tape_head[29:8] >= tape_last);
     assign tape_seek_pos = rec_pos;
-    reg        tape_scratch;           // the mounted tape may be recorded into
-    reg        secw_pending, wr_disk;
     reg        w_half;
     reg        tapem_pending, taper_pending, hard_pending;
     reg [6:0]  tapem_idx;
-    reg [31:0] tape_first, tape_want;
     reg [6:0]  pending_idx, mount_idx;
     reg [1:0]  mount_into;             // drive the pending mount is for
     reg [7:0]  req_track, req_sector;
@@ -637,9 +647,9 @@ module sd_store #(
     assign dsk_listed = drv_lst[cur_drv];
     // What a mount maps: the catalogue entry just chosen, or on a drive
     // switch the drive's own disk.
+    reg        remap;                  // this mount is a drive switch
     wire [31:0] mnt_clust = remap ? {4'd0, drv_clust[cur_drv]} : mc_q;
     wire [31:0] mnt_size  = remap ? {12'd0, drv_size[cur_drv]} : ms_q;
-    reg        remap;                  // this mount is a drive switch
 
     // --- creating a file -----------------------------------------------------
     // The card has been read-only in structure until now: settings are saved by
@@ -693,7 +703,6 @@ module sd_store #(
                WM_FILL=3'd4, WM_FSI=3'd5,
                WM_PRN=3'd6;            // a printer sector, out of names[]
     reg [2:0]  wmode;
-    reg        wr_meta;                // a FAT or directory read-modify-write
 
     // Free directory slots, noted as the power-up scan runs past them.
     reg [31:0] cfg_slot_lba, dsk_slot_lba;

@@ -23,8 +23,10 @@
 //                             /ROMS is -- and Enter on one builds the machine
 //                             from it now and at every power-up after
 //                             (COCO2.CFG keeps it); a loose file loads once
-//   SETTINGS   >              machine configuration, saved to the card
+//   SETTINGS   >              machine configuration: live at once, saved to
+//                             the card once, on leaving the page
 //   RESET                     reset, keeping whatever is loaded
+//   HARD RESET                cold start, as at power-up
 //   EXIT                      close the menu, change nothing
 //
 // Controls
@@ -65,8 +67,8 @@ module menu (
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3,  or left Alt
     input  wire        key_setts,        // Tab: settings
-    input  wire        key_rew,          // F6: in TAPES, rewind the tape
-    input  wire        key_tend,         // F8: in TAPES, wind it on past the last recording
+    input  wire        key_rew,          // F6: rewind the tape, at any time
+    input  wire        key_tend,         // F8: fast-forward it past the last recording, at any time
     input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
     input  wire        key_pgdn,
     // No BASIC has been loaded off the card, so the CPU is held in reset and
@@ -252,6 +254,21 @@ module menu (
     // --- restore settings once, when the card has been read ------------------
     reg set_applied;
 
+    // --- save on leave ---------------------------------------------------------
+    // A settings row changes the live value at once, so the picture and the
+    // keyboard follow it straight away, but COCO2.CFG is written only once,
+    // when the SETTINGS page is left -- by < BACK, Escape, F12, a shortcut
+    // key or closing the menu -- and only if a row was changed.  So stepping
+    // ARTIFACT COLOR round to the one wanted is one write, not three, and a
+    // display mode picked by mistake is not kept across a power cycle unless
+    // the page is left in it.  "Left" is seen generically, one clock late,
+    // rather than at every transition out: in_set_q is where the menu was.
+    // The S1/S2 holds still save at once: they are the blind recovery, made
+    // with nothing on screen to leave.
+    reg set_dirty;
+    reg in_set_q;
+    wire in_set = menu_open && (level == L_SET);
+
     // --- power-up guard ------------------------------------------------------
     // Nothing may open the menu, and nothing may step the video mode, for the
     // first two seconds.  The machine is supposed to come up on BASIC, and a
@@ -320,6 +337,8 @@ module menu (
             settings    <= SET_DEFAULT;
             set_save    <= 1'b0;
             set_applied <= 1'b0;
+            set_dirty   <= 1'b0;
+            in_set_q    <= 1'b0;
             act_idx     <= 6'd0;
             act_drive   <= 2'd0;
             act_mkdisk  <= 1'b0;
@@ -381,6 +400,19 @@ module menu (
                 msg       <= MSG_RENAME;
                 msg_timer <= 27'd81_000_000;          // 3 s
             end
+
+            // F6 and F8 work the tape deck at any time -- menu closed, so
+            // from BASIC, or on any page of it -- as the buttons on a
+            // cassette recorder would.  F6 winds the tape on the deck back to
+            // its beginning, as picking it again would; F8 fast-forwards it to
+            // just past its last recording, with a blank window between, so
+            // a CSAVE made now goes after everything on it.  Neither key
+            // reaches the CoCo, which has no function keys, and neither
+            // changes what the menu is doing.  A rewind is what every reset
+            // does anyway, mid-CLOAD included; sd_store ignores F8 without a
+            // tape it can record on.
+            if (key_rew)  act_trew <= 1'b1;
+            if (key_tend) act_tend <= 1'b1;
 
             if (jump) begin
                 menu_open <= 1'b1;
@@ -455,17 +487,6 @@ module menu (
                     level      <= L_ROOT;
                     sel        <= 8'd0;
                     if (fold_depth != 2'd0) act_cdhome <= 1'b1;
-                // F6 in TAPES: the tape on the deck back to its beginning,
-                // as picking it again would, without closing the menu.  The
-                // other tapes have no place to be wound from: each starts at
-                // its beginning whenever it is picked.
-                end else if (key_rew && (level == L_TAPE)) begin
-                    act_trew <= 1'b1;
-                // F8 in TAPES: the tape on the deck wound on to just past its
-                // last recording, with a blank window left between, so that a
-                // CSAVE made now goes after everything on it.
-                end else if (key_tend && (level == L_TAPE)) begin
-                    act_tend <= 1'b1;
                 end else if (key_down || btn_next_press) begin
                     sel <= ((sel + 8'd1) >= total_rows) ? 8'd0 : sel + 8'd1;
                 end else if (key_up) begin
@@ -516,33 +537,23 @@ module menu (
                         S_ART: begin
                             settings[1:0] <= (settings[1:0] == 2'd2) ? 2'd0
                                                                     : settings[1:0] + 2'd1;
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_ASPECT: begin
                             settings[2] <= ~settings[2];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_VDG: begin
                             settings[3] <= ~settings[3];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_VIDEO: begin
                             settings[4] <= ~settings[4];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_KBD: begin
                             settings[5] <= ~settings[5];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         // The row showed the mode but did nothing when you
                         // pressed Enter on it: the only way to change it was
@@ -562,7 +573,7 @@ module menu (
                         // is not worth that.  1.5 s reads a short line.
                         S_HDMIMODE: begin
                             settings[13] <= ~settings[13];
-                            set_save  <= 1'b1;
+                            set_dirty <= 1'b1;
                             msg       <= MSG_VIDMODE;
                             msg_timer <= 27'd40_000_000;
                         end
@@ -572,9 +583,7 @@ module menu (
                         // the headphone output keeps its sound.
                         S_HDMIAUD: begin
                             settings[6] <= ~settings[6];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         // SPEED POKE, settings[15:14]: off, POKE 65495,0,
                         // POKE 65497,0.  Zero in a settings word saved before
@@ -582,9 +591,7 @@ module menu (
                         S_SPEED: begin
                             settings[15:14] <= (settings[15:14] == 2'd2) ? 2'd0
                                                                          : settings[15:14] + 2'd1;
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         default: ;
                         endcase
@@ -672,6 +679,17 @@ module menu (
                 end
             end
 
+            // --- save on leave -----------------------------------------------
+            // Placed after the key handling, and before the holds, so a hold's
+            // own save (which carries every change) wins and clears the flag.
+            in_set_q <= in_set;
+            if (in_set_q && !in_set && set_dirty) begin
+                set_dirty <= 1'b0;
+                set_save  <= 1'b1;
+                msg       <= MSG_SAVED;
+                msg_timer <= 27'd40_000_000;
+            end
+
             // --- blind display recovery -------------------------------------
             // Bit 13 is HDMI TV or PC MONITOR (DVI): each hold switches it
             // to the other, and saves it, so it survives a power cycle.  The
@@ -683,6 +701,7 @@ module menu (
             if (vid_cycle && !booting) begin
                 settings[13] <= ~settings[13];
                 set_save  <= 1'b1;
+                set_dirty <= 1'b0;
                 // Leave the menu OPEN, on the row this just changed.  The
                 // overlay only draws while the menu is open, so closing it
                 // would hide the one message that says whether the mode landed
@@ -699,6 +718,7 @@ module menu (
             if (std_cycle && !booting) begin
                 settings[4] <= ~settings[4];
                 set_save  <= 1'b1;
+                set_dirty <= 1'b0;
                 menu_open <= 1'b1;
                 level     <= L_SET;
                 sel       <= S_VIDEO;

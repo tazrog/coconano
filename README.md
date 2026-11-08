@@ -11,13 +11,20 @@ power-up: Color BASIC (8 KB) is the least it needs, Extended BASIC beside it
 gives the full machine, and a disk ROM beside those gives drives. Nothing has
 to be chosen. See [ROMs](#roms).
 
-**Building or using one?** Two documents cover it end to end:
+**Building or using one?** Two printable, illustrated manuals:
 
-- **[`docs/CoCo2_Nano_Manual.pdf`](docs/CoCo2_Nano_Manual.pdf)** -- the
-  printable, illustrated manual: parts list, the board, fabrication, assembly
-  step by step, programming both modules, the SD card, a breadboard build in
-  three stages, and how to operate the finished machine. Rebuild it with
-  `tools/make_manual.sh` after editing `docs/coco2_nano_manual.html`.
+- **[`docs/CoCo_Nano_Build_Manual.pdf`](docs/CoCo_Nano_Build_Manual.pdf)** --
+  building it: parts list, the board, fabrication, assembly step by step,
+  programming both modules, and a breadboard build in three stages.
+- **[`docs/CoCo_Nano_Operators_Manual.pdf`](docs/CoCo_Nano_Operators_Manual.pdf)**
+  -- using it: the SD card, the on-screen menu page by page (every screen as
+  the machine draws it), cartridges, disks, tapes, the printer, joysticks,
+  displays, and programming in Color BASIC.
+
+Rebuild both with `tools/make_manual.sh` after editing
+`docs/build_manual.html`, `docs/operator_manual.html` or `docs/manual.css`.
+Also:
+
 - **[`docs/build_guide.md`](docs/build_guide.md)** -- the same build in the
   source tree's own terms, cross-linked into the files.
 
@@ -410,8 +417,8 @@ file it came from.
 | **F2** or **Super** | DISKS |
 | **F3** or left **Alt** | TAPES |
 | **F4**, or **Tab** in COCO NATURAL | SETTINGS |
-| **F6** (TAPES) | rewind the tape on the deck |
-| **F8** (TAPES) | wind the tape past its last recording |
+| **F6** | rewind the tape on the deck, at any time |
+| **F8** | fast forward the tape past its last recording, at any time |
 | **Page Up / Page Down** (menu) | 16 rows at a time |
 | **F9 / F10 / F11** | mute / volume down / volume up |
 | **Home** | CLEAR |
@@ -516,9 +523,10 @@ playback waits on the leader until the CoCo is actually reading.
 **A tape behaves like a cassette: it stays where it stopped.** A second
 `CLOAD` carries on from there, and a `CSAVE` records at that point, so one
 tape holds several programs one after another. It goes back to its beginning
-when you press **F6** in TAPES, pick it (or another tape) again, power up, or
-reset. **F8** winds it on to just past its last recording, ready for a
-`CSAVE` after everything already on it.
+when you press **F6** (at any time, menu open or not), pick it (or another tape) again, power up, or
+reset. **F8**, also at any time, fast-forwards it to just past its last recording, ready for a
+`CSAVE` after everything already on it. The bottom line of TAPES shows both
+keys.
 
 ```
   TAPES
@@ -572,8 +580,13 @@ there, and the games use it for pictures, sound and levels.
 
 ### Settings
 
-SETTINGS is saved to `/COCO2.CFG` the moment a value changes, and read at
-power-up. A card with no `COCO2.CFG` gets one at the first save.
+A setting takes effect the moment it changes, and is saved to `/COCO2.CFG`
+once, when you leave SETTINGS (`< BACK`, Esc, F12, a shortcut key, or closing
+the menu), and only if something changed. The message line then says
+**SETTINGS SAVED**. So a display mode picked by mistake is gone at the next
+power-up unless you left the page in it. The S1/S2 holds still save at once.
+The settings are read at power-up. A card with no `COCO2.CFG` gets one at the
+first save.
 
 | Setting | Values | |
 |---|---|---|

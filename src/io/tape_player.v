@@ -125,6 +125,15 @@ module tape_player #(
     // missed.  A block that is never seen is never checksummed, so the load
     // reports success with a whole block missing.
     reg        motor_d;
+    // The file byte the motor stopped in, to play again after the run-in.
+    // Re-reading it from tbuf is not safe: as the last byte of a window
+    // starts, the next window is copied in over tbuf, so a motor that stops
+    // in byte 255 came back to byte 255 of the NEXT window.  EDTASM stops
+    // the motor after every block, and that one wrong byte lands wherever
+    // the block happened to end -- so it is kept here instead (now_byte),
+    // and `replay` says the next file byte is it rather than tbuf's.
+    reg [7:0]  now_byte;
+    reg        replay;
     // A real deck does not move until PLAY is pressed, and programs rely on
     // it.  Personal Finance turns the motor on, shows its prompt and waits for
     // ENTER with the motor still running, and only then reads the tape.  A
@@ -186,6 +195,7 @@ module tape_player #(
             wav_rate_div <= 16'd612; tb_we <= 1'b0;
             play_base <= 32'd0; lead_left <= 9'd0;
             in_lead <= 1'b0; tail_done <= 1'b0; motor_d <= 1'b0;
+            now_byte <= 8'd0; replay <= 1'b0;
             rd_run <= 6'd0; listening <= 1'b0; moved <= 1'b0;
             copy_run <= 1'b0; copy_done <= 1'b0; copy_ph <= 1'b0;
         end else begin
@@ -210,6 +220,9 @@ module tape_player #(
                 listening <= 1'b0;
                 rd_run    <= 6'd0;
                 st        <= S_PLAY;
+                // stopped in a file byte (or in a run-in that was itself
+                // waiting to replay one): play that byte again from now_byte
+                if (!in_lead) replay <= 1'b1;
             end
 
             // The window copy runs on its own, alongside whatever the bit
@@ -238,6 +251,7 @@ module tape_player #(
             end
 
             S_FILL: begin
+                replay    <= 1'b0;
                 lead_left <= LEAD_BYTES;
                 listening <= 1'b0;
                 rd_run    <= 6'd0;
@@ -326,7 +340,9 @@ module tape_player #(
                 end
                 else if (fmt == F_WAV) st <= S_WAV;
                 else begin
-                    cur_byte <= tb_q;
+                    cur_byte <= replay ? now_byte : tb_q;
+                    if (!replay) now_byte <= tb_q;
+                    replay   <= 1'b0;
                     in_lead  <= 1'b0;
                     bit_no   <= 3'd0;
                     tick     <= 16'd0;
@@ -422,6 +438,7 @@ module tape_player #(
             // else is the window there, fetched as the first one is.  A copy
             // still running belongs to the old place, so it is stopped.
             if (seek && mounted) begin
+                replay    <= 1'b0;
                 play_base <= seek_pos;
                 play_idx  <= 8'd0;
                 pos       <= seek_pos;
