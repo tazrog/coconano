@@ -1,25 +1,30 @@
 #!/usr/bin/env bash
-# Build docs/CoCo2_Nano_Manual.pdf from docs/coco2_nano_manual.html.
+# Build the two manuals:
+#     docs/CoCo_Nano_Build_Manual.pdf       from docs/build_manual.html
+#     docs/CoCo_Nano_Operators_Manual.pdf   from docs/operator_manual.html
+# Both use docs/manual.css.
 #
-#   1. tools/build_manual.py redraws every picture -- the breadboard stages
-#      from gen_breadboard.py, the assembly steps from gen_assembly.py -- then
-#      numbers the sections and figures, fills in every cross-reference, writes
-#      the contents and splices in the breadboard step lists.  The source is
-#      written with IDs, never numbers, so nothing here can go stale.
-#   2. headless Chrome prints it.  It is the only engine here that honours
-#      @page and @page margin boxes, which is where the page numbers come
-#      from.  Every page is portrait: the breadboard pictures used to print
-#      on landscape pages of their own, and now run the full text width, with
-#      close-ups for the busy parts.
+#   1. tools/manual_screens.py redraws the menu pictures in the Operator's
+#      Manual from the real menu RTL (docs/img/menu/).  Skip it with
+#      NO_SCREENS=1 when the menu has not changed -- it takes a few minutes.
+#      The SD card program's tabs (docs/img/sdtool/) are drawn by
+#      tools/sdtool_screens.py ROMDIR, run by hand when the program changes:
+#      it needs your own ROM files, so it is not part of this build.
+#   2. tools/build_manual.py redraws every other picture -- the breadboard
+#      stages from gen_breadboard.py, the assembly steps from gen_assembly.py
+#      -- then numbers the sections and figures of both books together, fills
+#      in every cross-reference (one into the other book reads "the Build
+#      Manual, section N"), writes the contents and splices in the breadboard
+#      step lists.  The sources are written with IDs, never numbers, so
+#      nothing here can go stale.
+#   3. Chromium prints each one, headless.  It is the engine here that
+#      honours @page and @page margin boxes, which is where the page numbers
+#      come from.  Every page is portrait.
 #
-# Page numbers used to be stamped on afterwards with ghostscript, because the
-# Chrome of the day had no margin boxes.  Chrome 131 and later does, so that
-# step is gone.
-#
-# Chrome is the flatpak, so it needs --filesystem to see the project: its
-# sandbox carries xdg-documents and xdg-download only.  The whole coco2 tree,
-# not just docs/, because the design section shows the copper plots straight
-# out of hardware/coconanopcb/.
+# Chromium: the system one (Arch: pacman -S chromium) if there is one,
+# otherwise Google Chrome's flatpak, which needs --filesystem to see the
+# project -- the whole coco2 tree, not just docs/, because the design section
+# shows the copper plots straight out of hardware/coconanopcb/.
 #
 # If the board changes, re-export its geometry first so the assembly pictures
 # follow it:
@@ -29,13 +34,26 @@ set -e
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 D="$ROOT/docs"
-OUT="$D/CoCo2_Nano_Manual.pdf"
 
+[ -n "$NO_SCREENS" ] || python3 tools/manual_screens.py
 python3 tools/build_manual.py
 
-flatpak run --filesystem="$ROOT" com.google.Chrome \
-    --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
-    --print-to-pdf="$OUT" "file://$D/.manual_built.html" 2>/dev/null
+print_pdf() {    # print_pdf <built html> <pdf>
+    local args=(--headless --no-sandbox --disable-gpu --no-pdf-header-footer
+                --print-to-pdf="$2" "file://$1")
+    if command -v chromium >/dev/null; then
+        chromium "${args[@]}" 2>/dev/null
+    elif command -v google-chrome-stable >/dev/null; then
+        google-chrome-stable "${args[@]}" 2>/dev/null
+    else
+        flatpak run --filesystem="$ROOT" com.google.Chrome "${args[@]}" 2>/dev/null
+    fi
+}
 
-rm -f "$D/.manual_built.html"
-echo "built $OUT -- $(pdfinfo "$OUT" | awk '/^Pages/{print $2}') pages"
+for book in build:CoCo_Nano_Build_Manual operator:CoCo_Nano_Operators_Manual; do
+    src="$D/.${book%%:*}_built.html"
+    out="$D/${book#*:}.pdf"
+    print_pdf "$src" "$out"
+    rm -f "$src"
+    echo "built $out -- $(pdfinfo "$out" | awk '/^Pages/{print $2}') pages"
+done

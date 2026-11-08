@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Draw every menu screen in the Operator's Manual from the real menu RTL.
+
+    python3 tools/manual_screens.py          # writes docs/img/menu/*.png
+
+Each picture is one frame of src/video/menu_overlay.v, run in Icarus Verilog
+by sim/rtl/tb_manual_screens.v with the menu's state set for that screen, and
+the character generator the machine itself uses -- so the pictures are what
+the machine draws, not a mock-up, and they follow any change to the menu.
+
+The file names come from NAMES below, laid out as sd_store lays out its name
+RAM.  Each picture is cropped to the menu panel and doubled, pixel for pixel.
+"""
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(ROOT, "docs", "img", "menu")
+SRC = ["sim/rtl/tb_manual_screens.v", "src/video/menu_overlay.v",
+       "src/video/video_timing.v", "src/mem/coco_memory.v", "sim/rtl/gowin_prims.v"]
+
+# Catalogue entries, as the card scan would number them: CARTS, then DISKS,
+# then TAPES, then the ROMs.  A trailing "/" marks a folder.
+NAMES = {
+    0: "ARCADE/", 1: "BLOCKS", 2: "CHESS", 3: "GALAXY", 4: "MAZERUN",
+    5: "PINBALL", 6: "SPACEWAR", 7: "TENNIS",
+    10: "GAMES/", 11: "ADVENTUR", 12: "BASICPRG", 13: "BLKJACK", 14: "MYWORK",
+    15: "NEW01", 16: "UTILS",
+    20: "BLANK3", 21: "BLANK4", 22: "CSAVE", 23: "STARTREK", 24: "TAPE01", 25: "TAPE02",
+    30: "CLASSIC/", 31: "FROGGER", 32: "INVADERS", 33: "PACKMAN",
+    40: "COCO1/", 41: "HDBDOS/", 42: "EDTASM", 43: "SUPERDOS",
+    50: "BASIC13", 51: "EXTBAS11", 52: "DISK11", 53: "EDTASM", 54: "SUPERDOS",
+}
+# Slots after the catalogue (name RAM 1024 + slot*8): 0 and 1 the folders
+# named in the title bar, 2 STANDARD, 4-7 the disk in each drive.
+SLOTS = {0: "ARCADE", 1: "CLASSIC", 2: "STANDARD", 4: "ADVENTUR", 5: "MYWORK"}
+
+
+def dirbits(*ix):
+    return "%x" % sum(1 << i for i in ix)
+
+
+def keys(word):
+    """A name as the rename editor holds it: CoCo matrix positions, 6 bits each."""
+    v = 0
+    for k, ch in enumerate(word):
+        p = ord(ch) - ord("A") + 1 if ch.isalpha() else 32 + int(ch)
+        v |= p << (6 * k)
+    return "%x" % v
+
+
+CART = dict(level=1, fbase=0, ffiles=8, ffirst=1, rows=9, dirs=dirbits(0))
+DISK = dict(level=2, fbase=10, ffiles=7, ffirst=4, rows=11, dirs=dirbits(10),
+            drvhave=3, drvidxs="%x" % (11 | (14 << 7)))
+TAPE = dict(level=3, fbase=20, ffiles=6, ffirst=1, rows=7, tapem=1, tapeix=24)
+ROMS = dict(level=4, fbase=40, ffiles=4, ffirst=2, rows=6, dirs=dirbits(40, 41))
+
+# name: the menu's state for that picture
+SCENES = {
+    "home":         dict(level=0, sel=1, rows=9),
+    "home_saved":   dict(level=0, sel=5, rows=9, msg=4),
+    "carts":        dict(CART, sel=3),
+    "carts_folder": dict(level=1, fbase=30, ffiles=4, ffirst=1, rows=5, sel=2,
+                         foldcat=0, fdepth=1, dirs=dirbits(30)),
+    "carts_empty":  dict(level=1, fbase=0, ffiles=0, ffirst=1, rows=2, sel=1, msg=5),
+    "disks":        dict(DISK, sel=6),
+    "disks_drive1": dict(DISK, sel=1, actdrive=1),
+    "disks_new":    dict(DISK, sel=3, mkstat=2, newnum=2),
+    "disks_mounted": dict(DISK, sel=7, msg=3),
+    "tapes":        dict(TAPE, sel=5, tapeh=1),
+    "tapes_mid":    dict(TAPE, sel=5, tapeh=0),
+    "tapes_end":    dict(TAPE, sel=5, tapeh=0, tapeend=1),
+    "tapes_ready":  dict(TAPE, sel=4, tapeix=23, tapeh=1, msg=6),
+    "romsets":      dict(ROMS, sel=3, rsseen=1, rsix=40),
+    "romsets_std":  dict(ROMS, sel=1, rsstd=1),
+    "settings":     dict(level=5, sel=1, rows=9, settings=0x0001),
+    "settings_monitor": dict(level=5, sel=6, rows=9, settings=0x2001, msg=7),
+    "rename":       dict(TAPE, sel=5, tapeh=1, renedit=1, renpos=4, renidx=24, renkeys=keys("GAME")),
+    "rename_ok":    dict(TAPE, sel=5, tapeh=1, msg=2),
+    "rename_used":  dict(TAPE, sel=5, tapeh=1, msg=2, renfail=1, renwhy=0),
+    "no_basic":     dict(level=4, fbase=50, ffiles=5, ffirst=2, rows=7, sel=0, nobasic=1),
+}
+
+
+def names_hex():
+    ram = bytearray(b" " * 2048)
+    for ix, nm in NAMES.items():
+        ram[ix * 8: ix * 8 + 8] = nm.rstrip("/").ljust(8)[:8].encode()
+    for slot, nm in SLOTS.items():
+        a = 1024 + slot * 8
+        ram[a: a + 8] = nm.ljust(8)[:8].encode()
+    return "\n".join("%02x" % b for b in ram) + "\n"
+
+
+def png(path, w, h, px):
+    raw = b"".join(b"\x00" + bytes(px[y * w * 3:(y + 1) * w * 3]) for y in range(h))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n"
+                           + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def main(only=None):
+    os.makedirs(OUT, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="manual_screens_")
+    open(os.path.join(work, "names.hex"), "w").write(names_hex())
+    # the character generator reads its ROM by bare name, from where it runs
+    import shutil
+    for hx in ("charrom.hex", "rom_basic.hex"):
+        for src in (os.path.join(ROOT, hx), os.path.join(ROOT, "src", "video", hx),
+                    os.path.join(ROOT, "src", "mem", hx)):
+            if os.path.exists(src):
+                shutil.copy(src, os.path.join(work, hx))
+                break
+    exe = os.path.join(work, "tb")
+    subprocess.check_call(["iverilog", "-g2012", "-I", "src", "-I", "src/video",
+                           "-o", exe] + SRC, cwd=ROOT)
+    W, H, PAD, SCALE = 720, 480, 10, 2
+    for name, st in SCENES.items():
+        if only and name not in only:
+            continue
+        args = ["+%s=%s" % (k, v) for k, v in st.items()]
+        subprocess.check_call(["vvp", "-n", exe] + args, cwd=work, stdout=subprocess.DEVNULL)
+        frame = {}
+        for line in open(os.path.join(work, "menu_frame.txt")):
+            x, y, c = line.split()
+            frame[(int(x), int(y))] = int(c, 16)
+        # the panel: whatever is not the menu's background, inside the thin
+        # border the overlay draws round the whole screen
+        from collections import Counter
+        bg = Counter(frame.values()).most_common(1)[0][0]
+        lit = [(x, y) for (x, y), c in frame.items()
+               if c != bg and 8 <= x < W - 8 and 8 <= y < H - 8]
+        x0 = max(min(x for x, _ in lit) - PAD, 0); x1 = min(max(x for x, _ in lit) + PAD, W - 1)
+        y0 = max(min(y for _, y in lit) - PAD, 0); y1 = min(max(y for _, y in lit) + PAD, H - 1)
+        w, h = (x1 - x0 + 1) * SCALE, (y1 - y0 + 1) * SCALE
+        px = bytearray(w * h * 3)
+        for yy in range(h):
+            for xx in range(w):
+                c = frame.get((x0 + xx // SCALE, y0 + yy // SCALE), 0)
+                i = (yy * w + xx) * 3
+                px[i:i + 3] = bytes(((c >> 16) & 255, (c >> 8) & 255, c & 255))
+        out = os.path.join(OUT, name + ".png")
+        png(out, w, h, px)
+        print("wrote", os.path.relpath(out, ROOT), w, "x", h)
+
+
+if __name__ == "__main__":
+    main(set(sys.argv[1:]) or None)

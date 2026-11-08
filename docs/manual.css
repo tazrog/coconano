@@ -1,0 +1,233 @@
+/* Shared by docs/build_manual.html and docs/operator_manual.html.
+   Each book sets its own @page footer in its own <style>. */
+  /* ---------------------------------------------------------------------
+     The look is a Radio Shack computer manual of about 1982: heavy sans
+     headings, the TRS-80's red / green / blue bars, boxed NOTE and CAUTION
+     panels, and BASIC shown on the CoCo's own green screen.
+     --------------------------------------------------------------------- */
+  :root {
+    --ink: #1c1a17; --paper: #fffaf0; --cream: #f7f0de; --line: #ddd2b7;
+    --red: #d8262e; --green: #1e9b45; --blue: #1f5fd0;
+    --yellow: #f2c21b; --orange: #f07a18;
+    --screen: #43d94c; --screen-ink: #07330b;
+  }
+  @page :first { margin: 0;
+    @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
+
+  html { background: var(--paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 400 9.9pt/1.5 "Fira Sans", "DejaVu Sans", sans-serif; color: var(--ink); }
+  b, strong { font-weight: 800; }
+  i { font-style: italic; }
+  a { color: inherit; text-decoration: none; }
+  a.xref { font-weight: 800; color: var(--blue); }
+  p { margin: 0 0 7.5pt; }
+  ul, ol { margin: 0 0 9pt; padding-left: 15pt; }
+  li { margin-bottom: 3.5pt; }
+  code, kbd, .mono { font-family: "Fira Mono", "DejaVu Sans Mono", monospace; }
+  code { font-size: 0.86em; background: #efe5c9; padding: 0.05em 0.3em; border-radius: 2px; font-weight: 500; }
+  kbd { font: 800 0.8em "Fira Sans", sans-serif; border: 1pt solid var(--ink); border-bottom-width: 2.4pt;
+        border-radius: 3px; padding: 0.02em 0.4em; background: #fff; white-space: nowrap; }
+
+  /* ---- code, and the CoCo's own screen ---- */
+  pre { font: 500 8.5pt/1.48 "Fira Mono", "DejaVu Sans Mono", monospace; background: #17150f; color: #f3e8c6;
+        border-left: 5pt solid var(--yellow); border-radius: 3pt; padding: 7pt 10pt; margin: 8pt 0 11pt;
+        white-space: pre-wrap; overflow-wrap: break-word; break-inside: avoid; }
+  pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
+  pre.coco { background: var(--screen); color: var(--screen-ink); font: 700 9.6pt/1.45 "DejaVu Sans Mono", monospace;
+             border: 5pt solid #121212; border-radius: 10pt; box-shadow: inset 0 0 0 2pt #2aa832;
+             padding: 9pt 13pt; letter-spacing: 0.02em; }
+  pre.menu { background: #1b2330; color: #c8d2dc; border-left: 5pt solid #2d7dd2; }
+
+  /* ---- the cover ---- */
+  .cover { width: 215.9mm; height: 279.4mm; position: relative; overflow: clip; contain: paint; background: #14120e; color: #fff; }
+  .cover .band { position: absolute; left: 0; right: 0; top: 0; height: 17mm; background: #000;
+                 display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
+                 font: 800 8.5pt "Fira Sans"; letter-spacing: 0.26em; text-transform: uppercase; color: var(--yellow); }
+  .cover .band span:last-child { color: #9c9585; letter-spacing: 0.14em; }
+  .cover .logo { position: absolute; left: 16mm; top: 34mm; }
+  .cover .bars { display: flex; gap: 2.2mm; margin-bottom: 7mm; }
+  .cover .bars i { display: block; width: 19mm; height: 4.6mm; border-radius: 1mm; }
+  .cover .bars i:nth-child(1) { background: var(--red); }
+  .cover .bars i:nth-child(2) { background: var(--green); }
+  .cover .bars i:nth-child(3) { background: var(--blue); }
+  .cover h1 { font: italic 900 70pt/0.9 "Fira Sans"; margin: 0; letter-spacing: -2pt; }
+  .cover h1 span { color: var(--yellow); }
+  .cover .sub { font: 700 15pt/1.25 "Fira Sans"; color: #e9e2cf; margin-top: 6mm; max-width: 150mm; }
+  .cover .rainbow { position: absolute; left: -30mm; right: -30mm; top: 132mm; height: 44mm;
+                    transform: rotate(-9deg); transform-origin: center; }
+  .cover .rainbow i { display: block; height: 8.8mm; }
+  .cover .rainbow i:nth-child(1) { background: var(--red); }
+  .cover .rainbow i:nth-child(2) { background: var(--orange); }
+  .cover .rainbow i:nth-child(3) { background: var(--yellow); }
+  .cover .rainbow i:nth-child(4) { background: var(--green); }
+  .cover .rainbow i:nth-child(5) { background: var(--blue); }
+  .cover .board { position: absolute; left: 8mm; right: 8mm; top: 108mm; }
+  .cover .board img { width: 100%; display: block; filter: drop-shadow(0 6mm 5mm rgba(0,0,0,0.55)); }
+  .cover .what { position: absolute; left: 16mm; right: 16mm; bottom: 30mm; font: 400 10.5pt/1.5 "Fira Sans";
+                 color: #d9d2bf; column-count: 2; column-gap: 9mm; }
+  .cover .what b { color: #fff; }
+  .cover .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 17mm; background: #000;
+                 display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
+                 font: 500 8pt "Fira Mono", monospace; color: #9c9585; }
+  .cover .foot b { font: 900 9pt "Fira Sans"; color: #fff; letter-spacing: 0.08em; }
+
+  /* ---- parts and sections ---- */
+  h2.part { break-before: page; position: relative; margin: 0 0 18pt; min-height: 44pt;
+            background: var(--ink); color: #fff; padding: 25pt 14pt 11pt 66pt;
+            font: 900 22pt/1.08 "Fira Sans"; letter-spacing: -0.3pt; }
+  h2.part::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8pt; height: 8pt;
+                   background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
+  h2.part .eyebrow { position: absolute; left: 66pt; top: 9pt; font: 800 8pt "Fira Sans";
+                     letter-spacing: 0.24em; text-transform: uppercase; color: var(--yellow); }
+  h2.part .no { position: absolute; left: 11pt; top: 11pt; width: 43pt; height: 43pt; border-radius: 4pt;
+                background: var(--yellow); color: var(--ink); font: 900 25pt/43pt "Fira Sans"; text-align: center; }
+  h2.part[data-hue="red"] .no   { background: var(--red); color: #fff; }
+  h2.part[data-hue="green"] .no { background: var(--green); color: #fff; }
+  h2.part[data-hue="blue"] .no  { background: var(--blue); color: #fff; }
+  h2.part.plain .no { display: none; }
+  h2.part.plain { padding-left: 14pt; } h2.part.plain .eyebrow { left: 14pt; }
+
+  h3.sec { display: flex; align-items: center; gap: 8pt; margin: 20pt 0 8pt; padding-bottom: 5pt;
+           border-bottom: 2.4pt solid var(--ink); font: 900 15pt/1.15 "Fira Sans"; break-after: avoid; }
+  h3.sec .no { flex: none; min-width: 16pt; text-align: center; background: var(--ink); color: #fff;
+               font: 900 11pt/1 "Fira Sans"; padding: 4.5pt 5pt; border-radius: 3pt; }
+  h3.sec[data-stage="1"] .no { background: var(--red); }
+  h3.sec[data-stage="2"] .no { background: var(--green); }
+  h3.sec[data-stage="3"] .no { background: var(--blue); }
+  h3.sec.newpage { break-before: page; margin-top: 0; }
+  h4 { font: 900 10.6pt/1.2 "Fira Sans"; margin: 13pt 0 4pt; break-after: avoid; }
+  h4::before { content: "\25B6"; color: var(--red); font-size: 7.5pt; margin-right: 5pt; vertical-align: 1.2pt; }
+  h3 + p, h4 + p, h3 + table, h4 + table { margin-top: 0; }
+  .lede { font: 500 11pt/1.45 "Fira Sans"; color: #3d382f; margin: 2pt 0 13pt; }
+
+  /* ---- tables ---- */
+  table { border-collapse: collapse; width: 100%; margin: 7pt 0 12pt; font-size: 9pt; }
+  tr { break-inside: avoid; }
+  table.keep { break-inside: avoid; }
+  th { background: var(--ink); color: #fff; text-align: left; font: 800 7.6pt/1.2 "Fira Sans";
+       text-transform: uppercase; letter-spacing: 0.08em; padding: 4.5pt 6pt; vertical-align: bottom; }
+  td { padding: 4pt 6pt; border-bottom: 0.8pt solid var(--line); vertical-align: top; }
+  tr:nth-child(even) > td { background: var(--cream); }
+  caption { caption-side: top; text-align: left; font: 700 8.6pt "Fira Sans"; color: #5b554a; padding-bottom: 3pt; }
+  table.qty td:first-child, table.qty th:first-child { width: 5%; white-space: nowrap; font-weight: 800; }
+  table.qty td:nth-child(2), table.qty th:nth-child(2) { width: 11%; white-space: nowrap; font-family: "Fira Mono", monospace; font-size: 8.3pt; }
+  table.qty td:nth-child(3), table.qty th:nth-child(3) { width: 32%; }
+  table.keys td:first-child { width: 26%; }
+  table.two td:first-child { width: 33%; }
+  table.three td:first-child { width: 20%; }
+  table.three td:nth-child(2) { width: 22%; }
+
+  /* breadboard step lists, generated by tools/gen_breadboard.py */
+  table.steps td { padding: 3.2pt 5pt; vertical-align: middle; }
+  table.steps td.n { width: 20pt; }
+  table.steps td.n span { display: inline-block; width: 16pt; height: 16pt; border: 2.2pt solid; border-radius: 50%;
+                          background: #fff; text-align: center; font: 900 8.4pt/16pt "Fira Sans"; }
+  table.steps td.k { width: 34pt; }
+  table.steps .sw { display: inline-block; width: 28pt; height: 7pt; border-radius: 4pt; border: 1pt solid rgba(0,0,0,0.55);
+                    vertical-align: middle; }
+  table.steps .sw.lead { height: 3pt; border-radius: 2pt; }
+  table.steps .sw.part { width: auto; height: auto; border: none; border-radius: 3pt; color: #fff; padding: 2pt 5pt;
+                         font: 900 7.4pt/1.1 "Fira Sans"; }
+  .where { color: #807765; font-size: 8.4pt; }
+  /* the point-to-point wire lists, generated by tools/gen_breadboard.py */
+  table.wires td { vertical-align: middle; padding: 3.4pt 5pt; }
+  table.wires td.n { width: 20pt; }
+  table.wires td.n span { display: inline-block; width: 16pt; height: 16pt; border: 2.2pt solid; border-radius: 50%;
+                          background: #fff; text-align: center; font: 900 8.4pt/16pt "Fira Sans"; }
+  table.wires td.k { width: 17%; }
+  table.wires td.k .w { font: 700 7.6pt/1.2 "Fira Sans"; color: #5b554a; margin-top: 2pt; }
+  table.wires td.ar { width: 12pt; padding: 0; text-align: center; font: 900 12pt "Fira Sans"; color: var(--red); }
+  table.wires td b { font-weight: 900; }
+  table.wires .h { font: 500 7.8pt/1.25 "Fira Sans"; color: #807765; }
+  table.wires .nt { font: 700 7.9pt/1.3 "Fira Sans"; color: #a0281f; margin-top: 2pt; }
+  table.wires .sw { display: inline-block; width: 28pt; height: 7pt; border-radius: 4pt; border: 1pt solid rgba(0,0,0,0.55); }
+  table.wires .sw.lead { height: 3pt; border-radius: 2pt; }
+  table.wires .sw.part { width: auto; height: auto; border: none; border-radius: 3pt; color: #fff; padding: 2pt 5pt;
+                         font: 900 7.4pt/1.1 "Fira Sans"; }
+  table.wires tr.fit > td { background: #fff3cc; }
+
+  table.mcp td { vertical-align: middle; }
+  table.mcp td.pn { width: 22pt; }
+  table.mcp td.pn span { display: inline-block; min-width: 15pt; text-align: center; color: #fff;
+                         font: 900 8.6pt/15pt "Fira Sans"; border-radius: 3pt; text-shadow: 0 0 2px #000; }
+  table.mcp td:nth-child(2) { width: 13%; }
+  table.mcp td:nth-child(3) { width: 21%; }
+  table.mcp td.pn.lt span { color: #1c1a17; text-shadow: none; box-shadow: inset 0 0 0 1pt #1c1a17; }
+  table.din td:nth-child(2) { width: 24%; }
+  table.din td:nth-child(3), table.din td:nth-child(4) { width: 34%; }
+  table.din small { color: #5b554a; }
+  table.holes { break-inside: avoid; page-break-inside: avoid; }
+  table.holes td:nth-child(2) { width: 11%; }
+  table.holes td:nth-child(3) { width: 17%; }
+
+  /* ---- NOTE / CAUTION / WARNING / TIP panels ---- */
+  .box { position: relative; background: #e8effa; border: 1.5pt solid var(--blue); border-radius: 4pt;
+         padding: 13pt 12pt 9pt; margin: 15pt 0 11pt; break-inside: avoid; }
+  .box::before { content: "NOTE"; position: absolute; top: -8.5pt; left: 10pt; background: var(--blue); color: #fff;
+                 font: 900 7.6pt/1 "Fira Sans"; letter-spacing: 0.18em; padding: 4pt 8pt; border-radius: 2pt; }
+  .box .h { display: block; font: 900 10.4pt/1.25 "Fira Sans"; margin-bottom: 4pt; }
+  .box p:last-child, .box ul:last-child, .box ol:last-child { margin-bottom: 0; }
+  .box pre:last-child { margin-bottom: 0; }
+  .box.warn { background: #fff5d6; border-color: #c89a00; }
+  .box.warn::before { content: "CAUTION"; background: var(--yellow); color: var(--ink); }
+  .box.stop { background: #fdeae7; border-color: var(--red); }
+  .box.stop::before { content: "WARNING"; background: var(--red); }
+  .box.tip { background: #e7f5ea; border-color: var(--green); }
+  .box.tip::before { content: "TIP"; background: var(--green); }
+  .box.check { background: #fff; border: 2pt solid var(--ink); }
+  .box.check::before { content: "CHECK IT"; background: var(--ink); }
+
+  /* ---- figures ---- */
+  img { max-width: 100%; height: auto; box-sizing: border-box; }
+  figure { margin: 10pt 0 14pt; break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1.3pt solid var(--ink); border-radius: 3pt; background: #fff; }
+  figure.bare img { border: none; background: none; }
+  figcaption { font: 400 8.6pt/1.4 "Fira Sans"; color: #4a453c; margin-top: 5pt; }
+  figcaption .fn { font: 900 7.8pt "Fira Sans"; color: var(--ink); background: var(--yellow); letter-spacing: 0.06em;
+                   text-transform: uppercase; padding: 1.5pt 5pt; margin-right: 4pt; border-radius: 2pt; }
+  .pair { display: flex; gap: 8pt; }
+  .pair figure { flex: 1 1 0; min-width: 0; margin: 0; }
+  figure.detail { width: 82%; margin-left: auto; margin-right: auto; }
+  figure.detail.full { width: 100%; }
+  /* a close-up that shares the page with its whole-board picture */
+  figure.detail.fit { width: 100%; }
+  figure.detail.fit img { display: block; width: auto; max-width: 100%; max-height: 76mm; margin: 0 auto; }
+  figure.render { width: 80%; margin-left: auto; margin-right: auto; }
+  /* every page is portrait: the whole-board pictures run the full text width */
+  .wide { break-inside: avoid; margin: 8pt 0; }
+  .wide figure { margin: 0; }
+  .wide figure img { border-width: 1.6pt; width: 100%; height: auto; }
+
+  /* assembly: text beside its picture */
+  .asm { display: grid; grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); gap: 11pt; align-items: start;
+         margin: 9pt 0 12pt; break-inside: avoid; }
+  .asm > * { min-width: 0; }
+  .asm h4 { margin-top: 2pt; }
+  .asm figure { margin: 0; }
+  .asm .box { margin-top: 12pt; }
+
+  /* ---- contents ---- */
+  .toc { column-count: 2; column-gap: 11mm; margin-top: 6pt; }
+  .tocpart { break-inside: avoid; margin-bottom: 9pt; }
+  .tocpart .tp { font: 900 7.8pt "Fira Sans"; letter-spacing: 0.18em; text-transform: uppercase; color: #fff;
+                 background: var(--ink); padding: 3.5pt 7pt; border-left: 5pt solid var(--yellow); margin-bottom: 4pt; }
+  .tocpart:nth-child(3n+1) .tp { border-left-color: var(--red); }
+  .tocpart:nth-child(3n+2) .tp { border-left-color: var(--green); }
+  .tocpart:nth-child(3n) .tp { border-left-color: var(--blue); }
+  .tocpart ol { list-style: none; padding: 0; margin: 0; }
+  .tocpart li { font: 600 9.6pt/1.3 "Fira Sans"; margin: 0 0 3pt; padding-left: 2pt; }
+  .tocpart .tn { display: inline-block; min-width: 18pt; font-weight: 900; color: var(--red); }
+
+  .avoid { break-inside: avoid; }
+  .stripes { height: 6pt; margin: 14pt 0; background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
+  .schem { width: 100%; }
+  table.colors td { padding: 4pt 3pt; font-size: 8.6pt; white-space: nowrap; background: none !important; }
+  table.colors .chip { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #1c1a17;
+                        border-radius: 2pt; vertical-align: -2pt; margin-right: 3pt; }
+  .xref.ext { font-weight: 800; color: var(--blue); }
+
+  /* the menu, as the machine draws it (tools/manual_screens.py) */
+  figure.screen { width: 78%; margin-left: auto; margin-right: auto; }
+  figure.screen img { border: 3pt solid #121212; border-radius: 5pt; background: #161b24; image-rendering: pixelated; }
+  .pair figure.screen { width: auto; }
+  figure.screen.detail { width: 62%; }

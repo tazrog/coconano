@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Assemble docs/coco2_nano_manual.html into the page Chrome prints.
+"""Assemble the two manuals into the pages Chrome prints.
+
+    docs/build_manual.html     -> docs/.build_built.html     (the Build Manual)
+    docs/operator_manual.html  -> docs/.operator_built.html  (the Operator's Manual)
 
 The source is written with IDs rather than numbers, and this fills the numbers
 in.  That is the whole reason it exists: the manual has thirty sections and
@@ -9,7 +12,9 @@ renumbering every one of them by hand.
   * every <h2 class="part"> and <h3 class="sec"> is a numbered section, in
     document order, and gets its number put in front of its title
   * <a class="xref" href="#s-id"></a> becomes "section N", linked;
-    add data-cap for "Section N", data-bare for just "N"
+    add data-cap for "Section N", data-bare for just "N".  A section in the
+    OTHER manual becomes "the Build Manual, section N" (or the Operator's),
+    unlinked -- the two are numbered together, so these never go stale either
   * <figcaption> gets "Figure N.k" -- N its section, k its place in it
   * <!--TOC--> becomes the contents, grouped by part
   * <!--BB:STEPS:n--> becomes breadboard stage n's step list, and
@@ -19,7 +24,7 @@ renumbering every one of them by hand.
 It also regenerates every picture first (breadboard, assembly), so a build of
 the manual can never pick up a stale drawing.
 
-    python3 tools/build_manual.py      # writes docs/.manual_built.html
+    python3 tools/build_manual.py      # writes both .*_built.html
 """
 import os
 import re
@@ -28,24 +33,40 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 DOCS = os.path.join(HERE, "..", "docs")
-SRC = os.path.join(DOCS, "coco2_nano_manual.html")
-OUT = os.path.join(DOCS, ".manual_built.html")
+# name: (source, built page, how the other book refers to this one)
+BOOKS = {
+    "build":    ("build_manual.html",    ".build_built.html",    "the Build Manual"),
+    "operator": ("operator_manual.html", ".operator_built.html", "the Operator&#8217;s Manual"),
+}
+HEAD_RE = (r'<(h2) class="(part(?! plain)[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h2>'
+           r'|<(h3) class="(sec[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h3>')
 
 import gen_assembly
 import gen_breadboard
 
 
+def numbers(src):
+    """Section numbers, in document order."""
+    return {(m.group(4) or m.group(10)): k
+            for k, m in enumerate(re.finditer(HEAD_RE, src, re.S), 1)}
+
+
 def main():
     gen_breadboard.main()
     gen_assembly.main()
-    src = open(SRC, encoding="utf-8").read()
+    srcs = {b: open(os.path.join(DOCS, BOOKS[b][0]), encoding="utf-8").read() for b in BOOKS}
+    allnum = {b: numbers(srcs[b]) for b in BOOKS}
+    for book in BOOKS:
+        build_one(book, srcs[book], allnum)
+
+
+def build_one(book, src, allnum):
+    OUT = os.path.join(DOCS, BOOKS[book][1])
 
     # --- number the sections ------------------------------------------------
     # class="part ..." or class="sec ..." -- extra classes allowed; a part
     # marked "plain" (the contents page) is neither numbered nor listed.
-    heads = list(re.finditer(
-        r'<(h2) class="(part(?! plain)[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h2>'
-        r'|<(h3) class="(sec[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h3>', src, re.S))
+    heads = list(re.finditer(HEAD_RE, src, re.S))
     num, parts, toc = {}, [], []
     out, last = [], 0
     for k, m in enumerate(heads, 1):
@@ -72,12 +93,18 @@ def main():
     # --- cross-references ---------------------------------------------------
     def xref(m):
         attrs, sid = m.group(1) + m.group(3), m.group(2)
-        if sid not in num:
-            raise SystemExit("broken cross-reference to #%s" % sid)
-        n = num[sid]
         word = "Section" if "data-cap" in attrs else "section"
-        text = str(n) if "data-bare" in attrs else "%s %d" % (word, n)
-        return '<a class="xref" href="#%s">%s</a>' % (sid, text)
+        if sid in num:
+            n = num[sid]
+            text = str(n) if "data-bare" in attrs else "%s %d" % (word, n)
+            return '<a class="xref" href="#%s">%s</a>' % (sid, text)
+        for other in BOOKS:
+            if other != book and sid in allnum[other]:
+                name = BOOKS[other][2]
+                if "data-cap" in attrs:
+                    name = name[0].upper() + name[1:]
+                return '<span class="xref ext">%s, section %d</span>' % (name, allnum[other][sid])
+        raise SystemExit("%s: broken cross-reference to #%s" % (book, sid))
     src = re.sub(r'<a class="xref"([^>]*)href="#(s-[\w-]+)"([^>]*)></a>', xref, src)
 
     # --- figure numbers: section.k ------------------------------------------

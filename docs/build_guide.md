@@ -13,12 +13,13 @@ list.
 [Before you order](#before-you-order). Skipping them is how this board has
 already scrapped two revisions.
 
-> **There is a printable version of this**, with the operating manual added:
-> [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), 59 pages, illustrated — a
+> **There is a printable version of this:**
+> [`CoCo_Nano_Build_Manual.pdf`](CoCo_Nano_Build_Manual.pdf), illustrated — a
 > picture for every assembly step, and a **breadboard build in three stages**
 > for anyone who wants to try the machine before ordering a board. The
-> assembled machine is called the **CoCo Nano**. Rebuild the PDF with
-> `tools/make_manual.sh`.
+> assembled machine is called the **CoCo Nano**. How to use it is in the
+> [`CoCo_Nano_Operators_Manual.pdf`](CoCo_Nano_Operators_Manual.pdf). Rebuild
+> both PDFs with `tools/make_manual.sh`.
 
 ---
 
@@ -430,6 +431,6 @@ them either.
 | The keyboard bridge | [`../tools/pico/README.md`](../tools/pico/README.md) |
 | The SD card program | [`../coco2_sdcard/README.md`](../coco2_sdcard/README.md) |
 | A printed case the size of a CoCo Program Pak | [`../hardware/case/README.md`](../hardware/case/README.md) |
-| Operating the finished machine | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part seven |
-| Building it on a breadboard instead | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part six |
+| Operating the finished machine | [`CoCo_Nano_Operators_Manual.pdf`](CoCo_Nano_Operators_Manual.pdf) |
+| Building it on a breadboard instead | [`CoCo_Nano_Build_Manual.pdf`](CoCo_Nano_Build_Manual.pdf), part six |
 | Everything else | [the main README](../README.md) |
