@@ -192,6 +192,16 @@ R11/C11.
 
 The silkscreen reads `CoCo2 Nano by tazrog` and the revision.
 
+### The Full CoCo board
+
+`hardware/fullcoco/` is the same machine as a whole computer: one 302 x 175 mm
+all-through-hole board with the Tang Nano, the Pico, the joystick and
+headphone parts **and a 61-key mechanical keyboard** (MX switches), in a
+four-part printed case. Every connector is in the rear wall and the microSD card
+is in the right side. The Pico scans the keyboard (`tools/pico/keymatrix.h`), so
+the FPGA build is unchanged. See
+[`hardware/fullcoco/README.md`](hardware/fullcoco/README.md).
+
 ### The case
 
 `hardware/case/` generates two printable cases from `board_geometry.json`: a
@@ -212,6 +222,7 @@ standing up through its top, and a **tall** one that covers everything. See
 | Keyboard bridge serial in | 31 (from Pico GP0, pin 1) |
 | Joystick ADC CS / CLK / DIN / DOUT | 73 / 74 / 75 / 77 |
 | Joystick fire right / left | 51 / 48 |
+| Joystick fire 2 right / left (DIN pin 6, REV 6 board) | 30 / 41 |
 | 1-bit audio | 86 |
 | LEDs | 15-20 |
 
@@ -434,9 +445,12 @@ and it starts at full at every power-up. It applies to HDMI and the headphone
 jack together, and shows as a bar on screen.
 
 The **S1 and S2** buttons on the Nano: S2 opens the menu and activates, S1
-moves. Held for 1.5 s, **S2** switches HDMI TV / PC MONITOR (DVI) and **S1**
-switches 480p NTSC / 576p PAL, each saved -- the way back from a display that
-shows nothing.
+moves. Held for 1.5 s, **S2** steps to the next display mode -- HDMI 480p,
+HDMI 576p, PC MONITOR (DVI) 480p, PC MONITOR 576p, and round again -- and
+**S1** switches 480p NTSC / 576p PAL alone, each saved and named on screen:
+the way back from a display that shows nothing. On the CoCo Nano board the
+**DISPLAY** button at the rear, under the HDMI socket, does what the S2 hold
+does with a single press.
 
 ### The menu
 
@@ -605,8 +619,10 @@ The Tang Nano 20K drives its HDMI socket from LVDS buffers, which swing about
 350 mV where HDMI expects about 1 V. Many displays lock to it and some do not,
 and no RTL can change that. In order of how likely each is to help:
 
-1. **Hold S2** for 1.5 s to switch HDMI TV / PC MONITOR, and **hold S1** to
-   switch NTSC / PAL. Each is saved, and a few holds try all four modes.
+1. **Hold S2** for 1.5 s, or on the CoCo Nano board **press DISPLAY** at the
+   rear: each is the next of the four modes (HDMI 480p, HDMI 576p, PC MONITOR
+   480p, PC MONITOR 576p), saved. Wait a few seconds after each for the display
+   to lock; four tries cover every mode.
 2. **A powered HDMI splitter or repeater** between the Nano and the display
    re-drives the signal to proper levels; after it, any display locks.
 3. **A short, good cable straight into the display**, with no adapters,

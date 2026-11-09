@@ -1,0 +1,8 @@
+{
+ "floor": 2.0,
+ "board_underside": 6.0,
+ "board_top": 7.6,
+ "wall_top": 29.6,
+ "lid_top": 31.6,
+ "screws": "M3 x 30, five, through the lid into the standoffs"
+}

@@ -1,7 +1,7 @@
 """Production check for the CoCo 2 joystick board.
 
-Run inside the KiCad flatpak:
-    flatpak run --command=python3 --filesystem=home org.kicad.KiCad check_pcb.py
+Run with the system KiCad's Python (make_fab.sh does):
+    python3 check_pcb.py
 
 This deliberately does NOT duplicate DRC.  DRC is the authority on clearance,
 shorts, hole spacing and connectivity, and it is independent of build_pcb.py.
@@ -132,7 +132,7 @@ if worst[0] < 0.25:
                  f"board edge - most fabs want 0.25 mm or more")
 
 # 6. zones filled
-zs = [z for z in b.Zones()]
+zs = [z for z in b.Zones() if not z.GetIsRuleArea()]   # keep-out areas never fill
 unfilled = [z for z in zs if not z.IsFilled()]
 print(f"zones {len(zs)}, unfilled {len(unfilled)}")
 if unfilled:

@@ -117,11 +117,16 @@ module menu (
 
     output reg  [15:0] settings,
     output reg         set_save,         // pulse: persist `settings`
-    // S2 and S1 held long: switch HDMI TV / PC MONITOR, and 480p NTSC / 576p
-    // PAL, so that a display showing nothing can be recovered without being
-    // able to see this menu at all.
+    // S2 held long: the next of the four display modes (HDMI TV / PC MONITOR
+    // by 480p NTSC / 576p PAL); S1 held long: 480p / 576p alone.  So that a
+    // display showing nothing can be recovered without being able to see this
+    // menu at all.
     input  wire        vid_cycle,
     input  wire        std_cycle,
+    // The CoCo Nano board's DISPLAY button (REV 6): each press steps to the
+    // next of the four display modes -- HDMI 480p, HDMI 576p, MONITOR 480p,
+    // MONITOR 576p, and round again -- and saves it.
+    input  wire        vid_next,
     // Swaps the status row for a live joystick readout.  Not persisted either:
     // it is a bring-up aid, and a machine that came up showing it would just
     // look broken.
@@ -691,15 +696,19 @@ module menu (
             end
 
             // --- blind display recovery -------------------------------------
-            // Bit 13 is HDMI TV or PC MONITOR (DVI): each hold switches it
-            // to the other, and saves it, so it survives a power cycle.  The
-            // video standard (bit 4) is left as it is (owner, 2026-10-12).
+            // Bit 13 is HDMI TV or PC MONITOR (DVI), bit 4 480p or 576p: each
+            // S2 hold or DISPLAY press steps to the next of their four
+            // combinations, and saves it, so it survives a power cycle.
             //
             // It also closes the menu, because the press that began the hold
             // will have opened it -- and on a blank display that would leave
             // the machine taking keystrokes into a menu nobody can see.
-            if (vid_cycle && !booting) begin
-                settings[13] <= ~settings[13];
+            // S2 held, or the DISPLAY button: the next of the four modes,
+            // {bit 13, bit 4} counting 00 HDMI 480p, 01 HDMI 576p, 10 MONITOR
+            // 480p, 11 MONITOR 576p (owner, 2026-11-08: S2 does what the
+            // button does).
+            if ((vid_cycle || vid_next) && !booting) begin
+                {settings[13], settings[4]} <= {settings[13], settings[4]} + 2'd1;
                 set_save  <= 1'b1;
                 set_dirty <= 1'b0;
                 // Leave the menu OPEN, on the row this just changed.  The

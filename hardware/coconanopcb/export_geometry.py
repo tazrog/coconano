@@ -3,7 +3,7 @@
 
 Run inside KiCad's own Python, the same way as build_pcb.py:
 
-    flatpak run --command=python3 org.kicad.KiCad export_geometry.py
+    python3 export_geometry.py
 
 The manual's assembly pictures (tools/gen_assembly.py) are traced from this
 file rather than drawn by hand, so a part that moves on the board moves in the

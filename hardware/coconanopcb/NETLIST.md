@@ -6,34 +6,42 @@ and two joystick ports, replacing the breadboard.
 This file is the **design**: every net, and the reasoning behind it. For
 assembling one, see [`docs/build_guide.md`](../../docs/build_guide.md).
 
-**100 x 55 mm.** The height is not a free choice: the Tang Nano is 54.04 mm
-long with HDMI at one end and USB-C at the other, and both have to reach a
-board edge, so the board is as tall as the module and no taller. Everything
-else is arranged around that.
+**REV 6 (2026-11-08): 100 x 100 mm, every connector on the rear.** The board
+was redrawn from scratch around one rule: cables go in at the back and hands
+reach in at the front.
 
-**REV 2 (2026-09-27)** adds **one M3 mounting hole**, H1: 3.2 mm, plated, on
-`GND`, 6.4 mm pad, at (52.9, 27.5), on the board's centre line. The true centre
-(50, 27.5) is the Nano's east header row, so the hole sits in the gap between
-the Nano's courtyard (x 49.84) and the MCP3008 socket's (x 55.98). Its
-courtyard is redrawn at 3.0 mm radius, the size of an ISO 7045 pan head (the
-widest common M3) plus 0.2 mm, instead of the library's washer-sized 6.9 mm
-circle. So use **no washer on top**: the head bears on the ground pad. Four
-corner holes were tried first; every corner is taken, which made the board
-114 mm wide, and the owner chose to stay at 100 mm to save cost. The
-silkscreen carries `CoCo Nano by tazrog` and `PCB REV 5  2026-10-11`
-(`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`).
+| Where | What |
+|---|---|
+| **Rear edge**, left to right | **Pico** micro-USB (the keyboard, through its OTG adapter), **Tang Nano** HDMI with **SW4**, the **DISPLAY** button, under it, **J2 JOY LEFT**, **J1 JOY RIGHT** |
+| **Right side** | **J3 PHONES** near the rear corner; **J5**, the microSD module (Adafruit 254), its card slot out of the right edge further forward |
+| **Front edge** | **SW1 RESET** (a right-angle tactile) |
 
-Left to right: **Pico**, micro-USB overhanging the **south** edge (silk
-`micro-USB this end`); **Tang Nano**,
-HDMI overhanging the north edge and USB-C the south; then the **MCP3008** with
-the two **DIN sockets** flush on the north edge above it. The **reset button**
-is a right-angle tactile at the south-east corner with its plunger out of the
-south edge, and **J4**, a 1x2 2.54 mm header just west of it, takes an
-optional off-board reset button in parallel. (REV 3, 2026-09-28: J4 added.
-REV 5, 2026-10-11: the silk `micro-USB this end` inside the Pico's outline,
-because a Pico fitted the wrong way round puts 5 V on GP0.) The board is powered from the **Tang Nano's
-own USB-C**; there is no separate inlet. Both modules are on
-1x20 female headers and lift out; nothing is soldered to either.
+**The Nano's USB-C goes to the rear on a cable.** The Tang Nano has HDMI at
+one end and USB-C at the other, so only one of them can be on the rear edge;
+HDMI is. Its USB-C faces the front, and a **USB-C cable with a 90° plug** goes
+in there, the cable leaving to the west, under the Pico (between its header
+rows; the Pico stands 8.5 mm up) and out of the case through a slot in the
+rear wall below the Pico's micro-USB (`hardware/case/gen_rev6_case.py`). It
+carries power and programming. The board leaves 12 mm in front of the Nano's
+USB-C empty for the plug (`build_pcb.py` checks it); use a compact plug.
+
+**Why the jack is on the side.** The rear edge would need 102.4 mm of
+courtyard for all five rear parts — Nano 23.7, Pico 21.6, two DINs at 22.1
+and the jack at 12.9 — and about 98.8 mm of bare bodies, on a 100 mm board.
+The owner chose to put the jack on the right side rather than put a second
+module port on a cable.
+
+The silkscreen, on the **back**, carries `CoCo Nano by tazrog` and
+`PCB REV 6  2026-11-08` (`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`), the
+connector map and `BUZZ J1/J2 PINS BEFORE SOLDERING`. Five M3 holes, plated,
+on `GND`. Both modules are on 1x20 female headers and lift out; nothing is
+soldered to either. The board is powered from the **Tang Nano's own USB-C**;
+there is no separate inlet.
+
+Earlier revisions (REV 1-5, 100 x 55 mm, HDMI and micro-USB out of the north
+edge, USB-C and reset out of the south, jack on the east) are in git history.
+Everything electrical below that is not about the front panel or the SD card
+is unchanged from REV 5: the same Nano pads, the same FPGA pins.
 
 Tang Nano pad numbers below are **header positions counted from the USB-C
 end**, which is how `docs/joysticks.md` numbers them and how the Sipeed
@@ -50,7 +58,7 @@ sit under the Pico are all gone, and with them the only part on this board
 that ever lived underneath another one. Both DRC courtyard rules are back to
 `error` as a result.
 
-**The Pico is powered from the board too**, on the `PICO_5V` net: Nano pad 21
+**The Pico is powered from the board too**, on the `+5V` net: Nano pad 21
 (5 V) to Pico pad 40 (VBUS). Grounds are common; the 3.3 V rails are **not**
 tied — two regulators fighting is exactly what that would be — and everything
 else on this board runs from the Nano's 3V3.
@@ -72,8 +80,7 @@ No series diode either. Nothing else drives VBUS: the OTG keyboard is a load,
 not a source, so there are no two supplies to keep apart, and a Schottky would
 only take 0.3 V off the keyboard's rail for nothing.
 
-`PICO_5V` routes as 33 mm of 0.3 mm track, mostly on the back layer along the
-south edge under both modules. That is about 55 mΩ, so 27 mV at half an amp;
+`+5V` is 0.3 mm track. On REV 5 it was 33 mm, about 55 mΩ, so 27 mV at half an amp;
 0.3 mm of 35 µm outer copper carries roughly 1.7 A for a 10 °C rise, better
 than three times the margin a Pico and a keyboard need.
 
@@ -94,7 +101,7 @@ takes a moment and makes that impossible.
 |---|---|
 | `GND` | Nano pads 20, 22, 35; Pico pins 3, 8, 13, 18, 23, 28, 33, 38; U3 pins 9, 14 and 5–8 (CH4–CH7); J1/J2 pin 3 and both shield lugs; C1–C6 return; SW1 |
 | `+3V3` | Nano pad 19 (3V3); U3 pin 16 (VDD) and pin 15 (VREF); C5, C6; **J1 pin 5 and J2 pin 5** |
-| `PICO_5V` | Nano pad 21 (5 V); Pico pin 40 (VBUS) |
+| `+5V` | Nano pad 21 (5 V); Pico pin 40 (VBUS); J5 pin 1 (SD module 5V) |
 
 ### No current limit on the socket supplies any more
 
@@ -117,7 +124,7 @@ full scale — an eighth of one count out of 64 — if you change your mind.
 FPGA **pin 86** (Nano pad 33) is a 1-bit sigma-delta carrying the same 48 kHz
 stream HDMI gets. It needs a two-pole filter and a coupling capacitor before it
 meets a headphone; `docs/headphones.md` has the measurements and the breadboard
-version. The board now carries that network on the **east edge**.
+version. The board carries that network beside the jack, on the **right side**.
 
 The refs here are **not** the refs in that document, because `C1`-`C6` on this
 board are already the ADC's capacitors:
@@ -215,7 +222,7 @@ power topology described above: **the Nano has its own USB-C and the Pico has
 its own micro-USB, and the grounds are common.** Two mains-referenced supplies
 joined at one point is a ground loop, and the audio return shares that point.
 
-**This is fixed on the board now**, by the `PICO_5V` net above: with the Pico's
+**This is fixed on the board now**, by the `+5V` net above: with the Pico's
 own USB no longer supplying anything, there is one mains-referenced supply
 instead of two and the loop the headphone return was sitting in is gone.
 
@@ -301,11 +308,13 @@ Pin 4's "high when open" is why the FPGA fire pins are constrained
 contact to ground and the pull-up belongs on the computer side, exactly as
 here.
 
-Pin 6 is wired **in parallel with pin 4**. The two-button Deluxe manual says
-*“the black button does not function with the colour computer or the colour
-computer 2”*, since a CoCo 2 has one button per port, on PIA0 PA0 and PA1. But
-a Deluxe stick whose button sits on pin 6 would otherwise do nothing at all,
-and two switches on one input are just parallel contacts.
+Pin 6 is **fire 2, on its own FPGA pin** (REV 6), read the way a CoCo 3
+reads it: PIA0 PA2 for the right stick, PA3 for the left. The two-button
+Deluxe manual says *“the black button does not function with the colour
+computer or the colour computer 2”*, since a CoCo 2 has one button per port,
+on PIA0 PA0 and PA1; the CoCo 3 added the second pair, and that is what this
+board now does. A one-button stick has no pin 6 at all, so the pin sits at
+its pull-up and reads released, and pins 1-5 are exactly as before.
 
 ### Hole numbers are not pin numbers — and Lumberg's data sheet settles it
 
@@ -334,7 +343,7 @@ Read against Tandy's own jack drawing:
 | **2** | **3** | **ground** |
 | 4 | 4 | fire |
 | 1 | 5 | Vcc (+3V3 here) |
-| 8 | 6 | fire 2 — paralleled with fire 1 |
+| 8 | 6 | fire 2 — its own pin on REV 6 (paralleled with fire 1 on REV 1-5) |
 
 **Corrected on the board, 2026-09-26.** The first production boards had the
 mirror image: hole 1 = X, 3 = Vcc, 4 = Y, 5 = fire. A real stick showed it at
@@ -406,31 +415,134 @@ time.
 
 | Net | From | To | FPGA pin |
 |---|---|---|---|
-| `FIRE_R` | J1 holes **4 and 8** | Nano pad 29 | 51 |
-| `FIRE_L` | J2 holes **4 and 8** | Nano pad 30 | 48 |
+| `FIRE_R` | J1 hole **4** | Nano pad 29 | 51 |
+| `FIRE_L` | J2 hole **4** | Nano pad 30 | 48 |
+| `FIRE2_R` | J1 hole **8** | Nano pad 13 | 30 |
+| `FIRE2_L` | J2 hole **8** | Nano pad 26 | 41 |
 
-**Hole 8 — the centre contact, Tandy pin 6, fire button 2 — is wired in
-parallel with fire 1.** A CoCo 2 has one button per port, so fire 2 is dead on
-real hardware and this board originally left that contact on no net to match.
-Faithful, and also useless: a Deluxe Joystick whose button sits on pin 6 then
-does nothing at all. That is exactly the symptom seen on the bench — every axis
-working on every stick, the standard joystick's button working, and only the
-Deluxe's not.
+**Hole 8 — the centre contact, Tandy pin 6, fire button 2 — has its own
+pin (REV 6).** `coco2_top.v` debounces it and puts it where a CoCo 3 has its
+second buttons: right stick on **PIA0 PA2**, left on **PA3**, in parallel with
+keyboard rows 2 and 3 just as fire 1 is with rows 0 and 1. So a program
+written for two-button sticks sees both buttons (`PEEK(65280)`: bit 0 right
+fire 1, bit 1 left fire 1, bit 2 right fire 2, bit 3 left fire 2, each 0
+while held). BASIC's keyboard scan treats any row held low with no column
+driven as a joystick button and reads no key, for fire 2 as for fire 1.
 
-It costs nothing. Two switches on one PIA input are parallel contacts, which is
-what `coco_joystick.v` already models, and a one-button stick has no pin 6
-fitted at all, so its centre contact just floats at the pull-up as before.
+**One-button sticks are unchanged.** They have no pin 6 contact, so the pin
+sits at its FPGA pull-up and fire 2 reads released; pins 1-5 are wired as
+before. The one thing that does change: on REV 1-5 pin 6 was wired in
+parallel with fire 1, so a stick whose only working button is on pin 6 fired
+fire 1 there. On REV 6 that button is fire 2, which CoCo 2 games do not
+read.
 | `RESET_N` | SW1 pin 1 and J4 pin 1 (square); SW1 pin 2 and J4 pin 2 to GND | Nano pad 32 | 49 |
 
 No pull-ups: those three FPGA pins are constrained `PULL_MODE=UP`.
 
-SW1 is a **right-angle** tactile switch at the south-east corner, its plunger
-facing out of the board edge so it can be pressed from outside a case. The
-footprint draws its actuator toward -Y, so it is fitted turned through 180
-degrees, and `build_pcb.py` checks that its pads ended up north of its body.
+SW1 is a **right-angle** tactile switch on the front edge, its plunger facing
+out of the board edge so it can be pressed from outside a case. It hangs
+**1.3 mm past the edge** (`TACT_OUT` in `build_pcb.py`), as SW4 does at the
+rear: the PTS645's plunger is only 0.56 mm proud of its body (7.35 mm deep
+overall), and the overhang is what lets it stand out of the case for a
+fingertip. That still keeps the pads' copper 0.67 mm inside the edge. The footprint
+draws its actuator toward -Y, so it is fitted turned through 180 degrees, and
+`build_pcb.py` checks that its contacts ended up in front of its pegs.
 
 J4 is wired in parallel: a push button across its two pins resets the machine
 exactly as SW1 does.
+
+## The DISPLAY button
+
+| Net | From | To | FPGA pin | Port in `coco2.cst` |
+|---|---|---|---|---|
+| `VID_BTN_N` | SW4 pin 1 | Nano pad 12 | 29 | `btn_vid_n` |
+| `GND` | SW4 pin 2 | | | |
+
+**No front-panel S1 / S2.** REV 6 had copies of the Nano's two buttons on
+the front edge (SW2, SW3, on Nano pads 23 and 25); they were taken off on
+2026-11-08. Use the buttons on the Tang Nano itself. Pads 23 and 25 (FPGA 76
+and 42) are now unconnected; the firmware still reads them (`btn2_s1_n`,
+`btn2_s2_n`, pulled up), so a board that has them keeps working.
+
+**SW4, the DISPLAY button, steps through the display modes.** Each press
+moves to the next of the four and saves it:
+
+| Press | Sent |
+|---|---|
+| (start) | HDMI 480p (NTSC, 60 Hz) |
+| 1 | HDMI 576p (PAL, 50 Hz) |
+| 2 | PC MONITOR 480p (DVI 640x480, no HDMI sound) |
+| 3 | PC MONITOR 576p (DVI, no HDMI sound) |
+| 4 | back to HDMI 480p |
+
+Each press also opens the menu on its DISPLAY row, showing the mode it
+landed on for three seconds (`menu.v`, `vid_next`). It is the way back from
+a display that shows nothing: press, wait a moment, press again. The menu's
+settings rows and the S1 / S2 holds change the same saved bits, so all of them
+agree; an S2 hold steps through the modes exactly as a press of DISPLAY does.
+
+It is a right-angle tactile, the same **PTS645Vx31-2LFS** as RESET, on the
+**rear edge directly under the Tang Nano's HDMI socket**, between the module's
+two header rows, its plunger out of the rear edge below the HDMI plug. The
+Nano stands 8.5 mm up on its female headers and the switch is 3.9 mm tall, so
+it fits underneath. Like SW1 it hangs 1.3 mm past the edge, so it can be
+pressed with a fingertip through the case. **Solder it before the Nano goes
+in.** Its courtyard
+overlaps the Nano's on purpose; `coconanopcb.kicad_dru` excuses exactly that
+pair (SW4 and U1) and nothing else, and `build_pcb.py` checks the switch is
+clear of both header rows. It replaced a TV / PC slide switch on 2026-11-08,
+which used pad 27 (FPGA 56) as well; that pad is now unconnected.
+
+All the panel pins use the FPGA's own pull-ups (`PULL_MODE=UP`): no
+resistors. A board without the button (REV 5, the Full CoCo) reads it as
+never pressed.
+
+## The SD card
+
+The module is the **Adafruit 254, "MicroSD card breakout board+"**
+(adafruit.com, Digi-Key, Mouser; about $7.50): 31.75 x 25.4 mm, a
+**push-push** microSD socket with the card a little over the module's edge,
+its own 3.3 V regulator (LP2985, 150 mA), a 74HC4050 level shifter and an
+activity LED. Runs from 5 V. J5's footprint (`SD_Adafruit_254_MicroSD`) is
+taken from Adafruit's own board file
+([adafruit/MicroSD-breakout-board](https://github.com/adafruit/MicroSD-breakout-board),
+`microsd.brd`, CC BY-SA): eight pins, 0.1" pitch, **5V 3V GND CLK DO DI CS
+CD**. Changed on 2026-11-08 from the UMLIFE 42 x 24 mm module (Amazon
+B0989SM146), whose size and pin 2 voltage could not be pinned down. **Check
+the pin labels on the module you get against J5's silkscreen before
+soldering.**
+
+Its card slot is on the **right edge**, centred between the two right-hand
+mounting holes (H5, H4), the module's slot edge flush with the board's.
+**No header.** The module lies flat on the board, components up, its eight
+header holes over J5's eight pads, and each pair of holes is joined by a short
+wire (a cut-off resistor lead) soldered top and bottom. Pins 2 (3V, the
+regulator's output) and 8 (CD, card detect) have pads but no net: wire them
+anyway, they hold the module down. If the module came with its header already
+fitted, desolder it first.
+
+Lying flat puts the module's underside, with its solder joints, on this
+board. So **nothing is under it but solder mask**: a rule area keeps tracks,
+vias and the ground pour off the top copper from 1.6 mm past J5's pad column
+to the right edge, and the router keeps tracks and vias off both layers there
+(`SD_KEEPOUT` in `build_pcb.py`; DRC enforces it). A layer of Kapton tape
+under the module is still cheap insurance.
+
+| Net | J5 pin | Nano pad | FPGA pin | Port |
+|---|---|---|---|---|
+| `+5V` | 1 (5V; the module has its own 3.3 V regulator) | 21 | | |
+| — | 2 (3V, the regulator's output: not connected) | | | |
+| `GND` | 3 | | | |
+| `SD_SCK` | 4 (CLK) | 10 | 25 | `sd2_clk` |
+| `SD_MISO` | 5 (DO) | 11 | 26 | `sd2_miso` |
+| `SD_MOSI` | 6 (DI) | 9 | 28 | `sd2_mosi` |
+| `SD_CS` | 7 (CS) | 8 | 27 | `sd2_cs` |
+| — | 8 (CD, card detect: not connected) | | | |
+
+These are the FPGA's second copy of its SD bus, the same as the Full CoCo's:
+the clock, data and select go to both the Nano's own slot and this one, and
+MISO is the AND of the two. **Use one card at a time** — leave the Nano's own
+slot empty.
 
 ## Keyboard bridge
 
@@ -444,7 +556,7 @@ One wire only — nothing is sent back to the Pico.
 
 | Ref | Value | Across |
 |---|---|---|
-| C5 | 10 nF | U3 pin 16 (VDD) to GND |
+| C5 | 100 nF | U3 pin 16 (VDD) to GND |
 | C6 | 1 µF | U3 pin 15 (VREF) to GND — **polarised if electrolytic, stripe to GND** |
 
 Both sit 5 mm south of the DIP, on 6 mm centres. They cannot go on the ADC's
@@ -481,15 +593,20 @@ them either.
 
 ## The board
 
-100 x 55 mm, two layers, 1.6 mm, hand-solderable throughout: every part is
+100 x 100 mm, two layers, 1.6 mm, hand-solderable throughout: every part is
 through-hole and the smallest feature is a 0.3 mm trace with 0.2 mm clearance.
 
-- West: U2 (Pico), micro-USB flush north
-- Centre: U1 (Tang Nano), HDMI flush north and USB-C flush south
-- North-east: J1 and J2, connector faces flush with the board edge
-- East: U3 and the six capacitors
-- South-east: SW1, plunger out of the south edge; J4 just west of it
-- GND is a pour on both layers; nothing else is on the back but the tracks of a few crossings and 24 vias (226 tracks, REV 5)
+- Rear edge: U2 (Pico, micro-USB flush), U1 (Tang Nano, HDMI flush), J2, J1
+- Right side: J3, barrel out of the edge; its filter (R10-R12, C10-C12) south of it
+- Middle: U3 and C1-C6 below the DIN sockets
+- Rear edge, under the Nano's HDMI end: SW4, the DISPLAY button
+- Front edge: SW1; J4 just behind it
+- Right side, front half: J5, the microSD module, slot out of the edge
+- In front of the Nano's USB-C: nothing, for the 90° plug
+- GND is a pour on both layers, except the top copper under the SD module (310 tracks, 33 vias, REV 6)
+
+`render.py` makes 3D pictures of the board, bare and populated, in
+`renders/` (the USB-C extension's 90° plug is drawn in, to show its space).
 
 ### Two things the pour could not do
 
@@ -520,19 +637,16 @@ Generated entirely by `build_pcb.py` (placement, nets, routing, pour) with
 file *is* the source. `build_pcb.py` owns the board outline and hands the
 router its grid, so the two cannot drift apart.
 
-19 nets, 219 tracks, 22 vias, every net routed, **DRC clean: 0 violations, 0
-unconnected items**. `check_pcb.py` compares the finished board against
-`netlist.json` on top of that — see "The board is production-checked" in the
-main README.
+REV 6: 30 nets, 310 tracks, 32 vias, every net routed, **DRC clean: 0
+violations, 0 unconnected items**. `check_pcb.py` compares the finished board
+against `netlist.json` on top of that, `check_pins.py` checks the net table
+against Sipeed's labels, `coco2.cst` and the datasheets, and `make_fab.sh`
+reads every pad's net back out of the Gerbers.
 
-Routing order matters here and is not arbitrary. The Tang Nano's two pad rows
-are **walls**: 2.54 mm pitch on 1.7 mm pads leaves 0.14 mm between them once
-clearance is taken, less than one grid cell, and through-hole pads block both
-layers. So every net reaching its west row has to go round the end of the
-module, and with the module flush north and south those corridors are all
-there is. `RESET_N`, `FIRE_L` and `FIRE_R` are routed first for that reason —
-left until last they simply failed. The router's edge keepout came down from
-1.5 mm to 1.0 mm for the same reason.
+REV 6 uses the Full CoCo's router (`route.py`, copied from
+`hardware/fullcoco/`), and every footprint is in `footprints.pretty`: the
+system KiCad 10 has no stock library. The two switches came from KiCad's own
+library (`Button_Switch_THT.pretty`), the rest from the Full CoCo.
 
 ## Fabrication
 
@@ -541,21 +655,13 @@ bundle: F.Cu, B.Cu, both silkscreens, both solder masks, Edge.Cuts, and
 separate PTH/NPTH Excellon drill files. Stock 2-layer settings at any fab —
 1.6 mm, 1 oz copper, HASL — are within spec.
 
-Regenerate with:
+Regenerate and check everything with:
 
-    flatpak run --command=python3 org.kicad.KiCad build_pcb.py
-    flatpak run --command=kicad-cli org.kicad.KiCad pcb drc \
-        --severity-error --severity-warning --exit-code-violations \
-        -o coconanopcb-drc.rpt coconanopcb.kicad_pcb
-    flatpak run --command=kicad-cli org.kicad.KiCad pcb export gerbers --output fab/ \
-        --layers F.Cu,B.Cu,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts \
-        coconanopcb.kicad_pcb
-    flatpak run --command=kicad-cli org.kicad.KiCad pcb export drill --output fab/ \
-        --excellon-separate-th --format excellon coconanopcb.kicad_pcb
-    (cd fab && zip -q ../coconanopcb-fab.zip *)
+    ./make_fab.sh
 
-`pcb drc` without `--exit-code-violations` returns 0 whatever it finds, so the
-flag matters if this is ever scripted.
+It needs KiCad 10 (its `pcbnew` Python and `kicad-cli`) and `rsvg-convert`,
+and stops at the first failure: routing incomplete, any DRC error or
+warning, a pad on the wrong net, a Gerber mismatch or a pin-check failure.
 
 ## Bill of materials
 
@@ -568,19 +674,25 @@ Distributor links, and why a cheaper DIN socket is a risk, are in
 | U2 | Raspberry Pi Pico | on 2 x 1x20 female header |
 | U3 | MCP3008-I/P | DIP-16, fit a **machined (turned-pin)** socket: a stamped one lost contact when warm on the first board |
 | J1, J2 | Lumberg 0105 06 | 6-pin DIN 45322 240° right-angle PCB socket |
-| SW1 | right-angle tactile, PTS645Vx31-2LFS | plunger out of the south edge |
+| SW1 | right-angle tactile, PTS645Vx31-2LFS | RESET; plunger out of the front edge |
+| SW4 | right-angle tactile, PTS645Vx31-2LFS | DISPLAY. Under the Nano's HDMI end, plunger out of the rear edge; fit before the Nano |
+| J5 | Adafruit 254 MicroSD card breakout board+ (push-push socket, regulator, 74HC4050), 8-pin 5V 3V GND CLK DO DI CS CD | **no header**: soldered flat with eight short wires, card slot out of the right edge |
 | J4 | 1x2 pin header, 2.54 mm | optional: off-board reset button, in parallel with SW1 |
-| C1–C5 | 10 nF ceramic disc | 5.00 mm lead pitch, 5 mm body |
+| C1–C4 | 10 nF ceramic disc | 5.00 mm lead pitch |
+| C5 | 100 nF ceramic disc | MCP3008 VDD decoupling (10 nF on REV 5; 100 nF is the datasheet's value) |
 | C6 | 1 µF | ceramic preferred; electrolytic works, mind the polarity |
-| R10, R11 | 220 Ω | headphone filter; DIN0207 axial, 2.54 mm pitch, mounted vertically |
+| R10, R11 | 220 Ω | headphone filter; 1/4 W axial, 10.16 mm pitch, flat |
 | R12 | 1 kΩ | bleeds C12; same footprint |
 | C10 | 47 nF ceramic disc | headphone filter, first pole; 5.00 mm lead pitch |
 | C11 | 220 nF ceramic disc | second pole; 5.00 mm lead pitch |
-| C12 | 220 µF 16 V electrolytic | DC block; ⌀6.3 mm radial, 2.50 mm pitch. **The only polarised part on the board** — pad 1 is +, the west pad (toward R12) |
-| J3 | PJ-307 3.5 mm stereo jack | horizontal/edge-mount, 5 blade terminals + 5 locating pins |
+| C12 | 220 µF 16 V electrolytic | DC block; ⌀6.3 mm radial, 2.50 mm pitch. **The only polarised part on the board** — pad 1 (square) is +, the west pad |
+| J3 | PJ-307 3.5 mm stereo jack | on the right side, barrel out of the edge |
 
 Nothing powers the board but the Tang Nano's own USB-C, so there is no inlet
 connector, no diode and no series resistors to buy.
 
 Also needed, not on the board: 4 x 1x20 2.54 mm female header (two per
-module), and optionally four 1 MΩ resistors if you run one joystick.
+module), a **USB-C cable with a 90° (right-angle) plug**, up to about 5 mm
+thick (USB 2.0 data is enough, for programming), five **M3 x 6 self-tapping
+screws** for the case (`hardware/case/`), and optionally four 1 MΩ
+resistors if you run one joystick.

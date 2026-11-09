@@ -61,3 +61,11 @@ basic/tools/cocomini
 
 # The games (games/) are kept out of this repository.
 games/
+
+# ---------------------------------------------------------------------------
+# hardware/coconanopcb/render.py scratch: rewritten on every run
+# ---------------------------------------------------------------------------
+hardware/coconanopcb/models3d/
+hardware/coconanopcb/coconanopcb_*3d.kicad_pcb
+hardware/coconanopcb/coconanopcb_*3d.kicad_pro
+hardware/coconanopcb/coconanopcb_*3d.kicad_prl

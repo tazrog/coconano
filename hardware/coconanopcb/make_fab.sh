@@ -15,24 +15,25 @@
 # Any step failing stops the script.
 set -euo pipefail
 cd "$(dirname "$0")"
-PY="flatpak run --command=python3 --filesystem=home org.kicad.KiCad"
-K="flatpak run --command=kicad-cli --filesystem=home org.kicad.KiCad"
+# the system KiCad (10.x): its pcbnew Python and kicad-cli
+PY=python3
+K=kicad-cli
 
 $PY build_pcb.py > build.log 2>&1 || { tail -20 build.log; exit 1; }
 tail -2 build.log
 grep -q "UNROUTED: NONE" build.log || { echo "routing incomplete"; exit 1; }
 
 $K pcb drc --severity-error --severity-warning --exit-code-violations \
-   -o coconanopcb-drc.rpt coconanopcb.kicad_pcb | tail -2
+   -o coconanopcb-drc.rpt coconanopcb.kicad_pcb 2>/dev/null | grep -E 'Found' 
 
 $PY check_pcb.py 2>&1 | tail -1
 
 rm -f fab/*
 $K pcb export gerbers --output fab/ \
    --layers F.Cu,B.Cu,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts \
-   coconanopcb.kicad_pcb > /dev/null
+   coconanopcb.kicad_pcb > /dev/null 2>&1
 $K pcb export drill --output fab/ --excellon-separate-th --format excellon \
-   coconanopcb.kicad_pcb > /dev/null
+   coconanopcb.kicad_pcb > /dev/null 2>&1
 rm -f coconanopcb-fab.zip
 (cd fab && zip -q ../coconanopcb-fab.zip ./*)
 
@@ -59,20 +60,13 @@ print("gerbers: %d pads checked per layer, %d problems" % (len(want), bad))
 sys.exit(1 if bad else 0)
 EOF
 
+# check_pins.py reads board_geometry.json, so write it first
+$PY export_geometry.py 2>&1 | grep wrote
 python3 check_pins.py
 
-mkdir -p .pngtmp
-$K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
-   -l F.Cu,F.Silkscreen,Edge.Cuts -o .pngtmp/top.svg coconanopcb.kicad_pcb > /dev/null
-$K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
-   -l B.Cu,B.Silkscreen,Edge.Cuts -o .pngtmp/bot.svg coconanopcb.kicad_pcb > /dev/null
-( cd .pngtmp
-  for n in top bot; do
-    echo "<html><body style=\"margin:0;background:#fff\"><img src=\"$n.svg\" style=\"display:block;width:1800px;height:990px\"></body></html>" > $n.html
-    flatpak run --filesystem="$PWD" com.google.Chrome --headless --no-sandbox --disable-gpu \
-      --hide-scrollbars --window-size=1800,990 --screenshot="$PWD/$n.png" "file://$PWD/$n.html" 2>/dev/null
-  done )
-cp .pngtmp/top.png board_top_layout.png
-cp .pngtmp/bot.png board_bottom_layout.png
-rm -rf .pngtmp
-$PY export_geometry.py 2>&1 | grep wrote
+for side in top bottom; do
+  if [ $side = top ]; then L=F.Cu,F.Silkscreen,Edge.Cuts; else L=B.Cu,B.Silkscreen,Edge.Cuts; fi
+  $K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
+     -l $L -o /tmp/coconanopcb_$side.svg coconanopcb.kicad_pcb > /dev/null 2>&1
+  rsvg-convert -w 1600 -b white /tmp/coconanopcb_$side.svg -o board_${side}_layout.png
+done

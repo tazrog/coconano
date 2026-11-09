@@ -1,5 +1,78 @@
 # Cases for the CoCo Nano board
 
+## REV 6 (100 x 100 mm board): `gen_rev6_case.py`
+
+A **tray and a lid**, 104.8 x 104.8 x 31.6 mm closed, with a close-fitting
+window for every connector: `rev6_case.stl` (the tray, 29.6 mm tall) and
+`rev6_lid.stl` (2 mm, printed upside down as it comes). The walls are 2 mm
+thick, 0.4 mm from the board's edges, and reach 22 mm over the board's top,
+clear of the tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
+
+| Wall | Window | Size |
+|---|---|---|
+| rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm |
+| rear | **USB-C cable**, under the Pico | 6 x 6.5 mm |
+| rear | Tang Nano **HDMI** | 17 x 8 mm |
+| rear | **DISPLAY** button, under the HDMI, in an 18 mm finger dimple | 6.6 x 4.6 mm |
+| rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round |
+| right | **PHONES** | 7 mm round |
+| right | **microSD card**, in a finger dimple | 13 x 4 mm |
+| front | **RESET**, in an 18 mm finger dimple | 6.6 x 4.6 mm |
+
+**How the board still gets in.** Each window is cut as a slot running up from
+the window to the top of the wall, so the board drops in from above with
+everything that pokes into or through a wall (the DIN rings, the headphone
+barrel, the two buttons' plungers). The lid has a **tongue** for
+each slot that drops back into it and closes it down to the window. Where a
+plug has to reach a socket through the wall (HDMI, micro-USB, the DINs) the
+wall is thinned from outside round the window to 1 mm, so the plug seats; at
+the microSD card it is thinned to 0.8 mm as a dimple for a finger.
+
+**The buttons take a fingertip.** RESET and DISPLAY hang 1.3 mm past the
+board's edge, their windows take the switch's body, and the wall round each
+is thinned to 0.5 mm in an 18 mm dimple, so the plunger stands 0.75 mm out of
+the dimple's floor (the generator checks it is at least 0.5).
+
+**The USB-C cable.** The Nano's USB-C faces the front. Plug a USB-C cable
+with a **90° plug** into it with the cable leaving to the **west** (toward the
+Pico), lead it down in front of the Pico, back underneath it between its two
+header rows (the Pico stands 8.5 mm up on them), and **lay it in the cable
+slot** in the rear wall under the Pico's micro-USB before the lid goes on. A
+cable up to 5 mm thick fits. `../coconanopcb/renders/case_*.png` show the
+route.
+
+**Assembly.** Drop the board in, lay the USB-C cable in its slot, put the lid
+on (its tongues go into the slots), and drive five **M3 x 30 screws**
+(self-tapping, or machine screws cutting their own thread in the plastic)
+through the lid. Each goes down a post on the lid's underside, through one of
+the board's mounting holes and into the standoff under it (2.5 mm pilots), so
+the one set of screws holds the lid on and clamps the board. The heads sit
+1 mm into the lid. Print both parts as they come, flat side down: PETG or
+PLA, 0.2 mm layers, no supports.
+
+**With the lid on, the Tang Nano's own S1 / S2 buttons cannot be reached.**
+Use the keyboard: **F12** opens the menu. The **DISPLAY** button at the
+rear, under the HDMI, steps through the four display modes without it.
+
+```bash
+cd hardware/case
+python3 gen_rev6_case.py     # checks, then writes the .scad and .stl files
+```
+
+It reads `../coconanopcb/board_geometry.json`, so the windows follow the
+parts if the board changes. Before writing anything it checks that every
+part sits inside its window with 0.3 mm round it, that every part that
+crosses a wall fits down its slot (so the board goes in), that the windows
+stay clear of the floor and the lid, that no post of wall between two slots
+is under 3 mm, that no standoff touches a pad, and that the lid's posts miss
+every part and the USB-C plug and its cable. Then `../coconanopcb/render.py`
+renders the board in it, open (`case_*.png`), closed (`closed_*.png`) and
+with the lid lifted off (`exploded_rear.png`).
+
+## REV 1-5 (100 x 55 mm board)
+
+The two cases below are for the earlier board and do not fit REV 6.
+
 Two cases to print, both generated from the board's own footprint positions,
 both in two halves with the board lying flat in the bottom one:
 

@@ -29,8 +29,9 @@
 //            45322 jacks -- see docs/joysticks.md for the wiring.  Every Tandy
 //            stick is the same five-wire arrangement, two 100K pots and a
 //            switch, so 26-3008, 26-3012/A and 26-3012B all read identically
-//            here; the Deluxe's extra button is its pin 6, which the board
-//            wires in parallel with fire 1.
+//            here.  The Deluxe's second button is its pin 6, fire 2, which
+//            coco2_top.v puts on PIA0 PA2 (right) and PA3 (left), as a CoCo 3
+//            does; a one-button stick has no pin 6 and is unaffected.
 // ---------------------------------------------------------------------------
 
 `default_nettype none

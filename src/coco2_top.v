@@ -48,6 +48,15 @@ module coco2_top (
     // pull-up, so it is just a tactile switch to ground.
     input  wire        btn_reset_n,  // pin 49: tap = warm reset, hold = cold
 
+    // Extra copies of S1 and S2, in parallel with the module's own (the
+    // first REV 6 had them on its front edge; nothing drives them now, and
+    // they sit at their pull-ups).  And the CoCo Nano board's DISPLAY button,
+    // a tactile switch to ground under the HDMI socket: each press steps to
+    // the next display mode (menu.v, vid_next).
+    input  wire        btn2_s1_n,    // pin 76
+    input  wire        btn2_s2_n,    // pin 42
+    input  wire        btn_vid_n,    // pin 29: DISPLAY button
+
     output wire        tmds_clk_p, tmds_clk_n,
     output wire [2:0]  tmds_d_p,   tmds_d_n,
 
@@ -61,6 +70,17 @@ module coco2_top (
     output wire        sd_mosi,
     input  wire        sd_miso,
     output wire        sd_cs,
+    // The same SPI bus again on four header pins (FPGA 27, 28, 25, 26 =
+    // Nano header pads 8-11), for an SD card socket on the carrier board --
+    // the Full CoCo board's, at its rear right corner.  Both sockets see the
+    // same clock, data and select; MISO is the AND of the two, because an
+    // empty socket's MISO idles high (pull-up) and a deselected card's is
+    // released.  Use ONE card at a time.  On the CoCo Nano board these pins
+    // are not connected and the Nano's own slot works as before.
+    output wire        sd2_clk,
+    output wire        sd2_mosi,
+    input  wire        sd2_miso,
+    output wire        sd2_cs,
 
     // Real CoCo joysticks: two 5-pin DIN jacks through an MCP3008 SPI ADC.
     // See docs/joysticks.md for the connector pinout and what to build.
@@ -70,6 +90,10 @@ module coco2_top (
     input  wire        adc_miso,
     input  wire        joy_btn_right_n,  // JK1 fire, momentary to ground
     input  wire        joy_btn_left_n,   // JK2 fire
+    // Fire 2, the sockets' centre contact (pin 6), read as a CoCo 3 does:
+    // right -> PIA0 PA2, left -> PA3.  Released on a one-button stick.
+    input  wire        joy_btn2_right_n, // pin 30, JK1 pin 6
+    input  wire        joy_btn2_left_n,  // pin 41, JK2 pin 6
 
     output wire        audio_pwm,       // 1-bit sound, for a speaker
     output wire [5:0]  led,          // active low
@@ -277,15 +301,16 @@ module coco2_top (
     button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_reset_n),
                           .level(rst_btn_level), .press(rst_btn_press));
 
-    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n),
+    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n & btn2_s1_n),
                           .level(s1_level), .press(s1_press));
-    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s2_n),
+    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s2_n & btn2_s2_n),
                           .level(s2_level), .press(s2_press));
 
     // --- blind display-mode recovery ----------------------------------------
-    // S2 held for 1.5 s switches the video output between HDMI TV and PC
-    // MONITOR (DVI); S1 held for 1.5 s switches the video standard between
-    // 480p NTSC and 576p PAL.  Each is saved.
+    // S2 held for 1.5 s steps to the next of the four display modes -- HDMI
+    // 480p, HDMI 576p, PC MONITOR (DVI) 480p, PC MONITOR 576p -- as the CoCo
+    // Nano board's DISPLAY button does with one press; S1 held for 1.5 s
+    // switches the video standard alone, 480p NTSC / 576p PAL.  Each is saved.
     //
     // This exists because the menu cannot help in the one situation where the
     // output mode most needs changing.  The setting is reachable by eye and by
@@ -332,6 +357,14 @@ module coco2_top (
     wire        vdg_t1    = settings[3];
     wire        pal_mode  = settings[4];
     wire        kbd_modern= settings[5];
+
+    // HDMI TV or PC MONITOR (DVI): the saved setting (bit 13), changed from
+    // the menu, the S2 hold or the DISPLAY button.
+    wire vid_btn_press;
+    button_debounce btnvid (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_vid_n),
+                            .level(), .press(vid_btn_press));
+    wire        pc_mon = settings[13];
+    wire [15:0] settings_shown = settings;
     wire [15:0] set_loaded;
     wire        set_valid, set_save, cfg_present;
 
@@ -369,7 +402,7 @@ module coco2_top (
     // 59.94 Hz, VGA's own rates.  Nothing is redrawn -- the 40 pixels cut from
     // each side are border, the CoCo's picture is 104..615 and the menu
     // 120..599 -- and the VDG still sees the whole line.
-    wire de_tx = de && !(settings[13] && (hcount < 10'd40 || hcount >= 10'd680));
+    wire de_tx = de && !(pc_mon && (hcount < 10'd40 || hcount >= 10'd680));
     always @(posedge pclk) begin
         de_pipe <= {de_pipe[VDG_LATENCY-2:0], de_tx};
         hs_pipe <= {hs_pipe[VDG_LATENCY-2:0], hsync_n};
@@ -409,8 +442,8 @@ module coco2_top (
     // so the stretch comes out the shape of a television; 16:9 fills the
     // screen, as before.  The monitor is also sent 640 pixels, not 720: see
     // de_tx.
-    wire audio_en   = ~settings[13];
-    wire vdg_narrow = settings[13] & ~aspect16;
+    wire audio_en   = ~pc_mon;
+    wire vdg_narrow = pc_mon & ~aspect16;
 
     // -----------------------------------------------------------------------
     // 6809
@@ -769,10 +802,23 @@ module coco2_top (
         .btn_right_n(joy_fire_right_n), .btn_left_n(joy_fire_left_n)
     );
 
+    // Fire 2 (the sockets' pin 6): synchronised and debounced like the
+    // panel buttons.  A one-button stick leaves the pin at its pull-up.
+    wire fire2_r, fire2_l;
+    button_debounce f2r (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_right_n),
+                         .level(fire2_r), .press());
+    button_debounce f2l (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_left_n),
+                         .level(fire2_l), .press());
+
     // PA7 is the joystick comparator.  The two fire buttons sit in parallel
     // with keyboard rows 0 and 1, exactly as they do on real hardware -- which
-    // is why a joystick button can register as a keypress on a CoCo.
-    wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:2],
+    // is why a joystick button can register as a keypress on a CoCo.  The
+    // second buttons are on rows 2 and 3, where a CoCo 3 puts them: right
+    // PA2, left PA3.  BASIC's keyboard scan already skips a row held low with
+    // no column driven, as it does for fire 1, so they do not type.
+    wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:4],
+                             kb_rows[3] & ~fire2_l,
+                             kb_rows[2] & ~fire2_r,
                              kb_rows[1] & joy_fire_left_n,
                              kb_rows[0] & joy_fire_right_n};
 
@@ -987,7 +1033,7 @@ module coco2_top (
         .active(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
         .first_file(menu_first), .total_rows(menu_rows),
-        .settings(settings),
+        .settings(settings_shown),
         .dir_bits(cat_dir_bits), .fold_cat(fold_cat), .fold_depth(fold_depth),
         .drv_listed(drv_listed), .tape_listed(tape_listed),
         .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_keys(ren_keys),
@@ -1030,10 +1076,14 @@ module coco2_top (
         .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
     );
 
+    assign sd2_clk  = sd_clk;
+    assign sd2_mosi = sd_mosi;
+    assign sd2_cs   = sd_cs;
+
     sd_store store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
-        .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
+        .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso & sd2_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
@@ -1141,7 +1191,7 @@ module coco2_top (
     menu menu_inst (
         .clk(pclk), .rst_n(rst_n),
         .btn_menu_press(s2_tap), .btn_next_press(s1_tap),
-        .vid_cycle(vid_cycle), .std_cycle(std_cycle),
+        .vid_cycle(vid_cycle), .std_cycle(std_cycle), .vid_next(vid_btn_press),
         .key_menu (br_menu_press[0]),   // F12
         .key_up   (br_menu_press[1]),
         .key_down (br_menu_press[2]),

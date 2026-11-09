@@ -45,7 +45,7 @@ module tb_menu_keys;
         .menu_open(menu_open), .level(level), .sel(sel),
         .folder_base(), .folder_files(), .first_file(first_file),
         .total_rows(total_rows),
-        .settings(), .set_save(), .vid_cycle(1'b0), .std_cycle(1'b0),
+        .settings(), .set_save(), .vid_cycle(1'b0), .std_cycle(1'b0), .vid_next(1'b0),
         .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
         .act_tape(act_tape), .act_eject(), .act_trew(), .act_tend(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),

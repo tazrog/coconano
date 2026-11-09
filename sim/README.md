@@ -65,7 +65,7 @@ model instead when the IDE is installed.
 | `tb_hdmi_de.v` | `hdmi_tx` in PC MONITOR mode: the active line must be one run of 640 starting at 40 | by hand |
 | `tb_hdmi_audio.v` | `hdmi_tx`'s data islands, decoded by a software HDMI sink | `tools/hdmi_audio_check.py` |
 | `tb_xmem.v` | the extended-memory port, the SDRAM controller and `sdram_device.v`: runs, address changes, the 1 MB wrap, every bank, refresh | `tools/xmem_examples_check.py` |
-| `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard | by hand |
+| `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
 | `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once | by hand |

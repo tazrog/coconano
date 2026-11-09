@@ -1,0 +1,9 @@
+(version 1)
+
+# The TV / PC slide switch sits on the main board UNDER the Tang Nano, which
+# stands 8.5 mm up on its female headers: their courtyards overlap on purpose.
+# Only this pair is excused; every other courtyard overlap is still an error.
+(rule "SW4 under the Tang Nano"
+    (condition "A.Reference == 'SW4' && B.Reference == 'U1'")
+    (constraint courtyard_clearance (min -100mm))
+    (severity ignore))

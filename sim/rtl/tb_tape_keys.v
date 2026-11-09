@@ -38,7 +38,7 @@ module tb_tape_keys;
         .set_loaded(16'h0001), .set_valid(set_valid),
         .menu_open(menu_open), .level(level), .sel(sel),
         .folder_base(), .folder_files(), .first_file(), .total_rows(),
-        .settings(settings), .set_save(set_save), .vid_cycle(vid_cycle), .std_cycle(1'b0),
+        .settings(settings), .set_save(set_save), .vid_cycle(vid_cycle), .std_cycle(1'b0), .vid_next(1'b0),
         .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
         .act_tape(), .act_trew(act_trew), .act_tend(act_tend), .act_eject(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),

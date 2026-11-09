@@ -39,3 +39,17 @@ PY
 cc -O1 -Wall -Wno-unused-variable -Wno-unused-function -o /tmp/coco_test_typing test_typing.c
 /tmp/coco_test_typing
 rm -f typecore.h /tmp/coco_test_typing
+
+# The built-in keyboard of the Full CoCo board: its scan, debounce and merge
+# code and keymatrix.h, against simulated switches.
+python3 - <<'PY'
+src = open('coco_kbd.c').read()
+def cut(a, b):
+    return src[src.index(a):src.index(b)]
+open('kmcore.h', 'w').write(cut('#define KM_SETTLE_US', 'static void kbd_update'))
+open('tables.h', 'w').write(cut('static const int8_t NAT1[256]', '// --- modern layout')
+    + cut('typedef struct { uint8_t usage; uint8_t bit; } menu_key_t;', '// --- current keyboard state'))
+PY
+cc -O1 -Wall -Wno-unused-variable -Wno-unused-function -o /tmp/coco_test_matrix test_matrix.c
+/tmp/coco_test_matrix
+rm -f kmcore.h tables.h /tmp/coco_test_matrix

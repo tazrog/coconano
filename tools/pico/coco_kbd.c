@@ -72,6 +72,7 @@
 #include "hardware/uart.h"
 #include "bsp/board.h"
 #include "tusb.h"
+#include "keymatrix.h"      // the Full CoCo board's built-in keyboard
 
 // Older TinyUSB does not define this.  The RP2040 has a single root hub port.
 #ifndef BOARD_TUH_RHPORT
@@ -923,9 +924,164 @@ static bool kbd_any(void) {
     for (int i = 0; i < MAX_KBDS; i++) if (kbds[i].used) return true;
     return false;
 }
+// ---------------------------------------------------------------------------
+// The built-in mechanical keyboard (Full CoCo board, hardware/fullcoco/)
+//
+// 61 switches in a 5 x 14 matrix with a 1N4148 per switch, anode at the
+// switch.  Each row is driven low in turn; the columns, pulled up, read low
+// where a switch on that row is closed.  keymatrix.h, generated from
+// hardware/fullcoco/layout.py, says which GPIOs and what each switch is: the
+// HID usage of the PC key that already does that job here, so the switches
+// become one more keyboard, merged with any USB ones into the same boot
+// report, and everything downstream -- typing, the menu, volume, the CoCo 3
+// keys -- is unchanged.  Use the COCO NATURAL layout with it: the keys are
+// where a CoCo has them.  CLEAR held plus a key stands in for the F keys
+// a CoCo 2 keyboard does not have (see km_poll).
+//
+// On the CoCo Nano board those GPIOs are not connected: the columns read
+// high through their pull-ups and no key is ever seen, so one firmware still
+// serves both boards.
+// ---------------------------------------------------------------------------
+#define KM_SETTLE_US 10
+#define KM_DEBOUNCE  5             // scans (1 ms apart) a change must hold
+#define KM_CLEAR_MS  400           // CLEAR held alone this long goes to the CoCo
+static uint16_t km_raw[KM_ROWS], km_state[KM_ROWS], km_prev[KM_ROWS];
+static uint16_t km_combo[KM_ROWS];  // keys pressed as CLEAR combinations
+static uint8_t  km_count[KM_ROWS];
+static uint8_t  km_mod, km_key[6];
+static bool     km_roll;
+
+// There are no F keys on a CoCo 2 keyboard, so the menu, the volume and the
+// folder shortcuts are CLEAR held down plus a key (KM_COMBO, from layout.py):
+// the pair is sent as the PC key the FPGA already answers to, F12 for the
+// menu and so on, and neither CLEAR nor the other key reaches the CoCo.  So
+// CLEAR is held back when it goes down:
+//   * let go with nothing else pressed: a CLEAR tap goes to the CoCo then;
+//   * held alone for KM_CLEAR_MS: it goes to the CoCo and stays down, for a
+//     game that reads CLEAR held;
+//   * an ordinary key pressed with it: both go to the CoCo, as typed;
+//   * a combination key pressed with it: that key's PC key instead, for as
+//     long as the key is held, and CLEAR is never seen.
+enum { CL_UP, CL_WAIT, CL_ON, CL_COMBO };
+static uint8_t  km_cl = CL_UP;
+static uint32_t km_cl_t;
+static bool     km_tap;             // CLEAR in the next report only
+
+static bool km_is_clear(int r, int c) { return KM_USAGE[r][c] == KM_CLEAR_USAGE; }
+
+static void km_init(void) {
+    for (int r = 0; r < KM_ROWS; r++) {
+        gpio_init(KM_ROW_GPIO[r]);
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_IN);       // idle rows float
+        gpio_put(KM_ROW_GPIO[r], 0);
+    }
+    for (int c = 0; c < KM_COLS; c++) {
+        gpio_init(KM_COL_GPIO[c]);
+        gpio_set_dir(KM_COL_GPIO[c], GPIO_IN);
+        gpio_pull_up(KM_COL_GPIO[c]);
+    }
+}
+
+// The debounced switches as a boot report: km_mod, km_key, km_roll.
+static void km_build(void) {
+    km_mod = 0; km_roll = false;
+    memset(km_key, 0, sizeof km_key);
+    int n = 0;
+    for (int r = 0; r < KM_ROWS; r++)
+        for (int c = 0; c < KM_COLS; c++) {
+            if (!(km_state[r] & (1u << c))) continue;
+            km_mod |= KM_MOD[r][c];
+            uint8_t u = KM_USAGE[r][c];
+            if (km_is_clear(r, c) && !(km_cl == CL_ON || km_tap)) continue;
+            if (km_combo[r] & (1u << c)) u = KM_COMBO[r][c];
+            if (!u) continue;
+            if (n < 6) km_key[n++] = u;
+            else km_roll = true;                     // a seventh key: as a USB keyboard says it
+        }
+    if (km_tap && n < 6) {                           // CLEAR already let go
+        bool have = false;
+        for (int i = 0; i < n; i++) if (km_key[i] == KM_CLEAR_USAGE) have = true;
+        if (!have) km_key[n++] = KM_CLEAR_USAGE;
+    }
+}
+
+// One pass over the matrix, every millisecond.  True when the report changed.
+static bool km_poll(uint32_t now) {
+    bool changed = false;
+    for (int r = 0; r < KM_ROWS; r++) {
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_OUT);      // drive this row low
+        busy_wait_us_32(KM_SETTLE_US);
+        uint32_t all = gpio_get_all();
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_IN);
+        uint16_t v = 0;
+        for (int c = 0; c < KM_COLS; c++)
+            if (!(all & (1u << KM_COL_GPIO[c]))) v |= 1u << c;
+        if (v != km_raw[r]) { km_raw[r] = v; km_count[r] = 0; }
+        else if (v != km_state[r] && ++km_count[r] >= KM_DEBOUNCE) {
+            km_state[r] = v; changed = true;
+        }
+    }
+    if (changed) {
+        // presses: CLEAR first, so CLEAR and a key in one scan still combine
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++)
+                if ((km_state[r] & ~km_prev[r] & (1u << c)) && km_is_clear(r, c)) {
+                    km_cl = CL_WAIT; km_cl_t = now;
+                }
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++) {
+                uint16_t bit = 1u << c;
+                if (!(km_state[r] & ~km_prev[r] & bit) || km_is_clear(r, c)) continue;
+                if (!KM_USAGE[r][c]) continue;               // SHIFT changes nothing
+                if (km_cl == CL_WAIT || km_cl == CL_COMBO) {
+                    if (KM_COMBO[r][c]) { km_combo[r] |= bit; km_cl = CL_COMBO; }
+                    else if (km_cl == CL_WAIT) km_cl = CL_ON;
+                }
+            }
+        // releases
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++) {
+                uint16_t bit = 1u << c;
+                if (!(km_prev[r] & ~km_state[r] & bit)) continue;
+                km_combo[r] &= ~bit;
+                if (km_is_clear(r, c)) {
+                    if (km_cl == CL_WAIT) km_tap = true;
+                    km_cl = CL_UP;
+                }
+            }
+        memcpy(km_prev, km_state, sizeof km_prev);
+    }
+    if (km_cl == CL_WAIT && now - km_cl_t >= KM_CLEAR_MS) { km_cl = CL_ON; changed = true; }
+    if (changed) km_build();
+    return changed;
+}
+
+// After the report carrying a CLEAR tap has gone: the one without it.
+static bool km_tap_done(void) {
+    if (!km_tap) return false;
+    km_tap = false;
+    km_build();
+    return true;
+}
+
+// The switches into a merged boot report, as one more keyboard.
+static void km_merge(uint8_t out[8]) {
+    out[0] |= km_mod;
+    if (out[2] == 0x01) return;                      // already rolled over
+    if (km_roll) { memset(&out[2], 0x01, 6); return; }
+    int c = 0;
+    while (c < 6 && out[2 + c]) c++;
+    for (int i = 0; i < 6 && km_key[i]; i++) {
+        bool dup = false;
+        for (int j = 0; j < c; j++) if (out[2 + j] == km_key[i]) dup = true;
+        if (!dup && c < 6) out[2 + c++] = km_key[i];
+    }
+}
+
 static void kbd_update(uint32_t now) {
     uint8_t r[8];
     kbd_merge(kbds, MAX_KBDS, r);
+    km_merge(r);
     typing_report(r, now);
 }
 
@@ -1040,6 +1196,7 @@ void tuh_hid_umount_cb(uint8_t dev, uint8_t inst) {
             memset(held, 0, sizeof held);  // release everything on unplug
             modifiers = 0;
             typing_reset(board_millis());
+            kbd_update(board_millis());    // the built-in keys still held
         }
     }
     pad_release(dev, inst);
@@ -1064,7 +1221,8 @@ int main(void) {
     tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT);   // as a PC leaves it
     tuh_init(BOARD_TUH_RHPORT);
 
-    uint32_t next = board_millis(), pad_next = next, led_at = next;
+    km_init();
+    uint32_t next = board_millis(), pad_next = next, led_at = next, km_next = next;
     bool led = false;
     uint8_t sent[32] = {0};
     typing_reset(next);
@@ -1073,6 +1231,13 @@ int main(void) {
         kbd_boot_switch();
 
         uint32_t now = board_millis();
+        if (now != km_next) {               // the built-in keyboard, every 1 ms
+            km_next = now;
+            if (km_poll(now)) {
+                kbd_update(now);
+                if (km_tap_done()) kbd_update(now);   // CLEAR tapped: down, then up
+            }
+        }
         typing_tick(now);
 
         // At once when anything changed, so a stroke reaches the CoCo as soon
