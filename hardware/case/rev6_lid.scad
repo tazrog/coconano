@@ -4,50 +4,76 @@ $fn = 64;
 module lid() {
   difference() {
     union() {
-      hull() for (x = [0.100, 99.900]) for (y = [0.100, 99.900]) translate([x, y, 29.600]) cylinder(r = 2.500, h = 2.000);
+      hull() for (x = [-0.400, 100.400]) for (y = [-0.400, 100.400]) translate([x, y, 29.600]) cylinder(r = 2.500, h = 2.500);
       // tongues: each fills its slot down to the window
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([4.350, 10.350]) square([14.500, 19.260]); translate([6.600, 18.600]) square([10.000, 4.800]); translate([8.600, 7.100]) square([6.000, 6.500]); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([25.250, 9.550]) square([21.500, 20.060]); translate([27.500, 19.200]) square([17.000, 8.000]); translate([32.700, 7.250]) square([6.600, 4.600]); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([50.950, 17.600]) square([20.100, 12.010]); translate([61.000, 17.600]) circle(r = 7.800); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([76.450, 17.600]) square([20.100, 12.010]); translate([86.500, 17.600]) circle(r = 7.800); } }
-      multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([7.450, 9.550]) square([11.100, 20.060]); translate([9.700, 7.250]) square([6.600, 4.600]); } }
-      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([21.250, 10.600]) square([11.500, 19.010]); translate([27.000, 10.600]) circle(r = 3.500); } }
-      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.000) { difference() { translate([69.860, 10.400]) square([17.500, 19.210]); translate([72.110, 8.400]) square([13.000, 4.000]); } }
-      // posts down onto the board over its mounting holes
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([4.350, 10.350]) square([14.500, 19.260]); translate([6.600, 18.600]) square([10.000, 4.800]); translate([8.600, 7.100]) square([6.000, 6.500]); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([25.250, 11.100]) square([21.500, 18.510]); translate([27.500, 19.200]) square([17.000, 8.000]); translate([36.000, 11.100]) circle(r = 2.500); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([50.950, 17.600]) square([20.100, 12.010]); translate([61.000, 17.600]) circle(r = 7.800); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([76.450, 17.600]) square([20.100, 12.010]); translate([86.500, 17.600]) circle(r = 7.800); } }
+      multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([8.250, 11.100]) square([9.500, 18.510]); translate([13.000, 11.100]) circle(r = 2.500); } }
+      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([21.250, 10.600]) square([11.500, 19.010]); translate([27.000, 10.600]) circle(r = 3.500); } }
+      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([69.860, 10.400]) square([17.500, 19.210]); translate([72.110, 8.400]) square([13.000, 4.000]); } }
+      // posts down onto the board over its mounting holes, flared into the lid
       translate([4.500, 42.500, 7.600]) cylinder(d = 7.00, h = 22.010);
       translate([51.000, 41.500, 7.600]) cylinder(d = 7.00, h = 22.010);
       translate([4.500, 4.500, 7.600]) cylinder(d = 7.00, h = 22.010);
       translate([95.500, 4.500, 7.600]) cylinder(d = 7.00, h = 22.010);
       translate([95.500, 38.000, 7.600]) cylinder(d = 7.00, h = 22.010);
+      translate([4.500, 42.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      translate([51.000, 41.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      translate([4.500, 4.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      // ribs under the lid: round the inside of the walls, and either side
+      // of the vent band
+      difference() {
+        translate([-0.400, -0.400, 28.100]) cube([100.800, 100.800, 1.510]);
+        translate([1.200, 1.200, 27.100]) cube([97.600, 97.600, 3.500]);
+      }
+      translate([-0.400, 88.700, 28.100]) cube([100.800, 1.600, 1.510]);
+      translate([-0.400, 55.700, 28.100]) cube([100.800, 1.600, 1.510]);
     }
     // the reliefs carry on through the tongues
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.000) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.000) { intersection() { translate([24.500, 16.200]) square([23.000, 14.000]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.000]) linear_extrude(2.500) { intersection() { translate([26.950, 1.500]) square([18.100, 16.100]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.000) { intersection() { translate([61.000, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.000) { intersection() { translate([86.500, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.300]) linear_extrude(2.200) { intersection() { translate([68.110, 4.400]) square([21.000, 12.000]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.000]) linear_extrude(2.500) { intersection() { translate([3.950, 1.500]) square([18.100, 16.100]); translate([-50, 0]) square([200.000, 29.100]); } }
-    // screw clearance down each post, the head sunk 1 mm into the lid
-    translate([4.500, 42.500, 6.600]) cylinder(d = 3.40, h = 26.000);
-    translate([51.000, 41.500, 6.600]) cylinder(d = 3.40, h = 26.000);
-    translate([4.500, 4.500, 6.600]) cylinder(d = 3.40, h = 26.000);
-    translate([95.500, 4.500, 6.600]) cylinder(d = 3.40, h = 26.000);
-    translate([95.500, 38.000, 6.600]) cylinder(d = 3.40, h = 26.000);
-    translate([4.500, 42.500, 30.600]) cylinder(d = 6.00, h = 2);
-    translate([51.000, 41.500, 30.600]) cylinder(d = 6.00, h = 2);
-    translate([4.500, 4.500, 30.600]) cylinder(d = 6.00, h = 2);
-    translate([95.500, 4.500, 30.600]) cylinder(d = 6.00, h = 2);
-    translate([95.500, 38.000, 30.600]) cylinder(d = 6.00, h = 2);
-    // vents over the Tang Nano's FPGA
-    translate([28.800, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    translate([31.400, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    translate([34.000, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    translate([36.600, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    translate([39.200, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    translate([41.800, 61.455, 28.600]) cube([1.6, 14, 4.000]);
-    // the name on top
-    translate([35.000, 20.000, 31.000]) linear_extrude(1) text("CoCo Nano", size = 8, halign = "center", valign = "center");
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([-50, 0]) square([200.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([24.500, 16.200]) square([23.000, 14.000]); translate([-50, 0]) square([200.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([61.000, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([86.500, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
+    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.300]) linear_extrude(2.700) { intersection() { translate([68.110, 4.400]) square([21.000, 12.000]); translate([-50, 0]) square([200.000, 29.100]); } }
+    // the buttons' pockets carry on through the tongues
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.490]) linear_extrude(1.100) { translate([32.600, 7.300]) square([6.800, 7.600]); }
+    multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.490]) linear_extrude(1.100) { translate([9.600, 7.300]) square([6.800, 7.600]); }
+    // a pilot up each post for the screw from below; the top stays whole
+    translate([4.500, 42.500, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([51.000, 41.500, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([4.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([95.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([95.500, 38.000, 6.600]) cylinder(d = 2.50, h = 14.000);
+    // vents right across the top, toward the rear, as on a CoCo 2
+    hull() for (y = [58.900, 87.100]) translate([5.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([9.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([13.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([17.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([21.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([25.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([29.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([33.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([37.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([41.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([45.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([49.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([53.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([57.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([61.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([65.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([69.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([73.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([77.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([81.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([85.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([89.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (y = [58.900, 87.100]) translate([93.900, y, 28.600]) cylinder(d = 1.80, h = 4.500);
+    // the name on top, toward the front
+    translate([50.000, 20.000, 31.500]) linear_extrude(1) text("CoCo Nano", size = 8, halign = "center", valign = "center");
   }
 }
-translate([0, 100.000, 31.600]) rotate([180, 0, 0]) lid();
+translate([0, 100.000, 32.100]) rotate([180, 0, 0]) lid();

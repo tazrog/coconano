@@ -109,10 +109,10 @@ def models():
     m.box(0, 11, -6, 6, 0, 6, BLACK); m.cyl((0, 3), 'x', 3, -3.5, 0, BLACK, 20)
     m.cyl((0, 3), 'x', 1.8, -3.55, -3.4, (0.02, 0.02, 0.02), 20)
     out['PJ-307_Horizontal'] = m.write('PJ-307_Horizontal')
-    m = Model()                                            # PTS645 right angle, plunger toward -Y
-    m.box(-0.75, 5.25, -2.6, 3.4, 0, 3.6, BLACK)                    # a 6 x 6 mm body on its side
-    m.box(-0.75, 5.25, -2.6, 3.4, 3.6, 3.9, SILVER)
-    m.box(0.75, 3.75, -3.15, -2.6, 0.6, 3.0, GREY)                 # 0.56 mm proud (C&K: 7.35 deep)
+    m = Model()                                            # the owner's 6 x 6 right-angle tactile, plunger toward -Y
+    m.box(-0.75, 5.25, -2.6, 1.4, 0, 6.6, BLACK)                     # 6 x 6 face, standing up
+    m.box(-0.75, 5.25, -2.6, 1.4, 6.6, 7.0, SILVER)
+    m.cyl((2.25, 3.5), 'y', 1.75, -6.2, -2.6, GREY, 20)              # round plunger, 3.5 mm up (render only: measure yours)
     out['SW_Tactile_SPST_Angled_PTS645Vx31-2LFS'] = m.write('SW_Tactile_SPST_Angled_PTS645Vx31-2LFS')
     m = Model()                                            # C&K OS102011MA1Q, lever toward +Y
     m.box(-2.3, 6.3, -2.2, 2.2, 0, 3.8, SILVER)

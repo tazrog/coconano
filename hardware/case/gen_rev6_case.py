@@ -21,10 +21,15 @@ TONGUE for each slot that drops back into it and fills it down to the window,
 which is left the size of the connector plus a small clearance.  So the
 windows are tight and the board still goes in.
 
-The lid also carries five posts, one over each of the board's mounting holes
-(H1-H5).  Five M3 x 30 screws go through the lid, down the posts, through the
-board and into the tray's standoffs (2.5 mm pilots): one set of screws holds
-the lid on and clamps the board.
+The two halves screw together from UNDERNEATH, as a real CoCo 2's do, so the
+top is left clean for its vents.  The lid carries five posts, one over each of
+the board's mounting holes (H1-H5).  Five M3 x 16 screws go up through the
+tray's floor (heads sunk in counterbores), through its standoffs and the
+board, and thread into 2.5 mm pilots in the lid's posts: each one clamps the
+board between a standoff and a post and holds the lid on.
+
+The top has a band of vent slots right across it, toward the rear, the way a
+CoCo 2's has.
 
   rear   Pico micro-USB (the keyboard's OTG plug) over the USB-C cable slot,
          Tang Nano HDMI over the DISPLAY button, JOY LEFT, JOY RIGHT
@@ -65,13 +70,13 @@ def pads_mean(ref):
 
 # --- the case -----------------------------------------------------------------
 CLR = 0.4        # board edge to wall
-WALL = 2.0
+WALL = 2.5       # 2.5, not 2: the strips of wall between slots are the weak spots
 FLOOR = 2.0
 STAND = 4.0      # floor to the board's underside: clears the solder joints
 PCB = 1.6
 HEAD = 22.0      # board top to the lid's underside: the DIN sockets are 19.5,
                  # the Nano's HDMI socket 18.6
-LID = 2.0
+LID = 2.5        # the vent band takes a lot out of it
 R_OUT = 2.5      # outer corner radius
 FIT = 0.25       # tongue to slot, each side
 ZB = FLOOR + STAND           # board underside
@@ -104,18 +109,28 @@ PARTS.append((i, px - 2.5, px + 2.5, 0.0, 5.0))
 # Tang Nano HDMI, 15 x 6 mm at 12.6-18.6 mm up
 i = window('rear', 'rect', nx, 15.6, 17.0, 8.0, 'Tang Nano HDMI', 3.0, 1.0)
 PARTS.append((i, nx - 7.5, nx + 7.5, 12.6, 18.6))
-# The two buttons (PTS645 right-angle tactiles) hang past the board's edge so
-# their plungers stand out of the case for a fingertip: the window takes the
-# switch's body, a 6 x 6 mm tactile lying on its side (6 mm wide, up to 3.9 mm
-# tall; the owner's switches, the ones REV 3 used), and the wall round it is
-# thinned to KEEP_BTN, a dimple the plunger stands out of.
-KEEP_BTN = 0.5
-BUTTONS = []
+# The two buttons: the owner's 6 x 6 mm right-angle tactiles (the ones REV 3
+# used, on the PTS645 footprint), with ROUND plungers long enough to reach out
+# through the wall.  Each gets a plain round hole on the plunger's axis, as the
+# REV 3 case had (5 mm, the plunger's centre 3.5 mm up), and no dimple.  The
+# board hangs each switch 1.3 mm past its edge, so the switch's body pokes a
+# little into the wall: a POCKET in the wall's inside face takes it, deep
+# enough for the body and no deeper.
+BTN_HOLE, BTN_Z = 5.0, 3.5               # hole, and the plunger's centre above the board
+BTN_PLUNGER = 4.0                        # the largest round plunger the hole is checked against
+BODY_W, BODY_H = 6.0, 7.0                # the switch's face: 6 mm wide, up to 7 mm tall
+BUTTONS = []; POCKETS = []
 def button(wall, ref, name):
     c = sum(box(ref)[:2]) / 2
-    i = window(wall, 'rect', c, 1.95, 6.6, 4.6, name, 5.75, KEEP_BTN)  # an 18 mm dimple: room for a fingertip
-    PARTS.append((i, c - 3.0, c + 3.0, 0.0, 3.9))
-    BUTTONS.append((ref, wall, name))
+    l, r, t, b = box(ref)
+    out = -t if wall == 'rear' else b - BH            # courtyard past the board edge
+    into = out - 0.21 - CLR                           # the body's face into the wall
+    i = window(wall, 'circle', c, BTN_Z, BTN_HOLE / 2, 0, name, 0, 0)
+    PARTS.append((i, c - BTN_PLUNGER / 2, c + BTN_PLUNGER / 2, BTN_Z - BTN_PLUNGER / 2, BTN_Z + BTN_PLUNGER / 2))
+    if into > 0:
+        # (wall, u0, u1, z0, z1 over the board, depth into the wall)
+        POCKETS.append((wall, c - BODY_W / 2 - 0.4, c + BODY_W / 2 + 0.4, -0.3, BODY_H + 0.3, into + 0.4))
+    BUTTONS.append((ref, wall, name, c))
 # DISPLAY, under the HDMI
 button('rear', 'SW4', 'DISPLAY button')
 # DIN sockets: a 14.4 mm ring round the socket, centre 10 mm up
@@ -162,7 +177,17 @@ for wall, u0, u1, ks in cols:
 
 HOLES = [at('H%d' % i) for i in range(1, 6)]
 SO_D, PILOT = 6.5, 2.5                   # standoff, and an M3 self-tapping pilot
-POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.0  # lid posts, the screw's clearance, its head
+POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.2  # lid posts, the screw's clearance, its head
+BOSS_D, SINK = 9.0, 3.0                  # floor boss round each counterbore, the head's depth
+SCREW = 16.0                             # M3 x 16: under the head, up into the lid's post
+PILOT_DEPTH = 13.0                       # the pilot up each post, from the board's top
+# reinforcement
+FLARE_H, FLARE_D = 4.0, 12.0             # each lid post widens to this where it meets the lid
+RIB_H, RIB_T = 1.5, 1.6                  # ribs under the lid: depth, thickness
+BEAD = 2.0                               # fillet along the inside of the walls at the floor
+TALLEST = 19.5                           # the DIN sockets, the tallest part on the board
+# the vents: slots front to back, right across the top, toward the rear
+VENT_W, VENT_PITCH, VENT_Y = 1.8, 4.0, (12.0, 42.0)
 
 # --- checks -------------------------------------------------------------------
 fails = []
@@ -218,15 +243,46 @@ for i, (hx, hy) in enumerate(HOLES):
         nx_ = min(max(hx, l), rr); ny_ = min(max(hy, t), b)
         if ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5 < r:
             fails.append('lid post H%d hits %s' % (i + 1, ref))
-# 7. each button's plunger stands at least 0.5 mm out of its dimple: the
-#    courtyard's outer edge is the body's face 0.21 mm out, and the plunger is
-#    0.56 past that (C&K: 7.35 mm deep overall)
-for ref, wall, name in BUTTONS:
-    l, r, t, b = box(ref)
-    out = -t if wall == 'rear' else b - BH          # courtyard past the board edge
-    proud = out + 0.35 - (CLR + KEEP_BTN)
-    if proud < 0.5: fails.append('%s plunger only %.2f mm out of the case' % (name, proud))
-    PROUD[name] = proud
+# 7. each button's body, where it pokes into the wall, fits its pocket; the
+#    pocket leaves at least 1 mm of wall round the hole; and the body slides
+#    down its slot as the board goes in
+for ref, wall, name, c in BUTTONS:
+    for pw, u0, u1, z0, z1, d in POCKETS:
+        if pw == wall and u0 < c < u1:
+            if WALL - d < 1.0: fails.append('%s: only %.1f mm of wall left by its pocket' % (name, WALL - d))
+            col = [k for k in COL if k[0] == wall and k[1] <= c <= k[2]][0]
+            if c - BODY_W / 2 < col[1] or c + BODY_W / 2 > col[2]:
+                fails.append('%s: the switch body is wider than its slot' % name)
+            PROUD[name] = d
+# 8. the screws: the head sits in its counterbore inside the floor boss, the
+#    thread reaches well into the post's pilot and stops short of its end
+bite = SINK + SCREW - ZT
+if not (8.0 <= bite <= PILOT_DEPTH - 1.0):
+    fails.append('M3 x %g bites %.1f mm into the lid posts (want 8 to %.1f)' % (SCREW, bite, PILOT_DEPTH - 1))
+if SINK > FLOOR + 1.5 - 0.5 or HEAD_D > BOSS_D - 2.0:
+    fails.append('counterbore does not fit its boss')
+if PILOT_DEPTH > HEAD - 2.0:
+    fails.append('pilot runs too near the top of the lid')
+# 10. the reinforcement stays clear of the parts: the ribs under the lid sit
+#     above the tallest part, and each post's flare misses the tall parts
+#     (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6 mm at its north end)
+if HEAD - RIB_H < TALLEST + 0.5:
+    fails.append('ribs under the lid come within %.1f mm of the DIN sockets' % (HEAD - RIB_H - TALLEST))
+TALL = [(box('J1'), 19.5), (box('J2'), 19.5), ((nx - 7.5, nx + 7.5, 0.0, 12.5), 18.6)]
+for i, (hx, hy) in enumerate(HOLES):
+    for (l, rr, t, b), h in TALL:
+        rf = POST_D / 2 + max(0.0, h - (HEAD - FLARE_H)) / FLARE_H * (FLARE_D - POST_D) / 2
+        nx_ = min(max(hx, l), rr); ny_ = min(max(hy, t), b)
+        if ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5 < rf + 0.5:
+            fails.append('lid post H%d flare hits a part %.1f mm tall' % (i + 1, h))
+# 9. the vents stay over the board, clear of the lid's posts
+VENTS = []
+x = 5.0
+while x + VENT_W <= BW - 5.0 + 0.01:
+    VENTS.append(x); x += VENT_PITCH
+for i, (hx, hy) in enumerate(HOLES):
+    if VENT_Y[0] - POST_D / 2 - 1 < hy < VENT_Y[1] + POST_D / 2 + 1:
+        fails.append('vents over the lid post at H%d' % (i + 1))
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
 
@@ -276,26 +332,45 @@ tray = ['// CoCo Nano REV 6 case, the tray -- generated by gen_rev6_case.py; edi
 for c in COL:
     body = column2d(c) + ' ' + ' '.join(shape2d(W[k]) for k in c[4])
     tray.append('  ' + in_wall(c[0], body, 0.0, WALL + 1.5) + '  // ' + ' + '.join(W[k][6] for k in c[4]))
+tray.append('  // pockets in the inside face for the buttons\' bodies')
+for pw, u0, u1, z0, z1, d in POCKETS:
+    tray.append('  ' + in_wall(pw, 'translate([%.3f, %.3f]) square([%.3f, %.3f]);' % (u0, ZT + z0, u1 - u0, z1 - z0), 0.0, 0.5 + d))
 tray.append('  // the wall thinned from outside where a plug has to reach in')
 tray += ['  ' + relief(w) for w in W if w[7]]
-tray += ['  // pilot holes through the standoffs, from the floor up'] + [
-    '  translate([%.3f, %.3f, 0.8]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, PILOT, ZW)
-    for hx, hy in HOLES] + [
+tray += [
+
     '  // the name, under the floor',
     '  translate([%.3f, %.3f, -0.01]) linear_extrude(0.6) mirror([1, 0, 0])' % (BW / 2, BH / 2),
     '    text("CoCo Nano REV 6", size = 6, halign = "center", valign = "center");',
     '}',
-    '// standoffs under the board\'s five mounting holes',
+    '// a fillet along the inside of every wall at the floor, under the board',
+    'intersection() {',
+    '  translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (-CLR, -CLR, FLOOR - 0.01, BW + 2 * CLR, BH + 2 * CLR, BEAD + 0.01),
+    '  difference() {',
+    '    translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (-CLR, -CLR, FLOOR - 0.01, BW + 2 * CLR, BH + 2 * CLR, BEAD),
+    '    hull() {',
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (-CLR + BEAD, -CLR + BEAD, FLOOR - 0.01, BW + 2 * CLR - 2 * BEAD, BH + 2 * CLR - 2 * BEAD),
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (-CLR, -CLR, FLOOR + BEAD, BW + 2 * CLR, BH + 2 * CLR),
+    '    }',
+    '  }',
+    '}',
+    '// standoffs under the board\'s five mounting holes, each on a boss in the',
+    '// floor, the screw\'s clearance through it and its head sunk from below',
     'difference() {',
     '  union() {'] + [
     '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
         hx, BH - hy, FLOOR - 0.01, SO_D, STAND + 0.01) for hx, hy in HOLES] + [
+    '    translate([%.3f, %.3f, 0]) cylinder(d = %.2f, h = %.3f);' % (
+        hx, BH - hy, BOSS_D, FLOOR + 1.5) for hx, hy in HOLES] + [
+    '    translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = 1.5);' % (
+        hx, BH - hy, FLOOR + 1.5 - 0.01, BOSS_D, SO_D) for hx, hy in HOLES] + [
     '  }'] + [
-    '  translate([%.3f, %.3f, 0.8]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, PILOT, ZW)
+    '  translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, CLEAR_D, ZB + 2)
+    for hx, hy in HOLES] + [
+    '  translate([%.3f, %.3f, -0.01]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, HEAD_D, SINK + 0.01)
     for hx, hy in HOLES] + ['}']
 
 # the lid, in place
-nvx, nvy = ncx, ncy + 4.0                # vents over the Nano's FPGA
 lid = ['module lid() {',
        '  difference() {',
        '    union() {',
@@ -306,23 +381,38 @@ for c in COL:
     body = 'difference() { %s %s }' % (column2d(c, FIT, ZW + 0.01),
                                        ' '.join(shape2d(W[k]) for k in c[4]))
     lid.append('      ' + in_wall(wall, body, 0.5, 0.5 + WALL))
-lid += ['      // posts down onto the board over its mounting holes'] + [
+lid += ['      // posts down onto the board over its mounting holes, flared into the lid'] + [
     '      translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
         hx, BH - hy, ZT, POST_D, HEAD + 0.01) for hx, hy in HOLES] + [
+    '      translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = %.3f);' % (
+        hx, BH - hy, ZW - FLARE_H, POST_D, FLARE_D, FLARE_H + 0.01) for hx, hy in HOLES] + [
+    '      // ribs under the lid: round the inside of the walls, and either side',
+    '      // of the vent band',
+    '      difference() {',
+    '        translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
+        -CLR, -CLR, ZW - RIB_H, BW + 2 * CLR, BH + 2 * CLR, RIB_H + 0.01),
+    '        translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
+        -CLR + RIB_T, -CLR + RIB_T, ZW - RIB_H - 1, BW + 2 * CLR - 2 * RIB_T, BH + 2 * CLR - 2 * RIB_T, RIB_H + 2),
+    '      }'] + [
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
+        -CLR, BH - yb - RIB_T / 2, ZW - RIB_H, BW + 2 * CLR, RIB_T, RIB_H + 0.01)
+    for yb in (VENT_Y[0] - 1.5, VENT_Y[1] + 1.5)] + [
     '    }',
     '    // the reliefs carry on through the tongues']
 lid += ['    ' + relief(w) for w in W if w[7]]
-lid += ['    // screw clearance down each post, the head sunk 1 mm into the lid'] + [
-    '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, ZT - 1, CLEAR_D, HEAD + LID + 2)
+lid += ['    // the buttons\' pockets carry on through the tongues'] + [
+    '    ' + in_wall(pw, 'translate([%.3f, %.3f]) square([%.3f, %.3f]);' % (u0, ZT + z0, u1 - u0, z1 - z0), 0.49, 0.5 + d)
+    for pw, u0, u1, z0, z1, d in POCKETS]
+lid += ['    // a pilot up each post for the screw from below; the top stays whole'] + [
+    '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, ZT - 1, PILOT, PILOT_DEPTH + 1)
     for hx, hy in HOLES] + [
-    '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = 2);' % (hx, BH - hy, ZW + LID - 1.0, HEAD_D)
-    for hx, hy in HOLES] + [
-    '    // vents over the Tang Nano\'s FPGA'] + [
-    '    translate([%.3f, %.3f, %.3f]) cube([1.6, 14, %.3f]);' % (nvx - 7.2 + 2.6 * k, BH - nvy - 7, ZW - 1, LID + 2)
-    for k in range(6)] + [
-    '    // the name on top',
+    '    // vents right across the top, toward the rear, as on a CoCo 2'] + [
+    '    hull() for (y = [%.3f, %.3f]) translate([%.3f, y, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
+        BH - VENT_Y[1] + VENT_W / 2, BH - VENT_Y[0] - VENT_W / 2, x + VENT_W / 2, ZW - 1, VENT_W, LID + 2)
+    for x in VENTS] + [
+    '    // the name on top, toward the front',
     '    translate([%.3f, %.3f, %.3f]) linear_extrude(1) text("CoCo Nano", size = 8, halign = "center", valign = "center");' % (
-        35.0, BH - 80.0, ZW + LID - 0.6),
+        BW / 2, BH - 80.0, ZW + LID - 0.6),
     '  }',
     '}']
 lid_asm = ['// CoCo Nano REV 6 case, the lid in place -- generated by gen_rev6_case.py',
@@ -342,7 +432,7 @@ write('rev6_lid', lid_print)
 write('rev6_lid_assembled', lid_asm)
 os.remove(os.path.join(HERE, 'rev6_lid_assembled.scad'))
 json.dump({'floor': FLOOR, 'board_underside': ZB, 'board_top': ZT, 'wall_top': ZW,
-           'lid_top': ZW + LID, 'screws': 'M3 x 30, five, through the lid into the standoffs'},
+           'lid_top': ZW + LID, 'screws': 'M3 x %g, five, up through the floor into the lid posts' % SCREW},
           open(os.path.join(HERE, 'rev6_case.json'), 'w'), indent=1)
 print('case %.1f x %.1f x %.1f mm (tray %.1f + lid %.1f), board top %.1f mm up, %.1f mm over it to the lid'
       % (X1 - X0, Y1 - Y0, ZW + LID, ZW, LID, ZT, HEAD))
@@ -350,6 +440,8 @@ for w in W:
     a0, a1, b0, b1 = extent(w)
     print('  %-5s %-36s %5.1f x %4.1f mm, %4.1f-%4.1f mm over the board' % (
         w[0], w[6], a1 - a0, b1 - b0, b0, b1))
-for name, p in PROUD.items():
-    print('  %s: plunger %.2f mm out of the case' % (name, p))
+print('  screws: five M3 x %g from below, %.1f mm into the lid posts; %d vent slots across the top'
+      % (SCREW, SINK + SCREW - ZT, len(VENTS)))
+for name, d in PROUD.items():
+    print('  %s: %.1f mm round hole, %.1f mm up; the body in a %.1f mm pocket in the wall' % (name, BTN_HOLE, BTN_Z, d))
 print('wrote rev6_case.scad/.stl, rev6_lid.scad/.stl, rev6_lid_assembled.stl')

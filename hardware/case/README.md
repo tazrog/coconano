@@ -13,11 +13,11 @@ clear of the tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm |
 | rear | **USB-C cable**, under the Pico | 6 x 6.5 mm |
 | rear | Tang Nano **HDMI** | 17 x 8 mm |
-| rear | **DISPLAY** button, under the HDMI, in an 18 mm finger dimple | 6.6 x 4.6 mm |
+| rear | **DISPLAY** button, under the HDMI | 5 mm round |
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round |
 | right | **PHONES** | 7 mm round |
 | right | **microSD card**, in a finger dimple | 13 x 4 mm |
-| front | **RESET**, in an 18 mm finger dimple | 6.6 x 4.6 mm |
+| front | **RESET** | 5 mm round |
 
 **How the board still gets in.** Each window is cut as a slot running up from
 the window to the top of the wall, so the board drops in from above with
@@ -28,10 +28,12 @@ plug has to reach a socket through the wall (HDMI, micro-USB, the DINs) the
 wall is thinned from outside round the window to 1 mm, so the plug seats; at
 the microSD card it is thinned to 0.8 mm as a dimple for a finger.
 
-**The buttons take a fingertip.** RESET and DISPLAY hang 1.3 mm past the
-board's edge, their windows take the switch's body, and the wall round each
-is thinned to 0.5 mm in an 18 mm dimple, so the plunger stands 0.75 mm out of
-the dimple's floor (the generator checks it is at least 0.5).
+**The buttons.** RESET and DISPLAY are 6 x 6 mm right-angle tactiles with
+round plungers long enough to reach out through the wall, as on the REV 3
+case: each has a plain 5 mm round hole on the plunger's axis, 3.5 mm above the
+board, and no dimple. The board hangs each switch 1.3 mm past its edge, so its
+body pokes 0.7 mm into the wall; a 1.1 mm pocket in the wall's inside face
+takes it, and the lid's tongue is cut to match.
 
 **The USB-C cable.** The Nano's USB-C faces the front. Plug a USB-C cable
 with a **90° plug** into it with the cable leaving to the **west** (toward the
@@ -41,14 +43,20 @@ slot** in the rear wall under the Pico's micro-USB before the lid goes on. A
 cable up to 5 mm thick fits. `../coconanopcb/renders/case_*.png` show the
 route.
 
-**Assembly.** Drop the board in, lay the USB-C cable in its slot, put the lid
-on (its tongues go into the slots), and drive five **M3 x 30 screws**
-(self-tapping, or machine screws cutting their own thread in the plastic)
-through the lid. Each goes down a post on the lid's underside, through one of
-the board's mounting holes and into the standoff under it (2.5 mm pilots), so
-the one set of screws holds the lid on and clamps the board. The heads sit
-1 mm into the lid. Print both parts as they come, flat side down: PETG or
-PLA, 0.2 mm layers, no supports.
+**Assembly.** The halves screw together from **underneath**, as a real
+CoCo 2's do, so the top stays clean. Drop the board in, lay the USB-C cable in
+its slot, and put the lid on (its tongues go into the slots and its five posts
+come down onto the board's mounting holes). Turn the case over and drive five
+**M3 x 16 screws** (self-tapping, or machine screws cutting their own thread)
+up through the floor: each goes through a standoff and the board and 11.4 mm
+into a 2.5 mm pilot in a lid post, so each one holds the lid on and clamps
+the board between standoff and post. The heads sit in 6.2 mm counterbores,
+3 mm deep, in bosses under the floor, so the case stands flat. Print both
+parts as they come, flat side down: PETG or PLA, 0.2 mm layers, no supports.
+
+**Vents.** A band of 23 slots, 1.8 mm wide on a 4 mm pitch, runs right across
+the top toward the rear, the way a CoCo 2's does. The name is toward the
+front.
 
 **With the lid on, the Tang Nano's own S1 / S2 buttons cannot be reached.**
 Use the keyboard: **F12** opens the menu. The **DISPLAY** button at the
@@ -64,8 +72,10 @@ parts if the board changes. Before writing anything it checks that every
 part sits inside its window with 0.3 mm round it, that every part that
 crosses a wall fits down its slot (so the board goes in), that the windows
 stay clear of the floor and the lid, that no post of wall between two slots
-is under 3 mm, that no standoff touches a pad, and that the lid's posts miss
-every part and the USB-C plug and its cable. Then `../coconanopcb/render.py`
+is under 3 mm, that no standoff touches a pad, that the lid's posts miss
+every part and the USB-C plug and its cable, that each screw bites 8 mm or
+more into its post without reaching the pilot's end, and that the vents miss
+the posts. Then `../coconanopcb/render.py`
 renders the board in it, open (`case_*.png`), closed (`closed_*.png`) and
 with the lid lifted off (`exploded_rear.png`).
 
