@@ -73,6 +73,50 @@ def files(d):
     return out
 
 
+def _entries(d):
+    for s in range(3, 12):
+        for o in range(_off(17, s), _off(17, s) + 256, 32):
+            if d[o] == 0xFF:
+                return
+            if d[o] == 0:
+                continue
+            yield o, d[o:o + 8].decode('latin-1').rstrip(), d[o + 8:o + 11].decode('latin-1').rstrip()
+
+
+def read(d, name, ext):
+    """name.ext's bytes (KeyError if it is not there)"""
+    fat = d[_off(17, 2):_off(17, 2) + 68]
+    for o, n, e in _entries(d):
+        if (n, e) == (name.upper(), ext.upper()):
+            g, out = d[o + 13], bytearray()
+            last = int.from_bytes(d[o + 14:o + 16], 'big')
+            while fat[g] < 0xC0:
+                t, s0 = _gran(g)
+                out += d[_off(t, s0):_off(t, s0) + 9 * 256]
+                g = fat[g]
+            t, s0 = _gran(g)
+            ns = fat[g] & 0x0F
+            out += d[_off(t, s0):_off(t, s0) + ns * 256]
+            return bytes(out[:len(out) - 256 + last]) if ns else bytes(out)
+    raise KeyError(name + '.' + ext)
+
+
+def delete(d, name, ext):
+    """name.ext taken off: its granules freed, its entry emptied"""
+    for o, n, e in _entries(d):
+        if (n, e) == (name.upper(), ext.upper()):
+            g = d[o + 13]
+            while True:
+                nxt = d[_off(17, 2) + g]
+                d[_off(17, 2) + g] = 0xFF
+                if nxt >= 0xC0:
+                    break
+                g = nxt
+            d[o] = 0
+            return
+    raise KeyError(name + '.' + ext)
+
+
 def decb_blocks(binfile):
     """A LOADM file's blocks: ([(address, bytes)], exec address)."""
     out, i = [], 0

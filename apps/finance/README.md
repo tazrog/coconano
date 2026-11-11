@@ -1,0 +1,218 @@
+# NANO LEDGER
+
+Income and spending for the CoCo Nano: every transaction kept in the
+board's 1 MB of extended memory, a 51-column screen drawn on the
+256×192 graphics mode, charts of where the money goes and a forecast of
+where it is going, and the ledger kept on disk one file a year.
+
+```
+RUN"LEDGER"
+```
+
+It needs a CoCo Nano (the extended memory at `$FF50`) with Disk Extended
+Color BASIC or NANO DOS. The screen is PMODE 4 in two colours, green on
+black (colour set 0), which no artifact colouring touches, whatever the
+Nano's ARTIFACT COLOR setting.
+
+![The summary](screens/summary.png)
+
+The full owner's manual, every screen and key with pictures from the program
+itself, is [`NANO_LEDGER_Manual.pdf`](NANO_LEDGER_Manual.pdf). Its source is
+`manual/ledger_manual.html`; `manual/make_manual.sh` takes the pictures afresh
+(`manual/shots.py`) and prints it with headless Chromium.
+
+## Day to day
+
+The program asks for the date when it starts (the CoCo has no clock): ENTER
+keeps the last one, or type `11/9`, `11/9/26` or just the day. Then the
+**summary**: this month, the year so far and an average month; income and
+spending for the last twelve months as bars; this month's biggest spending
+against its budgets; and the recurring payments due by the work date and not entered yet.
+
+| Key | |
+|---|---|
+| **A** | add transactions |
+| **L** | the register: everything, newest first |
+| **F** | find: a search, then the register of what it finds |
+| **R** | reports and charts |
+| **C** | categories and their monthly budgets |
+| **P** | payees |
+| **M** | enter this month's recurring payments due by the work date and not entered yet, as they were last time |
+| **D** | the date |
+| **S** | save (coming back to the summary saves any changes by itself, too) |
+| **Q** | quit to BASIC (offers to save first) |
+
+### Adding: as little typing as there can be
+
+![Adding](screens/add.png)
+
+The date stays from one entry to the next; **+** and **-** move it a day.
+Type the first letters of a payee: those that match come up underneath,
+the most used first, with their usual category and last amount. **ENTER**
+takes the top one (or **UP/DOWN** chooses another) and goes straight to
+the amount, already filled in. So a regular bill is a few letters and
+ENTER twice; typing a figure replaces the amount.
+
+A new payee asks for its category once (**<** **>**, or the first letters
+of its name: `gro` finds Groceries; one letter again and again steps through
+those starting with it)
+and remembers it. Names are kept as typed, as on a PC: a key alone gives a
+small letter, **SHIFT** a capital, and **SHIFT-0** is a capitals lock (the
+PC's Caps Lock never reaches the CoCo; `CAPS` shows in the title bar while it
+is on). Nothing is
+stored without a date, a payee, a category and an amount, and an entry
+that matches one already there (the same day, payee and amount) is asked
+about.
+
+A **-** in front of an amount turns it round: on a spending category it is a
+refund, money back that comes off the category's spending (and shows as **+**
+in the register); on an income category it is income given back. It is kept
+as a flag in the top bit of the entry's category byte (`R_NEG`), so the
+amount is still up to 167,772.15 either way, and every sum, the search's
+totals and the reports take it off rather than adding it. A refund leaves the
+payee's last amount and day as they were.
+
+Mark payees that come again (rent, salary, subscriptions) with **R** in the
+payee list: monthly, weekly, every two weeks or yearly. Monthly ones are due
+on their usual day in each month without an entry for them; weekly and
+fortnightly ones 7 or 14 days after their last entry (`P_LAST`, kept in the
+payee); yearly ones on their last entry's month and day. The summary reminds
+you of those due in the work month up to the work date, and **M** there enters
+them all at once, on their days. One due later in the month waits for its day;
+one the payee already has an entry for on that day (or that month, for a
+monthly one; refunds do not count) is never entered twice. `recur.asm` has the rules once, for the reminder, M and the
+forecast.
+
+### The register and finding
+
+![The register](screens/register.png)
+
+**UP/DOWN** move, **SHIFT-UP/DOWN** a page, **CLEAR** to the top.
+**E** (or ENTER) changes the entry lit, **D** deletes it, **C** copies it
+dated today (the quick way to repeat one), **A** adds. **S** sorts:
+newest first, oldest first, biggest first, smallest first, by payee, by
+category. Each order is stable, so entries with the same amount, payee or
+category stay in date order. The bottom line totals what is listed: its
+income, spending and net.
+
+![Find](screens/find.png)
+
+**F** searches by any of: text anywhere in the payee's name, a category,
+spending or income only, a range of dates and a range of amounts. In the
+date fields **T** fills in this month, **L** last month, **Y** this year,
+**P** last year and **A** any date.
+
+### Backup and restore
+
+**B** on the summary copies the whole ledger to the disk in another drive
+(put one in drive 1 from the Nano's menu: F12, DISKS, DRIVE 1, then a disk
+or NEW BLANK DISK), and **R** on the same screen brings a backup back into
+memory, for **S** to save as the ledger (a restore is never saved
+by itself on the way back to the summary, so leaving without saving undoes it). A backup disk carries
+`FINBAK.DAT`, written before anything else, and the program never reads a
+disk with that file as part of the ledger, so a backup can stay in drive 1
+for good. The backup is made by `saveall` itself in a backup mode (every
+file, to that drive only), and a restore by the loader pointed at the
+backup's drive (`backup.asm`).
+
+## Putting a new version on your disk
+
+```bash
+python3 build.py
+python3 update_disk.py --dry-run /run/media/$USER/COCO2   # what it would do
+python3 update_disk.py /run/media/$USER/COCO2
+```
+
+Given a folder (the whole card, or one folder on it), it looks at every
+`.DSK` under it and updates only the images that already hold the program
+(`LEDGER.BIN`): their three program files are replaced and every other file
+in them (the ledger) is checked byte for byte before the image is written.
+Backup disks (`FINBAK.DAT`), new blank disks and other programs' disks are
+never written. Each updated image is first copied to a new
+`NAME.DSK.<date-time>.bak`, never over an earlier one. Nothing is deleted,
+and every file under the folder is fingerprinted before and after: if any
+were gone or changed (other than the images updated), it says which and
+fails. A single `.DSK` can be given instead of a folder.
+
+## Reports
+
+| | |
+|---|---|
+| **1** | Income and spending month by month through a year, as bars: the year's totals, a month on average, the best and worst months, and the change from the year before. **<** **>** change the year. |
+| **2** | Spending (or, with **I**, income) by category for a month or (**Y**) a whole year: bars biggest first, each with its share; in a month's spending a mark shows each budget. |
+| **3** | The forecast: the twelve months from the work month, from the recurring payments (the work month: what is entered plus what is still due), as bars with the year ahead's totals, the running total at the end and its lowest point. **T** a table with the running total month by month, **U** what is due from the 1st of the month to 30 days on, by date. |
+| **4** | Year by year: bars, then each year's income, spending, net, the share saved, and the change in spending from the year before. |
+| **5** | The budgets: each category's budget, this month, what is left, and the year so far. |
+
+![Spending by category](screens/categories_report.png)
+![The forecast](screens/forecast.png)
+
+## The data
+
+Up to 60,000 transactions, 2,048 payees and 64 categories. A transaction
+is 8 bytes (the date, the category with a bit for a refund, the amount in
+cents up to 167,772.15, the payee). In the extended memory they are one array in date order, so a
+month or a year is a binary search and one pass along it, and every figure
+on the screen is summed from the transactions as it is drawn.
+
+On disk the ledger is several files:
+
+| | |
+|---|---|
+| `FINCAT.DAT` | the categories, their budgets and the date |
+| `FINPAY.DAT` | the payees |
+| `FIN2024.DAT`, `FIN2025.DAT` ... | one year's transactions each |
+
+Each begins with a 16-byte header, and the year files carry a checksum,
+checked as they are read. **S** writes only what has changed: adding to
+this year rewrites `FIN2026.DAT` and nothing else. Files may be on any of
+drives 0 to 3, and are found wherever they are. A new year goes on the
+drive the categories are on, and a year that no longer fits its disk moves
+to another drive with room (and leaves the first). A year is about 12 KB
+for 1,500 transactions, so a disk holds about ten years, and four drives
+hold far more than the 60,000 the memory takes.
+
+A file is written into granules that are free on the disk, then the FAT,
+then the directory entry. If writing fails part way, the old copy is still
+there as it was. The files are ordinary RS-DOS files (`DIR` lists them,
+`COPY` and `BACKUP` copy them) and Disk BASIC and NANO DOS can both read
+them.
+
+## How it runs
+
+The program takes the machine to itself: interrupts off, the SAM in all-RAM
+mode, its own keyboard scan (with keys typed during a long job kept), its
+own floppy driver (the WD1793 polled, as NANO DOS does it). It calls no
+ROM, which is why it behaves the same under either DOS. `LEDGER.BAS` loads
+`LEDGERH.BIN`, whose few bytes at `$7F00` move it to `$8000` under the
+ROMs, then `LEDGER.BIN` at `$2A00`. Quitting starts BASIC afresh: Disk
+BASIC keeps its own copy of each FAT, and must not use one from before.
+
+| | |
+|---|---|
+| `fin.asm` | start-up, the summary, the screen's frame, categories' order, entering the recurring payments due |
+| `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly) |
+| `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
+| `keys.asm` | the keyboard, its type-ahead, the field editor |
+| `num.asm` | 32-bit money, its formats (`1,234.56`, `4.5k`), dates |
+| `xmem.asm` | transactions and payees in the extended memory; sums |
+| `disk.asm` | RS-DOS files read and written through the controller |
+| `entry.asm` | adding and changing |
+| `list.asm` | the register: the search, a radix sort in the extended memory |
+| `cats.asm` | categories and payees |
+| `report.asm` | the charts and tables |
+| `backup.asm` | B: backing up to another drive, and restoring |
+| `build.py` | the font, the build, the disks; `--demo` adds two years of a made-up household (`LEDGDEMO.DSK`) |
+| `harness.py`, `test_ledger.py` | the program run in `cocomini` and checked |
+
+```bash
+python3 build.py --demo     # LEDGER.DSK, LEDGDEMO.DSK
+python3 test_ledger.py      # everything (-q: not the ten-year test)
+```
+
+The tests run it in `basic/tools/cocomini` with the Nano's extended memory,
+under Microsoft's Disk BASIC and under NANO DOS. They check what it shows
+and what it writes against the same arithmetic done in Python: the
+summary, the reports' totals, a search, each sort order (every entry
+once, in order, stable), editing, saving and reading back byte for byte,
+and ten years (16,774 transactions) on two drives with the first one full.
