@@ -361,9 +361,11 @@ def _hole_signal(ref, pad):
     net = pad["net"]
     side = "1" if ref == "J1" else "2"
     got = {"+3V3": "V+", "GND": "GND", "JOY%s_X" % side: "X", "JOY%s_Y" % side: "Y",
-           ("FIRE_R" if ref == "J1" else "FIRE_L"): "FIRE"}.get(net)
+           ("FIRE_R" if ref == "J1" else "FIRE_L"): "FIRE",
+           # REV 6: FIRE 2 has its own net and FPGA pin (NETLIST.md)
+           ("FIRE2_R" if ref == "J1" else "FIRE2_L"): "FIRE2"}.get(net)
     want = SOCKET[pad["num"]]
-    if want == "FIRE2" and got == "FIRE":
+    if want == "FIRE2" and got == "FIRE":    # (before REV 6: wired to FIRE)
         got = "FIRE2"
     if want == "SHELL" and got == "GND":
         got = "SHELL"

@@ -618,6 +618,9 @@ module menu (
                         // up pointing at drive 3 would put the first disk you
                         // chose somewhere RS-DOS does not look by default.
                         act_drive <= act_drive + 2'd1;
+                        // (the MOUNTED message names act_drive: a new drive
+                        // would make it name the wrong one)
+                        if (msg == MSG_MOUNTED) msg <= MSG_NONE;
                     end else if ((level == L_DISK) && (sel == D_EJECT)) begin
                         act_eject <= 1'b1;
                     end else if ((level == L_DISK) && (sel == D_NEW)) begin
@@ -654,13 +657,16 @@ module menu (
                         L_DISK: begin
                             // Mounted whatever ROM is in: a disk ROM of any
                             // make reads it, and without one the CoCo's own
-                            // ?SN ERROR on DIR says so.  The machine restarts
-                            // as the disk goes in, so close the menu and let
-                            // it come back up.
+                            // ?SN ERROR on DIR says so.  The CoCo is NOT
+                            // reset (sd_store's busy_wronly): a running
+                            // program keeps running, so a disk can go in
+                            // when it asks for one.  The menu stays open --
+                            // the drive's star moves to the disk and the
+                            // message says which drive -- so another disk
+                            // can go into another drive; Escape leaves.
                             act_mount <= 1'b1;
-                            menu_open <= 1'b0;
                             msg       <= MSG_MOUNTED;
-                            msg_timer <= 27'd60_000_000;
+                            msg_timer <= 27'd81_000_000;    // 3 s
                         end
                         L_TAPE: begin
                             // Mounting only rewinds and waits.  Nothing plays

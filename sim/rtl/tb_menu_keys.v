@@ -6,6 +6,8 @@
 //   * Picking a tape closes the menu; F12 opens it again in TAPES with the
 //     cursor on the same tape.  Closed from anywhere else, it opens at the
 //     home page as before.
+//   * Picking a disk mounts it and the menu stays OPEN, saying which drive
+//     it went into; Escape leaves.  (The CoCo is not reset by a mount.)
 //
 // menu.v alone, with everything else tied off; 40 tapes in the list.
 `timescale 1ns/1ps
@@ -16,23 +18,24 @@ module tb_menu_keys;
     reg rst_n = 0;
     // the keys as one vector, so a task can pulse one (a task's inout
     // argument is only written back when it returns: no pulse at all)
-    reg  [6:0] keys = 7'd0;
-    localparam MENU = 0, ESC = 1, ENTER = 2, DOWN = 3, TAPES = 4, PGUP = 5, PGDN = 6;
+    reg  [7:0] keys = 8'd0;
+    localparam MENU = 0, ESC = 1, ENTER = 2, DOWN = 3, TAPES = 4, PGUP = 5, PGDN = 6, DISKS = 7;
     wire key_menu = keys[MENU], key_esc = keys[ESC], key_enter = keys[ENTER],
          key_down = keys[DOWN], key_tapes = keys[TAPES],
-         key_pgup = keys[PGUP], key_pgdn = keys[PGDN];
+         key_pgup = keys[PGUP], key_pgdn = keys[PGDN], key_disks = keys[DISKS];
 
-    wire menu_open, act_tape;
+    wire menu_open, act_tape, act_mount;
+    wire [2:0] msg;
     wire [2:0] level;
     wire [7:0] sel, total_rows, first_file;
-    localparam L_ROOT = 3'd0, L_TAPE = 3'd3;
+    localparam L_ROOT = 3'd0, L_DISK = 3'd2, L_TAPE = 3'd3;
 
     menu dut (
         .clk(clk), .rst_n(rst_n),
         .btn_menu_press(1'b0), .btn_next_press(1'b0),
         .key_menu(key_menu), .key_up(1'b0), .key_down(key_down),
         .key_enter(key_enter), .key_esc(key_esc),
-        .key_carts(1'b0), .key_disks(1'b0), .key_tapes(key_tapes), .key_setts(1'b0),
+        .key_carts(1'b0), .key_disks(key_disks), .key_tapes(key_tapes), .key_setts(1'b0),
         .no_basic(1'b0),
         .key_right(1'b0), .key_pos(6'd0), .key_pos_stb(1'b0),
         .ren_ok(1'b0), .ren_err(1'b0),
@@ -46,12 +49,12 @@ module tb_menu_keys;
         .folder_base(), .folder_files(), .first_file(first_file),
         .total_rows(total_rows),
         .settings(), .set_save(), .vid_cycle(1'b0), .std_cycle(1'b0), .vid_next(1'b0),
-        .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
+        .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(act_mount),
         .act_tape(act_tape), .act_eject(), .act_trew(), .act_tend(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),
         .act_reset(), .act_hard(), .act_basic(),
         .act_ren(), .ren_keys(), .ren_edit(), .ren_pos(), .ren_fail(),
-        .msg()
+        .msg(msg)
     );
 
     integer fails = 0;
@@ -71,6 +74,8 @@ module tb_menu_keys;
     // act_tape is a one-clock pulse: catch it
     reg tape_picked = 0;
     always @(posedge clk) if (act_tape) tape_picked <= 1'b1;
+    reg disk_picked = 0;
+    always @(posedge clk) if (act_mount) disk_picked <= 1'b1;
 
     integer k, last;
     initial begin
@@ -111,6 +116,24 @@ module tb_menu_keys;
         press(MENU);
         check(menu_open && level == L_ROOT && sel == 0,
               "closed from the home page, it opens there");
+
+        $display("picking a disk: the menu stays open");
+        press(ESC);
+        check(!menu_open, "(closed)");
+        press(MENU);
+        press(DISKS);
+        check(level == L_DISK, "the DISKS shortcut: the disk list");
+        for (k = 0; k < 8 && sel != first_file; k = k + 1) press(DOWN);
+        check(sel == first_file, "the cursor on the disk");
+        press(ENTER);
+        check(disk_picked, "Enter mounts it");
+        check(menu_open && level == L_DISK && sel == first_file,
+              "and the menu stays open, on the same disk");
+        check(msg == 3'd3, "saying DISK MOUNTED ON DRIVE n");
+        press(ESC);
+        check(menu_open && level == L_ROOT, "Escape: the home page");
+        press(ESC);
+        check(!menu_open, "and Escape again: back to the CoCo");
 
         if (fails == 0) $display("\nMENU KEYS ALL PASSED");
         else $display("\n%0d FAILED", fails);

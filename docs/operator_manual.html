@@ -688,7 +688,7 @@ files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></
   <tr><td><b>EJECT DISK</b></td><td>Shows <code>IN 0123</code> and a mark under each drive: <code>*</code> for a disk, <code>.</code> for empty — so <code>**..</code> is disks in drives 0 and 1. <b>Enter empties the drive the DRIVE row shows.</b> Nothing on the card changes; the disk is simply taken out</td></tr>
   <tr><td><b>NEW BLANK DISK</b></td><td>Shows the name the new disk will get — <code>NEW03 (ENTER)</code>. <b>Enter makes it</b>: a blank 35-track <code>.DSK</code>, written to the card in the folder you are looking at. The row says <code>WRITING...</code> for about a second, then <code>MADE IT</code> — or <code>NO ROOM ON CARD</code> if the card has no space in one piece for it. The menu stays open</td></tr>
   <tr><td>A folder</td><td>Opens it, as in CARTS</td></tr>
-  <tr><td>A disk</td><td><b>Puts it in the drive the DRIVE row shows</b>, and closes the menu. The machine does not reset: a program running carries on, and finds the disk the next time it reads</td></tr>
+  <tr><td>A disk</td><td><b>Puts it in the drive the DRIVE row shows</b>. The menu stays open, with the drive&#8217;s <code>*</code> on the disk, so you can put another disk in another drive; <kbd>Esc</kbd> takes you back. The machine does not reset: a program running carries on, and finds the disk the next time it reads &mdash; so a program that asks you to change disks can be answered from the menu</td></tr>
 </table>
 
 <div class="pair">
@@ -720,7 +720,8 @@ two drives at once.</p>
 <ol>
   <li>Press <kbd>F2</kbd>. Check the DRIVE row says <code>0</code>; if not, put
       the bar on it and press <kbd>Enter</kbd> until it does.</li>
-  <li>Put the bar on the disk and press <kbd>Enter</kbd>. The menu closes.</li>
+  <li>Put the bar on the disk and press <kbd>Enter</kbd>. The bottom line says <code>DISK MOUNTED ON DRIVE 0</code>; the menu stays open.</li>
+  <li>Press <kbd>Esc</kbd> twice to get back to the CoCo.</li>
   <li>At <code>OK</code>, see what is on it, and run the program:</li>
 </ol>
 <pre class="coco">DIR
@@ -980,7 +981,7 @@ seconds. These are all of them:</p>
 
 <table class="two">
   <tr><th>Message</th><th>Means</th></tr>
-  <tr><td><code>DISK MOUNTED ON DRIVE 0 -- TYPE DIR 0</code></td><td>A disk went into drive 0 (or the drive named). <code>DIR 0</code> lists it. The menu closes as the disk goes in, so this shows if you open it again within a couple of seconds</td></tr>
+  <tr><td><code>DISK MOUNTED ON DRIVE 0 -- TYPE DIR 0</code></td><td>A disk went into drive 0 (or the drive named). <code>DIR 0</code> lists it. The menu stays open after a disk goes in; <kbd>Esc</kbd> leaves it</td></tr>
   <tr><td><code>TAPE READY -- NOW TYPE CLOAD</code></td><td>The tape is on the deck at its beginning. Nothing plays until the CoCo turns the motor on. Like the disk message, it shows if the menu is opened again straight away</td></tr>
   <tr><td><code>NOTHING IN THIS FOLDER</code></td><td>The folder is empty, so there was nothing to choose</td></tr>
   <tr><td><code>SETTINGS SAVED TO COCO2.CFG</code></td><td>You left SETTINGS after changing something, and the settings are on the card</td></tr>
