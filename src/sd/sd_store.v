@@ -1741,6 +1741,14 @@ module sd_store #(
                         np_d1 <= dname[5][3:0];
                     end
                 end
+                // Only the FIRST $00 is the end of the directory.  The scan
+                // reads on to the end of the sector, and every entry after it
+                // is $00 as well; taking the slot at each of them put a new
+                // file in the sector's last free entry, BEHIND the $00 that
+                // ends the directory -- where Linux, Windows and DECB never
+                // look, though fsck.vfat (which reads past it) found nothing
+                // wrong.  dir_end is still the old value on this clock, so it
+                // is clear only for the first.
                 if (dname[0] == 8'h00) begin
                     dir_end <= 1'b1;
                     // /PRINTS takes a new entry for every job, so its slot
@@ -1749,7 +1757,7 @@ module sd_store #(
                     // NEXT sector -- if that is in the same cluster, which is
                     // allocated and zeroed whole, so the $00 that ends the
                     // directory is still behind it.
-                    if (stage == 3'd6) begin
+                    if (stage == 3'd6 && !dir_end) begin
                         if (ent_off != 9'd480) begin
                             prn_slot_lba  <= lba;
                             prn_slot_off  <= ent_off;
@@ -1769,7 +1777,7 @@ module sd_store #(
                     // next entry is in a sector that may not be allocated at
                     // all; every other slot has one, because the rest of a
                     // freshly allocated directory cluster is zeroed.
-                    if (ent_off != 9'd480) begin
+                    if (ent_off != 9'd480 && !dir_end) begin
                         if (stage == 3'd0) begin
                             cfg_slot_lba  <= lba;
                             cfg_slot_off  <= ent_off;
