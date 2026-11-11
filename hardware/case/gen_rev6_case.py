@@ -83,6 +83,16 @@ ZB = FLOOR + STAND           # board underside
 ZT = ZB + PCB                # board top
 ZW = ZT + HEAD               # wall top = the lid's underside
 X0, X1 = -CLR - WALL, BW + CLR + WALL
+# Reinforcement for the printed case.  Every thin place is three lines of a
+# 0.4 mm nozzle or more: the wall left where a plug's moulding needs the
+# outside thinned (KEEP; it was 1.0 mm, and 0.8 at the microSD card), which is
+# also what the lid's tongues are thinned to beside their windows.  The
+# outside thinning stops at the edge of its own slot, so the strips of wall
+# between the slots keep their whole thickness.  Each slot's bottom corners
+# are rounded (SLOT_R), in the tray and on the tongue alike, so a crack has no
+# sharp corner to start from.
+KEEP = 1.2
+SLOT_R = 1.5
 Y0, Y1 = -CLR - WALL, BH + CLR + WALL
 
 # --- the parts that meet a wall, and their windows ------------------------------
@@ -101,13 +111,13 @@ W = []; PARTS = []
 def window(*a):
     W.append(a); return len(W) - 1
 # Pico micro-USB, 8 x 2.8 mm at 12.0-14.8 mm up (the Pico on 8.5 mm headers)
-i = window('rear', 'rect', px, 13.4, 10.0, 4.8, 'Pico micro-USB (keyboard OTG plug)', 3.0, 1.0)
+i = window('rear', 'rect', px, 13.4, 10.0, 4.8, 'Pico micro-USB (keyboard OTG plug)', 3.0, KEEP)
 PARTS.append((i, px - 4.0, px + 4.0, 12.0, 14.8))
 # the USB-C cable, up to 5 mm thick, lying on the board under the Pico
 i = window('rear', 'rect', px, 2.75, 6.0, 6.5, 'USB-C cable, under the Pico', 0, 0)
 PARTS.append((i, px - 2.5, px + 2.5, 0.0, 5.0))
 # Tang Nano HDMI, 15 x 6 mm at 12.6-18.6 mm up
-i = window('rear', 'rect', nx, 15.6, 17.0, 8.0, 'Tang Nano HDMI', 3.0, 1.0)
+i = window('rear', 'rect', nx, 15.6, 17.0, 8.0, 'Tang Nano HDMI', 3.0, KEEP)
 PARTS.append((i, nx - 7.5, nx + 7.5, 12.6, 18.6))
 # The two buttons: the owner's 6 x 6 mm right-angle tactiles (the ones REV 3
 # used, on the PTS645 footprint), with ROUND plungers long enough to reach out
@@ -136,7 +146,7 @@ button('rear', 'SW4', 'DISPLAY button')
 # DIN sockets: a 14.4 mm ring round the socket, centre 10 mm up
 for j, name in (('J2', 'JOY LEFT'), ('J1', 'JOY RIGHT')):
     jx, _ = at(j)
-    i = window('rear', 'circle', jx, 10.0, 7.8, 0, name + ' (DIN)', 3.0, 1.0)
+    i = window('rear', 'circle', jx, 10.0, 7.8, 0, name + ' (DIN)', 3.0, KEEP)
     PARTS.append((i, jx - 7.2, jx + 7.2, 2.8, 17.2))
 # headphones: the 6 mm barrel, centre 3 mm up
 jy = at('J3')[1]
@@ -145,7 +155,7 @@ PARTS.append((i, jy - 3.0, jy + 3.0, 0.0, 6.0))
 # the microSD card: 11 mm wide, in the module's socket about 2-3 mm up
 # (module 0.15 off the board, 1.6 thick, socket 1.8 tall)
 cy = at('J5')[1] + 8.877
-i = window('right', 'rect', cy, 2.8, 13.0, 4.0, 'microSD card', 4.0, 0.8)
+i = window('right', 'rect', cy, 2.8, 13.0, 4.0, 'microSD card', 4.0, KEEP)
 PARTS.append((i, cy - 5.5, cy + 5.5, 1.75, 3.55))
 # RESET
 button('front', 'SW1', 'RESET')
@@ -177,7 +187,9 @@ for wall, u0, u1, ks in cols:
 
 HOLES = [at('H%d' % i) for i in range(1, 6)]
 SO_D, PILOT = 6.5, 2.5                   # standoff, and an M3 self-tapping pilot
-POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.2  # lid posts, the screw's clearance, its head
+POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.2  # lid posts (at least), the screw's clearance, its head
+POST_MAX = 8.5                           # a post grows to this where its neighbours leave room
+WEB_T, WEB_REACH = 2.0, 6.0              # webs from posts within WEB_REACH of a wall to the wall
 BOSS_D, SINK = 9.0, 3.0                  # floor boss round each counterbore, the head's depth
 SCREW = 16.0                             # M3 x 16: under the head, up into the lid's post
 PILOT_DEPTH = 13.0                       # the pilot up each post, from the board's top
@@ -219,6 +231,15 @@ for wall in ('rear', 'front', 'right'):
         if b0 - a1 < 3.0: fails.append('%s wall: %.1f mm sliver between slots' % (wall, b0 - a1))
     end = BH if wall == 'right' else BW
     if sp and (sp[0][0] < 3.0 or end - sp[-1][1] < 3.0): fails.append('%s wall: slot too near a corner' % wall)
+# 4b. nothing thinner than three lines of a 0.4 mm nozzle where the wall is
+#     thinned for a plug, and the rounded slot corners clear of every part
+#     that slides down past them
+for w in W:
+    if w[7] and w[8] < 1.2: fails.append('%s: wall thinned to %.1f mm' % (w[6], w[8]))
+for k, u0, u1, z0, z1 in PARTS:
+    c = [c for c in COL if k in c[4]][0]
+    if z0 < c[3] + SLOT_R and (u0 < c[1] + SLOT_R or u1 > c[2] - SLOT_R):
+        fails.append('%s: meets a rounded corner of its slot' % W[k][6])
 # 5. standoffs clear of every pad under the board
 for i, (hx, hy) in enumerate(HOLES):
     for ref, f in FP.items():
@@ -235,14 +256,41 @@ for i, (hx, hy) in enumerate(HOLES):
 ncx, ncy = at('U1')
 EXTRA = {'USB-C plug': (ncx - 5.5, ncx + 5.5, ncy + 27.9, ncy + 35.5),
          'USB-C cable': (px - 2.0, ncx - 5.5, ncy + 31.7 - 2.0, ncy + 31.7 + 2.0)}
-for i, (hx, hy) in enumerate(HOLES):
-    r = POST_D / 2
+#    Each post is as thick as its neighbours allow, from POST_D up to
+#    POST_MAX, so the screw's pilot has as much plastic round it as there is
+#    room for.
+def post_room(i):
+    hx, hy = HOLES[i]
     others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
     others.update(EXTRA)
+    room = 99.0
     for ref, (l, rr, t, b) in others.items():
         nx_ = min(max(hx, l), rr); ny_ = min(max(hy, t), b)
-        if ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5 < r:
-            fails.append('lid post H%d hits %s' % (i + 1, ref))
+        room = min(room, ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5)
+    return room
+PD = []
+for i in range(len(HOLES)):
+    d = min(POST_MAX, int(post_room(i) * 2 / 0.1) * 0.1)
+    if d < POST_D:
+        fails.append('lid post H%d: room for only %.1f mm' % (i + 1, d))
+    PD.append(max(d, POST_D))
+# 6b. a web from each post near a wall to that wall, under the lid, so the
+#     post is not a lone pillar: WEB_T thick, from the post's centre to FIT
+#     short of the wall, clear of every part's courtyard by 0.3 mm
+WEBS = []
+for i, (hx, hy) in enumerate(HOLES):
+    for side, dist in (('left', hx), ('right', BW - hx), ('rear', hy), ('front', BH - hy)):
+        if dist > WEB_REACH:
+            continue
+        if side == 'left':  r_ = (-CLR + FIT, hx, hy - WEB_T / 2, hy + WEB_T / 2)
+        if side == 'right': r_ = (hx, BW + CLR - FIT, hy - WEB_T / 2, hy + WEB_T / 2)
+        if side == 'rear':  r_ = (hx - WEB_T / 2, hx + WEB_T / 2, -CLR + FIT, hy)
+        if side == 'front': r_ = (hx - WEB_T / 2, hx + WEB_T / 2, hy, BH + CLR - FIT)
+        others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
+        others.update(EXTRA)
+        if all(r_[1] + 0.3 <= l or r_[0] - 0.3 >= rr or r_[3] + 0.3 <= t or r_[2] - 0.3 >= b
+               for l, rr, t, b in others.values()):
+            WEBS.append((i, side, r_))
 # 7. each button's body, where it pokes into the wall, fits its pocket; the
 #    pocket leaves at least 1 mm of wall round the hole; and the body slides
 #    down its slot as the board goes in
@@ -271,7 +319,7 @@ if HEAD - RIB_H < TALLEST + 0.5:
 TALL = [(box('J1'), 19.5), (box('J2'), 19.5), ((nx - 7.5, nx + 7.5, 0.0, 12.5), 18.6)]
 for i, (hx, hy) in enumerate(HOLES):
     for (l, rr, t, b), h in TALL:
-        rf = POST_D / 2 + max(0.0, h - (HEAD - FLARE_H)) / FLARE_H * (FLARE_D - POST_D) / 2
+        rf = PD[i] / 2 + max(0.0, h - (HEAD - FLARE_H)) / FLARE_H * (FLARE_D - PD[i]) / 2
         nx_ = min(max(hx, l), rr); ny_ = min(max(hy, t), b)
         if ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5 < rf + 0.5:
             fails.append('lid post H%d flare hits a part %.1f mm tall' % (i + 1, h))
@@ -281,7 +329,7 @@ x = 5.0
 while x + VENT_W <= BW - 5.0 + 0.01:
     VENTS.append(x); x += VENT_PITCH
 for i, (hx, hy) in enumerate(HOLES):
-    if VENT_Y[0] - POST_D / 2 - 1 < hy < VENT_Y[1] + POST_D / 2 + 1:
+    if VENT_Y[0] - PD[i] / 2 - 1 < hy < VENT_Y[1] + PD[i] / 2 + 1:
         fails.append('vents over the lid post at H%d' % (i + 1))
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
@@ -306,14 +354,21 @@ def in_wall(wall, body2d, w0, w1):
     return 'multmatrix(%s) translate([0, 0, %.3f]) linear_extrude(%.3f) { %s }' % (
         WMAP[wall], w0, w1 - w0, body2d)
 def column2d(c, shrink=0.0, top=ZW + 1.0):
+    # the slot, its two bottom corners rounded to SLOT_R
     wall, u0, u1, zb, ks = c
-    return 'translate([%.3f, %.3f]) square([%.3f, %.3f]);' % (
-        u0 + shrink, ZT + zb, u1 - u0 - 2 * shrink, top - ZT - zb)
+    a, b, z = u0 + shrink, u1 - shrink, ZT + zb
+    return ('hull() { translate([%.3f, %.3f]) circle(r = %.3f); translate([%.3f, %.3f]) circle(r = %.3f); '
+            'translate([%.3f, %.3f]) square([%.3f, %.3f]); }' % (
+                a + SLOT_R, z + SLOT_R, SLOT_R, b - SLOT_R, z + SLOT_R, SLOT_R,
+                a, z + SLOT_R, b - a, top - z - SLOT_R))
 def relief(w):                   # the outside thinning round a window
     wall, shape, u, z, a, b, what, rel, keep = w
     if not rel:
         return ''
-    cap = 'translate([-50, 0]) square([%.3f, %.3f]);' % (BW + 100, ZT + HEAD - 0.5)   # stops short of the lid
+    # it stops short of the lid, and at the sides of its own slot, so the
+    # wall between two slots keeps its whole thickness
+    c = [c for c in COL if W.index(w) in c[4]][0]
+    cap = 'translate([%.3f, 0]) square([%.3f, %.3f]);' % (c[1], c[2] - c[1], ZT + HEAD - 0.5)
     return in_wall(wall, 'intersection() { %s %s }' % (shape2d(w, rel), cap), 0.5 + keep, 0.5 + WALL + 1.0)
 
 def outline(h, z0=0.0):
@@ -339,9 +394,7 @@ tray.append('  // the wall thinned from outside where a plug has to reach in')
 tray += ['  ' + relief(w) for w in W if w[7]]
 tray += [
 
-    '  // the name, under the floor',
-    '  translate([%.3f, %.3f, -0.01]) linear_extrude(0.6) mirror([1, 0, 0])' % (BW / 2, BH / 2),
-    '    text("CoCo Nano REV 6", size = 6, halign = "center", valign = "center");',
+    # the underside is left plain: no name cut into the floor
     '}',
     '// a fillet along the inside of every wall at the floor, under the board',
     'intersection() {',
@@ -383,9 +436,12 @@ for c in COL:
     lid.append('      ' + in_wall(wall, body, 0.5, 0.5 + WALL))
 lid += ['      // posts down onto the board over its mounting holes, flared into the lid'] + [
     '      translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
-        hx, BH - hy, ZT, POST_D, HEAD + 0.01) for hx, hy in HOLES] + [
+        hx, BH - hy, ZT, PD[i], HEAD + 0.01) for i, (hx, hy) in enumerate(HOLES)] + [
     '      translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = %.3f);' % (
-        hx, BH - hy, ZW - FLARE_H, POST_D, FLARE_D, FLARE_H + 0.01) for hx, hy in HOLES] + [
+        hx, BH - hy, ZW - FLARE_H, PD[i], FLARE_D, FLARE_H + 0.01) for i, (hx, hy) in enumerate(HOLES)] + [
+    '      // webs tying the posts near a wall to the wall'] + [
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
+        x0, BH - y1, ZT + 0.5, x1 - x0, y1 - y0, HEAD - 0.5 + 0.01) for i, side, (x0, x1, y0, y1) in WEBS] + [
     '      // ribs under the lid: round the inside of the walls, and either side',
     '      // of the vent band',
     '      difference() {',
@@ -444,4 +500,7 @@ print('  screws: five M3 x %g from below, %.1f mm into the lid posts; %d vent sl
       % (SCREW, SINK + SCREW - ZT, len(VENTS)))
 for name, d in PROUD.items():
     print('  %s: %.1f mm round hole, %.1f mm up; the body in a %.1f mm pocket in the wall' % (name, BTN_HOLE, BTN_Z, d))
+print('  lid posts: ' + ', '.join('H%d %.1f mm' % (i + 1, d) for i, d in enumerate(PD)))
+print('  webs, post to wall: ' + (', '.join('H%d %s' % (i + 1, side) for i, side, r_ in WEBS) or 'none'))
+print('  thinnest wall where a plug needs it thinned: %.1f mm; slot corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
 print('wrote rev6_case.scad/.stl, rev6_lid.scad/.stl, rev6_lid_assembled.stl')

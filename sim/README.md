@@ -59,6 +59,7 @@ model instead when the IDE is installed.
 | `tb_tape.v` | tape playback and recording, several programs on one tape | `tools/tape_multi_sim.py` |
 | `tb_printer.v` | print jobs filed on a FAT32 card | `tools/printer_sim.py` |
 | `tb_cartstore.v` | the cartridge store in the RAM's ninth bits, under an all-RAM fill | `tools/cartstore_sim.py` |
+| `tb_sdslot.v` | the two SD sockets: a card in the Nano's slot, in the header socket, in both, in neither | `tools/sdslot_sim.py` |
 | `tb_secfail.v` | a card that withholds a read's data: the failure must be answered and recovered from | `tools/secfail_sim.py` |
 | `tb_nitros9.v` | NitrOS-9 booting from its floppy to `OS9:` | `tools/nitros9_rtl_sim.sh` |
 | `tb_vdg.v` | `video_timing`, `mc6847` and the character ROM drawing a line, text or artifact colour, normal or PC MONITOR pillarbox (`+narrow=1`) | `tools/vdg_narrow_sim.py` |

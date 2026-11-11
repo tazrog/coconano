@@ -11,6 +11,14 @@ into renders/.  The 90 degree USB-C plug and its cable are drawn in too, so
 the picture shows the space they need, and the cable's route under the Pico
 to the case's rear slot.  If ../case/rev6_case.stl exists, the board is also
 rendered in it (coconanopcb_case_3d.kicad_pcb, case_*.png).
+
+    python3 render.py manual
+
+renders the manuals' pictures instead, on a transparent background and
+cropped to what was drawn, into docs/img/: case_3d_cover.png (the board in
+the case under a see-through lid, both covers), case_3d_closed.png and
+case_3d_exploded.png (the case section) and board_3d_angle.png (the
+populated board, "The board in pictures").
 """
 import math, os, subprocess, sys
 import pcbnew
@@ -226,5 +234,69 @@ def main():
         render(lids['closed'], 'closed_right', '-60,0,-100', 0.75)
         render(lids['exploded'], 'exploded_rear', '-50,0,150', 0.6)
 
+def manual():
+    """The manuals' pictures: transparent, cropped, into docs/img/."""
+    from PIL import Image
+    IMG = os.path.join(HERE, '..', '..', 'docs', 'img')
+    paths = models()
+    case = case_model()
+    if not case:
+        sys.exit('needs ../case/rev6_case.stl: run gen_rev6_case.py first')
+    boards = {}
+    for tag, lid in (('board', None), ('cover', (0.0, 0.22)), ('closed', (0.0, 1.0)),
+                     ('exploded', (38.0, 1.0))):
+        b = pcbnew.LoadBoard('coconanopcb.kicad_pcb')
+        attach(b, paths)
+        if tag != 'board':
+            fp = pcbnew.FOOTPRINT(b); fp.SetReference('CASE'); fp.Reference().SetVisible(False)
+            fp.Value().SetVisible(False); fp.SetPosition(pcbnew.VECTOR2I(0, 0))
+            m = pcbnew.FP_3DMODEL(); m.m_Filename = case; fp.Models().push_back(m)
+            b.Add(fp)
+            lm = case_model('rev6_lid_assembled', lid[0], (0.72, 0.74, 0.80))
+            fp = pcbnew.FOOTPRINT(b); fp.SetReference('LID'); fp.Reference().SetVisible(False)
+            fp.Value().SetVisible(False); fp.SetPosition(pcbnew.VECTOR2I(0, 0))
+            m = pcbnew.FP_3DMODEL(); m.m_Filename = lm; m.m_Opacity = lid[1]
+            fp.Models().push_back(m)
+            b.Add(fp)
+        name = 'manual_%s_3d.kicad_pcb' % tag
+        pcbnew.SaveBoard(name, b)
+        open(name.replace('.kicad_pcb', '.kicad_pro'), 'w').write(open('coconanopcb.kicad_pro').read())
+        boards[tag] = name
+    shots = (('board', 'board_3d_angle', '-50,0,-25', 0.62),
+             ('cover', 'case_3d_cover', '-50,0,-25', 0.7),
+             ('closed', 'case_3d_closed', '-55,0,160', 0.7),
+             ('exploded', 'case_3d_exploded', '-50,0,150', 0.55))
+    for tag, name, rot, zoom in shots:
+        raw = os.path.join(OUT, 'raw_' + name + '.png')
+        cmd = ['kicad-cli', 'pcb', 'render', '-o', raw, '-w', '2400', '-h', '1800',
+               '--quality', 'high', '--perspective', '--background', 'transparent',
+               '--rotate', rot, '--zoom', str(zoom), boards[tag]]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode or not os.path.exists(raw):
+            sys.exit('render %s failed: %s' % (name, r.stderr[-300:]))
+        im = Image.open(raw).convert('RGBA')
+        # the renderer's soft floor shadow is near-black at low alpha: drop it
+        px = im.load()
+        w, h = im.size
+        for y in range(h):
+            for x in range(w):
+                r_, g_, b_, a_ = px[x, y]
+                if a_ < 150 and r_ < 14 and g_ < 14 and b_ < 14:
+                    px[x, y] = (0, 0, 0, 0)
+        box = im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox()
+        m = 24
+        box = (max(0, box[0] - m), max(0, box[1] - m), min(w, box[2] + m), min(h, box[3] + m))
+        out = os.path.join(IMG, name + '.png')
+        im.crop(box).save(out, optimize=True)
+        os.remove(raw)
+        print('  %-24s %d x %d' % (name + '.png', box[2] - box[0], box[3] - box[1]), flush=True)
+    for name in boards.values():
+        for ext in ('.kicad_pcb', '.kicad_pro', '.kicad_prl'):
+            if os.path.exists(name.replace('.kicad_pcb', ext)):
+                os.remove(name.replace('.kicad_pcb', ext))
+
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['manual']:
+        manual()
+    else:
+        main()

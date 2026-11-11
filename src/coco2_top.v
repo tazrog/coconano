@@ -70,13 +70,14 @@ module coco2_top (
     output wire        sd_mosi,
     input  wire        sd_miso,
     output wire        sd_cs,
-    // The same SPI bus again on four header pins (FPGA 27, 28, 25, 26 =
-    // Nano header pads 8-11), for an SD card socket on the carrier board --
-    // the Full CoCo board's, at its rear right corner.  Both sockets see the
-    // same clock, data and select; MISO is the AND of the two, because an
-    // empty socket's MISO idles high (pull-up) and a deselected card's is
-    // released.  Use ONE card at a time.  On the CoCo Nano board these pins
-    // are not connected and the Nano's own slot works as before.
+    // A second SD socket on four header pins (FPGA 27, 28, 25, 26 = Nano
+    // header pads 8-11): the CoCo Nano REV 6 board's J5 (Adafruit 254) and
+    // the Full CoCo board's corner socket.  Each socket has its own CS, and
+    // the one not in use gets no clock either, so a card sitting in it never
+    // sees a command.  sd_store picks the socket at power-up: the Nano's own
+    // slot if a card comes up there, otherwise this one.  A card in both:
+    // the Nano's own is used.  On a board without the socket (REV 5) these
+    // pins go nowhere and the Nano's slot works as it always has.
     output wire        sd2_clk,
     output wire        sd2_mosi,
     input  wire        sd2_miso,
@@ -1076,14 +1077,24 @@ module coco2_top (
         .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
     );
 
-    assign sd2_clk  = sd_clk;
-    assign sd2_mosi = sd_mosi;
-    assign sd2_cs   = sd_cs;
+    // One SPI master, two sockets.  The idle socket is held deselected with
+    // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
+    // bytes -- and its MISO is ignored, so an empty or floating socket cannot
+    // spoil the other's reads.
+    wire spi_clk, spi_mosi, spi_cs, sd_slot;
+    assign sd_clk   = sd_slot ? 1'b0 : spi_clk;
+    assign sd_mosi  = sd_slot ? 1'b1 : spi_mosi;
+    assign sd_cs    = sd_slot ? 1'b1 : spi_cs;
+    assign sd2_clk  = sd_slot ? spi_clk  : 1'b0;
+    assign sd2_mosi = sd_slot ? spi_mosi : 1'b1;
+    assign sd2_cs   = sd_slot ? spi_cs   : 1'b1;
+    wire   spi_miso = sd_slot ? sd2_miso : sd_miso;
 
     sd_store store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
-        .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso & sd2_miso), .sd_cs(sd_cs),
+        .sd_clk(spi_clk), .sd_mosi(spi_mosi), .sd_miso(spi_miso), .sd_cs(spi_cs),
+        .slot(sd_slot),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
         .name_addr(menu_name_addr), .name_char(menu_name_char),

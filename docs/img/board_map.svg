@@ -3,7 +3,6 @@
 <rect x="34.0" y="92.0" width="700.7" height="700.7" rx="3" fill="#2f6b45" stroke="#163a24" stroke-width="2"/>
 <rect x="203.4" y="92.3" width="165.8" height="385.6" fill="none" stroke="#cfe0d2" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
 <rect x="40.0" y="92.3" width="151.1" height="368.5" fill="none" stroke="#cfe0d2" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
-<text x="286.3" y="784.7" font-size="12" font-weight="700" fill="#cfe0d2" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >USB-C this end</text>
 <ellipse cx="610.1" cy="243.5" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="610.1" cy="243.5" r="2.8" fill="#1b2a20"/>
 <ellipse cx="610.1" cy="278.5" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
@@ -364,6 +363,16 @@
 <rect x="81.5" y="671.5" width="17.8" height="35.6" rx="1" fill="#232323"/>
 <rect x="87.6" y="677.6" width="5.6" height="5.6" fill="#d4ab47"/>
 <rect x="87.6" y="695.3" width="5.6" height="5.6" fill="#d4ab47"/>
+<rect x="512.5" y="555.4" width="219.0" height="176.3" rx="3" fill="#2456d6" stroke="#0f2c5c" stroke-width="1.5" opacity="0.92"/>
+<rect x="622.4" y="594.6" width="105.0" height="98.0" rx="2" fill="#e6e8ec"/>
+<circle cx="520.7" cy="580.5" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="598.3" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="616.0" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="633.8" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="651.6" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="669.4" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="687.2" r="5.6" fill="#d4ab47"/>
+<circle cx="520.7" cy="704.9" r="5.6" fill="#d4ab47"/>
 <line x1="639.9" y1="351.3" x2="711.0" y2="351.3" stroke="#b8b8b8" stroke-width="2.4"/>
 <circle cx="639.9" cy="351.3" r="9.5" fill="#e0c98f" stroke="#8a7547" stroke-width="1.4"/>
 <line x1="639.9" y1="379.3" x2="711.0" y2="379.3" stroke="#b8b8b8" stroke-width="2.4"/>
@@ -372,8 +381,8 @@
 <circle cx="541.8" cy="456.3" r="9.5" fill="#e0c98f" stroke="#8a7547" stroke-width="1.4"/>
 <rect x="102.8" y="755.7" width="45.1" height="33.2" rx="2" fill="#e8e8e8" stroke="#555" stroke-width="1.5"/>
 <rect x="112.8" y="783.3" width="25.2" height="23.8" rx="1.5" fill="#1c1a17"/>
-<rect x="263.8" y="88.8" width="45.1" height="33.2" rx="2" fill="#e8e8e8" stroke="#555" stroke-width="1.5"/>
-<rect x="273.8" y="116.4" width="25.2" height="23.8" rx="1.5" fill="#1c1a17"/>
+<rect x="263.8" y="95.8" width="45.1" height="33.2" rx="2" fill="#e8e8e8" stroke="#555" stroke-width="1.5"/>
+<rect x="273.8" y="77.7" width="25.2" height="23.8" rx="1.5" fill="#1c1a17"/>
 <rect x="481.1" y="296.4" width="139.1" height="68.0" rx="2" fill="none" stroke="#1c1a17" stroke-width="3.2"/>
 <circle cx="620.1" cy="330.3" r="8.4" fill="#1c1a17"/>
 <rect x="42.8" y="93.8" width="145.5" height="365.7" rx="5" fill="#1f9b4c" stroke="#0f5a2a" stroke-width="2" opacity="0.94"/>
@@ -389,40 +398,48 @@
 <text x="133.6" y="276.6" font-size="11.5" font-weight="700" fill="#d4f0d3" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 133.6 276.6)">keyboard bridge</text>
 <text x="286.3" y="278.9" font-size="15" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 286.3 278.9)">TANG NANO 20K</text>
 <text x="304.3" y="284.9" font-size="11.5" font-weight="700" fill="#d4f0d3" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 304.3 284.9)">the FPGA: the whole CoCo</text>
-<polyline points="639.9,162.0 744.7,106.0 758.7,106.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<polyline points="286.3,117.7 744.7,106.0 758.7,106.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<circle cx="286.3" cy="117.7" r="3.5" fill="#1c1a17"/>
+<rect x="758.7" y="93.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="111.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SW4 · DISPLAY</text>
+<polyline points="639.9,162.0 744.7,150.0 758.7,150.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="639.9" cy="162.0" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="93.0" width="232" height="26" rx="4" fill="#d8262e" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="111.0" font-size="12.5" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J1 · RIGHT JOYSTICK</text>
-<polyline points="461.4,162.0 744.7,150.0 758.7,150.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
-<circle cx="461.4" cy="162.0" r="3.5" fill="#1c1a17"/>
 <rect x="758.7" y="137.0" width="232" height="26" rx="4" fill="#d8262e" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="155.0" font-size="12.5" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J2 · LEFT JOYSTICK</text>
-<polyline points="575.1,261.0 744.7,194.0 758.7,194.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="766.7" y="155.0" font-size="12.5" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J1 · RIGHT JOYSTICK</text>
+<polyline points="461.4,162.0 744.7,194.0 758.7,194.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<circle cx="461.4" cy="162.0" r="3.5" fill="#1c1a17"/>
+<rect x="758.7" y="181.0" width="232" height="26" rx="4" fill="#d8262e" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="199.0" font-size="12.5" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J2 · LEFT JOYSTICK</text>
+<polyline points="575.1,261.0 744.7,238.0 758.7,238.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="575.1" cy="261.0" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="181.0" width="232" height="26" rx="4" fill="#e39a33" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="199.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C1–C4 · joystick filters</text>
-<polyline points="550.6,330.3 744.7,238.0 758.7,238.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
-<circle cx="550.6" cy="330.3" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="225.0" width="232" height="26" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="243.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >U3 · MCP3008 converter</text>
+<rect x="758.7" y="225.0" width="232" height="26" rx="4" fill="#e39a33" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="243.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C1–C4 · joystick filters</text>
 <polyline points="707.4,281.4 744.7,282.0 758.7,282.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="707.4" cy="281.4" r="3.5" fill="#1c1a17"/>
 <rect x="758.7" y="269.0" width="232" height="26" rx="4" fill="#1f5fd0" stroke="#1c1a17" stroke-width="1.2"/>
 <text x="766.7" y="287.0" font-size="12.5" font-weight="900" fill="#ffffff" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J3 · HEADPHONES</text>
-<polyline points="570.9,401.1 744.7,326.0 758.7,326.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<polyline points="550.6,330.3 744.7,326.0 758.7,326.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<circle cx="550.6" cy="330.3" r="3.5" fill="#1c1a17"/>
+<rect x="758.7" y="313.0" width="232" height="26" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="331.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >U3 · MCP3008 converter</text>
+<polyline points="570.9,401.1 744.7,370.0 758.7,370.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="570.9" cy="401.1" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="313.0" width="232" height="26" rx="4" fill="#e39a33" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="331.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C5, C6 · converter supply</text>
-<polyline points="659.1,449.3 744.7,370.0 758.7,370.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<rect x="758.7" y="357.0" width="232" height="26" rx="4" fill="#e39a33" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="375.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C5, C6 · converter supply</text>
+<polyline points="659.1,449.3 744.7,414.0 758.7,414.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="659.1" cy="449.3" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="357.0" width="232" height="26" rx="4" fill="#7fa7e8" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="375.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >R10–R12, C10–C12 · audio filter</text>
-<polyline points="125.4,775.8 744.7,414.0 758.7,414.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
-<circle cx="125.4" cy="775.8" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="401.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="419.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SW1 · RESET</text>
-<polyline points="90.4,689.2 744.7,458.0 758.7,458.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<rect x="758.7" y="401.0" width="232" height="26" rx="4" fill="#7fa7e8" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="419.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >R10–R12, C10–C12 · audio filter</text>
+<polyline points="622.0,643.6 744.7,458.0 758.7,458.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<circle cx="622.0" cy="643.6" r="3.5" fill="#1c1a17"/>
+<rect x="758.7" y="445.0" width="232" height="26" rx="4" fill="#7fa7e8" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="463.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J5 · microSD card</text>
+<polyline points="90.4,689.2 744.7,502.0 758.7,502.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
 <circle cx="90.4" cy="689.2" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="445.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="463.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J4 · external reset (optional)</text>
+<rect x="758.7" y="489.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="507.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J4 · external reset (optional)</text>
+<polyline points="125.4,775.8 744.7,546.0 758.7,546.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
+<circle cx="125.4" cy="775.8" r="3.5" fill="#1c1a17"/>
+<rect x="758.7" y="533.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="766.7" y="551.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SW1 · RESET</text>
 </svg>

@@ -62,7 +62,7 @@
   .cover .rainbow i:nth-child(4) { background: var(--green); }
   .cover .rainbow i:nth-child(5) { background: var(--blue); }
   .cover .board { position: absolute; left: 8mm; right: 8mm; top: 108mm; }
-  .cover .board img { width: 100%; display: block; filter: drop-shadow(0 6mm 5mm rgba(0,0,0,0.55)); }
+  .cover .board img { max-width: 100%; max-height: 110mm; display: block; margin: 0 auto; filter: drop-shadow(0 6mm 5mm rgba(0,0,0,0.55)); }
   .cover .what { position: absolute; left: 16mm; right: 16mm; bottom: 30mm; font: 400 10.5pt/1.5 "Fira Sans";
                  color: #d9d2bf; column-count: 2; column-gap: 9mm; }
   .cover .what b { color: #fff; }

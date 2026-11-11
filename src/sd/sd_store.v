@@ -67,6 +67,12 @@ module sd_store #(
     output wire        sd_mosi,
     input  wire        sd_miso,
     output reg         sd_cs,
+    // Which socket the bus is talking to: 0 = the Tang Nano's own microSD
+    // slot, 1 = the carrier board's (CoCo Nano REV 6 J5, the Full CoCo's
+    // J5).  The top level steers CS, CLK, MOSI and MISO with it.  Power-up
+    // tries slot 0; if that card cannot be brought up -- no card, no answer,
+    // no FAT -- it tries slot 1 once, and stays on whichever came up.
+    output reg         slot,
 
     // --- catalogue ---------------------------------------------------------
     output reg  [7:0]  n_total,        // entries catalogued
@@ -930,6 +936,8 @@ module sd_store #(
     wire [19:0] tok_limit = (phase == PH_SEC) ? TOK_SEC : 20'hFFFFF;
     reg [15:0] acmd_tries;
     reg [7:0]  pwr_cnt;
+    reg        card_up;      // init got as far as a FAT volume
+    reg        slot_tried;   // the other slot has had its turn
     reg [1:0]  crc_cnt;
     reg [19:0] busy_tries;
 
@@ -1315,6 +1323,9 @@ module sd_store #(
             err       <= E_NONE;
             retries   <= 3'd0;
             pwr_cnt   <= 8'd0;
+            slot      <= 1'b0;
+            card_up   <= 1'b0;
+            slot_tried <= 1'b0;
             nw_active <= 1'b0;
             eval      <= 1'b0;
             dir_end   <= 1'b0;
@@ -2301,6 +2312,7 @@ module sd_store #(
                 fat_begin     <= part_lba + {16'd0, reserved};
                 cluster_begin <= part_lba + {16'd0, reserved}
                                  + (fat_size * {24'd0, nfats});
+                card_up      <= 1'b1;
                 status       <= ST_DIR;
                 stage        <= 3'd0;
                 found        <= 8'd0;
@@ -3943,7 +3955,22 @@ module sd_store #(
             // ================= error =======================================
             // A failure while serving the drive must still answer the FDC,
             // otherwise DECB spins in its BUSY poll forever.
-            S_ERROR: if (wr_disk) begin
+            // Bring-up failed on the first socket: try the other one, from
+            // the top (74+ clocks at the slow rate, then CMD0).  Only once,
+            // and only before a card was up, so a card with no FAT in one
+            // slot and none in the other still ends in ST_ERR as before.
+            S_ERROR: if (!card_up && !slot_tried) begin
+                slot       <= ~slot;
+                slot_tried <= 1'b1;
+                sd_cs      <= 1'b1;
+                fast       <= 1'b0;
+                pwr_cnt    <= 8'd0;
+                retries    <= 3'd0;
+                phase      <= PH_NONE;
+                err        <= E_NONE;
+                status     <= ST_INIT;
+                st         <= S_PWRUP;
+            end else if (wr_disk) begin
                 wr_disk  <= 1'b0;
                 secw_ack <= 1'b1;
                 secw_err <= 1'b1;

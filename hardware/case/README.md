@@ -2,9 +2,9 @@
 
 ## REV 6 (100 x 100 mm board): `gen_rev6_case.py`
 
-A **tray and a lid**, 104.8 x 104.8 x 31.6 mm closed, with a close-fitting
+A **tray and a lid**, 105.8 x 105.8 x 32.1 mm closed, with a close-fitting
 window for every connector: `rev6_case.stl` (the tray, 29.6 mm tall) and
-`rev6_lid.stl` (2 mm, printed upside down as it comes). The walls are 2 mm
+`rev6_lid.stl` (2.5 mm, printed upside down as it comes). The walls are 2.5 mm
 thick, 0.4 mm from the board's edges, and reach 22 mm over the board's top,
 clear of the tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 
@@ -25,8 +25,8 @@ everything that pokes into or through a wall (the DIN rings, the headphone
 barrel, the two buttons' plungers). The lid has a **tongue** for
 each slot that drops back into it and closes it down to the window. Where a
 plug has to reach a socket through the wall (HDMI, micro-USB, the DINs) the
-wall is thinned from outside round the window to 1 mm, so the plug seats; at
-the microSD card it is thinned to 0.8 mm as a dimple for a finger.
+wall is thinned from outside round the window to 1.2 mm, so the plug seats; at
+the microSD card it is thinned to 1.2 mm too, as a dimple for a finger.
 
 **The buttons.** RESET and DISPLAY are 6 x 6 mm right-angle tactiles with
 round plungers long enough to reach out through the wall, as on the REV 3
@@ -53,6 +53,34 @@ into a 2.5 mm pilot in a lid post, so each one holds the lid on and clamps
 the board between standoff and post. The heads sit in 6.2 mm counterbores,
 3 mm deep, in bosses under the floor, so the case stands flat. Print both
 parts as they come, flat side down: PETG or PLA, 0.2 mm layers, no supports.
+
+**Reinforcement**, for the places a print breaks:
+
+- **Nothing thinner than three lines of a 0.4 mm nozzle** where the wall is
+  thinned for a plug: 1.2 mm (`KEEP`; it was 1.0, and 0.8 at the card). The
+  lid's tongues are thinned the same beside their windows, so their legs are
+  1.2 mm too. The script fails if any is thinner.
+- **The thinning stops at the edge of its own slot**, so the strips of wall
+  between the slots on the rear keep their whole 2.5 mm. They used to be
+  thinned to 1 mm along most of their width.
+- **Every slot's bottom corners are rounded**, 1.5 mm (`SLOT_R`), in the tray
+  and on the tongue alike, so a crack has no sharp corner to start from. The
+  script checks no part meets a rounded corner on its way down.
+- **The lid's posts are as thick as their neighbours allow**, up to 8.5 mm
+  (H1 and H2 8.5, H3 7.3, H4 and H5 7.5; they were all 7), for more plastic
+  round each screw's pilot, and still flared into the lid.
+- **Webs tie the posts near a wall to that wall**: 2 mm thick, the full
+  height under the lid, from H1, H3, H4 and H5 to the side walls and from H3
+  and H4 to the front, each clear of every part by 0.3 mm. A post is no longer
+  a lone pillar.
+- Also, as before: 2.5 mm walls and lid, ribs under the lid round the walls
+  and beside the vents, a fillet inside the walls at the floor, and the
+  standoffs flared into their bosses.
+
+The weakest place left is the two legs of each joystick tongue, beside the
+round window: 2.25 mm wide and 1.2 mm thick, because the plug's moulding needs
+the thinning and the strips of wall either side leave no room for a wider
+slot. Handle the loose lid by its top, not by those legs.
 
 **Vents.** A band of 23 slots, 1.8 mm wide on a 4 mm pitch, runs right across
 the top toward the rear, the way a CoCo 2's does. The name is toward the

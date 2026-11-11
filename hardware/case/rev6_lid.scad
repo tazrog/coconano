@@ -6,24 +6,31 @@ module lid() {
     union() {
       hull() for (x = [-0.400, 100.400]) for (y = [-0.400, 100.400]) translate([x, y, 29.600]) cylinder(r = 2.500, h = 2.500);
       // tongues: each fills its slot down to the window
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([4.350, 10.350]) square([14.500, 19.260]); translate([6.600, 18.600]) square([10.000, 4.800]); translate([8.600, 7.100]) square([6.000, 6.500]); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([25.250, 11.100]) square([21.500, 18.510]); translate([27.500, 19.200]) square([17.000, 8.000]); translate([36.000, 11.100]) circle(r = 2.500); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([50.950, 17.600]) square([20.100, 12.010]); translate([61.000, 17.600]) circle(r = 7.800); } }
-      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([76.450, 17.600]) square([20.100, 12.010]); translate([86.500, 17.600]) circle(r = 7.800); } }
-      multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([8.250, 11.100]) square([9.500, 18.510]); translate([13.000, 11.100]) circle(r = 2.500); } }
-      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([21.250, 10.600]) square([11.500, 19.010]); translate([27.000, 10.600]) circle(r = 3.500); } }
-      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { translate([69.860, 10.400]) square([17.500, 19.210]); translate([72.110, 8.400]) square([13.000, 4.000]); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([5.850, 11.850]) circle(r = 1.500); translate([17.350, 11.850]) circle(r = 1.500); translate([4.350, 11.850]) square([14.500, 17.760]); } translate([6.600, 18.600]) square([10.000, 4.800]); translate([8.600, 7.100]) square([6.000, 6.500]); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([26.750, 12.600]) circle(r = 1.500); translate([45.250, 12.600]) circle(r = 1.500); translate([25.250, 12.600]) square([21.500, 17.010]); } translate([27.500, 19.200]) square([17.000, 8.000]); translate([36.000, 11.100]) circle(r = 2.500); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([52.450, 19.100]) circle(r = 1.500); translate([69.550, 19.100]) circle(r = 1.500); translate([50.950, 19.100]) square([20.100, 10.510]); } translate([61.000, 17.600]) circle(r = 7.800); } }
+      multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([77.950, 19.100]) circle(r = 1.500); translate([95.050, 19.100]) circle(r = 1.500); translate([76.450, 19.100]) square([20.100, 10.510]); } translate([86.500, 17.600]) circle(r = 7.800); } }
+      multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([9.750, 12.600]) circle(r = 1.500); translate([16.250, 12.600]) circle(r = 1.500); translate([8.250, 12.600]) square([9.500, 17.010]); } translate([13.000, 11.100]) circle(r = 2.500); } }
+      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([22.750, 12.100]) circle(r = 1.500); translate([31.250, 12.100]) circle(r = 1.500); translate([21.250, 12.100]) square([11.500, 17.510]); } translate([27.000, 10.600]) circle(r = 3.500); } }
+      multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.500]) linear_extrude(2.500) { difference() { hull() { translate([71.360, 11.900]) circle(r = 1.500); translate([85.860, 11.900]) circle(r = 1.500); translate([69.860, 11.900]) square([17.500, 17.710]); } translate([72.110, 8.400]) square([13.000, 4.000]); } }
       // posts down onto the board over its mounting holes, flared into the lid
-      translate([4.500, 42.500, 7.600]) cylinder(d = 7.00, h = 22.010);
-      translate([51.000, 41.500, 7.600]) cylinder(d = 7.00, h = 22.010);
-      translate([4.500, 4.500, 7.600]) cylinder(d = 7.00, h = 22.010);
-      translate([95.500, 4.500, 7.600]) cylinder(d = 7.00, h = 22.010);
-      translate([95.500, 38.000, 7.600]) cylinder(d = 7.00, h = 22.010);
-      translate([4.500, 42.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
-      translate([51.000, 41.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
-      translate([4.500, 4.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
-      translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
-      translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.00, d2 = 12.00, h = 4.010);
+      translate([4.500, 42.500, 7.600]) cylinder(d = 8.50, h = 22.010);
+      translate([51.000, 41.500, 7.600]) cylinder(d = 8.50, h = 22.010);
+      translate([4.500, 4.500, 7.600]) cylinder(d = 7.30, h = 22.010);
+      translate([95.500, 4.500, 7.600]) cylinder(d = 7.50, h = 22.010);
+      translate([95.500, 38.000, 7.600]) cylinder(d = 7.50, h = 22.010);
+      translate([4.500, 42.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
+      translate([51.000, 41.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
+      translate([4.500, 4.500, 25.600]) cylinder(d1 = 7.30, d2 = 12.00, h = 4.010);
+      translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
+      translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
+      // webs tying the posts near a wall to the wall
+      translate([-0.150, 41.500, 8.100]) cube([4.650, 2.000, 21.510]);
+      translate([-0.150, 3.500, 8.100]) cube([4.650, 2.000, 21.510]);
+      translate([3.500, -0.150, 8.100]) cube([2.000, 4.650, 21.510]);
+      translate([95.500, 3.500, 8.100]) cube([4.650, 2.000, 21.510]);
+      translate([94.500, -0.150, 8.100]) cube([2.000, 4.650, 21.510]);
+      translate([95.500, 37.000, 8.100]) cube([4.650, 2.000, 21.510]);
       // ribs under the lid: round the inside of the walls, and either side
       // of the vent band
       difference() {
@@ -34,11 +41,11 @@ module lid() {
       translate([-0.400, 55.700, 28.100]) cube([100.800, 1.600, 1.510]);
     }
     // the reliefs carry on through the tongues
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([24.500, 16.200]) square([23.000, 14.000]); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([61.000, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.500]) linear_extrude(2.500) { intersection() { translate([86.500, 17.600]) circle(r = 10.800); translate([-50, 0]) square([200.000, 29.100]); } }
-    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.300]) linear_extrude(2.700) { intersection() { translate([68.110, 4.400]) square([21.000, 12.000]); translate([-50, 0]) square([200.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([4.100, 0]) square([15.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([24.500, 16.200]) square([23.000, 14.000]); translate([25.000, 0]) square([22.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([61.000, 17.600]) circle(r = 10.800); translate([50.700, 0]) square([20.600, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([86.500, 17.600]) circle(r = 10.800); translate([76.200, 0]) square([20.600, 29.100]); } }
+    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([68.110, 4.400]) square([21.000, 12.000]); translate([69.610, 0]) square([18.000, 29.100]); } }
     // the buttons' pockets carry on through the tongues
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.490]) linear_extrude(1.100) { translate([32.600, 7.300]) square([6.800, 7.600]); }
     multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.490]) linear_extrude(1.100) { translate([9.600, 7.300]) square([6.800, 7.600]); }
