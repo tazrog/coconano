@@ -4,8 +4,8 @@
  *
  * With no folder it opens the card used last, or asks for one.
  *
- * Keys, as on the Nano: F12 the menu; F1-F4 (or left Ctrl, Super, left Alt,
- * and Tab in COCO NATURAL) straight to CARTS, DISKS, TAPES, SETTINGS; F6 and
+ * Keys, as on the Nano: F12 the menu; F1-F4 (or Super for DISKS, and Tab in
+ * COCO NATURAL for SETTINGS) straight to CARTS, DISKS, TAPES, SETTINGS; F6 and
  * F8 rewind and wind the tape in TAPES; Page Up/Down; F9 mute, F10/F11
  * volume; Home is CLEAR, Escape is BREAK.  The emulator's own: F5 is the
  * reset button (tap: warm, hold a second: cold), F7 full screen.
@@ -174,13 +174,12 @@ static void key_event(SDL_Scancode s, int down, int repeat, int shift) {
 	if (down && !repeat && machine != M_NANO09) {   /* the Nano's own keys */
 		int was = menu_open;
 		switch (s) {
-		case SDL_SCANCODE_F1: case SDL_SCANCODE_LCTRL: if (c3) goto other; menu_key(MK_F1, 0); break;
+		case SDL_SCANCODE_F1: if (c3) goto other; menu_key(MK_F1, 0); break;
 		case SDL_SCANCODE_F5: menu_key(MK_F1, 0); break;          /* (a CoCo 3's CARTS) */
 		case SDL_SCANCODE_F2: if (c3) goto other; menu_key(MK_F2, 0); break;
 		case SDL_SCANCODE_LGUI: case SDL_SCANCODE_RGUI: menu_key(MK_F2, 0); break;
 		case SDL_SCANCODE_F6: if (c3 && !menu_open) menu_key(MK_F2, 0); else goto other; break;
 		case SDL_SCANCODE_F3: menu_key(MK_F3, 0); break;
-		case SDL_SCANCODE_LALT: if (c3) goto other; menu_key(MK_F3, 0); break;
 		case SDL_SCANCODE_F4: menu_key(MK_F4, 0); break;
 		case SDL_SCANCODE_TAB: if (natural) menu_key(MK_F4, 0); else goto coco; break;
 		case SDL_SCANCODE_F9: muted = !muted; menu_volume_shown(); break;

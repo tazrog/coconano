@@ -70,6 +70,15 @@ module menu_overlay (
     input  wire        tape_atend,     // ... or on past its last recording
     input  wire        cfg_present, cfg_valid,
 
+    // The print viewer: a page of a print file in names[1536-2047], drawn
+    // from byte view_start, one line to a row.  view_end is where the last
+    // row stopped, for the menu's DOWN.
+    input  wire        view_on,
+    input  wire        view_ready,
+    input  wire [8:0]  view_start,
+    input  wire [9:0]  view_len,
+    output reg  [9:0]  view_end,
+
     output wire [10:0] name_addr,
     input  wire [7:0]  name_char,    // valid 1 clock after name_addr
 
@@ -82,7 +91,7 @@ module menu_overlay (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
+               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
 
     // --- panel geometry ------------------------------------------------------
     // The panel is the whole active raster, so the menu is the screen rather
@@ -107,7 +116,6 @@ module menu_overlay (
 
     localparam ROW_TITLE = 5'd0;
     localparam ROW_FIRST = 5'd2;         // entries occupy rows 2..17
-    localparam ROW_STAT  = 5'd18;
     localparam ROW_MSG   = 5'd19;
     localparam ROW_HELP  = 5'd20;
 
@@ -119,12 +127,9 @@ module menu_overlay (
     // --- palette -------------------------------------------------------------
     localparam [23:0] K_PANEL  = 24'h141A24;
     localparam [23:0] K_EDGE   = 24'h2D7DD2;
-    localparam [23:0] K_TITLE  = 24'h2D7DD2;
     localparam [23:0] K_TITLEF = 24'hFFFFFF;
     localparam [23:0] K_TEXT   = 24'hC8D2DC;
     localparam [23:0] K_DIM    = 24'h6B7684;
-    localparam [23:0] K_SELBG  = 24'h2D7DD2;
-    localparam [23:0] K_SELF   = 24'hFFFFFF;
     localparam [23:0] K_WARN   = 24'hE8A33D;
     localparam [23:0] K_OK     = 24'h5FD08A;
 
@@ -153,7 +158,8 @@ module menu_overlay (
 
     wire in_list  = (trow >= ROW_FIRST) && (trow < ROW_FIRST + VIS_ROWS);
     wire [7:0] entry = win + {3'd0, (trow - ROW_FIRST)};
-    wire entry_ok = in_list && (entry < total_rows);
+    // The viewer takes the list's rows over: no labels, cursor or tree.
+    wire entry_ok = in_list && (entry < total_rows) && !view_on;
     wire is_sel   = entry_ok && (entry == sel);
 
     // A file row draws its name out of the catalogue RAM; everything else
@@ -209,7 +215,7 @@ module menu_overlay (
     wire row_dir  = on_file_row && dir_bits[file_ix[6:0]];
     // Title bar, after the category: col 19 ">", 21-28 the first folder's
     // name, col 30 ">", 32-39 the second's.  The names are kept by sd_store
-    // in the name RAM after the catalogue, entries 128 and 129.
+    // in the name RAM, name slots 0 and 1 (names[1344+]).
     wire path1 = fold_in && (trow == ROW_TITLE) && (tcol >= 6'd21) && (tcol < 6'd29);
     wire path2 = fold_in && fold_depth[1] && (trow == ROW_TITLE)
               && (tcol >= 6'd32) && (tcol < 6'd40);
@@ -237,7 +243,7 @@ module menu_overlay (
     // takes no row of the list.  In the white of the selection bar on the
     // selected row, dim everywhere else.
     wire file_lvl = (level == L_CART) || (level == L_DISK) || (level == L_TAPE)
-                 || (level == L_ROM);
+                 || (level == L_ROM) || (level == L_PRN);
     wire tr_last  = (entry == total_rows - 8'd1);
     wire tr_here  = (tcol == tr_col);
     wire tr_next  = (tcol == tr_col + 6'd1);
@@ -291,14 +297,40 @@ module menu_overlay (
     wire set_star = (rs_row && rs_std)
                  || (on_file_row && (level == L_ROM) && rs_seen && (file_ix[6:0] == rs_idx));
 
-    wire is_name = drv_name || ren_old || rs_name
+    // --- the print viewer ---------------------------------------------------
+    // Rows 2-17, columns 2-57: 56 characters a row.  Each row starts where the
+    // one above stopped -- just after a line feed, or 56 characters on -- so
+    // the start of every row is worked out as the raster goes down the
+    // panel: vrow is the row being drawn, and on its last scanline the first
+    // line feed in it (or the end of the page's bytes) says where the next
+    // one starts.  A carriage return, like every other control code, is a
+    // blank, so CR LF and a bare LF both end a line.
+    localparam [5:0] VC0 = 6'd2, VW = 6'd56;
+    reg  [9:0] vrow, vnext;
+    reg        veol, vfound;
+    wire       in_vcols = (tcol >= VC0) && (tcol < VC0 + VW);
+    wire [9:0] vaddr    = vrow + {4'd0, tcol - VC0};
+    wire       vpast    = (vaddr >= view_len);
+    wire       in_view  = view_on && view_ready && in_text && in_list && in_vcols;
+    // The home page's and SETTINGS' row labels, from the name RAM, where
+    // tools/gen_menu_text.py puts them (they used to be string constants
+    // here, and choosing among eighteen of them was a wide multiplexer):
+    // home row r at 1024 + 32r, 24 characters; SETTINGS row r at
+    // 1408 + 16r, 16 characters.
+    wire lbl_ram = entry_ok && in_lbl
+                && ((level == L_ROOT) || ((level == L_SET) && !lcol[4]));
+
+    wire is_name = drv_name || ren_old || rs_name || lbl_ram
                 || (on_file_row && in_name)
                 || path1 || path2;
 
-    assign name_addr = drv_name ? {1'b1, 4'd0, 1'b1, act_drive, vcol[2:0] - 3'd4}
-                     : (path1 || path2) ? {1'b1, 4'd0, 2'b00, path2, pcol[2:0]}
+    assign name_addr = in_view ? {2'b11, vaddr[8:0]}
+                     : lbl_ram ? ((level == L_ROOT) ? {2'b10, entry[3:0], lcol}
+                                                    : {4'b1011, entry[2:0], lcol[3:0]})
+                     : drv_name ? {5'b10101, 1'b1, act_drive, vcol[2:0] - 3'd4}
+                     : (path1 || path2) ? {5'b10101, 2'b00, path2, pcol[2:0]}
                      : ren_old ? {1'b0, ren_idx, tcol[2:0] - 3'd1}
-                     : rs_name ? {1'b1, 4'd0, 3'b010, ncol}
+                     : rs_name ? {5'b10101, 3'b010, ncol}
                      : {1'b0, file_ix[6:0], ncol};
 
     // --- text ----------------------------------------------------------------
@@ -307,31 +339,9 @@ module menu_overlay (
     always @(*) begin
         lbl = "                        ";
         if (!entry_ok) ;
-        else if (level == L_ROOT) begin
-            case (entry)
-                6'd0: lbl = "ROM                     ";
-                6'd1: lbl = "CARTS                  >";
-                6'd2: lbl = "DISKS                  >";
-                6'd3: lbl = "TAPES                  >";
-                6'd4: lbl = "ROM SETS / CUSTOM ROMS >";
-                6'd5: lbl = "SETTINGS               >";
-                6'd6: lbl = "RESET                   ";
-                6'd7: lbl = "HARD RESET  (COLD START)";
-                default: lbl = "EXIT                    ";
-            endcase
-        end else if (level == L_SET) begin
-            case (entry)
-                6'd0: lbl = "< BACK                  ";
-                6'd1: lbl = "ARTIFACT COLOR          ";
-                6'd2: lbl = "ASPECT RATIO            ";
-                6'd3: lbl = "VDG CHIP                ";
-                6'd4: lbl = "VIDEO STANDARD          ";
-                6'd5: lbl = "KEYBOARD LAYOUT         ";
-                6'd6: lbl = "DISPLAY                 ";
-                6'd7: lbl = "HDMI AUDIO              ";
-                // row 8, the last, is the default: one less mux input
-                default: lbl = "SPEED POKE              ";
-            endcase
+        // The home page's and SETTINGS' labels are in the name RAM
+        // (lbl_ram, above): only the other levels' rows come from here.
+        else if ((level == L_ROOT) || (level == L_SET)) begin
         end else if (entry == 6'd0) begin
             lbl = "< BACK                  ";
         end else if ((level == L_DISK) && (entry == 6'd1)) begin
@@ -420,16 +430,15 @@ module menu_overlay (
                              settings[13] ? " ON MONITOR " : "            "};
                 6'd3: val = settings[3] ? "MC6847T1        " : "MC6847          ";
                 6'd4: val = settings[4] ? "576P  PAL 50HZ  " : "480P  NTSC 60HZ ";
-                6'd5: val = settings[5] ? "PC MODERN       " : "COCO NATURAL    ";
-                6'd6: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
+                6'd5: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
                 // One digit differs between the two pokes, so it is patched
                 // rather than chosen from three whole literals: see the ASPECT
                 // row for why that matters on this part.
                 // Same split as ASPECT: a monitor gets no HDMI audio at all,
                 // its sound is on the headphone jack.
-                6'd7: val = {settings[6]  ? "OFF " : "ON  ",
+                6'd6: val = {settings[6]  ? "OFF " : "ON  ",
                              settings[13] ? " (USE JACK) " : "            "};
-                6'd8: val = {(settings[15:14] == 2'd0) ? "OFF      " : "POKE 6549",
+                6'd7: val = {(settings[15:14] == 2'd0) ? "OFF      " : "POKE 6549",
                              (settings[15:14] == 2'd0) ? " " : settings[15] ? "7" : "5",
                              (settings[15:14] == 2'd0) ? "      " : ",0 X2 "};
                 default: ;
@@ -455,6 +464,7 @@ module menu_overlay (
             L_TAPE: title = "COCO 2  >  TAPES        ";
             L_ROM:  title = "COCO 2  >  ROM SETS     ";
             L_SET:  title = "COCO 2  >  SETTINGS     ";
+            L_PRN:  title = "COCO 2  >  PRINTS       ";
             default: title = "COCO 2                  ";
         endcase
     end
@@ -514,7 +524,11 @@ module menu_overlay (
     end
 
     localparam [8*40-1:0] HELPLINE =
-        "ENTER SELECT  ESC BACK  RIGHT RENAME    ";
+        "ENTER SELECT  ESC BACK  R RENAME        ";
+    // In DISKS, the arrows: RIGHT puts the disk under the bar in a drive, or
+    // moves it on to the next one (3 round to 0); LEFT takes it out.
+    localparam [8*40-1:0] HELPDISK =
+        "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME  ";
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
     // In TAPES the two tape keys are what is worth knowing: F6 winds the tape
@@ -536,7 +550,7 @@ module menu_overlay (
                 fixed_ascii = title >> (8 * (6'd25 - tcol));
             else if (tcol >= 6'd46 && tcol < 6'd58)
                 fixed_ascii = VERSION_TEXT >> (8 * (6'd57 - tcol));
-        // ROW_STAT (18) is left blank.  Until 2026-10-01 it carried the
+        // Row 18 is left blank.  Until 2026-10-01 it carried the
         // card and disk readings -- SD stage, error, CRC count, catalogue
         // size, DOS, the mounted image's name, mapped sectors -- which were
         // troubleshooting aids, not something a user reads.
@@ -557,7 +571,8 @@ module menu_overlay (
             end
         end else if (trow == ROW_HELP) begin
             if (tcol >= 6'd2 && tcol < 6'd42)
-                fixed_ascii = (ren_edit ? HELPREN : (level == L_TAPE) ? HELPTAPE : HELPLINE)
+                fixed_ascii = (ren_edit ? HELPREN : (level == L_TAPE) ? HELPTAPE :
+                               (level == L_DISK) ? HELPDISK : HELPLINE)
                               >> (8 * (6'd41 - tcol));
         end else if (entry_ok && (tcol == C_CUR)) begin
             fixed_ascii = is_sel ? ">" : " ";
@@ -625,7 +640,8 @@ module menu_overlay (
                 8'd3:        row_fg = P_YELLOW;             // TAPES
                 8'd0, 8'd4:  row_fg = P_BUFF;               // ROM, LOAD CUSTOM ROM
                 8'd5:        row_fg = P_MAGENTA;            // SETTINGS
-                8'd6, 8'd7:  row_fg = P_RED;                // RESET, HARD RESET
+                8'd6:        row_fg = P_GREEN;              // PRINTS
+                8'd7, 8'd8:  row_fg = P_RED;                // RESET, HARD RESET
                 default:     row_fg = P_DIM;                // EXIT
             endcase
         end else if (entry == 8'd0)                   row_fg = P_NAV;     // < BACK / < UP
@@ -683,10 +699,46 @@ module menu_overlay (
     reg        panelB, glyphB;
     reg        lineA, lineB;             // a pixel of the tree's lines
     reg        lselA, lselB;             // ... on the selected row
+    reg        viewA, vblankA;           // a viewer cell, and one past its line
 
     // The A registers plus the catalogue's answer make the glyph address; the
-    // ROM's own clock of latency is the pipeline's B stage.
-    assign cg_addr = glyph_ix(isnameA ? name_char : fixedA, growA);
+    // ROM's own clock of latency is the pipeline's B stage.  In the viewer,
+    // anything that is not a printable character is a blank.
+    wire       vshow   = !vblankA && !name_char[7] && (name_char[6:5] != 2'b00)
+                      && (name_char != 8'h7F);
+    assign cg_addr = glyph_ix(viewA ? (vshow ? name_char : 8'h20)
+                            : isnameA ? name_char : fixedA, growA);
+
+    // Where each viewer row starts (see "the print viewer" above).  name_char
+    // on a cell's last pixel is that cell's byte.
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            vrow <= 10'd0; vnext <= 10'd0; veol <= 1'b0; vfound <= 1'b0;
+            view_end <= 10'd0;
+        end else begin
+            if (hcount == 10'd0) begin
+                veol   <= 1'b0;
+                vfound <= 1'b0;
+            end
+            if (vcount == PY0) begin
+                vrow <= {1'b0, view_start};
+            end else if (in_text && in_list && in_vcols && (gcol == 3'd7) && !veol
+                         && (vpast || (name_char == 8'h0A))) begin
+                veol <= 1'b1;
+                if (!vfound) begin
+                    vfound <= 1'b1;
+                    vnext  <= vpast ? view_len : (vaddr + 10'd1);
+                end
+            end
+            // the end of a row's last scanline, just right of the text
+            if ((hcount == PX0 + PW) && (vcount >= PY0) && (vcount < PY0 + PH)
+                && in_list && (gsub == 4'd15)) begin
+                vrow <= vfound ? vnext : (vrow + {4'd0, VW});
+                if (trow == ROW_FIRST + VIS_ROWS - 1)
+                    view_end <= vfound ? vnext : (vrow + {4'd0, VW});
+            end
+        end
+    end
     wire [7:0] font_q = cg_data;
 
     always @(posedge clk or negedge rst_n) begin
@@ -703,6 +755,8 @@ module menu_overlay (
             glyphA  <= grow_ok;
             lineA   <= in_text && tr_line;
             lselA   <= is_sel;
+            viewA   <= in_view;
+            vblankA <= veol || vpast;
 
             // --- stage B: name_char is now aligned with the A registers ------
             gcolB   <= gcolA;

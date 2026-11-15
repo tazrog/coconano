@@ -2,7 +2,7 @@
 ; entry.asm -- adding a transaction, and changing one.
 ;
 ; As little typing as can be: the date stays from one entry to the next
-; (+ and - move it a day); the first letters of a payee bring up those
+; (the arrows, or + and -, move it a day); the first letters of a payee bring up those
 ; that match, the most used first, and ENTER takes the top one with its
 ; usual category and its last amount -- so a regular bill is a few letters
 ; and ENTER twice.  A new payee asks for its category once; after that it
@@ -143,7 +143,7 @@ efexit  rts
 efdate  ldx     #s_fdate
         jsr     footer
         jsr     fdate
-efd1    jsr     edit
+efd1    jsr     dedit           ; (the arrows: + and -)
         cmpa    #K_BRK
         beq     efexit
         cmpa    #'+'
@@ -151,10 +151,8 @@ efd1    jsr     edit
         cmpa    #'-'
         beq     efd4
         cmpa    #K_ENTER
-        beq     efd2
-        cmpa    #K_DOWN
         bne     efd1
-efd2    jsr     getdate
+        jsr     getdate
         bcs     efd1
         lda     #1
         sta     en_field
@@ -163,39 +161,12 @@ efd2    jsr     getdate
 efd3    lda     #1              ; a day on
         bra     efd5
 efd4    lda     #-1
-efd5    sta     en_step
+efd5    sta     dsx
         jsr     getdate
         bcs     efd1
         ldd     en_date
-        jsr     dunpack
-        tst     en_step
-        bmi     efd7
-        inc     dd              ; tomorrow
-        jsr     dim
-        cmpa    dd
-        bhs     efd8
-        lda     #1
-        sta     dd
-        inc     dm
-        lda     dm
-        cmpa    #13
-        blo     efd8
-        lda     #1
-        sta     dm
-        inc     dy
-        bra     efd8
-efd7    dec     dd              ; yesterday
-        bne     efd8
-        dec     dm
-        bne     efd7b
-        lda     #12
-        sta     dm
-        dec     dy
-efd7b   jsr     dim
-        sta     dd
-efd8    jsr     dvalid
+        jsr     dstep           ; (the month's own length, leap years)
         bcs     efd1
-        jsr     dpack
         std     en_date
         jsr     fdate
         jsr     shdate
@@ -868,7 +839,7 @@ s_negin fcc     "(-12.34 takes income back)"
 
 s_edate fcc     "Date"
         fcb     0
-s_eday  fcc     "(+ and - change the day)"
+s_eday  fcc     "(the arrows change the day)"
         fcb     0
 s_epay  fcc     "Payee"
         fcb     0
@@ -878,7 +849,7 @@ s_eamt  fcc     "Amount"
         fcb     0
 s_recent fcc    "Entered just now:"
         fcb     0
-s_fdate fcc     "{ENTER} next {+}{-} a day {CLEAR} type it {BREAK} done"
+s_fdate fcc     "{ENTER} next {ARROWS} or {+}{-} a day {BREAK} done"
         fcb     0
 s_fpay_e  fcc     "Type a name {UP}/{DOWN} pick {ENTER} take it {BREAK} done"
         fcb     0

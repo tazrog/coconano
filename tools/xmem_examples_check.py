@@ -15,6 +15,7 @@ CoCo), LOADMs each program off a disk and checks what it did:
             boundary of the extended memory, checked against the bytes
             cocomini says are out there (-Y);
   wrapping  the address steps from $FFFFF round to $00000;
+  FIRST     one byte out to $00000 and back;
   the demo  covers the screen, and puts it back as it was; without the
             port it says NO EXTENDED MEMORY.
 
@@ -119,10 +120,10 @@ def lwasm(src, out):
     return open(out, "rb").read()
 
 
-def run(dsk, prog, xmem, secs, dumps, work):
+def run(dsk, prog, xmem, secs, dumps, work, after=""):
     args = [os.path.join(B, "tools", "cocomini"), "-t", str(secs), "-S",
             "-c", os.path.join(B, "build", "disk11.rom"), "-D", dsk,
-            "-k", 'LOADM"%s":EXEC\\r' % prog]
+            "-k", 'LOADM"%s":EXEC%s\\r' % (prog, after)]
     yfile = None
     if xmem:
         yfile = os.path.join(work, "xmem.out")
@@ -156,13 +157,19 @@ def main():
     open(src, "w").write(TEST)
     test = lwasm(src, os.path.join(work, "XMTEST.BIN"))
     demo = lwasm(os.path.join(EX, "xmem_demo.asm"), os.path.join(work, "XMDEMO.BIN"))
+    first = lwasm(os.path.join(EX, "xmem_first.asm"), os.path.join(work, "FIRST.BIN"))
     d = disk.blank()
     disk.put(d, "XMTEST", "BIN", test, 2, False)
     disk.put(d, "XMDEMO", "BIN", demo, 2, False)
+    disk.put(d, "FIRST", "BIN", first, 2, False)
     dsk = os.path.join(work, "xmem.dsk")
     open(dsk, "wb").write(d)
 
     pat = bytes((7 * i) & 0xFF for i in range(0x1000))
+
+    print("the first program")
+    mem, xm = run(dsk, "FIRST", True, 8, ["7100:1"], work, ":PRINT PEEK(&H7100)")
+    check(mem.get(0x7100) == b"\x2a" and xm[0] == 42, "FIRST: 42 out to $00000 and back")
 
     print("the routines, with the port")
     mem, xm = run(dsk, "XMTEST", True, 8, ["3000:8"], work)

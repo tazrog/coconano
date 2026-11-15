@@ -176,6 +176,12 @@ leave out is taken from the date shown:</p>
   <tr><td><code>11/9</code></td><td>November 9th of the year shown</td></tr>
   <tr><td><code>11/9/26</code> or <code>11/9/2026</code></td><td>November 9th, 2026</td></tr>
 </table>
+<p>The arrow keys move the date shown a day at a time: <kbd>&uarr;</kbd> or
+<kbd>&rarr;</kbd> a day on, <kbd>&darr;</kbd> or <kbd>&larr;</kbd> a day back. They know how
+long each month is (30 days in April, 31 in March, 28 or 29 in February), and turn
+over into the next month or year. On the CoCo <kbd>&larr;</kbd> is also the rub-out key,
+so once you have started typing a date it rubs out instead; <kbd>ENTER</kbd> or an arrow
+puts a whole date back.</p>
 <p><kbd>CLEAR</kbd> empties the field so you can type it again. A date that does not
 exist (such as <code>2/30</code>) gets <code>That is not a date.</code> You can change
 the work date later with <kbd>D</kbd> on the summary.</p>
@@ -281,8 +287,8 @@ a <code>-</code> and income with a <code>+</code>.</p>
     <p>The form opens ready for the payee, with the date already filled in: the work
     date, or the date of the entry you added last, since a pile of receipts usually
     shares a day. Most of the time you leave it alone.</p>
-    <p>To change it, press <kbd>&uarr;</kbd> to go up to the date. There <kbd>+</kbd> and
-    <kbd>-</kbd> move it a day forward or back, and <kbd>CLEAR</kbd> lets you type a date
+    <p>To change it, press <kbd>&uarr;</kbd> to go up to the date. There the arrows (or <kbd>+</kbd> and
+    <kbd>-</kbd>) move it a day forward or back, as on the date screen, and <kbd>CLEAR</kbd> lets you type a date
     as on the date screen (<code>15</code>, <code>11/15</code>, &hellip;).
     <kbd>ENTER</kbd> goes back down to the payee.</p>
   </div>
@@ -410,15 +416,20 @@ already there, the program asks before storing another:</p>
 
 <h3 class="sec" id="s-monthly"><span class="no">2.6</span>Recurring payments</h3>
 <p>Rent, pay, insurance and subscriptions come again and again. Mark those payees in the
-payee list with <kbd>R</kbd> (<a href="#s-payees">section 4.4</a>), which steps through
-<b>monthly</b>, <b>weekly</b>, <b>every two weeks</b>, <b>yearly</b> and back to not
-recurring. Each kind is due:</p>
+payee list with <kbd>R</kbd> (<a href="#s-payees">section 4.4</a>). It asks two things
+under the list. First how it repeats: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> (or <kbd>R</kbd>
+again) step through <b>monthly</b>, <b>weekly</b>, <b>every two weeks</b>, <b>yearly</b> and
+<b>not at all</b>, and <kbd>ENTER</kbd> takes it. Then <b>Next payment due:</b>, the date
+of the next one. The date offered is where it would fall as things stand (a week or two
+after its last entry, or its usual day this month); <kbd>ENTER</kbd> keeps it, the arrows
+move it a day, or type the right one. <kbd>BREAK</kbd> at either question leaves the payee
+as it was. Each kind is then due:</p>
 <ul>
-  <li><b>Monthly</b>: on the day of the month it was paid last time (or the month&#8217;s
-  last day, if the month is shorter), in every month that has no entry for it yet.</li>
-  <li><b>Weekly</b> and <b>every two weeks</b>: 7 or 14 days after its last entry, and
-  every 7 or 14 days after that.</li>
-  <li><b>Yearly</b>: on the month and day of its last entry, each year.</li>
+  <li><b>Monthly</b>: on that day of the month (or the month&#8217;s last day, if the month
+  is shorter), in every month that has no entry for it yet.</li>
+  <li><b>Weekly</b> and <b>every two weeks</b>: on that date, and every 7 or 14 days after
+  it, across the ends of months by their own lengths.</li>
+  <li><b>Yearly</b>: on that month and day, each year.</li>
 </ul>
 <p>Entering one, by M or by hand, moves it on: the next is counted from that entry. The
 summary&#8217;s reminder line counts the ones due this month on or before the work date
@@ -588,16 +599,16 @@ one and move its entries to the other. The last category cannot be deleted.</p>
 summary lists them A to Z:</p>
 <figure class="screen"><img src="img/payees.png" alt=""><figcaption><span class="fn">Fig 28</span>The payees: usual category, last amount, and how the recurring ones repeat.</figcaption></figure>
 <p>For each payee: its usual category, the amount of its last entry, and how it repeats:
-<code>Mon. 15</code> (monthly, on the 15th), <code>Weekly</code>, <code>2 weeks</code> or
-<code>Yearly</code>.</p>
+<code>Mon. 15</code> (monthly, on the 15th), <code>Wk. 21</code> (weekly, next due the
+21st), <code>2wk 10</code> (every two weeks, next due the 10th) or <code>Yearly</code>.</p>
 <table class="keys keep">
   <tr><th>Key</th><th>What it does</th></tr>
   <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd>, <kbd>SHIFT</kbd>+<kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>move the light, or a page</td></tr>
-  <tr><td><kbd>R</kbd></td><td>how the lit payee repeats: monthly, weekly, every two weeks, yearly, or not (<a href="#s-monthly">2.6</a>)</td></tr>
+  <tr><td><kbd>R</kbd></td><td>how the lit payee repeats (monthly, weekly, every two weeks, yearly, or not) and when its next payment is due (<a href="#s-monthly">2.6</a>)</td></tr>
   <tr><td><kbd>E</kbd> or <kbd>ENTER</kbd></td><td>change its name and usual category</td></tr>
   <tr><td><kbd>D</kbd></td><td>delete it, if no entry uses it</td></tr>
 </table>
-<figure class="screen small"><img src="img/payee_repeat.png" alt=""><figcaption><span class="fn">Fig 29</span>R three times on Fresh Market: every two weeks.</figcaption></figure>
+<figure class="screen small"><img src="img/payee_repeat.png" alt=""><figcaption><span class="fn">Fig 29</span>R on Fresh Market, every two weeks: the date of its next payment.</figcaption></figure>
 <figure class="screen small"><img src="img/payee_edit.png" alt=""><figcaption><span class="fn">Fig 30</span>Changing a payee: the name, then its usual category.</figcaption></figure>
 <p><b>Changing a payee</b> asks for the name (up to 19 letters), then the usual category
 (&larr; &rarr; or its first letters). A new name is used on all its entries at once. The usual
@@ -862,7 +873,7 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
   <h4>Adding</h4>
   <table class="ref">
     <tr><td><kbd>&uarr;</kbd> from the payee</td><td>up to the date</td></tr>
-    <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>date a day on or back</td></tr>
+    <tr><td>arrows, <kbd>+</kbd> <kbd>-</kbd></td><td>date a day on or back</td></tr>
     <tr><td>letters</td><td>a payee&#8217;s name: matches appear</td></tr>
     <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>light another match</td></tr>
     <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd>, first letters</td><td>choose the category</td></tr>

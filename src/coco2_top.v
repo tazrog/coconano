@@ -70,13 +70,14 @@ module coco2_top (
     output wire        sd_mosi,
     input  wire        sd_miso,
     output wire        sd_cs,
-    // The same SPI bus again on four header pins (FPGA 27, 28, 25, 26 =
-    // Nano header pads 8-11), for an SD card socket on the carrier board --
-    // the Full CoCo board's, at its rear right corner.  Both sockets see the
-    // same clock, data and select; MISO is the AND of the two, because an
-    // empty socket's MISO idles high (pull-up) and a deselected card's is
-    // released.  Use ONE card at a time.  On the CoCo Nano board these pins
-    // are not connected and the Nano's own slot works as before.
+    // A second SD socket on four header pins (FPGA 27, 28, 25, 26 = Nano
+    // header pads 8-11): the CoCo Nano REV 6 board's J5 (Adafruit 254) and
+    // the Full CoCo board's corner socket.  Each socket has its own CS, and
+    // the one not in use gets no clock either, so a card sitting in it never
+    // sees a command.  sd_store picks the socket at power-up: the Nano's own
+    // slot if a card comes up there, otherwise this one.  A card in both:
+    // the Nano's own is used.  On a board without the socket (REV 5) these
+    // pins go nowhere and the Nano's slot works as it always has.
     output wire        sd2_clk,
     output wire        sd2_mosi,
     input  wire        sd2_miso,
@@ -116,6 +117,34 @@ module coco2_top (
     // -----------------------------------------------------------------------
     // Clocks
     // -----------------------------------------------------------------------
+`ifdef MONITOR720
+    // Monitor edition (dvi720.v): the TMDS PLL makes 371.25 MHz for 720p, so
+    // 27 MHz can no longer be divided from it.  The CoCo's 27 MHz comes from
+    // the SDRAM PLL instead (its CLKOUTD, 54 / 2: on a global clock, which the
+    // crystal pin cannot reach directly) and the video crosses to vclk in
+    // dvi720's line buffer.
+    wire fclk;      // 371.25 MHz
+    wire vclk;      // 74.25 MHz
+    wire pclk;      // 27 MHz, from sdram_clk
+    wire pll_lock;
+
+    rPLL #(
+        .FCLKIN("27"), .IDIV_SEL(3), .FBDIV_SEL(54), .ODIV_SEL(2),  // 27 x 55 / 4
+        .DYN_IDIV_SEL("false"), .DYN_FBDIV_SEL("false"), .DYN_ODIV_SEL("false"),
+        .DYN_SDIV_SEL(2), .PSDA_SEL("0000"), .DUTYDA_SEL("1000"),
+        .CLKOUT_BYPASS("false"), .CLKOUTP_BYPASS("false"), .CLKOUTD_BYPASS("false"),
+        .CLKOUTD_SRC("CLKOUT"), .CLKOUTD3_SRC("CLKOUT"), .CLKFB_SEL("internal"),
+        .DEVICE("GW2AR-18C")
+    ) pll (
+        .CLKOUT(fclk), .LOCK(pll_lock), .CLKIN(clk27), .CLKFB(1'b0),
+        .RESET(1'b0), .RESET_P(1'b0), .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0),
+        .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0), .CLKOUTP(), .CLKOUTD(), .CLKOUTD3()
+    );
+
+    CLKDIV #(.DIV_MODE("5"), .GSREN("false")) clkdiv_pix (
+        .CLKOUT(vclk), .HCLKIN(fclk), .RESETN(pll_lock), .CALIB(1'b0)
+    );
+`else
     wire fclk;      // 135 MHz
     wire pclk;      // 27 MHz
     wire pll_lock;
@@ -149,12 +178,18 @@ module coco2_top (
     CLKDIV #(.DIV_MODE("5"), .GSREN("false")) clkdiv_pix (
         .CLKOUT(pclk), .HCLKIN(fclk), .RESETN(pll_lock), .CALIB(1'b0)
     );
+`endif
 
     // The SDRAM's 54 MHz and its phase-shifted copy, from the second rPLL
     // (mem/sdram_clk.v explains why not from the first).
     wire sdram_clk_i, sdram_clk_ps, sdram_lock;
     sdram_clk sdclk (
         .clk27(clk27), .sdram_clk(sdram_clk_i), .sdram_clk_ps(sdram_clk_ps),
+`ifdef MONITOR720
+        .clk27_out(pclk),
+`else
+        .clk27_out(),
+`endif
         .locked(sdram_lock)
     );
 
@@ -168,8 +203,13 @@ module coco2_top (
     reg [15:0] rst_cnt = 16'd0;
     reg        rst_n   = 1'b0;          // system reset: video, menu, USB
 
+`ifdef MONITOR720
+    wire clocks_locked = pll_lock && sdram_lock;     // pclk is sdram_clk's
+`else
+    wire clocks_locked = pll_lock;
+`endif
     always @(posedge pclk) begin
-        if (!pll_lock) begin
+        if (!clocks_locked) begin
             rst_cnt <= 16'd0;
             rst_n   <= 1'b0;
         end else if (!(&rst_cnt)) begin
@@ -255,7 +295,7 @@ module coco2_top (
     // the warm reset the hardware had and a hold is the cold start the menu
     // offers.  One second is long enough not to be hit by accident and short
     // enough not to feel broken.
-    wire       rst_btn_press, rst_btn_level;
+    wire       rst_btn_level;
     reg [25:0] rst_hold;
     reg        rst_hard_done;
     reg        panel_reset, panel_hard;
@@ -299,7 +339,7 @@ module coco2_top (
     button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
 
     button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_reset_n),
-                          .level(rst_btn_level), .press(rst_btn_press));
+                          .level(rst_btn_level), .press());
 
     button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n & btn2_s1_n),
                           .level(s1_level), .press(s1_press));
@@ -335,7 +375,12 @@ module coco2_top (
     wire [2:0]  menu_msg;
     wire [10:0] menu_name_addr;
     wire [7:0]  menu_name_char;
-    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_cust;
+    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_cust, b_prn;
+    // The menu's print viewer (menu.v, sd_store.v, menu_overlay.v)
+    wire        view_on, view_req, view_ready, view_more;
+    wire [7:0]  view_page;
+    wire [8:0]  view_start;
+    wire [9:0]  view_len, view_end;
     // Subfolders: which entries are folders, the open path, and the actions.
     wire [127:0] cat_dir_bits;
     wire [1:0]  fold_cat, fold_depth, act_cat;
@@ -346,7 +391,7 @@ module coco2_top (
     wire        br_key_stb, act_ren, ren_edit, ren_ok, ren_err, ren_why, ren_fail;
     wire [47:0] ren_keys;
     wire [3:0]  ren_pos;
-    wire [3:0]  sd_status, sd_err;
+    wire [3:0]  sd_status;
 
     // Machine configuration, held by the menu and saved to the card.
     //   [1:0] artifact colour   [2] 16:9   [3] MC6847T1
@@ -356,7 +401,6 @@ module coco2_top (
     wire        aspect16  = settings[2];
     wire        vdg_t1    = settings[3];
     wire        pal_mode  = settings[4];
-    wire        kbd_modern= settings[5];
 
     // HDMI TV or PC MONITOR (DVI): the saved setting (bit 13), changed from
     // the menu, the S2 hold or the DISPLAY button.
@@ -442,8 +486,14 @@ module coco2_top (
     // so the stretch comes out the shape of a television; 16:9 fills the
     // screen, as before.  The monitor is also sent 640 pixels, not 720: see
     // de_tx.
+`ifdef MONITOR720
+    // Monitor edition: always DVI at 720p, scaled in dvi720.v, so the VDG
+    // draws its normal width whatever DISPLAY says.
+    wire vdg_narrow = 1'b0;
+`else
     wire audio_en   = ~pc_mon;
     wire vdg_narrow = pc_mon & ~aspect16;
+`endif
 
     // -----------------------------------------------------------------------
     // 6809
@@ -661,9 +711,9 @@ module coco2_top (
     // -----------------------------------------------------------------------
     // PIA0 -- keyboard, joystick comparator, HS/FS interrupts
     // -----------------------------------------------------------------------
-    wire [7:0] pia0_dout, pia0_pa_out, pia0_pb_out, pia0_pa_ddr, pia0_pb_ddr;
+    wire [7:0] pia0_dout, pia0_pb_out, pia0_pb_ddr;
     wire       pia0_irq, pia0_ca2, pia0_cb2;
-    wire [7:0] pia0_cra, pia0_crb, pia1_cra, pia1_crb;
+    wire [7:0] pia1_cra, pia1_crb;
     wire       vdg_hs_n, vdg_fs_n;
 
     // Keyboard matrix: 7 rows x 8 columns, all active low.  A row reads low
@@ -673,7 +723,7 @@ module coco2_top (
     wire [55:0] br_matrix;
     wire [7:0]  br_menu;
     wire [10:0] br_extra;
-    wire        br_ok, br_mod_ok;
+    wire        br_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
     wire [5:0] pad_ax0, pad_ax1, pad_ax2, pad_ax3;
@@ -681,9 +731,8 @@ module coco2_top (
 
     kbd_bridge bridge (
         .clk(pclk), .rst_n(rst_n), .rx(kbd_serial),
-        .use_modern(kbd_modern),
         .matrix(br_matrix), .menu_keys(br_menu), .extra_keys(br_extra),
-        .link_ok(br_ok), .mod_ok(br_mod_ok),
+        .link_ok(br_ok),
         .pad_ax0(pad_ax0), .pad_ax1(pad_ax1),
         .pad_ax2(pad_ax2), .pad_ax3(pad_ax3),
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
@@ -728,8 +777,6 @@ module coco2_top (
     wire [10:0] br_extra_press = br_extra & ~br_extra_d;
 
     wire [6:0]  vol_mul;
-    wire [3:0]  vol_level;
-    wire        vol_muted;
     wire        vol_on;
     wire [23:0] vol_rgb;
 
@@ -791,9 +838,6 @@ module coco2_top (
         .clk(pclk), .rst_n(coco_rst_n),
         .pia1_pa_out(pia1_pa_out),
         .sel_a(pia0_ca2), .sel_b(pia0_cb2),
-        .pad_present(1'b0),
-        .pad_l(1'b0), .pad_r(1'b0), .pad_u(1'b0), .pad_d(1'b0),
-        .pad_a(1'b0), .pad_b(1'b0),
         .adc_valid(src_ok),
         .adc_ax0(src_ax0), .adc_ax1(src_ax1),
         .adc_ax2(src_ax2), .adc_ax3(src_ax3),
@@ -826,11 +870,11 @@ module coco2_top (
         .clk(pclk), .rst_n(coco_rst_n),
         .cs(sel_pia0), .rs(cpu_addr[1:0]), .rnw(cpu_rnw),
         .din(cpu_dout), .dout(pia0_dout), .e_falling(e_falling),
-        .pa_in(pia0_pa_in), .pa_out(pia0_pa_out), .pa_ddr(pia0_pa_ddr),
+        .pa_in(pia0_pa_in), .pa_out(), .pa_ddr(),
         .ca1_in(vdg_hs_n), .ca2_out(pia0_ca2),
         .pb_in(8'hFF), .pb_out(pia0_pb_out), .pb_ddr(pia0_pb_ddr),
         .cb1_in(vdg_fs_n), .cb2_out(pia0_cb2),
-        .irq(pia0_irq), .dbg_cra(pia0_cra), .dbg_crb(pia0_crb)
+        .irq(pia0_irq), .dbg_cra(), .dbg_crb()
     );
 
     // -----------------------------------------------------------------------
@@ -923,7 +967,7 @@ module coco2_top (
     // disk controller cartridge would have carried, at $FF40-$FF4B.
     // -----------------------------------------------------------------------
     wire [7:0] fdc_dout;
-    wire       fdc_irq, fdc_drq, fdc_halt, fdc_nmi;
+    wire       fdc_halt, fdc_nmi;
     wire       fdc_sec_req;
     wire [7:0] fdc_sec_track, fdc_sec_sector;
     wire [1:0] fdc_sec_drive;
@@ -955,7 +999,7 @@ module coco2_top (
         .wbuf_we(fdc_wbuf_we), .wbuf_addr(fdc_wbuf_addr), .wbuf_data(fdc_wbuf_data),
         .media_present(dsk_mounted),
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
-        .irq(fdc_irq), .drq(fdc_drq),
+        .irq(), .drq(),
         .halt_req(fdc_halt), .nmi_req(fdc_nmi)
     );
 
@@ -1042,6 +1086,8 @@ module coco2_top (
         .msg(menu_msg), .no_basic(menu_nobas),
         .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
+        .view_on(view_on), .view_ready(view_ready), .view_start(view_start),
+        .view_len(view_len), .view_end(view_end),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_home(tape_home),
         .tape_atend(tape_atend),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
@@ -1056,7 +1102,7 @@ module coco2_top (
         .key_mute(br_extra_press[0]),
         .key_down(br_extra_press[1]),
         .key_up  (br_extra_press[2]),
-        .vol_mul(vol_mul), .level(vol_level), .muted(vol_muted),
+        .vol_mul(vol_mul), .level(), .muted(),
         .osd_on(vol_on), .osd_rgb(vol_rgb)
     );
 
@@ -1076,16 +1122,26 @@ module coco2_top (
         .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
     );
 
-    assign sd2_clk  = sd_clk;
-    assign sd2_mosi = sd_mosi;
-    assign sd2_cs   = sd_cs;
+    // One SPI master, two sockets.  The idle socket is held deselected with
+    // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
+    // bytes -- and its MISO is ignored, so an empty or floating socket cannot
+    // spoil the other's reads.
+    wire spi_clk, spi_mosi, spi_cs, sd_slot;
+    assign sd_clk   = sd_slot ? 1'b0 : spi_clk;
+    assign sd_mosi  = sd_slot ? 1'b1 : spi_mosi;
+    assign sd_cs    = sd_slot ? 1'b1 : spi_cs;
+    assign sd2_clk  = sd_slot ? spi_clk  : 1'b0;
+    assign sd2_mosi = sd_slot ? spi_mosi : 1'b1;
+    assign sd2_cs   = sd_slot ? spi_cs   : 1'b1;
+    wire   spi_miso = sd_slot ? sd2_miso : sd_miso;
 
     sd_store store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
-        .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso & sd2_miso), .sd_cs(sd_cs),
+        .sd_clk(spi_clk), .sd_mosi(spi_mosi), .sd_miso(spi_miso), .sd_cs(spi_cs),
+        .slot(sd_slot),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
+        .b_cust(b_cust), .b_prn(b_prn),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .load_req(act_load || (au_go && (au_kind == 2'd0))),
         .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
@@ -1129,7 +1185,10 @@ module coco2_top (
         .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr),
         .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
-        .status(sd_status), .err(sd_err)
+        .prn_look(menu_open && (menu_level == 3'd6)),   // the menu's PRINTS
+        .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
+        .view_len(view_len), .view_more(view_more),
+        .status(sd_status), .err()
     );
 
     // -----------------------------------------------------------------------
@@ -1142,7 +1201,6 @@ module coco2_top (
     wire        tape_mounted, tape_need, tape_ready, cas_in;
     wire [31:0] tape_pos, tape_size;
     wire [7:0]  tape_addr;
-    wire        tape_end;
 
     // What CSAVE is putting on the cassette output, decoded back into bytes
     // for sd_store to write to the tape file.
@@ -1172,7 +1230,7 @@ module coco2_top (
         .cas_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
         .need_data(tape_need), .pos(tape_pos), .data_ready(tape_ready),
         .buf_addr(tape_addr), .buf_data(fdc_buf_data), .file_size(tape_size),
-        .cas_in(cas_in), .at_end(tape_end),
+        .cas_in(cas_in), .at_end(),
         .seek(tape_seek), .seek_pos(tape_seek_pos),
         .head_up(tape_head), .moved(tape_moved), .home(tape_home)
     );
@@ -1197,26 +1255,30 @@ module coco2_top (
         .key_down (br_menu_press[2]),
         .key_enter(br_menu_press[3]),
         .key_esc  (br_menu_press[4]),
-        .key_carts(br_extra_press[3]),   // F1,  or right Ctrl
+        .key_carts(br_extra_press[3]),   // F1
         .key_disks(br_extra_press[4]),   // F2,  or Super
-        .key_tapes(br_extra_press[5]),   // F3,  or left Alt
-        // F4 in either layout; Tab (bit 7) only in the natural one, because
-        // in the modern layout the Pico types Tab as the right arrow.
-        .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
+        .key_tapes(br_extra_press[5]),   // F3
+        // F4: PRINTS.  (Tab, bit 7, was SETTINGS in the natural layout,
+        // which is gone; Tab is the right arrow now.)
+        .key_prints(br_extra_press[6]),
         .key_rew  (br_menu_press[7]),    // F6: rewind the tape, any time
         .key_tend (br_extra_press[8]),   // F8: fast-forward it, any time
         .key_pgup (br_extra_press[9]),   // Page Up / Down: a page of the list
         .key_pgdn (br_extra_press[10]),
         .no_basic(menu_nobas),
-        .key_right(br_menu_press[6]),    // Right: rename
+        .key_right(br_menu_press[6]),    // Right: a disk into a drive, or the next one
+        .key_left (br_menu_press[5]),    // Left: a disk out of its drive
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
         .ren_ok(ren_ok), .ren_err(ren_err),
         .act_ren(act_ren), .ren_keys(ren_keys), .ren_edit(ren_edit),
         .ren_pos(ren_pos), .ren_fail(ren_fail),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
-        .dsk_mounted(dsk_mounted),
+        .b_cust(b_cust), .b_prn(b_prn),
+        .drv_have(drv_have), .drv_idxs(drv_idxs), .drv_listed(drv_listed),
         .set_loaded(set_loaded), .set_valid(set_valid),
+        .view_ready(view_ready), .view_len(view_len), .view_more(view_more),
+        .view_end(view_end), .view_on(view_on), .view_req(view_req),
+        .view_page(view_page), .view_start(view_start),
         .menu_open(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
         .first_file(menu_first), .total_rows(menu_rows),
@@ -1346,6 +1408,16 @@ module coco2_top (
     // still flow, so the packets and the clock regeneration are untouched and
     // the display sees a quiet stream rather than one that stops; the
     // headphone PWM is generated inside coco_audio and is not affected.
+`ifdef MONITOR720
+    dvi720 dvi (
+        .pclk(pclk), .prst_n(rst_n), .pal(pal_mode), .aspect16(aspect16),
+        .cx(cx_pipe[VDG_LATENCY-1]), .cy(cy_pipe[VDG_LATENCY-1]),
+        .v_active(v_active), .rgb(rgb_out),
+        .vclk(vclk), .fclk(fclk), .vrst_n(rst_n && vid_go && pll_lock),
+        .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
+        .tmds_d_p(tmds_d_p),     .tmds_d_n(tmds_d_n)
+    );
+`else
     wire signed [15:0] hdmi_sample = settings[6] ? 16'sd0 : audio_sample;
 
     hdmi_tx hdmi (
@@ -1361,6 +1433,7 @@ module coco2_top (
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
         .tmds_d_p(tmds_d_p),     .tmds_d_n(tmds_d_n)
     );
+`endif
 
     // -----------------------------------------------------------------------
     // Diagnostics: PLL lock, reset state, and the SAM's map type / VDG mode.

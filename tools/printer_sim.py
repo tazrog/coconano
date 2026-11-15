@@ -141,7 +141,10 @@ def main():
               "PRINT05.TXT is the first 128 KB of job 2")
         check(p6 is not None and p6 == job2[ONE_FILE:],
               "PRINT06.TXT is the rest of it, %d bytes" % (len(job2) - ONE_FILE))
-        check(names == ["PRINT03.TXT", "PRINT04.TXT", "PRINT05.TXT", "PRINT06.TXT"],
+        check(read("PRINTS/PRINT07.TXT") == b"SHORT\r\n",
+              "PRINT07.TXT, printed with the menu on PRINTS, closed early and whole")
+        check(names == ["PRINT03.TXT", "PRINT04.TXT", "PRINT05.TXT", "PRINT06.TXT",
+                        "PRINT07.TXT"],
               "nothing else in /PRINTS")
         d = read("DISKS/NEW00.DSK")
         check(d == b"\xff" * DSK, "NEW00.DSK, asked for during job 2, made after it")

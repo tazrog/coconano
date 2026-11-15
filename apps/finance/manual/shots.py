@@ -22,7 +22,7 @@ sys.path.insert(0, APP)
 sys.path.insert(0, os.path.join(APP, '..', '..', 'tools'))
 import harness as H
 import dsk as H_dsk
-from harness import BREAK, CLEAR, DOWN, ENTER, UP
+from harness import BREAK, CLEAR, DOWN, ENTER, RIGHT, UP
 
 IMG = os.path.join(HERE, 'img')
 BORDER = 8                      # dots of the green border kept round the screen
@@ -129,13 +129,12 @@ def main():
     # payees
     h.type('P', 300)
     shot('payees')
-    h.type(DOWN * 13, 20)          # Fresh Market: R to every two weeks and back
-    h.type('R', 200)
-    h.type('R', 200)
-    h.type('R', 200)
+    h.type(DOWN * 13, 20)          # Fresh Market: R, every two weeks, its
+    h.type('R', 200)               #   next date -- then BREAK, as it was
+    h.type(RIGHT * 3, 100)
+    h.type(ENTER, 200)
     shot('payee_repeat', 60)
-    h.type('R', 200)
-    h.type('R', 200)
+    h.type(BREAK, 300)
     h.type(UP * 13, 20)
     h.type('E', 100)
     h.type(ENTER, 60)

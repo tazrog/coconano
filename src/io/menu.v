@@ -60,13 +60,13 @@ module menu (
     input  wire        key_esc,
 
     // Folder shortcuts.  One press goes straight to the list, from anywhere --
-    // closed, or already somewhere else in the menu.  Each has a function key
-    // and a key that does nothing on a CoCo, which is easier to find by touch
-    // without looking away from the screen.
-    input  wire        key_carts,        // F1,  or right Ctrl
+    // closed, or already somewhere else in the menu.  Each has a function key;
+    // DISKS also has the Super key, which does nothing on a CoCo and is easier
+    // to find by touch.  SETTINGS has no key: it is a row on the home page.
+    input  wire        key_carts,        // F1
     input  wire        key_disks,        // F2,  or the Super key
-    input  wire        key_tapes,        // F3,  or left Alt
-    input  wire        key_setts,        // Tab: settings
+    input  wire        key_tapes,        // F3
+    input  wire        key_prints,       // F4
     input  wire        key_rew,          // F6: rewind the tape, at any time
     input  wire        key_tend,         // F8: fast-forward it past the last recording, at any time
     input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
@@ -76,12 +76,19 @@ module menu (
     // then: a machine that found its ROM boots straight into it and never
     // shows this at all.
     input  wire        no_basic,
-    // Rename.  RIGHT on a file row, or simply typing a letter or digit there,
-    // opens the editor; the keys come as CoCo matrix positions from the
-    // bridge (1-26 A-Z, 32-41 0-9, 29 left arrow and 49 CLEAR delete).  The
-    // matrix does not reach the CoCo while the menu is open, so typing here
-    // cannot land in the program underneath.
+    // Rename.  R on a file row opens the editor empty; any other letter or
+    // digit typed there opens it with that character already in.  The keys
+    // come as CoCo matrix positions from the bridge (1-26 A-Z, 32-41 0-9,
+    // 29 left arrow and 49 CLEAR delete).  The matrix does not reach the CoCo
+    // while the menu is open, so typing here cannot land in the program
+    // underneath.
+    //
+    // RIGHT and LEFT on a disk in DISKS put it in a drive and take it out:
+    // RIGHT on a disk in no drive mounts it in the first empty one (drive 0
+    // if all four are full); on a disk already in drive n it moves it to
+    // drive n+1, drive 3 going round to drive 0.  LEFT ejects it.
     input  wire        key_right,
+    input  wire        key_left,
     input  wire [5:0]  key_pos,
     input  wire        key_pos_stb,
     input  wire        ren_ok,           // sd_store: the name was written
@@ -93,6 +100,7 @@ module menu (
     input  wire [7:0]  b_tape,
     input  wire [7:0]  b_rom,
     input  wire [7:0]  b_cust,           // /CUSTOM: what the ROM level lists
+    input  wire [7:0]  b_prn,            // /PRINTS, up to n_total
 
     // Which catalogue entries are folders, how deep into one the list is, and
     // whether a folder change is under way (the list is not ready).
@@ -101,14 +109,31 @@ module menu (
     input  wire [1:0]  fold_depth,
     input  wire        cd_busy,
 
-    input  wire        dsk_mounted,
+    // Which drives hold a disk, the catalogue entry in each (drive 3 first),
+    // and whether that entry is one of the rows listed now.
+    input  wire [3:0]  drv_have,
+    input  wire [27:0] drv_idxs,
+    input  wire [3:0]  drv_listed,
 
     // settings restored from the card at power-up
     input  wire [15:0] set_loaded,
     input  wire        set_valid,
 
+    // The print viewer.  Enter on a file in PRINTS opens it: sd_store loads
+    // 512-byte page view_page into names[1536-2047] (view_req), and the
+    // overlay draws it from byte view_start, a line to a row.  view_end is
+    // where the overlay's last row stopped, so DOWN can carry on from there.
+    input  wire        view_ready,
+    input  wire [9:0]  view_len,
+    input  wire        view_more,
+    input  wire [9:0]  view_end,
+    output reg         view_on,
+    output reg         view_req,
+    output reg  [7:0]  view_page,
+    output reg  [8:0]  view_start,
+
     output reg         menu_open,
-    output reg  [2:0]  level,            // L_ROOT .. L_SET
+    output reg  [2:0]  level,            // L_ROOT .. L_PRN
     output reg  [7:0]  sel,
     output wire [7:0]  folder_base,      // catalogue index of this folder's file 0
     output wire [7:0]  folder_files,     // files in this folder
@@ -127,9 +152,6 @@ module menu (
     // next of the four display modes -- HDMI 480p, HDMI 576p, MONITOR 480p,
     // MONITOR 576p, and round again -- and saves it.
     input  wire        vid_next,
-    // Swaps the status row for a live joystick readout.  Not persisted either:
-    // it is a bring-up aid, and a machine that came up showing it would just
-    // look broken.
 
     output reg  [6:0]  act_idx,          // catalogue entry for load / mount
     output reg  [1:0]  act_drive,        // which drive a mount or eject is for
@@ -160,7 +182,7 @@ module menu (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
+               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
 
     // 1 is only ever shown for no_basic (msg_eff in the overlay)
     localparam MSG_NONE=3'd0, MSG_RENAME=3'd2,
@@ -168,16 +190,17 @@ module menu (
                MSG_TAPE=3'd6, MSG_VIDMODE=3'd7;
 
     // Root rows
+    // PRINTS is row 6 because it is level 6: Escape out of a list lands on
+    // the row whose number is the level it left.
     localparam R_BASIC=6'd0, R_CART=6'd1, R_DISK=6'd2, R_TAPE=6'd3,
-               R_ROM=6'd4,   R_SET=6'd5,  R_RESET=6'd6, R_HARD=6'd7,
-               R_EXIT=6'd8;
-    localparam ROOT_ROWS = 8'd9;
+               R_ROM=6'd4,   R_SET=6'd5,  R_PRN=6'd6,
+               R_RESET=6'd7, R_HARD=6'd8, R_EXIT=6'd9;
+    localparam ROOT_ROWS = 8'd10;
 
     // Settings rows (after "< BACK")
     localparam S_ART=6'd1, S_ASPECT=6'd2, S_VDG=6'd3, S_VIDEO=6'd4,
-               S_KBD=6'd5,
-               S_HDMIMODE=6'd6, S_HDMIAUD=6'd7, S_SPEED=6'd8;
-    localparam SET_ROWS = 8'd9;
+               S_HDMIMODE=6'd5, S_HDMIAUD=6'd6, S_SPEED=6'd7;
+    localparam SET_ROWS = 8'd8;
 
     // Settings word.  Bit assignments are also the on-card format, so they
     // must not be reshuffled without bumping the COCO2.CFG magic.
@@ -185,7 +208,8 @@ module menu (
     //   [2]   aspect    0 = 4:3, 1 = 16:9
     //   [3]   VDG       0 = MC6847, 1 = MC6847T1 (lowercase)
     //   [4]   standard  0 = NTSC 60 Hz, 1 = PAL 50 Hz
-    //   [5]   keyboard  0 = natural CoCo layout, 1 = modern PC layout
+    //   [5]   RETIRED 2026-11-15: was the keyboard layout, natural CoCo or
+    //         modern PC.  Only the modern PC layout is left.
     //   [6]   HDMI audio 0 = on, 1 = muted on HDMI (headphones keep playing)
     //   [7]   RETIRED 2026-09-29: was "joystick ports wired", 1 or 2
     //   [8]   RETIRED 2026-09-28: was "real CoCo keyboard wired"
@@ -194,7 +218,8 @@ module menu (
     //                   FPGA, because DVI has no way to carry the aspect
     //   [15:14] speed poke 0 off, 1 POKE 65495,0 (R0), 2 POKE 65497,0 (R1)
     //
-    // RETIRED, and held at zero by SET_KEEP below: [7] the joystick port
+    // RETIRED, and held at zero by SET_KEEP below: [5] the keyboard layout,
+    // [7] the joystick port
     // count (both ports are always read now, see coco2_top), [8] the
     // real-keyboard enable (the matrix pins are gone, see coco2_top), [10:9]
     // sound smoothing, [11] 1-bit sound gain, [12] sound model.  Their menu
@@ -208,7 +233,7 @@ module menu (
     // Bit 6 was the tape monitor and is now HDMI AUDIO.  It was the one to
     // reuse because the SD card in use on 2026-09-16 had it clear ($3021) while
     // bit 12 was set: taking 12 would have come up with the sound muted.
-    localparam [15:0] SET_KEEP = ~16'b0001_1111_1000_0000;
+    localparam [15:0] SET_KEEP = ~16'b0001_1111_1010_0000;
     // With no COCO2.CFG: artifact phase A, everything else at zero.
     localparam [15:0] SET_DEFAULT = 16'h0001;
 
@@ -230,12 +255,14 @@ module menu (
     assign folder_base  = (level == L_CART) ? 8'd0   :
                           (level == L_DISK) ? b_disk :
                           (level == L_TAPE) ? b_tape :
-                          (level == L_ROM ) ? rom_first : 8'd0;
+                          (level == L_ROM ) ? rom_first :
+                          (level == L_PRN ) ? b_prn : 8'd0;
 
     assign folder_files = (level == L_CART) ? b_disk :
                           (level == L_DISK) ? (b_tape  - b_disk) :
                           (level == L_TAPE) ? (b_rom   - b_tape) :
-                          (level == L_ROM ) ? (n_total - rom_first) : 8'd0;
+                          (level == L_ROM ) ? (b_prn   - rom_first) :
+                          (level == L_PRN ) ? (n_total - b_prn) : 8'd0;
 
     // The disks folder carries a DRIVE selector, an EJECT row and NEW BLANK
     // DISK between "< BACK" and the files.
@@ -322,16 +349,40 @@ module menu (
     // Files only, in a list that has some: CARTS, DISKS, TAPES and ROMS.
     // Not a folder: the card side matches files only.
     wire        any_dir  = on_file && (folder_files != 8'd0) && dir_bits[file_ix[6:0]];
-    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir;
+    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir
+                        && (level != L_PRN);
+    // R, matrix position 18: open the editor empty.
+    wire        ren_key  = key_pos_stb && (key_pos == 6'd18);
 
-    // F1 / F2 / F3 / Tab.  Deliberately unconditional on menu_open: the point
+    // --- RIGHT / LEFT on a disk ----------------------------------------------
+    // Which drives hold the disk under the bar -- the same test the overlay's
+    // stars use -- and the lowest of them, which is the drive the stars show.
+    wire        on_disk  = (level == L_DISK) && can_ren && !cd_busy;
+    wire [3:0]  drv_hit;
+    genvar gd;
+    generate for (gd = 0; gd < 4; gd = gd + 1) begin : g_drv_hit
+        assign drv_hit[gd] = drv_have[gd] && drv_listed[gd]
+                          && (file_ix[6:0] == drv_idxs[gd*7 +: 7]);
+    end endgenerate
+    wire        in_drv   = drv_hit != 4'd0;
+    wire [1:0]  hit_drv  = drv_hit[0] ? 2'd0 : drv_hit[1] ? 2'd1
+                         : drv_hit[2] ? 2'd2 : 2'd3;
+    // The first empty drive, for a disk going in fresh.
+    wire [1:0]  free_drv = !drv_have[0] ? 2'd0 : !drv_have[1] ? 2'd1
+                         : !drv_have[2] ? 2'd2 : !drv_have[3] ? 2'd3 : 2'd0;
+    // A move is an eject from the old drive and, the next clock, a mount
+    // into the new one: sd_store takes both on act_drive.
+    reg         mv_pend;
+    reg  [1:0]  mv_drv;
+
+    // F1 / F2 / F3 / F4.  Deliberately unconditional on menu_open: the point
     // of a shortcut is that it lands in the same place whatever the menu was
     // doing, so pressing F2 while already three rows into CARTS goes to DISKS
     // rather than being swallowed as a navigation key.
-    wire        jump      = (key_carts || key_disks || key_tapes || key_setts)
+    wire        jump      = (key_carts || key_disks || key_tapes || key_prints)
                             && !booting;
     wire [2:0]  jump_lvl  = key_carts ? L_CART : key_disks ? L_DISK :
-                            key_tapes ? L_TAPE : L_SET;
+                            key_tapes ? L_TAPE : L_PRN;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -366,6 +417,12 @@ module menu (
             act_basic   <= 1'b0;
             act_rset    <= 1'b0;
             act_rstd    <= 1'b0;
+            view_on     <= 1'b0;
+            view_req    <= 1'b0;
+            view_page   <= 8'd0;
+            view_start  <= 9'd0;
+            mv_pend     <= 1'b0;
+            mv_drv      <= 2'd0;
             msg         <= MSG_NONE;
             msg_timer   <= 27'd0;
             boot_hold   <= BOOT_N;
@@ -387,6 +444,7 @@ module menu (
             act_hard  <= 1'b0;
             act_basic <= 1'b0;
             act_rset  <= 1'b0;
+            view_req  <= 1'b0;
             set_save  <= 1'b0;
 
             if (msg_timer != 27'd0) msg_timer <= msg_timer - 27'd1;
@@ -419,21 +477,33 @@ module menu (
             if (key_rew)  act_trew <= 1'b1;
             if (key_tend) act_tend <= 1'b1;
 
+            // The second half of a RIGHT that moves a disk on a drive: the
+            // old drive was emptied last clock, now the new one is filled.
+            // act_idx is still the disk's.
+            if (mv_pend) begin
+                mv_pend   <= 1'b0;
+                act_drive <= mv_drv;
+                act_mount <= 1'b1;
+            end
+
             if (jump) begin
                 menu_open <= 1'b1;
                 level     <= jump_lvl;
                 sel       <= 6'd0;
-                // A shortcut abandons the editor; left open it would still
-                // name an entry of the list just left.
+                // A shortcut abandons the editor and the viewer; left open
+                // they would still name an entry of the list just left.
                 ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
             end else if (self_open && !no_basic) begin
                 // The ROM turned up.  Get out of the way: the machine is
                 // running now and nobody asked to see this.
                 self_open <= 1'b0;
                 menu_open <= 1'b0;
                 ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
             end else if (!menu_open) begin
                 ren_edit <= 1'b0;
+                view_on  <= 1'b0;
                 // `booting` is two seconds, which is longer than a card takes
                 // to give up a ROM, so a machine that has one never flashes
                 // this up on the way past.
@@ -451,6 +521,38 @@ module menu (
                     end else if (level != L_TAPE) begin
                         level <= L_ROOT;
                         sel   <= 8'd0;
+                    end
+                end
+            end else if (view_on) begin
+                // ---- print viewer ----------------------------------------
+                // DOWN: on from where the screen stopped, or the next page
+                // once this one is all shown.  UP: back to the top of the
+                // page, then the page before.  Anything else that means
+                // "back" returns to the list, on the same file.
+                if (key_esc || key_enter || btn_menu_press || key_left) begin
+                    view_on <= 1'b0;
+                end else if (key_menu) begin
+                    view_on <= 1'b0;
+                    level   <= L_ROOT;
+                    sel     <= 8'd0;
+                end else if ((key_down || key_pgdn || btn_next_press) && view_ready) begin
+                    if (view_end < view_len) begin
+                        view_start <= view_end[8:0];
+                    end else if (view_more) begin
+                        view_page  <= view_page + 8'd1;
+                        view_start <= 9'd0;
+                        view_req   <= 1'b1;
+                    end
+                end else if ((key_up || key_pgup) && !view_ready) begin
+                    // A print job took the page's buffer: read it again.
+                    // (sd_store waits for the job to close.)
+                    view_req <= 1'b1;
+                end else if (key_up || key_pgup) begin
+                    if (view_start != 9'd0) begin
+                        view_start <= 9'd0;
+                    end else if (view_page != 8'd0) begin
+                        view_page  <= view_page - 8'd1;
+                        view_req   <= 1'b1;
                     end
                 end
             end else if (ren_edit) begin
@@ -478,14 +580,34 @@ module menu (
                 end
             end else begin
                 // ---- navigation ------------------------------------------
-                // Two ways into the editor: RIGHT, or typing the first
-                // character of the new name, which goes straight in.
-                if ((key_right || ren_ch) && can_ren) begin
+                // Two ways into the editor: R, which opens it empty, or
+                // typing the first character of the new name, which goes
+                // straight in.
+                if ((ren_key || ren_ch) && can_ren) begin
                     ren_edit <= 1'b1;
                     act_idx  <= file_ix[6:0];
-                    ren_buf  <= ren_ch ? {42'd0, key_pos} : 48'd0;
-                    ren_pos  <= ren_ch ? 4'd1 : 4'd0;
+                    ren_buf  <= ren_key ? 48'd0 : {42'd0, key_pos};
+                    ren_pos  <= ren_key ? 4'd0 : 4'd1;
                     msg      <= MSG_NONE;
+                // RIGHT on a disk: into a drive, or on to the next drive.
+                end else if (key_right && on_disk && !mv_pend) begin
+                    act_idx   <= file_ix[6:0];
+                    msg       <= MSG_MOUNTED;
+                    msg_timer <= 27'd81_000_000;    // 3 s
+                    if (in_drv) begin
+                        act_drive <= hit_drv;
+                        act_eject <= 1'b1;
+                        mv_pend   <= 1'b1;
+                        mv_drv    <= hit_drv + 2'd1;
+                    end else begin
+                        act_drive <= free_drv;
+                        act_mount <= 1'b1;
+                    end
+                // LEFT on a disk: out of the drive it is in.
+                end else if (key_left && on_disk && in_drv && !mv_pend) begin
+                    act_drive <= hit_drv;
+                    act_eject <= 1'b1;
+                    if (msg == MSG_MOUNTED) msg <= MSG_NONE;
                 // F12 inside the menu: the home page, with every folder
                 // closed, so CARTS, DISKS and TAPES open at their tops again.
                 end else if (key_menu) begin
@@ -534,6 +656,7 @@ module menu (
                         R_TAPE:  begin level <= L_TAPE; sel <= 6'd0; end
                         R_ROM:   begin level <= L_ROM;  sel <= 6'd0; end
                         R_SET:   begin level <= L_SET;  sel <= 6'd0; end
+                        R_PRN:   begin level <= L_PRN;  sel <= 6'd0; end
                         default: ;
                         endcase
                     end else if (level == L_SET) begin
@@ -554,10 +677,6 @@ module menu (
                         end
                         S_VIDEO: begin
                             settings[4] <= ~settings[4];
-                            set_dirty <= 1'b1;
-                        end
-                        S_KBD: begin
-                            settings[5] <= ~settings[5];
                             set_dirty <= 1'b1;
                         end
                         // The row showed the mode but did nothing when you
@@ -603,9 +722,8 @@ module menu (
                     end else if ((sel == 8'd0) && can_up) begin
                         act_cdup <= 1'b1;
                     end else if (sel == 6'd0) begin
-                        sel   <= (level == L_CART) ? R_CART :
-                                 (level == L_DISK) ? R_DISK :
-                                 (level == L_TAPE) ? R_TAPE : R_ROM;
+                        // L_CART..L_PRN are their own root rows
+                        sel   <= {5'd0, level};
                         level <= L_ROOT;
                     end else if ((level == L_ROM) && (sel == 8'd1)) begin
                         // STANDARD: the machine the card's /ROMS describes
@@ -653,6 +771,13 @@ module menu (
                         L_CART, L_ROM: begin
                             act_load  <= 1'b1;
                             menu_open <= 1'b0;
+                        end
+                        // A print job: open it in the viewer, page 0.
+                        L_PRN: begin
+                            view_on    <= 1'b1;
+                            view_page  <= 8'd0;
+                            view_start <= 9'd0;
+                            view_req   <= 1'b1;
                         end
                         L_DISK: begin
                             // Mounted whatever ROM is in: a disk ROM of any

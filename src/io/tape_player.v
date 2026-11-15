@@ -75,7 +75,7 @@ module tape_player #(
     localparam HALF_1200 = CLK_HZ / 2400;   // 11250
     localparam HALF_2400 = CLK_HZ / 4800;   // 5625
 
-    localparam F_NONE = 2'd0, F_CAS = 2'd1, F_WAV = 2'd2, F_BAD = 2'd3;
+    localparam F_NONE = 2'd0, F_CAS = 2'd1, F_WAV = 2'd2;
 
     // --- the tape's own 256-byte window --------------------------------------
     // The player cannot read straight out of the shared sector buffer while
@@ -161,7 +161,7 @@ module tape_player #(
     reg [15:0] tick;
     reg        phase;
 
-    localparam S_IDLE=0, S_FILL=1, S_FILLW=2, S_COPY=3, S_COPY2=4,
+    localparam S_IDLE=0, S_FILL=1, S_FILLW=2,
                S_SNIFF=5, S_PLAY=6, S_CAS=7, S_WAV=8, S_END=9,
                S_SNIFF1=10, S_SNIFF2=11;
     reg [3:0] st;

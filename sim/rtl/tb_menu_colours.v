@@ -23,12 +23,16 @@ module tb_menu_colours;
 
     wire [10:0] name_addr, cg_addr;
     reg  [7:0]  name_char;
+    reg  [7:0]  img [0:2047];
+    initial $readmemh("src/sd/menu_text.hex", img);
     wire [7:0]  cg_data;
     // name RAM stub, one clock of latency like the real one
     function [7:0] hexc; input [3:0] n; hexc = (n < 10) ? 8'h30 + n : 8'h37 + n; endfunction
     always @(posedge clk) begin
-        if (name_addr[10] && (name_addr[5:3] == 3'b010))      // slot 2: STANDARD
-            name_char <= "STANDARD" >> (8 * (7 - name_addr[2:0]));
+        // above the catalogue: the labels and STANDARD, as the bitstream
+        // starts the name RAM (tools/gen_menu_text.py)
+        if (name_addr[10])
+            name_char <= img[name_addr];
         else
         case (name_addr[2:0])
             3'd0: name_char <= "F"; 3'd1: name_char <= "I";
@@ -51,6 +55,7 @@ module tb_menu_colours;
         .ren_fail(1'b0), .ren_why(1'b0), .drv_have(drv_have), .drv_idxs(drv_idxs),
         .act_drive(2'd0), .mk_stat(2'd0), .new_num(8'h03), .msg(3'd0), .no_basic(1'b0),
         .cfg_present(1'b1), .cfg_valid(1'b1),
+        .view_on(1'b0), .view_ready(1'b0), .view_start(9'd0), .view_len(10'd0), .view_end(),
         .tape_mounted(tape_m), .tape_idx(tape_ix), .tape_home(tape_h),
         .rs_idx(rs_ix), .rs_seen(rs_seen), .rs_std(rs_std),
         .name_addr(name_addr), .name_char(name_char), .cg_addr(cg_addr), .cg_data(cg_data),

@@ -57,8 +57,9 @@ model instead when the IDE is installed.
 | `tb_basic.v` | how `/ROMS` and ROM sets become the machine | `tools/basic_rom_sim.py` |
 | `tb_autostart.v` | `autostart.v` at its real timing: what it types for a disk, a tape and a cartridge, SHIFT and the menu skipping it; the keys are replayed into the real ROMs | `tools/autostart_sim.py` |
 | `tb_tape.v` | tape playback and recording, several programs on one tape | `tools/tape_multi_sim.py` |
-| `tb_printer.v` | print jobs filed on a FAT32 card | `tools/printer_sim.py` |
+| `tb_printer.v` | print jobs filed on a FAT32 card, catalogued in /PRINTS, and read back through the menu's viewer page by page | `tools/printer_sim.py` |
 | `tb_cartstore.v` | the cartridge store in the RAM's ninth bits, under an all-RAM fill | `tools/cartstore_sim.py` |
+| `tb_sdslot.v` | the two SD sockets: a card in the Nano's slot, in the header socket, in both, in neither | `tools/sdslot_sim.py` |
 | `tb_secfail.v` | a card that withholds a read's data: the failure must be answered and recovered from | `tools/secfail_sim.py` |
 | `tb_nitros9.v` | NitrOS-9 booting from its floppy to `OS9:` | `tools/nitros9_rtl_sim.sh` |
 | `tb_vdg.v` | `video_timing`, `mc6847` and the character ROM drawing a line, text or artifact colour, normal or PC MONITOR pillarbox (`+narrow=1`) | `tools/vdg_narrow_sim.py` |
@@ -68,6 +69,9 @@ model instead when the IDE is installed.
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
+| `tb_menu_drives.v` | RIGHT / LEFT putting a disk in a drive, moving it round the drives and ejecting it; R opening the rename editor | by hand |
+| `tb_menu_prints.v` | PRINTS: F4, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT | by hand |
+| `tb_kbd_bridge.v` | the keyboard link, modern layout only: the matrix from 0xA6 frames, the menu keys from 0xA5, bad checksums dropped, keys released when 0xA6 stops | by hand |
 | `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once | by hand |
 | `tb_tape_keys.v` | F6 / F8 working the tape at any time, menu closed or on any page | by hand |
 | `tb_menu_colours.v` | `menu_overlay.v` drawing whole frames | `tools/menu_render.py` (writes `sim/menu_scene*.png`) |

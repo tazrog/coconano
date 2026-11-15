@@ -160,7 +160,7 @@ def build_one(book, src, allnum):
     # tools/xmem_examples_check.py assembles and runs: each ";; LISTING name"
     # ... ";; END" block
     xasm = {}
-    for f in ("xmem_lib.asm", "xmem_demo.asm"):
+    for f in ("xmem_first.asm", "xmem_lib.asm", "xmem_demo.asm", "xmem_pic.asm"):
         name = None
         for line in open(os.path.join(DOCS, "examples", f), encoding="utf-8"):
             line = line.rstrip("\n")
@@ -175,7 +175,14 @@ def build_one(book, src, allnum):
                  lambda m: '<pre class="m6809">%s</pre>' % _html.escape("\n".join(xasm[m.group(1)])),
                  src)
 
-    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*|XASM:[^>]*)-->", src)
+    # the extended memory's BASIC lessons, out of the table
+    # tools/xmem_basic_check.py runs
+    import xmem_basic_check as xbc
+    src = re.sub(r"<!--XBAS:(\w+)-->",
+                 lambda m: '<pre class="coco">%s</pre>' % _html.escape("\n".join(xbc.LISTINGS[m.group(1)][0])),
+                 src)
+
+    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*|XASM:[^>]*|XBAS:[^>]*)-->", src)
     if left:
         raise SystemExit("unfilled placeholders: %s" % left)
     open(OUT, "w", encoding="utf-8").write(src)

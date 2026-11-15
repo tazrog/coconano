@@ -39,10 +39,11 @@
   <div class="what">
     <b>The SD card, the on-screen menu page by page,</b> cartridges, disks and tapes,
     the printer, joysticks, sound and displays &mdash; and <b>programming it in
-    Color BASIC</b>, with every listing run on the real ROMs. Building the machine
-    is in the companion <b>Build Manual</b>.
+    Color BASIC</b>, with every listing run on the real ROMs, and <b>a beginner's
+    guide to the extended memory</b>. Building the machine is in the companion
+    <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261108.06b &nbsp;·&nbsp; board rev 4 2026-10-10 &nbsp;·&nbsp; manual 8 November 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261110.02b &nbsp;·&nbsp; board REV 6 2026-11-08 &nbsp;·&nbsp; manual 10 November 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -55,7 +56,9 @@ machine saved, and updates the firmware. <b>Part three is the on-screen menu,
 every page and every row of it, with the screens as the machine draws them.</b>
 Part four is everything the machine does — the keyboard, cartridges, disks,
 tapes, the printer, joysticks, sound and displays — and part five is programs and
-Color BASIC. Part six is for when something is wrong.</p>
+Color BASIC. <b>Part six is a beginner's guide to the extended memory</b>, the
+megabyte a CoCo 2 never had, from BASIC and from assembly language. Part seven
+is for when something is wrong.</p>
 
 <div class="toc">
 <!--TOC-->
@@ -64,8 +67,20 @@ Color BASIC. Part six is for when something is wrong.</p>
 <!-- ============================ PART ONE ============================ -->
 <h2 class="part" data-hue="red" data-part="Part one · Getting started" id="s-first">First power-on</h2>
 
-<p>Plug in HDMI, then USB-C. The microSD card goes in <b>before</b> the power,
-and comes out only after it (<a class="xref" href="#s-card"></a>).</p>
+<p>Everything plugs into the back of the case. Seen from the front, the
+keyboard's OTG cable goes into the Pico's micro-USB on the left, HDMI in the
+middle, and the joysticks on the right. The USB-C power cable comes out of the slot under the keyboard socket.
+The microSD card goes into the slot on the right-hand side <b>before</b> the
+power, and comes out only after it (<a class="xref" href="#s-card"></a>). Plug
+in HDMI, then the power.</p>
+
+<table class="keep two">
+  <caption>What is where on the case</caption>
+  <tr><th>Side</th><th>Left to right, seen from the front</th></tr>
+  <tr><td>Back</td><td>Keyboard (micro-USB, through an OTG cable), with the USB-C power cable's slot under it · HDMI, with the <b>DISPLAY</b> button under it · JOY LEFT · JOY RIGHT</td></tr>
+  <tr><td>Right side</td><td>PHONES, toward the back · the <b>microSD card</b> slot, toward the front</td></tr>
+  <tr><td>Front</td><td>The <b>RESET</b> button</td></tr>
+</table>
 
 <p><b>The first moment is the FPGA reading its own bitstream</b> out of the
 board's SPI flash — 7.26 megabits at 25 MHz, about 0.3 s, before any of this
@@ -113,6 +128,14 @@ layout, sorts ROMs by reading them rather than by filename, adds blank tapes,
 and warns if a card has outgrown the catalogue. The command-line
 route is:</p>
 <pre><code>./tools/mkcartsd.sh /path/to/mounted/card</code></pre>
+
+<h4>Where the card goes</h4>
+<p>The board's card slot is on the <b>right-hand side of the case</b>, toward
+the front. Push the card in, label side up, until it
+clicks; push it again and it springs out. The Tang Nano module has a card slot
+of its own too, inside the case. The machine looks there first at power-up and
+uses the board's slot if the Nano's is empty, so <b>leave the Nano's own slot
+empty</b> and use the one on the side.</p>
 
 <p>Either way you end up with the layout the machine scans:</p>
 <pre>/CARTS/*.CCC          cartridge images
@@ -443,8 +466,8 @@ programming port — unplug the board and plug it back in.</p>
 <p>The Pico that reads the USB keyboard runs one firmware for every machine the
 board runs, so it only needs flashing when that firmware is updated. Unplug the
 board's power and the keyboard. Hold the Pico's <b>BOOTSEL</b> button while
-plugging the Pico into the PC — in the tall case, press it through the small
-hole near the keyboard window with a straightened paper clip. Press the button
+plugging the Pico into the PC. The button is inside the case, so take the
+top half off first: turn the case over and take out the five screws. Press the button
 here first: the program waits up to two minutes for the Pico to appear as a
 drive, copies the firmware on, and the Pico restarts by itself.</p>
 
@@ -543,7 +566,8 @@ reaches the CoCo.</p>
 
 <h3 class="sec" id="s-menu-open">Opening it, moving, choosing</h3>
 
-<p>Press <kbd>F12</kbd> on the keyboard, or tap <b>S2</b> on the board. The
+<p>Press <kbd>F12</kbd> on the keyboard, or tap <b>S2</b> on the Tang Nano
+module if the case is open. The
 menu opens at its home page — except that if picking a tape is what closed it
 last time, it opens again in TAPES on that same tape, ready for the next one.</p>
 
@@ -554,8 +578,10 @@ last time, it opens again in TAPES on that same tape, ready for the next one.</p
   <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>Move 16 rows — a screenful — at a time, stopping at the top or bottom rather than wrapping</td></tr>
   <tr><td><kbd>Enter</kbd></td><td>Choose the row under the bar: open a folder, load a file, change a setting</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Back one level — out of a subfolder, then out of the category to the home page, then close the menu</td></tr>
-  <tr><td><kbd>&rarr;</kbd>, or just type</td><td>Rename the file under the bar (<a class="xref" href="#s-menu-rename"></a>)</td></tr>
-  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or SETTINGS, from anywhere — menu closed or open</td></tr>
+  <tr><td><kbd>R</kbd>, or just type</td><td>Rename the file under the bar (<a class="xref" href="#s-menu-rename"></a>)</td></tr>
+  <tr><td><kbd>&rarr;</kbd></td><td>In DISKS: put the disk under the bar in a drive, and each press after that moves it on to the next drive — 0, 1, 2, 3, then round to 0</td></tr>
+  <tr><td><kbd>&larr;</kbd></td><td>In DISKS: take the disk under the bar out of its drive</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS, from anywhere — menu closed or open</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck — at any time, menu open or closed</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape on the deck past its last recording — at any time</td></tr>
   <tr><td><b>S2</b> tapped</td><td>Open the menu; inside it, the same as <kbd>Enter</kbd></td></tr>
@@ -611,21 +637,19 @@ value is green beside its name.</p>
 <table class="three">
   <tr><th>Row</th><th>Shortcut</th><th>What it does</th></tr>
   <tr><td><b>ROM</b></td><td>—</td><td>Takes out the cartridge and puts the machine the card describes back — its BASIC and its disk ROM, if <code>/ROMS</code> has one — and starts it cold, the way a power cycle would. Every drive is emptied too. Use it to get back to BASIC after a cartridge game</td></tr>
-  <tr><td><b>CARTS</b> &gt;</td><td><kbd>F1</kbd>, left <kbd>Ctrl</kbd></td><td>The cartridges in <code>/CARTS</code> (<a class="xref" href="#s-menu-carts"></a>)</td></tr>
+  <tr><td><b>CARTS</b> &gt;</td><td><kbd>F1</kbd></td><td>The cartridges in <code>/CARTS</code> (<a class="xref" href="#s-menu-carts"></a>)</td></tr>
   <tr><td><b>DISKS</b> &gt;</td><td><kbd>F2</kbd>, <kbd>Super</kbd></td><td>The disks in <code>/DISKS</code>, the four drives, and making a blank disk (<a class="xref" href="#s-menu-disks"></a>)</td></tr>
-  <tr><td><b>TAPES</b> &gt;</td><td><kbd>F3</kbd>, left <kbd>Alt</kbd></td><td>The tapes in <code>/TAPES</code> (<a class="xref" href="#s-menu-tapes"></a>)</td></tr>
+  <tr><td><b>TAPES</b> &gt;</td><td><kbd>F3</kbd></td><td>The tapes in <code>/TAPES</code> (<a class="xref" href="#s-menu-tapes"></a>)</td></tr>
   <tr><td><b>ROM SETS / CUSTOM ROMS</b> &gt;</td><td>—</td><td>Whole machines kept in <code>/CUSTOM</code>, and single ROMs to load for this session (<a class="xref" href="#s-menu-roms"></a>)</td></tr>
-  <tr><td><b>SETTINGS</b> &gt;</td><td><kbd>F4</kbd>, <kbd>Tab</kbd></td><td>The display, the keyboard layout, sound and speed (<a class="xref" href="#s-settings"></a>). <kbd>Tab</kbd> only in the COCO NATURAL layout</td></tr>
+  <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display, sound and speed (<a class="xref" href="#s-settings"></a>)</td></tr>
+  <tr><td><b>PRINTS</b> &gt;</td><td><kbd>F4</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
   <tr><td><b>RESET</b></td><td>tap the reset button</td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
   <tr><td><b>HARD RESET (COLD START)</b></td><td>hold the reset button 1&nbsp;s</td><td>A reboot: forgets the cartridge, empties every drive, takes the tape off the deck, and starts the card's machine from cold. Memory is cleared</td></tr>
   <tr><td><b>EXIT</b></td><td><kbd>Esc</kbd></td><td>Closes the menu and changes nothing</td></tr>
 </table>
 
 <p>None of the shortcut keys is a CoCo key, so nothing is taken from the machine
-underneath. The exception is <kbd>Tab</kbd> in the PC MODERN layout, where it
-types the CoCo's right arrow instead; <kbd>F4</kbd> works in both. Right
-<kbd>Alt</kbd> is left alone on purpose: on a European keyboard it types
-symbols, and those belong to the machine.</p>
+underneath. SETTINGS has no key of its own: it is the row on the home page.</p>
 
 <h3 class="sec" id="s-menu-carts">CARTS</h3>
 
@@ -690,6 +714,14 @@ files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></
   <tr><td>A folder</td><td>Opens it, as in CARTS</td></tr>
   <tr><td>A disk</td><td><b>Puts it in the drive the DRIVE row shows</b>. The menu stays open, with the drive&#8217;s <code>*</code> on the disk, so you can put another disk in another drive; <kbd>Esc</kbd> takes you back. The machine does not reset: a program running carries on, and finds the disk the next time it reads &mdash; so a program that asks you to change disks can be answered from the menu</td></tr>
 </table>
+
+<p><b>The arrow keys are the quick way.</b> With the bar on a disk,
+<kbd>&rarr;</kbd> puts it in the first empty drive (drive 0 if every drive is
+full). Pressed again it moves the disk on to the next drive — out of drive 0
+and into drive 1, then 2, then 3, and from 3 round to 0 — and the stars after
+its name follow it. <kbd>&larr;</kbd> takes it out of its drive. The help line
+at the bottom of DISKS says so: <code>RIGHT NEXT DRIVE  LEFT EJECT  R
+RENAME</code>.</p>
 
 <div class="pair">
 <figure class="screen">
@@ -907,7 +939,6 @@ off and on instead, and the old setting comes back.</p>
   <tr><td><b>ASPECT RATIO</b></td><td>4:3 / 16:9</td><td>On an HDMI television, tells the set the picture's shape, and the set scales it. On a PC monitor the row reads <code>4:3 ON MONITOR</code> and the machine shapes the picture itself (<a class="xref" href="#s-monitor"></a>)</td></tr>
   <tr><td><b>VDG CHIP</b></td><td>MC6847 / MC6847T1</td><td>Which video chip. The T1 is the one in a late CoCo 2 (the "2B"): the same until a program turns lowercase on with <code>POKE 65314,16</code>, and then BASIC's shifted letters show as true lowercase</td></tr>
   <tr><td><b>VIDEO STANDARD</b></td><td>480P NTSC 60HZ / 576P PAL 50HZ</td><td>The picture the machine sends: 720×480 at 60 Hz, or 720×576 at 50 Hz. PAL also runs the machine at PAL timing, so BASIC's <code>TIMER</code> and anything timed by the 50 Hz interrupt run as on a European CoCo. Keep NTSC for a PC monitor</td></tr>
-  <tr><td><b>KEYBOARD LAYOUT</b></td><td>COCO NATURAL / PC MODERN</td><td>How the PC keyboard's keys reach the CoCo (<a class="xref" href="#s-keyboard"></a>). NATURAL: each key is the CoCo key in that place, so <kbd>Shift</kbd>+<kbd>2</kbd> is a quote mark, as on the real machine. MODERN: you get what is printed on the key</td></tr>
   <tr><td><b>DISPLAY</b></td><td>HDMI TV / PC MONITOR (DVI)</td><td>HDMI TV is for a television: sound over the cable, the aspect ratio sent to the set. PC MONITOR is plain DVI at 640×480, which every monitor accepts — <b>with no sound over the cable</b>: use the headphone jack. Changing it puts the new mode on the message line, saying when there is no sound</td></tr>
   <tr><td><b>HDMI AUDIO</b></td><td>ON / OFF</td><td>OFF silences the sound sent to the television and nothing else — the headphone jack keeps playing. On a PC MONITOR the row adds <code>(USE JACK)</code>, as there is no sound on the cable to switch</td></tr>
   <tr><td><b>SPEED POKE</b></td><td>OFF / POKE 65495,0 X2 / POKE 65497,0 X2</td><td>Runs the CPU faster from power-up, as if the poke had been typed: 65495 doubles the speed of everything but memory cycles, 65497 doubles every cycle. It drops back to normal speed by itself whenever the cassette motor runs, because tape timing is counted by the CPU</td></tr>
@@ -922,7 +953,7 @@ off and on instead, and the old setting comes back.</p>
 
 <h4>Example: set it up for a computer monitor</h4>
 <ol>
-  <li>Press <kbd>F4</kbd>. Put the bar on <b>DISPLAY</b> and press
+  <li>Press <kbd>F12</kbd> and open <b>SETTINGS</b>. Put the bar on <b>DISPLAY</b> and press
       <kbd>Enter</kbd>: <code>PC MONITOR (DVI)</code>.</li>
   <li>Check <b>VIDEO STANDARD</b> says <code>480P NTSC 60HZ</code>.</li>
   <li>Leave ASPECT RATIO on <code>4:3 ON MONITOR</code> to start with: on a
@@ -931,6 +962,36 @@ off and on instead, and the old setting comes back.</p>
   <li>Press <kbd>Esc</kbd>. <code>SETTINGS SAVED TO COCO2.CFG</code>.</li>
   <li>Plug speakers or headphones into the audio jack.</li>
 </ol>
+
+<h3 class="sec" id="s-menu-prints">PRINTS</h3>
+
+<div class="pair">
+<figure class="screen">
+  <img src="img/menu/prints.png" alt="">
+  <figcaption>PRINTS (<kbd>F4</kbd>): every print job in <code>/PRINTS</code>.</figcaption>
+</figure>
+<figure class="screen">
+  <img src="img/menu/prints_view.png" alt="">
+  <figcaption><kbd>Enter</kbd> on one shows it, a line to a row. A line longer
+  than the screen carries on on the next row.</figcaption>
+</figure>
+</div>
+
+<p>Everything the CoCo prints is filed on the card (<a class="xref" href="#s-printer"></a>),
+and PRINTS lets you read it without taking the card out. Put the bar on a job
+and press <kbd>Enter</kbd>:</p>
+
+<table class="keep keys">
+  <tr><th>Key</th><th>In the viewer</th></tr>
+  <tr><td><kbd>&darr;</kbd> or <kbd>Page Down</kbd></td><td>On from where the screen stopped, and on into the rest of the job</td></tr>
+  <tr><td><kbd>&uarr;</kbd> or <kbd>Page Up</kbd></td><td>Back: to the top of the part on screen, then to the part before</td></tr>
+  <tr><td><kbd>Esc</kbd>, <kbd>Enter</kbd> or <kbd>&larr;</kbd></td><td>Back to the list</td></tr>
+</table>
+
+<p>The job is read 512 bytes at a time, so a line that crosses from one part
+into the next is broken there. A job printed while you are reading one blanks
+the screen: press <kbd>&uarr;</kbd> to read it again. Print jobs cannot be
+renamed from the menu.</p>
 
 <h3 class="sec" id="s-menu-rename">Renaming a file</h3>
 
@@ -941,8 +1002,9 @@ off and on instead, and the old setting comes back.</p>
 </figure>
 
 <p>Any file in CARTS, DISKS, TAPES or ROM SETS can be renamed where it is, on the
-card. Put the bar on it and press <kbd>&rarr;</kbd> — or simply start typing the
-new name, and the first letter goes straight in. The message line becomes an
+card. Put the bar on it and press <kbd>R</kbd> — or simply start typing the
+new name, and the first letter goes straight in (any letter but R, which opens
+the editor empty). The message line becomes an
 editor:</p>
 
 <table class="keep keys">
@@ -987,7 +1049,7 @@ seconds. These are all of them:</p>
   <tr><td><code>SETTINGS SAVED TO COCO2.CFG</code></td><td>You left SETTINGS after changing something, and the settings are on the card</td></tr>
   <tr><td><code>MAKING COCO2.CFG ON THE CARD</code></td><td>The card had no settings file, so the machine is creating one. It takes a moment</td></tr>
   <tr><td><code>COCO2.CFG UNREADABLE - CHECK THE CARD</code></td><td>The settings file is there but could not be read back. Suspect the card; the SD card program can rewrite it</td></tr>
-  <tr><td><code>HDMI 480P</code>, <code>HDMI 576P</code></td><td>The display mode just chosen — by the DISPLAY row, or by holding S1 or S2</td></tr>
+  <tr><td><code>HDMI 480P</code>, <code>HDMI 576P</code></td><td>The display mode just chosen — by the DISPLAY button, the DISPLAY row, or by holding S1 or S2</td></tr>
   <tr><td><code>MONITOR 480P, AUDIO JACK</code></td><td>The same, in PC MONITOR mode: the sound is on the headphone jack only</td></tr>
   <tr><td><code>RENAMED</code></td><td>The new name was written</td></tr>
   <tr><td><code>RENAME FAILED: NAME USED</code></td><td>Another file in the folder has that name</td></tr>
@@ -1011,27 +1073,32 @@ the way. The lasting cure is a card with the ROMs in <code>/ROMS</code>
 
 <h3 class="sec" id="s-menu-buttons">The buttons on the board</h3>
 
-<p>The board has three buttons: <b>S1</b> and <b>S2</b> on the Tang Nano module,
-and the <b>reset button</b> on the board's edge.</p>
+<p>Two buttons stand out of the case for a fingertip: <b>RESET</b> on the front
+and <b>DISPLAY</b> on the back, under the HDMI socket. The Tang Nano module
+has two more, <b>S1</b> and <b>S2</b>, which can be reached only with the top half
+off; the keyboard does everything they do.</p>
 
 <table class="three">
   <tr><th>Button</th><th>Tapped</th><th>Held</th></tr>
-  <tr><td><b>S2</b></td><td>Opens the menu; inside it, chooses — the same as <kbd>Enter</kbd></td><td>1.5&nbsp;s: switches DISPLAY between HDMI TV and PC MONITOR, and saves it</td></tr>
-  <tr><td><b>S1</b></td><td>In the menu, the next row — the same as <kbd>&darr;</kbd></td><td>1.5&nbsp;s: switches VIDEO STANDARD between 480p NTSC and 576p PAL, and saves it</td></tr>
-  <tr><td><b>Reset</b></td><td>Warm reset — like RESET</td><td>1&nbsp;s: cold start — like HARD RESET</td></tr>
+  <tr><td><b>RESET</b> (front)</td><td>Warm reset — like RESET</td><td>1&nbsp;s: cold start — like HARD RESET</td></tr>
+  <tr><td><b>DISPLAY</b> (back)</td><td>The next display mode, saved at once: HDMI 480p, HDMI 576p, PC MONITOR 480p, PC MONITOR 576p, then round again</td><td>—</td></tr>
+  <tr><td><b>S2</b> (on the module)</td><td>Opens the menu; inside it, chooses — the same as <kbd>Enter</kbd></td><td>1.5&nbsp;s: the next display mode, as DISPLAY does</td></tr>
+  <tr><td><b>S1</b> (on the module)</td><td>In the menu, the next row — the same as <kbd>&darr;</kbd></td><td>1.5&nbsp;s: switches VIDEO STANDARD between 480p NTSC and 576p PAL, and saves it</td></tr>
 </table>
 
-<p>S1 and S2 act as you <b>let them go</b>, and only if you let go before the
-1.5 seconds are up — so holding one does nothing but its own job.</p>
+<p>Each DISPLAY press opens the menu on its DISPLAY row for a few seconds,
+with the new mode on the message line, so when the picture comes back you can
+see where you are. S1 and S2 act as you <b>let them go</b>, and only if you let
+go before the 1.5 seconds are up, so holding one does nothing but its own
+job.</p>
 
 <div class="box"><span class="h">Getting a picture back without seeing anything</span>
-  <p>The holds exist for the one moment the menu cannot help: a display that
-  shows nothing at all, because it does not accept the mode the machine is
-  sending. <b>Hold S2 for two seconds and let go</b>, then wait for the display
-  to find the signal. If there is still nothing, <b>hold S1</b> to try the other
-  standard. Two or three holds go through all four modes. Each hold is saved at
-  once, and opens the menu on the row it changed, with the new mode on the
-  message line, so when the picture comes back you can see where you are.</p>
+  <p>The DISPLAY button exists for the one moment the menu cannot help: a
+  display that shows nothing at all, because it does not accept the mode the
+  machine is sending. <b>Press DISPLAY once</b>, then wait a few seconds for the
+  display to find the signal. If there is still nothing, press it again. Four
+  presses go round all four modes, and each one is saved, so the machine comes
+  up in the mode that worked next time too.</p>
 </div>
 
 <p>The reset button cold-starts the moment the second is up rather than when you
@@ -1046,14 +1113,12 @@ remedy.</p>
 <p>A USB keyboard plugs into the <b>Pico's</b> micro-USB socket through the OTG
 adapter. It is the only keyboard.</p>
 
-<p>Two layouts, in <b>SETTINGS → KEYBOARD LAYOUT</b>:</p>
-<table class="keep two">
-  <tr><td><b>COCO NATURAL</b></td><td>Positional. Each key does what the CoCo key in that place does — so <kbd>Shift</kbd>+<kbd>2</kbd> is a quote mark, as on the real machine</td></tr>
-  <tr><td><b>PC MODERN</b></td><td>By character. You get the symbol printed on the key. <kbd>[</kbd> and <kbd>]</kbd> type [ and ] as printed (on the CoCo they are <b>SHIFT &darr;</b> and <b>SHIFT &rarr;</b>). <kbd>Tab</kbd> is the right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a space</td></tr>
-</table>
-
-<p>The layout is applied on the bridge rather than in the FPGA: the Pico sends
-both matrices every time anything changes and the FPGA picks one.</p>
+<p><b>Keys type what is printed on them</b>, as on a PC: <kbd>Shift</kbd>+<kbd>2</kbd>
+is <code>@</code>. <kbd>[</kbd> and <kbd>]</kbd> type [ and ] as printed (on the
+CoCo they are <b>SHIFT &darr;</b> and <b>SHIFT &rarr;</b>). <kbd>Tab</kbd> is the
+right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a
+space. (There used to be a second, positional layout, COCO NATURAL, in
+SETTINGS. It was removed on 2026-11-15.)</p>
 
 <p><b>Fast typing and Shift.</b> A CoCo does not receive characters; it scans
 the key switches and needs to see a key, and then Shift, for some milliseconds
@@ -1101,7 +1166,8 @@ NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown
 `- UTILS</pre>
 
 <p>Pick a <code>.DSK</code> and it mounts on whichever of the four drives the
-DRIVE row points at. Then, in BASIC:</p>
+DRIVE row points at — or press <kbd>&rarr;</kbd> on it to put it in the first
+empty drive, again to move it to the next, and <kbd>&larr;</kbd> to eject it. Then, in BASIC:</p>
 <pre class="coco">DIR
 RUN"PROGRAM"</pre>
 
@@ -1256,7 +1322,7 @@ select. A USB gamepad through the bridge works instead, with no extra hardware.
 centre fire-2 contact — is drawn from the front and the back in
 <a class="xref" href="#s-bb2"></a>, with a table of where each one is wired.
 On the circuit board, every socket hole is drawn in its Tandy wire color, with
-what it connects to, under step 6 of <a class="xref" href="#s-assembly"></a>.</p>
+what it connects to, under step 7 of <a class="xref" href="#s-assembly"></a>.</p>
 
 <p>Trim a real stick to centre with:</p>
 <pre class="coco">PRINT JOYSTK(0);JOYSTK(1)</pre>
@@ -1272,10 +1338,17 @@ once a press. <b>CLEAR</b> starts the counts again; <b>BREAK</b> stops it. It is
 plain Color BASIC, so it runs on a real CoCo too, which makes it a fair
 comparison between the two.</p>
 
-<p>The Deluxe's second (black) button did nothing on a real CoCo 1 or 2, and
-Tandy's own manual says so. This board wires it in parallel with the first
-button anyway — otherwise a Deluxe whose button sits on that contact would be a
-stick with no button at all.</p>
+<p><b>Both buttons of a two-button Deluxe Joystick work.</b> The second
+(black) button, on the socket's centre contact, did nothing on a real CoCo 1
+or 2; here it is read where a CoCo 3 reads it. Games written for one button
+see only the first, as on a real CoCo 2. A program can read all four
+buttons with <code>PEEK(65280)</code>, each bit 0 while its button is held:</p>
+<table class="keep two">
+  <tr><td>Bit 0, <code>AND 1</code></td><td>Right stick, first button</td></tr>
+  <tr><td>Bit 1, <code>AND 2</code></td><td>Left stick, first button</td></tr>
+  <tr><td>Bit 2, <code>AND 4</code></td><td>Right stick, second button</td></tr>
+  <tr><td>Bit 3, <code>AND 8</code></td><td>Left stick, second button</td></tr>
+</table>
 
 <h4>Running only one joystick</h4>
 <p>Both ports are always read. With one stick plugged in, the empty port does
@@ -1311,7 +1384,9 @@ would mean a card write per keypress.</p>
 <h3 class="sec" id="s-monitor">Using a computer monitor</h3>
 
 <p>A 1920×1080 computer monitor — or any other — works through
-<b>SETTINGS → DISPLAY → PC MONITOR (DVI)</b>. Three things change:</p>
+<b>SETTINGS → DISPLAY → PC MONITOR (DVI)</b>, or by pressing the DISPLAY
+button on the back until the message line says <code>MONITOR 480P</code>.
+Three things change:</p>
 <ul>
   <li><b>The mode is 640×480 at 60 Hz.</b> The machine's usual 720×480 is a
       television mode and many monitors refuse it; 640×480 is the one mode every
@@ -1370,8 +1445,7 @@ machine is switched on.</p>
 <div class="avoid">
 <h3 class="sec" id="s-reset">Resetting</h3>
 
-<p>The panel button — the board's south-east corner, or one wired to J4, or the one on your
-breadboard:</p>
+<p>The <b>RESET</b> button on the front of the case:</p>
 <table class="keep two">
   <tr><th>Press</th><th>Does</th></tr>
   <tr><td>Tap</td><td>Warm reset</td></tr>
@@ -1408,7 +1482,7 @@ machine does the switching for you.</p>
 <ol>
   <li>Copy the cartridge's <code>.CCC</code> file into <code>/CARTS</code> on the
       card — or into a folder inside it. The card program does this for you.</li>
-  <li>Press <kbd>F1</kbd> — or the left <kbd>Ctrl</kbd> — to open <b>CARTS</b>.</li>
+  <li>Press <kbd>F1</kbd> to open <b>CARTS</b>.</li>
   <li>Move to the cartridge with the arrow keys and press <kbd>Enter</kbd>.</li>
   <li>The CoCo resets with the cartridge in its slot and <b>the program starts
       by itself</b>, exactly as a ROM Pak does.</li>
@@ -1483,8 +1557,7 @@ end of the file.</p>
 
 <h3 class="sec" id="s-tapecmd">Tape commands</h3>
 
-<p>Pick a tape from the TAPES folder first — <kbd>F3</kbd> or the left
-<kbd>Alt</kbd>. It is loaded but does not move until BASIC starts the motor, just
+<p>Pick a tape from the TAPES folder first — <kbd>F3</kbd>. It is loaded but does not move until BASIC starts the motor, just
 as a cassette sits in the recorder until you type <code>CLOAD</code>.</p>
 
 <table class="three">
@@ -1543,10 +1616,10 @@ twelve short lessons.</p>
   <tr><th>CoCo key</th><th>On your keyboard</th><th>Does</th></tr>
   <tr><td><b>ENTER</b></td><td><kbd>Enter</kbd></td><td>Finishes a line</td></tr>
   <tr><td><b>BREAK</b></td><td><kbd>Esc</kbd></td><td>Stops a running program — <code>BREAK IN 20</code> tells you where</td></tr>
-  <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd> (both layouts)</td><td>Clears the screen</td></tr>
+  <tr><td><b>CLEAR</b></td><td><kbd>Home</kbd></td><td>Clears the screen</td></tr>
   <tr><td><b>&larr;</b></td><td><kbd>Backspace</kbd> or <kbd>&larr;</kbd></td><td>Rubs out the last character. With <kbd>Shift</kbd>, the whole line</td></tr>
-  <tr><td><b>SHIFT @</b></td><td><kbd>Shift</kbd> + <kbd>`</kbd> (COCO NATURAL)</td><td>Pauses a listing; any key carries on</td></tr>
-  <tr><td><b>SHIFT 0</b></td><td><kbd>Shift</kbd> + <kbd>0</kbd> (COCO NATURAL)</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colors; set the VDG to MC6847T1 for true lower case</td></tr>
+  <tr><td><b>SHIFT @</b></td><td>none at present</td><td>Pauses a listing; any key carries on</td></tr>
+  <tr><td><b>SHIFT 0</b></td><td>none at present</td><td>Lower case on and off. On an MC6847 the lower-case letters show in reversed colors; set the VDG to MC6847T1 for true lower case</td></tr>
 </table>
 
 <h4>1 · Straight away</h4>
@@ -1666,73 +1739,303 @@ disk (<a class="xref" href="#s-diskcmd"></a>).</p>
   here.</p>
 </div>
 
-<h3 class="sec" id="s-xmem">Extended memory, from assembly language</h3>
+<!-- ============================ PART SIX ============================ -->
+<h2 class="part" data-hue="green" data-part="Part six · Extended memory" id="s-xmem">The extended memory, for beginners</h2>
 
-<p>The CoCo Nano has <b>1 MB of memory more</b> than a CoCo 2: the Tang Nano
-20K's SDRAM, outside the 6809's 64 KB. The 6809 cannot run code from it or
-point at it directly. A program copies bytes in and out through four
-registers at <code>$FF50</code>–<code>$FF53</code>, in the cartridge I/O
-space, where a real CoCo has nothing. It is somewhere to keep what will not
-fit in 64 KB: whole graphics screens to put back in a moment, a game's
-levels, sound samples, a RAM disk.</p>
+<p class="lede">The CoCo Nano has <b>a whole megabyte of memory that a CoCo 2
+never had</b>, waiting beside the ordinary 64 KB. This part shows you how to use
+it, step by step, from BASIC first and then from assembly language. You do not
+need to have used <code>PEEK</code> or <code>POKE</code> before. Every program in
+this part was run in the project's emulator, with the extended memory and
+without it, before it was printed here.</p>
 
-<p>Microsoft's Color BASIC does not know the memory is there, so under it,
-all of it is yours. COCO2 NANO BASIC keeps its number arrays in it; see
-<b>Sharing it</b> below.</p>
+<h4>What it is</h4>
 
-<h4>The four registers</h4>
+<p>A CoCo 2's 6809 processor can only see <b>64 KB</b> of memory at once,
+numbered 0 to 65535, and BASIC, the screen and your program all have to fit in
+it. The CoCo Nano's FPGA module carries far more memory than that. The firmware
+sets aside <b>1 MB of it, 1,048,576 bytes</b>, sixteen times as much as the
+whole CoCo, as <b>extended memory</b>.</p>
+
+<p>The 6809 cannot see the extended memory directly. You cannot run a program
+from it, and you cannot <code>PEEK</code> an address in it the way you can in
+the 64 KB. You reach it through a <b>hatch</b>, four special addresses near the
+top of the CoCo's memory. Think of the extended memory as a warehouse next door
+with a million numbered shelves, each holding one byte (a number from 0 to
+255). At the hatch you say which shelf you want, and then you hand a byte in or
+take a byte out. The clerk then moves on to the next shelf by himself, ready
+for the next one.</p>
+
 <table class="keep two">
-  <tr><td><code>$FF50</code></td><td>Address bits 19–16, in bits 3–0. Bits 7–4 read as 0</td></tr>
-  <tr><td><code>$FF51</code></td><td>Address bits 15–8</td></tr>
-  <tr><td><code>$FF52</code></td><td>Address bits 7–0. <b>Writing it fetches the byte at the address</b>, ready to be read</td></tr>
-  <tr><td><code>$FF53</code></td><td>The byte at the address. Reading gives the byte already fetched; writing stores a byte there. Either way the address then steps on by one, and the byte there is fetched</td></tr>
+  <tr><th>Good for</th><th>For example</th></tr>
+  <tr><td>Keeping a lot of data</td><td>A table of 500,000 numbers, a game's levels, a dictionary, every move of a chess game</td></tr>
+  <tr><td>Keeping a picture to put back later</td><td>Save the text screen or a graphics screen, show something else, and bring it back in an instant</td></tr>
+  <tr><td>Passing things between programs</td><td>The extended memory keeps its contents through <code>NEW</code>, <code>RUN</code> and the RESET button, so one program can leave data for the next</td></tr>
 </table>
 
-<p>So a program sets an address once, high byte first, and then reads or
-writes <code>$FF53</code> as many times as it has bytes. The address steps
-across every 256-byte and 64 KB boundary, and from <code>$FFFFF</code> round to
-<code>$00000</code>. The three address registers read back where the port is
-pointing: after a read or write of <code>$FF53</code>, that is the next
-byte.</p>
+<p>A real CoCo 2 has nothing at those four addresses, so the programs in this
+part will not work on one. The first lesson shows how a program can tell which
+machine it is on.</p>
 
-<p><b>There is never any waiting</b>, at either CPU speed. The port fetches
-the next byte as soon as one is taken, and the SDRAM answers in about 0.2 µs.
-No two instructions can reach <code>$FF53</code> sooner than four CPU cycles
-apart, which is 2.2 µs even at the double speed of
-<code>POKE 65497,0</code>.</p>
+<h3 class="sec" id="s-xmem-port">The hatch: four addresses</h3>
 
-<h4>The routines</h4>
+<p>The hatch is four addresses in the CoCo's input/output area. BASIC programmers
+usually write them in decimal; assembly language programmers write them in
+hexadecimal, with a <code>$</code>. Extended Color BASIC accepts hexadecimal
+too, as <code>&amp;HFF50</code>.</p>
 
-<p>These are 6809 assembly language for the <code>lwasm</code> assembler,
-from <code>docs/examples/xmem_lib.asm</code> in the project. They are printed
-here straight from that file, and <code>tools/xmem_examples_check.py</code>
-assembles them and runs them on Disk Extended Color BASIC in the project's
-<code>cocomini</code> emulator, with the port and without it. First, names
-for the registers:</p>
+<table class="keep">
+  <tr><th>Decimal</th><th>Hex</th><th>Name in this manual</th><th>What it does</th></tr>
+  <tr><td><code>65360</code></td><td><code>$FF50</code></td><td>HIGH</td><td>The top part of the shelf number, 0 to 15</td></tr>
+  <tr><td><code>65361</code></td><td><code>$FF51</code></td><td>MIDDLE</td><td>The middle part, 0 to 255</td></tr>
+  <tr><td><code>65362</code></td><td><code>$FF52</code></td><td>LOW</td><td>The bottom part, 0 to 255. <b>Writing it goes and gets the byte on that shelf</b></td></tr>
+  <tr><td><code>65363</code></td><td><code>$FF53</code></td><td>DATA</td><td>The byte itself. <code>POKE</code> it to put a byte on the shelf; <code>PEEK</code> it to take a copy of the byte there. <b>Either way the hatch then moves on to the next shelf</b></td></tr>
+</table>
+
+<p>A shelf number, an <b>address</b>, runs from 0 to 1,048,575. It is too big for
+one byte, so it is split into three: HIGH × 65536 + MIDDLE × 256 + LOW. For
+shelf 0, all three are 0. For shelf 300, HIGH is 0, MIDDLE is 1 and LOW is 44,
+because 1 × 256 + 44 = 300. Lesson 4 gives you a subroutine that does this sum
+for you.</p>
+
+<p>So every use of the extended memory goes the same way:</p>
+<ol>
+  <li><b>Point the hatch</b> at an address: <code>POKE</code> HIGH, then MIDDLE,
+      then LOW, in that order. LOW goes last because writing it is what fetches
+      the byte.</li>
+  <li><b>Move bytes</b> through DATA: <code>POKE 65363</code> to store,
+      <code>PEEK(65363)</code> to read. Each one moves the hatch on by one
+      shelf, so a row of bytes needs pointing only once.</li>
+</ol>
+
+<div class="box">
+  <span class="h">The rule beginners trip over</span>
+  <p><b>Every <code>PEEK(65363)</code> moves on to the next shelf.</b> If you type
+  <code>PRINT PEEK(65363)</code> twice, you see two different bytes, the one on
+  this shelf and the one on the next. To read the same byte again, point the
+  hatch at it again. HIGH, MIDDLE and LOW can be read with <code>PEEK</code> at
+  any time without moving anything; they tell you which shelf the hatch is at.</p>
+</div>
+
+<h3 class="sec" id="s-xmem-basic">Lessons in BASIC</h3>
+
+<p>Lessons 1 to 7 use nothing that plain Color BASIC lacks, so they work in
+Color, Extended and Disk Extended Color BASIC alike; they were run on Disk
+Extended Color BASIC. Lesson 8 needs Extended Color BASIC. Type each one in,
+<code>RUN</code> it, and then change it and see what happens. Nothing you
+<code>POKE</code> into 65360 to 65363 can harm the machine or BASIC.</p>
+
+<h4>Lesson 1 · Is it there?</h4>
+<!--XBAS:find-->
+<p>Prints <code>EXTENDED MEMORY FOUND</code> on a CoCo Nano and
+<code>NO EXTENDED MEMORY</code> on a real CoCo 2. Line 20 sets MIDDLE and LOW
+to 32. Line 30 reads a byte, and on a Nano that moves the
+hatch on, so LOW now reads 33. A real CoCo has nothing there, and LOW does not
+change. Line 50 does it once more to be sure. Put these lines at the start of
+any program you might share, so that it can say so politely on a machine
+without the memory.</p>
+
+<h4>Lesson 2 · One byte out, one byte back</h4>
+<!--XBAS:onebyte-->
+<p>Prints <code>42</code>. Line 10 points the hatch at shelf 0, line 20 puts 42
+on it, line 30 points the hatch back at shelf 0, and line 40 reads it. Change
+the 42 to another number from 0 to 255 and run it again.</p>
+<p>Now delete line 20 (type <code>20</code> and press <kbd>Enter</kbd>) and
+<code>RUN</code> again. It still prints 42: the extended memory kept it.
+<code>NEW</code> does not clear it, and neither does the RESET button. Only
+switching off does.</p>
+
+<h4>Lesson 3 · A row of bytes</h4>
+<!--XBAS:row-->
+<p>Prints <code>1 4 9 16 25 36 49 64 81 100</code>. The hatch is pointed only
+once for storing (line 10) and once for reading (line 30). Each
+<code>POKE 65363</code> and <code>PEEK(65363)</code> moves it on by itself, so
+the ten squares go onto shelves 0 to 9 and come back in the same order. This is
+the fastest way to use the extended memory: <b>point once, then go in
+order.</b></p>
+
+<h4>Lesson 4 · Any address: a subroutine</h4>
+<!--XBAS:anyaddr-->
+<p>Prints <code>AT 123456 IS 7</code>. Lines 1000 to 1050 are the subroutine
+the rest of the lessons use: put an address from 0 to 1,048,575 in
+<code>A</code> and <code>GOSUB 1000</code>, and the hatch points there. It
+works out the three parts with <code>INT</code>: 123456 is 1 × 65536 +
+226 × 256 + 64, so H is 1, M is 226 and L is 64. Keep these lines; type them
+at the end of each of the next lessons.</p>
+
+<h4>Lesson 5 · Words: a notebook</h4>
+<!--XBAS:notes-->
+<p>A notebook with 4096 pages. Give a page number and a message, and it is
+kept; give a page number and just press <kbd>Enter</kbd>, and it reads the page
+back:</p>
+<pre class="coco">SLOT (0-4095)? 7
+MESSAGE (ENTER TO READ)? HELLO THERE
+SAVED
+SLOT (0-4095)? 7
+MESSAGE (ENTER TO READ)?
+SLOT 7 SAYS: HELLO THERE</pre>
+<p>A byte holds a number, so a letter is kept as its code:
+<code>ASC("H")</code> is 72, and <code>CHR$(72)</code> turns it back into
+<code>H</code>. Each page is 256 shelves long and starts at the page number ×
+256 (line 40). The first shelf holds the message's length (line 60), so the
+reader knows how many letters follow (line 100). Press <kbd>Esc</kbd>, BREAK, to
+stop. Your notes stay in the extended memory until you switch off: run it again
+and they are still there.</p>
+
+<h4>Lesson 6 · Saving the screen</h4>
+<!--XBAS:screen-->
+<p>The text screen is 512 bytes of the CoCo's own memory, from 1024 to 1535.
+Line 50 copies them out to shelves 0 to 511, the screen turns red, and when you
+press a key line 90 copies them all back, exactly as they were. A game can do
+this to put up a help page or a map and then put the play screen back. It takes
+BASIC about two seconds each way; lesson 8 does the same job hundreds of times
+faster.</p>
+
+<h4>Lesson 7 · Numbers bigger than 255</h4>
+<!--XBAS:table-->
+<p>A shelf holds 0 to 255, so a bigger number takes two shelves: how many 256s
+it has (line 50) and what is left over. These are numbers up to 65535, and
+number <code>I</code> lives at address <code>I</code> × 2. Lines 20 to 70 fill
+500 of them in order, pointing the hatch only once, which takes about twenty
+seconds. Then you can ask for any one, and the subroutine at line 2000 points
+the hatch straight at it and puts it back together:</p>
+<pre class="coco">WHICH NUMBER (0-499)? 123
+NUMBER 123 IS 3075</pre>
+<p>This is an <b>array in the extended memory</b>, like <code>DIM V(499)</code>
+but taking none of the CoCo's own memory. With 1,048,576 shelves there is room
+for 524,288 numbers like this.</p>
+
+<div class="box tip">
+  <span class="h">Make BASIC faster</span>
+  <p><code>POKE 65495,0</code> makes BASIC run faster, and
+  <code>POKE 65497,0</code> runs everything at double speed; a tap of the
+  RESET button puts it back to normal. The extended memory keeps up at any
+  speed. The menu's SPEED POKE setting can turn one on at every start-up
+  (<a class="xref" href="#s-settings"></a>).</p>
+</div>
+
+<h4>Lesson 8 · When BASIC is too slow: a machine-code helper</h4>
+<p><i>Needs Extended Color BASIC.</i> A graphics screen in
+<code>PMODE 4</code> is 6144 bytes, and copying it with a BASIC loop as in
+lesson 6 takes over twenty seconds. A machine-code routine does it in an
+eighth of a second. You do not need to know assembly language to use one: this
+program <code>POKE</code>s 38 bytes of machine code into memory from its
+<code>DATA</code> lines and runs them with <code>EXEC</code>.</p>
+<!--XBAS:picture-->
+<p>It draws nine circles, saves the picture to the extended memory, wipes the
+screen and, a moment later, brings the circles back all at once. Press
+<kbd>Esc</kbd> to stop. Line by line:</p>
+<table class="keep two">
+  <tr><td>10</td><td><code>CLEAR 200,&amp;H7EFF</code> tells BASIC to keep away from memory above <code>&amp;H7EFF</code>, so the machine code at <code>&amp;H7F00</code> is safe</td></tr>
+  <tr><td>20–40</td><td>Read the 38 bytes from the <code>DATA</code> lines and <code>POKE</code> them in. <code>VAL("&amp;H"+H$)</code> turns hexadecimal such as <code>B7</code> into a number</td></tr>
+  <tr><td>50–70</td><td>Draw something to save</td></tr>
+  <tr><td>80–90</td><td>Tell the routine where the picture is. BASIC keeps the start of the graphics page at addresses 186 and 187</td></tr>
+  <tr><td>100–110</td><td>Point the hatch at shelf 0, and <code>EXEC &amp;H7F04</code> copies the picture out</td></tr>
+  <tr><td>120–130</td><td>Wipe the screen and wait</td></tr>
+  <tr><td>140–150</td><td>Point the hatch at shelf 0 again, and <code>EXEC &amp;H7F15</code> copies it back</td></tr>
+</table>
+<p>The 38 bytes are this assembly-language program
+(<code>docs/examples/xmem_pic.asm</code> in the project). The checking script
+assembles it and makes sure the <code>DATA</code> lines match it byte for
+byte:</p>
+<!--XASM:pic-->
+<p>The first four bytes are not instructions but two numbers the routines read:
+where in the CoCo's memory to copy (<code>FROM</code>, at <code>&amp;H7F00</code>)
+and how many bytes (<code>COUNT</code>, at <code>&amp;H7F02</code>, 6144). To copy
+something else, <code>POKE</code> new values there first: the high byte, then
+the low. Section <a class="xref" href="#s-xmem-asm" data-bare></a> explains the
+instructions.</p>
+
+<h3 class="sec" id="s-xmem-nano">COCO2 NANO BASIC: big arrays without trying</h3>
+
+<p><b>COCO2 NANO BASIC</b>, the project's own BASIC
+(<a class="xref" href="#s-card"></a>), uses the extended memory by itself.
+<b>Every number array you <code>DIM</code> is kept there</b>, not in the CoCo's
+64 KB, and you write the program exactly as you would for any BASIC:</p>
+<!--XBAS:nanoarray-->
+<table class="keep two">
+  <tr><th>COCO2 NANO BASIC</th><th>Microsoft's Extended Color BASIC</th></tr>
+  <tr><td><code>THE LAST ONE IS 35988001</code>, and <code>FREE MEMORY: 22671</code>. The array's 6000 numbers, 30,000 bytes, went to the extended memory, and the CoCo's own memory is still free for the program, its strings and its other variables</td><td><code>?OM ERROR IN 10</code>. Out of memory: 6000 numbers need 30,000 bytes, more than a 32 KB CoCo has left once BASIC and its graphics pages have their share</td></tr>
+</table>
+<p>Filling 6000 numbers takes about a minute at normal speed. Each array can
+be up to 64 KB, about 13,000 numbers, and together they can fill the megabyte.
+String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
+
+<div class="box warn">
+  <span class="h">PEEK and POKE alongside NANO BASIC's arrays</span>
+  <p>NANO BASIC fills the extended memory with arrays from address 0 upwards,
+  and starts again from 0 at every <code>RUN</code>, <code>CLEAR</code> and
+  <code>NEW</code>. The lessons above use the bottom of the memory, so in NANO
+  BASIC, keep your own <code>POKE</code>d data <b>at the top</b>: add 917504
+  to every address, so that it uses the top 128 KB.</p>
+</div>
+
+<h3 class="sec" id="s-xmem-asm">From assembly language</h3>
+
+<p>Assembly language is the 6809's own language, one instruction at a time.
+Programs are written in a text editor and turned into machine code by an
+<b>assembler</b>. These examples are for <code>lwasm</code>, a free 6809
+assembler from the LWTools package, run on a PC. Each one is in the project's
+<code>docs/examples/</code> folder, and <code>tools/xmem_examples_check.py</code>
+assembles every one of them and runs it on Disk Extended Color BASIC in the
+project's emulator.</p>
+
+<h4>Your first program</h4>
+<p>This is lesson 2 again, in assembly language:</p>
+<!--XASM:first-->
+<table class="keep two">
+  <tr><td><code>org $7000</code></td><td>The program goes at <code>$7000</code> in the CoCo's memory</td></tr>
+  <tr><td><code>clra</code></td><td>Sets register A to 0</td></tr>
+  <tr><td><code>sta $FF50</code></td><td>Stores A at <code>$FF50</code>: the same as <code>POKE 65360,0</code></td></tr>
+  <tr><td><code>lda #42</code></td><td>Loads the number 42 into A. The <code>#</code> means the number itself, not the byte at address 42</td></tr>
+  <tr><td><code>lda $FF53</code></td><td>Loads A from <code>$FF53</code>: the same as <code>PEEK(65363)</code></td></tr>
+  <tr><td><code>rts</code></td><td>Returns to whatever called the program, here BASIC's <code>EXEC</code></td></tr>
+</table>
+<p>Assemble it on the PC, copy <code>FIRST.BIN</code> onto a disk with the SD
+card program (<a class="xref" href="#s-sdtool"></a>), and run it from Disk
+BASIC:</p>
+<pre><code>lwasm --format=decb -o FIRST.BIN xmem_first.asm</code></pre>
+<pre class="coco">LOADM "FIRST"
+EXEC
+PRINT PEEK(&amp;H7100)
+ 42</pre>
+
+<h4>A toolkit of routines</h4>
+<p><code>docs/examples/xmem_lib.asm</code> holds the routines a real program
+needs. First, names for the four addresses, so the program can say
+<code>XMDATA</code> instead of <code>$FF53</code>:</p>
 
 <!--XASM:regs-->
 
-<p><b>Is it there?</b> A program that might also be run on a real CoCo
-should ask first. <code>XMTEST</code> reads <code>$FF53</code> and looks for
-the address to have stepped on, which only the Nano's port does. It never
-writes <code>$FF50</code>.</p>
+<p><b>Is it there?</b> Lesson 1, as a routine. <code>XMTEST</code> reads
+<code>$FF53</code> and checks that the address moved on. It returns with the
+6809's <b>carry flag</b> clear if the extended memory is there and set if not,
+so the program can follow it with <code>bcs</code>, branch if carry set, to go
+somewhere else on a real CoCo.</p>
 
 <!--XASM:detect-->
 
-<p><b>Pointing the port.</b> <code>XMSET</code> takes the address in A
-(bits 19–16) and X (the rest). The 6809's <code>STX</code> stores its high
-byte first, so it writes <code>$FF51</code> and then <code>$FF52</code>, and
-the fetch starts with the second.</p>
+<p><b>Pointing the hatch.</b> <code>XMSET</code> takes the address in two
+registers: A holds the top part (HIGH, 0 to 15) and X the other 16 bits. The
+6809's <code>stx</code> stores X's two bytes one after the other, high byte
+first, so a single instruction writes MIDDLE and then LOW, and LOW is
+last, as it must be.</p>
 
 <!--XASM:set-->
 
-<p><b>Copying.</b> Point the port, then move the bytes:</p>
+<p><b>Copying.</b> Point the hatch with <code>XMSET</code>, put the address in
+the CoCo's memory in X and the number of bytes in Y, then call
+<code>XMPUT</code> to copy out to the extended memory or <code>XMGET</code> to
+copy back. <code>,x+</code> means the byte X points at, and then add 1 to X;
+<code>leay -1,y</code> counts Y down, and <code>bne</code> goes round again
+until it reaches 0.</p>
 
 <!--XASM:copy-->
 
-<p>When speed matters, keep the data register's address in a register and
-move two bytes for each 16-bit access to main memory. The extended memory
-side always stays 8-bit:</p>
+<p><b>Copying faster.</b> The same job with two tricks: U holds the DATA
+address, so each access to it is a shorter instruction, and <code>ldd</code>
+and <code>std</code> move two bytes of the CoCo's memory at once. Y must be
+even.</p>
 
 <!--XASM:fast-->
 
@@ -1742,73 +2045,101 @@ side always stays 8-bit:</p>
   <tr><td><code>XMPUTF</code>, <code>XMGETF</code></td><td>12</td><td>74,500</td><td>149,000</td><td>41 ms</td></tr>
 </table>
 
+<p><b>There is never any waiting</b>, at either CPU speed. The hatch fetches
+the next byte as soon as one is taken, and the memory answers in about 0.2 µs.
+No two instructions can reach <code>$FF53</code> sooner than four CPU cycles
+apart, which is 2.2 µs even at the full double speed of
+<code>POKE 65497,0</code>.</p>
+
 <h4>A whole program</h4>
 
-<p><code>docs/examples/xmem_demo.asm</code> saves the text screen at
-<code>$F0000</code>, covers the screen with green blocks for about a second,
-and puts it back. On a real CoCo it prints <code>NO EXTENDED MEMORY</code>
-instead.</p>
+<p><code>docs/examples/xmem_demo.asm</code> uses the toolkit. It saves the text
+screen at address <code>$F0000</code>, covers the screen with green blocks for
+about a second, and puts it back. On a real CoCo it prints <code>NO EXTENDED
+MEMORY</code> instead.</p>
 
 <!--XASM:demo-->
 
-<p>Assemble it with the routines (it <code>include</code>s
-<code>xmem_lib.asm</code>), copy <code>XMDEMO.BIN</code> onto a disk, and run
-it from Disk BASIC:</p>
+<p>The <code>include</code> line at its end pulls in the toolkit, so keep
+<code>xmem_lib.asm</code> in the same folder. Assemble it, copy
+<code>XMDEMO.BIN</code> onto a disk, and run it from Disk BASIC. The
+<code>CLEAR</code> keeps BASIC's strings away from the program at
+<code>$7000</code>:</p>
 
 <pre><code>lwasm --format=decb -o XMDEMO.BIN xmem_demo.asm</code></pre>
 <pre class="coco">CLEAR 200,&amp;H6FFF
 LOADM "XMDEMO"
 EXEC</pre>
 
-<h4>Rules</h4>
+<h3 class="sec" id="s-xmem-rules">Rules, and sharing the memory</h3>
+
+<h4>For BASIC and assembly language alike</h4>
 <ul>
-  <li><b>Write <code>$FF52</code> last.</b> Writing it is what fetches the
-      byte, so <code>$FF50</code> and <code>$FF51</code> go first. To read
-      the same byte again, set the address again.</li>
-  <li><b>Only 8-bit loads and stores on <code>$FF53</code></b>:
-      <code>LDA</code>, <code>LDB</code>, <code>STA</code>, <code>STB</code>.
-      A 16-bit <code>LDD</code> or <code>STD</code> there also reads or
-      writes <code>$FF54</code>, which is not the port.</li>
-  <li><b>No <code>CLR</code>, <code>INC</code>, <code>DEC</code>,
-      <code>COM</code>, <code>NEG</code>, shifts or rotates on
-      <code>$FF53</code>.</b> Each one reads the byte before it writes —
-      <code>CLR</code> too, on a 6809 — and the read steps the address, so
-      the write lands on the next byte. To store a zero, <code>CLRA</code>
-      then <code>STA</code>. A <code>TST $FF53</code> just reads: it skips a
-      byte.</li>
-  <li><b>An interrupt routine that uses the port</b> must read
-      <code>$FF50</code>–<code>$FF52</code> first and write them back
-      before it returns, or the main program carries on from the wrong
-      place.</li>
-  <li><b>It keeps its contents</b> through the CoCo's own resets: the RESET
-      button, the menu's reset, loading a cartridge or switching ROM set. It
-      loses them when the power goes off, and at power-up it holds whatever
-      the SDRAM happens to, so clear what you use.</li>
+  <li><b>LOW goes last.</b> Writing 65362 (<code>$FF52</code>) is what fetches
+      the byte, so HIGH and MIDDLE go first.</li>
+  <li><b>Every read of DATA moves on.</b> To read a byte again, point the
+      hatch at it again.</li>
+  <li><b>It keeps its contents</b> through <code>NEW</code>,
+      <code>RUN</code>, the RESET button, the menu's reset, loading a
+      cartridge and switching ROM set. It loses them when the power goes off,
+      and at power-up it holds whatever the memory chip happens to, so clear
+      what you use before you rely on it.</li>
+  <li><b>The address wraps round.</b> After the last shelf, 1,048,575
+      (<code>$FFFFF</code>), the hatch moves on to shelf 0.</li>
 </ul>
 
-<h4>Sharing it</h4>
+<h4>For assembly language</h4>
 <ul>
-  <li><b>Microsoft Color, Extended and Disk Extended BASIC</b> never touch
+  <li><b>Only 8-bit loads and stores on <code>$FF53</code></b>:
+      <code>lda</code>, <code>ldb</code>, <code>sta</code>, <code>stb</code>.
+      A 16-bit <code>ldd</code> or <code>std</code> there also reads or writes
+      <code>$FF54</code>, which is not the hatch.</li>
+  <li><b>No <code>clr</code>, <code>inc</code>, <code>dec</code>,
+      <code>com</code>, <code>neg</code>, shifts or rotates on
+      <code>$FF53</code>.</b> Each one reads the byte before it writes,
+      <code>clr</code> too on a 6809, and the read moves the hatch on, so the
+      write lands on the next shelf. To store a zero, <code>clra</code> and
+      then <code>sta</code>. A <code>tst $FF53</code> just reads: it skips a
+      byte.</li>
+  <li><b>An interrupt routine that uses the hatch</b> must read
+      <code>$FF50</code>–<code>$FF52</code> first and write them back before
+      it returns, or the main program carries on from the wrong shelf.</li>
+</ul>
+
+<h4>Who else uses it</h4>
+<ul>
+  <li><b>Microsoft's Color, Extended and Disk Extended BASIC</b> never touch
       it. The whole megabyte is your program's.</li>
-  <li><b>COCO2 NANO BASIC</b> puts number arrays in it, from
-      <code>$00000</code> upwards, and the next free byte is at
-      <code>$D0</code>–<code>$D2</code> in the direct page. Every
-      <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
+  <li><b>COCO2 NANO BASIC</b> puts number arrays in it from address 0 upwards;
+      the next free byte is at <code>$D0</code>–<code>$D2</code> in the direct
+      page. Every <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
       <code>CLOAD</code> or <code>PCLEAR</code>, and every program line typed
-      in, starts it again from <code>$00000</code>. Keep your own data at the top of the
-      megabyte. Its XGFX library does: its 8 KB screen slots run down from
-      <code>$FE000</code>.</li>
+      in, starts it again from 0. Keep your own data at the top of the
+      megabyte. NANO BASIC's XGFX game library does: its 8 KB screen slots run
+      down from <code>$FE000</code>.</li>
   <li><b>A game that uses it</b> may have left its own data there. If your
       program needs a clean start, it should clear what it uses.</li>
 </ul>
 
-<p>To try a program without the board, the project's emulator
-<code>basic/tools/cocomini</code> has the port with <code>-X</code>, and
-<code>-Y file</code> writes the whole megabyte out when it stops. It answers
-at once, with no SDRAM timing; the timing above is the real hardware's.</p>
+<div class="box tip">
+  <span class="h">Trying a program on a PC first</span>
+  <p>The project's emulator, <code>basic/tools/cocomini</code>, has the
+  extended memory with <code>-X</code>, and <code>-Y file</code> writes the whole
+  megabyte to a file when it stops, so you can see what your program left
+  there. It answers at once, with no memory timing; the timing above is the
+  real board's.</p>
+</div>
 
-<!-- ============================ PART SIX ============================ -->
-<h2 class="part" data-hue="green" data-part="Part six · Reference" id="s-trouble">If something is wrong</h2>
+<div class="box check">
+  <span class="h">The whole thing on one card</span>
+  <pre>POKE 65360,H : POKE 65361,M : POKE 65362,L    point the hatch (L last)
+POKE 65363,B                                   store B, move on
+X = PEEK(65363)                                read a byte, move on
+address = H*65536 + M*256 + L                  0 to 1048575</pre>
+</div>
+
+<!-- ============================ PART SEVEN ============================ -->
+<h2 class="part" data-hue="red" data-part="Part seven · Reference" id="s-trouble">If something is wrong</h2>
 
 <h4>The diagnostics disk</h4>
 
@@ -1842,11 +2173,10 @@ is expected behaviour, and no amount of firmware will change it.</p>
 
 <p>In the order most likely to help:</p>
 <ol>
-  <li><b>Hold S2 for a second and a half</b> to switch between HDMI TV and PC
-      MONITOR (DVI); <b>hold S1</b> the same way to switch between 480p NTSC
-      and 576p PAL. Each is saved, so a blank display can be recovered without
-      seeing anything, and every hold switches again. A few holds cover all
-      four modes.</li>
+  <li><b>Press the DISPLAY button</b> on the back, under the HDMI socket,
+      and wait a few seconds. Each press moves to the next of the four modes —
+      HDMI 480p, HDMI 576p, PC MONITOR 480p, PC MONITOR 576p — and saves it, so
+      a blank display can be recovered without seeing anything.</li>
   <li><b>A powered HDMI splitter or repeater</b> between the board and the
       display — the inexpensive kind. It re-clocks the signal to compliant
       levels, and after it any display will lock. This is the only item on this
@@ -1869,8 +2199,8 @@ is expected behaviour, and no amount of firmware will change it.</p>
   modes. Plenty of computer monitors refuse them outright regardless of signal
   quality, because they are not in the monitor's capability list. Use
   <b>PC MONITOR</b> (<a class="xref" href="#s-monitor"></a>), which sends 640×480 —
-  every monitor takes that. If S2 is how you are recovering a blank monitor,
-  the mode to land on is the third: PC MONITOR, 480p.</p>
+  every monitor takes that. If the DISPLAY button is how you are recovering a
+  blank monitor, the mode to land on is the third: PC MONITOR, 480p.</p>
 </div>
 
 <h4>Everything else</h4>
@@ -1885,11 +2215,11 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROMS</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
-  <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>The socket numbering. Buzz it out — <a class="xref" href="#s-before"></a> — then correct the <code>NETS</code> table and re-run the board generator</td></tr>
+  <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>A socket fitted wrongly, or a bad joint on it. Buzz it out — <a class="xref" href="#s-before"></a></td></tr>
   <tr><td><b>The stick works from cold, then X and Y stick at 31 after some play, and come back only once it has cooled</b></td><td>A contact opening as the board warms — most often a stamped DIP socket under the MCP3008, sometimes a module pin in its female header. 31 is the centred reading the machine falls back to when the converter stops answering. Fit a machined (turned-pin) socket, reseat the chip and modules, and reflow any dull joints</td></tr>
   <tr><td><b>The MCP3008 gets hot</b></td><td>Power off at once. A healthy one stays at room temperature; hot means a wiring mistake, or the chip in backwards. One that has been hot may work afterwards and then fail — first only when warm, then for good — so replace it rather than trust it</td></tr>
   <tr><td><b>One joystick works, the other port's axes drift</b></td><td>Expected with nothing in that port. Plug a stick in, or fit the four resistors — <a class="xref" href="#s-joy"></a></td></tr>
-  <tr><td><b>The button does nothing on a Deluxe Joystick</b></td><td>Its button is on the centre contact, or returns through the shell. The board parallels the centre contact with the first button for exactly this, so suspect a cold joint on it — or, on a breadboard, the shell lead</td></tr>
+  <tr><td><b>The button does nothing on a Deluxe Joystick</b></td><td>On a two-button stick, the black button is the second button, which games for the CoCo 2 do not read: use the red one. A one-button stick whose only button is on the centre contact fires the second button too. Otherwise suspect a cold joint on the socket's fire hole</td></tr>
   <tr><td><b>The keyboard types by itself once a joystick is wired</b></td><td>That socket's GND and FIRE are swapped — a held button is a held key. See <a class="xref" href="#s-bb2"></a></td></tr>
   <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>

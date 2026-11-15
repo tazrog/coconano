@@ -18,6 +18,9 @@ import sys
 import tempfile
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_menu_text  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "docs", "img", "menu")
@@ -35,8 +38,25 @@ NAMES = {
     30: "CLASSIC/", 31: "FROGGER", 32: "INVADERS", 33: "PACKMAN",
     40: "COCO1/", 41: "HDBDOS/", 42: "EDTASM", 43: "SUPERDOS",
     50: "BASIC13", 51: "EXTBAS11", 52: "DISK11", 53: "EDTASM", 54: "SUPERDOS",
+    60: "PRINT01", 61: "PRINT02", 62: "PRINT03",
 }
-# Slots after the catalogue (name RAM 1024 + slot*8): 0 and 1 the folders
+
+# A print job as the virtual printer files it -- what LLIST sends, CR LF line
+# ends -- in names[1536-2047], where sd_store puts the page being viewed.
+PRINT_PAGE = (
+    "10 REM *** CHECKBOOK ***\r\n"
+    "20 CLS:PRINT\"BALANCE\";B\r\n"
+    "30 INPUT \"AMOUNT\";A\r\n"
+    "40 IF A=0 THEN 90\r\n"
+    "50 B=B+A\r\n"
+    "60 PRINT \"NEW BALANCE IS\";B;\"DOLLARS AND THIS LINE IS LONGER THAN FIFTY-SIX COLUMNS\"\r\n"
+    "70 GOTO 30\r\n"
+    "90 PRINT \"DONE\"\r\n"
+    "100 END\r\n"
+    "\r\n"
+    "Lower case prints too, on the T1 character set.\r\n"
+).encode()
+# Name slots (name RAM 1344 + slot*8, see tools/gen_menu_text.py): 0 and 1 the folders
 # named in the title bar, 2 STANDARD, 4-7 the disk in each drive.
 SLOTS = {0: "ARCADE", 1: "CLASSIC", 2: "STANDARD", 4: "ADVENTUR", 5: "MYWORK"}
 
@@ -59,11 +79,12 @@ DISK = dict(level=2, fbase=10, ffiles=7, ffirst=4, rows=11, dirs=dirbits(10),
             drvhave=3, drvidxs="%x" % (11 | (14 << 7)))
 TAPE = dict(level=3, fbase=20, ffiles=6, ffirst=1, rows=7, tapem=1, tapeix=24)
 ROMS = dict(level=4, fbase=40, ffiles=4, ffirst=2, rows=6, dirs=dirbits(40, 41))
+PRN  = dict(level=6, fbase=60, ffiles=3, ffirst=1, rows=4)
 
 # name: the menu's state for that picture
 SCENES = {
-    "home":         dict(level=0, sel=1, rows=9),
-    "home_saved":   dict(level=0, sel=5, rows=9, msg=4),
+    "home":         dict(level=0, sel=1, rows=10),
+    "home_saved":   dict(level=0, sel=5, rows=10, msg=4),
     "carts":        dict(CART, sel=3),
     "carts_folder": dict(level=1, fbase=30, ffiles=4, ffirst=1, rows=5, sel=2,
                          foldcat=0, fdepth=1, dirs=dirbits(30)),
@@ -78,8 +99,12 @@ SCENES = {
     "tapes_ready":  dict(TAPE, sel=4, tapeix=23, tapeh=1, msg=6),
     "romsets":      dict(ROMS, sel=3, rsseen=1, rsix=40),
     "romsets_std":  dict(ROMS, sel=1, rsstd=1),
-    "settings":     dict(level=5, sel=1, rows=9, settings=0x0001),
-    "settings_monitor": dict(level=5, sel=6, rows=9, settings=0x2001, msg=7),
+    "settings":     dict(level=5, sel=1, rows=8, settings=0x0001),
+    "settings_monitor": dict(level=5, sel=5, rows=8, settings=0x2001, msg=7),
+    "prints":       dict(PRN, sel=2),
+    "prints_view":  dict(PRN, sel=1, viewon=1, renidx=60, viewlen=len(PRINT_PAGE)),
+    "prints_view2": dict(PRN, sel=1, viewon=1, renidx=60, viewlen=len(PRINT_PAGE),
+                         viewstart=PRINT_PAGE.index(b"60 PRINT")),
     "rename":       dict(TAPE, sel=5, tapeh=1, renedit=1, renpos=4, renidx=24, renkeys=keys("GAME")),
     "rename_ok":    dict(TAPE, sel=5, tapeh=1, msg=2),
     "rename_used":  dict(TAPE, sel=5, tapeh=1, msg=2, renfail=1, renwhy=0),
@@ -88,12 +113,15 @@ SCENES = {
 
 
 def names_hex():
-    ram = bytearray(b" " * 2048)
+    # the RAM as the bitstream starts it -- the menu's labels and STANDARD --
+    # then what the card scan and the drives put in it
+    ram = gen_menu_text.image()
     for ix, nm in NAMES.items():
         ram[ix * 8: ix * 8 + 8] = nm.rstrip("/").ljust(8)[:8].encode()
     for slot, nm in SLOTS.items():
-        a = 1024 + slot * 8
+        a = gen_menu_text.SLOT_BASE + slot * 8
         ram[a: a + 8] = nm.ljust(8)[:8].encode()
+    ram[1536: 1536 + len(PRINT_PAGE)] = PRINT_PAGE
     return "\n".join("%02x" % b for b in ram) + "\n"
 
 

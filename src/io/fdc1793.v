@@ -71,7 +71,6 @@ module fdc1793 (
 
     // --- registers -----------------------------------------------------------
     reg [7:0] track, sector, data, dskreg;
-    reg [7:0] cmd;
     reg       busy, drq_r, intrq, rnf, seek_err, lost;
     reg       type2;                  // last command was a read/write
     reg       writing;                // collecting bytes for a write
@@ -171,7 +170,6 @@ module fdc1793 (
 
     assign nmi_req  = (nmi_cnt != 4'd0);
 
-    wire [3:0] ccode = cmd[7:4];
     wire sel_dskreg  = cs && (addr == 5'h00);
     wire sel_cmd     = cs && (addr == 5'h08);
     wire sel_track   = cs && (addr == 5'h09);
@@ -233,7 +231,7 @@ module fdc1793 (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             track <= 8'd0; sector <= 8'd1; data <= 8'd0; dskreg <= 8'd0;
-            cmd   <= 8'd0; busy <= 1'b0; drq_r <= 1'b0; intrq <= 1'b0;
+            busy <= 1'b0; drq_r <= 1'b0; intrq <= 1'b0;
             rnf   <= 1'b0; seek_err <= 1'b0; lost <= 1'b0; type2 <= 1'b0;
             rd_idx <= 8'd0; reading <= 1'b0; sec_req <= 1'b0;
             xfer <= 1'b0; wp <= 1'b0; wdog <= 22'd0;
@@ -284,7 +282,6 @@ module fdc1793 (
                 if (sel_data)   data   <= din;
 
                 if (sel_cmd) begin
-                    cmd   <= din;
                     intrq <= 1'b0;
                     rnf   <= 1'b0;
                     lost  <= 1'b0;

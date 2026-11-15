@@ -191,9 +191,7 @@ module cpu6809e (
     reg        rnwn;
 
     // scratch
-    reg [15:0] t16, r16, v16;
-    reg [16:0] t17;
-    reg [8:0]  t9;
+    reg [15:0] t16, v16;
     reg [7:0]  t8;
     reg        taken;
 
@@ -269,24 +267,23 @@ module cpu6809e (
     // correction).  Returns {cc, result}.
     function [15:0] alu(input [1:0] fam, input [3:0] f, input [7:0] l, input [7:0] d,
                         input [7:0] c);
-        reg [7:0] x, y, r, cn; reg ci, sub, ar; reg [8:0] sm;
+        reg [7:0] x, y, r, cn; reg ci; reg [8:0] sm;
         begin
             // the adder's inputs: subtraction is x + ~d + carry-in
-            x = l; y = d; ci = 1'b0; sub = 1'b0; ar = 1'b1;
+            x = l; y = d; ci = 1'b0;
             case (fam)
                 2'd0: case (f)
-                    4'h0, 4'h1: begin y = ~d; ci = 1'b1; sub = 1'b1; end         // SUB, CMP
-                    4'h2:       begin y = ~d; ci = ~c[0]; sub = 1'b1; end         // SBC
+                    4'h0, 4'h1: begin y = ~d; ci = 1'b1; end                     // SUB, CMP
+                    4'h2:       begin y = ~d; ci = ~c[0]; end                     // SBC
                     4'h9:       ci = c[0];                                       // ADC
-                    4'hB:       ;                                                // ADD
-                    default:    ar = 1'b0;
+                    default:    ;                                                // ADD, and the rest
                 endcase
                 2'd1: case (f)
-                    4'h0, 4'h1: begin x = 8'd0; y = ~d; ci = 1'b1; sub = 1'b1; end  // NEG
-                    4'h2:       begin x = 8'd0; y = ~d; ci = ~c[0]; sub = 1'b1; end // NGC
-                    4'hA, 4'hB: begin x = d; y = 8'hFF; sub = 1'b1; end             // DEC
+                    4'h0, 4'h1: begin x = 8'd0; y = ~d; ci = 1'b1; end              // NEG
+                    4'h2:       begin x = 8'd0; y = ~d; ci = ~c[0]; end             // NGC
+                    4'hA, 4'hB: begin x = d; y = 8'hFF; end                         // DEC
                     4'hC:       begin x = d; y = 8'h00; ci = 1'b1; end              // INC
-                    default:    ar = 1'b0;
+                    default:    ;
                 endcase
                 default: ;                                                       // DAA: A + d
             endcase

@@ -11,7 +11,7 @@
 <rect x="34.0" y="92.0" width="700.7" height="700.7" rx="3" fill="#2f6b45" stroke="#163a24" stroke-width="2"/>
 <rect x="203.4" y="92.3" width="165.8" height="385.6" fill="none" stroke="#cfe0d2" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
 <rect x="40.0" y="92.3" width="151.1" height="368.5" fill="none" stroke="#cfe0d2" stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>
-<text x="286.3" y="784.7" font-size="12" font-weight="700" fill="#cfe0d2" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >USB-C this end</text>
+<text x="286.3" y="494.0" font-size="12" font-weight="700" fill="#cfe0d2" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >USB-C this end</text>
 <ellipse cx="610.1" cy="243.5" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="610.1" cy="243.5" r="2.8" fill="#1b2a20"/>
 <ellipse cx="610.1" cy="278.5" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
@@ -382,8 +382,8 @@
 <text x="540.1" y="220.9" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C3 10n</text>
 <rect x="473.5" y="295.2" width="63.2" height="22" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
 <text x="505.1" y="311.2" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C4 10n</text>
-<rect x="581.3" y="344.9" width="63.2" height="22" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="612.9" y="360.9" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C5 10n</text>
+<rect x="577.2" y="344.9" width="71.4" height="22" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
+<text x="612.9" y="360.9" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C5 100n</text>
 <rect x="543.4" y="435.2" width="55.0" height="22" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>
 <text x="570.9" y="451.2" font-size="14" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >C6 1µ</text>
 <rect x="614.6" y="427.5" width="71.4" height="22" rx="4" fill="#f2c21b" stroke="#1c1a17" stroke-width="1.2"/>

@@ -16,22 +16,23 @@
 // an XOR checksum of those eight.  A frame with a bad checksum is dropped
 // rather than applied, so a glitch on the wire cannot jam a key on.
 //
-// Two sync bytes, because the keyboard layout is a setting:
+// The host sends two keyboard frames every refresh, one per layout:
 //
 //   0xA5   natural CoCo layout -- each key does what the CoCo key in that
 //          position does, so SHIFT-2 is a quote mark
 //   0xA6   modern PC layout    -- the host works out which CoCo keystrokes
 //          produce the symbol printed on the PC key, so SHIFT-2 is @
 //
-// and a third for a USB gamepad, which shares the link because it is the same
-// host reading the same USB stack:
+// This machine uses the modern layout only (the natural one was dropped on
+// 2026-11-15): its matrix comes from 0xA6.  0xA5 still matters, because it
+// carries the menu-key byte and keeps the link alive; its matrix bytes are
+// ignored.  The bridge firmware is shared with other cores, which is why it
+// still sends both.
+//
+// A third frame is a USB gamepad, which shares the link because it is the
+// same host reading the same USB stack:
 //
 //   0xA7   four 6-bit joystick axes, two fire buttons, and a present flag
-//
-// The host sends both every refresh and the FPGA picks.  Splitting them into
-// separate frames rather than widening one keeps a bridge that only knows
-// about 0xA5 working: `mod_ok` never comes up, and the selector falls back to
-// the natural matrix on its own.
 //
 // The menu byte is separate because F12 has no place in the CoCo matrix, and
 // because Escape has to mean two different things depending on whether the
@@ -47,7 +48,6 @@ module kbd_bridge #(
     input  wire        clk,
     input  wire        rst_n,
     input  wire        rx,              // idle high
-    input  wire        use_modern,      // settings: 0 = CoCo natural, 1 = PC
     output wire [55:0] matrix,          // bit set = key held
     output reg  [7:0]  menu_keys,       // F12, Up, Down, Enter, Esc, Left, Right
     // F9 mute, F10 volume down, F11 volume up.  Their own frame rather than
@@ -56,7 +56,6 @@ module kbd_bridge #(
     // the 0xA8 frames simply never arrive and the volume stays where it is.
     output reg  [10:0] extra_keys,      // bit 0 = F9, 1 = F10, 2 = F11 ... 8 = F8, 9 PgUp, 10 PgDn
     output reg         link_ok,         // a good frame arrived recently
-    output reg         mod_ok,          // the host is sending modern frames too
 
     // One matrix POSITION per key press, for the menu's rename editor.  The
     // matrix is wired "@" then A to Z in order, so position 1-26 is a letter
@@ -66,7 +65,8 @@ module kbd_bridge #(
     // Row 3 is X(24) Y(25) Z(26) UP(27) DOWN(28) LEFT(29) RIGHT(30) SPACE(31).
     // 29 is the CoCo's left arrow, where a PC's Backspace and Left both arrive
     // and how a CoCo deletes a character; 49 is CLEAR (a PC's Home).  Both
-    // delete.  30, RIGHT, is deliberately not passed: it opens the editor.
+    // delete.  30, RIGHT, is deliberately not passed: it is a menu key
+    // (a disk into a drive), not a character.
     output reg  [5:0]  key_pos,
     output reg         key_pos_stb,
 
@@ -123,22 +123,20 @@ module kbd_bridge #(
 
     // --- frame assembly ------------------------------------------------------
     reg [3:0]  idx;
-    reg [1:0]  ftype;                  // 0 = natural, 1 = modern, 2 = gamepad
+    reg [1:0]  ftype;                  // 0 = 0xA5, 1 = modern, 2 = gamepad, 3 = extra
     reg [63:0] buf_frame;
     reg [7:0]  csum;
+    // One watchdog for the keyboard frames: the bridge sends 0xA5, 0xA6 and
+    // 0xA8 back to back every refresh, so 0xA5 arriving is all three alive.
+    // The gamepad's 0xA7 comes only while a pad is attached: its own.
     reg [23:0] watchdog;
-    reg [23:0] mod_watchdog;
     reg [23:0] pad_watchdog;
-    reg [23:0] extra_watchdog;
-    reg [55:0] mat_nat, mat_mod;
+    reg [55:0] mat_mod;
 
-    // Falling back rather than going dead is what keeps an un-updated bridge
-    // usable: with no modern frames arriving the setting simply has no effect.
-    assign matrix = (use_modern && mod_ok) ? mat_mod : mat_nat;
+    assign matrix = mat_mod;
 
     // --- key presses, for the editor ----------------------------------------
-    // Edges of the matrix the PIA would be shown, so it follows the layout
-    // setting; a letter is in the same place either way.
+    // Edges of the matrix the PIA is shown.
     reg  [55:0] mat_d;
     wire [55:0] mat_press = matrix & ~mat_d;
 
@@ -176,16 +174,12 @@ module kbd_bridge #(
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             idx          <= 4'd0;
-            mat_nat      <= 56'd0;
             mat_mod      <= 56'd0;
             menu_keys    <= 8'd0;
             extra_keys   <= 11'd0;
             link_ok      <= 1'b0;
-            mod_ok       <= 1'b0;
             watchdog     <= 24'd0;
-            mod_watchdog <= 24'd0;
             pad_watchdog <= 24'd0;
-            extra_watchdog <= 24'd0;
             pad_ok       <= 1'b0;
             pad_ax0 <= 6'd32; pad_ax1 <= 6'd32;
             pad_ax2 <= 6'd32; pad_ax3 <= 6'd32;
@@ -193,21 +187,15 @@ module kbd_bridge #(
         end else begin
             // if the host goes quiet for ~0.5 s, release every key rather than
             // leaving one stuck down
+            // (extra_keys are edge-detected upstream, so a stuck bit would be
+            // worth exactly one spurious press -- but they go too.)
             if (watchdog != 24'd0) watchdog <= watchdog - 24'd1;
             else begin
-                mat_nat   <= 56'd0;
-                mat_mod   <= 56'd0;
-                menu_keys <= 8'd0;
-                link_ok   <= 1'b0;
+                mat_mod    <= 56'd0;
+                menu_keys  <= 8'd0;
+                extra_keys <= 11'd0;
+                link_ok    <= 1'b0;
             end
-
-            if (mod_watchdog != 24'd0) mod_watchdog <= mod_watchdog - 24'd1;
-            else                       mod_ok <= 1'b0;
-
-            // These are edge-detected upstream, so a stuck bit would be worth
-            // exactly one spurious press -- but release them anyway.
-            if (extra_watchdog != 24'd0) extra_watchdog <= extra_watchdog - 24'd1;
-            else                         extra_keys <= 11'd0;
 
             // A gamepad unplugged mid-game must centre, not stick at full
             // deflection.
@@ -229,7 +217,7 @@ module kbd_bridge #(
                         // Compared, not bit-tested.  An earlier version used
                         // byte_out[0], which selects the natural and modern
                         // frames the wrong way round -- 0xA5 is the odd one --
-                        // and left mat_nat, menu_keys and link_ok at reset.
+                        // and left menu_keys and link_ok at reset.
                         ftype <= (byte_out == 8'hA8) ? 2'd3 :
                                  (byte_out == 8'hA7) ? 2'd2 :
                                  (byte_out == 8'hA6) ? 2'd1 : 2'd0;
@@ -244,7 +232,6 @@ module kbd_bridge #(
                             // byte 0, and bits 0-2 of byte 1 (F8, Page Up,
                             // Page Down; a Pico from before them sends 0)
                             extra_keys     <= buf_frame[10:0];
-                            extra_watchdog <= 24'd13_500_000;
                         end else if (ftype == 2'd2) begin
                             // axes are 6 bit, 0..63, centre 32
                             pad_ax0 <= buf_frame[5:0];
@@ -257,10 +244,9 @@ module kbd_bridge #(
                             pad_watchdog  <= 24'd13_500_000;
                         end else if (ftype == 2'd1) begin
                             mat_mod      <= buf_frame[55:0];
-                            mod_ok       <= 1'b1;
-                            mod_watchdog <= 24'd13_500_000;
                         end else begin
-                            mat_nat   <= buf_frame[55:0];
+                            // 0xA5: the menu keys; its matrix is the natural
+                            // layout's, which this machine does not use
                             menu_keys <= buf_frame[63:56];
                             link_ok   <= 1'b1;
                             watchdog  <= 24'd13_500_000;   // 0.5 s at 27 MHz

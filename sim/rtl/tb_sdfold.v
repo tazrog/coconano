@@ -164,7 +164,7 @@ module tb_sdfold;
     endtask
     task entry_name(input integer i); read_name({1'b0, i[6:0], 3'd0}); endtask
     // the slots after the catalogue: 0-1 folders open, 4-7 drives 0-3
-    task slot_name(input integer slot); read_name({1'b1, 4'd0, slot[2:0], 3'd0}); endtask
+    task slot_name(input integer slot); read_name({5'b10101, slot[2:0], 3'd0}); endtask
     task path_name(input integer slot); slot_name(slot); endtask
 
     // first catalogue entry in [lo, hi) with this name; -1 if none
@@ -279,8 +279,8 @@ module tb_sdfold;
         check(fold_depth == 2'd1 && fold_cat == 2'd0, "one level into CARTS");
         path_name(0);
         check(nm == "ARCADE  ", "the title-bar slot holds ARCADE");
-        check(dut.names[1024] == "A" && dut.names[1031] == " ",
-              "... at names[1024], after the catalogue, not on top of an entry");
+        check(dut.names[1344] == "A" && dut.names[1351] == " ",
+              "... at names[1344], the name slots, not on top of an entry");
         find("ROOTCART", 0, b_disk);
         check(found_ix < 0, "the root's loose cart is hidden inside a folder");
         find("DIGDUG  ", 0, b_disk);

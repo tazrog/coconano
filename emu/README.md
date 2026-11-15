@@ -80,7 +80,7 @@ for the menu, ROM sets, disks, tapes and settings. In short:
 | Key | |
 |---|---|
 | **F12** | the menu; in it, back to the home page |
-| **F1 F2 F3 F4** (or left **Ctrl**, **Super**, left **Alt**, **Tab** in COCO NATURAL) | CARTS, DISKS, TAPES, SETTINGS |
+| **F1 F2 F3 F4** (or **Super** for DISKS, **Tab** in COCO NATURAL for SETTINGS) | CARTS, DISKS, TAPES, SETTINGS |
 | **F6 / F8** in TAPES | rewind / wind past the last recording |
 | **Page Up / Down** | a page of the menu |
 | **F9 / F10 / F11** | mute / volume down / up |

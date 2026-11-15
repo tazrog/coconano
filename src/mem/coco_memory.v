@@ -167,11 +167,15 @@ endmodule
 
 // --- character generator, shared -------------------------------------------
 // The VDG and the menu overlay draw from the same 2 KB image, so it is one
-// module with two read ports rather than two separate copies.  GowinSynthesis
-// still builds it out of two pROMs -- it has no true dual-port ROM -- so this
-// costs exactly what the duplicate did; what it buys is one definition of the
-// contents.  Both ports have the one clock of read latency the two pipelines
-// were already built around.
+// module with two read ports rather than two separate copies.  Both ports have
+// the one clock of read latency the two pipelines were already built around.
+//
+// In the bitstream it is ONE true dual-port block, the DPB primitive written
+// out, because GowinSynthesis will not infer one for a ROM: inferred, it built
+// two pROMs, a whole block RAM more.  The standard build took that from the
+// Monitor edition on 2026-11-15, when the print viewer left the part short of
+// logic: the block freed holds sd_store's dbuf, which was distributed RAM.
+// Simulators get the plain array (Icarus has no DPB model).
 module coco_charrom (
     input  wire        clk,
     input  wire [10:0] a_addr,
@@ -180,6 +184,31 @@ module coco_charrom (
     output reg  [7:0]  b_dout
 );
 
+`ifndef __ICARUS__
+    // The 2 KB as ONE true dual-port block.  The contents are charrom.hex as
+    // INIT_RAM parameters (tools/gen_charrom_init.py).  Bypass read mode: data
+    // one clock after the address, as the inferred ROM gives.
+    wire [15:0] doa, dob;
+    DPB #(
+        .READ_MODE0(1'b0), .READ_MODE1(1'b0),
+        .WRITE_MODE0(2'b00), .WRITE_MODE1(2'b00),
+        .BIT_WIDTH_0(8), .BIT_WIDTH_1(8),
+        .BLK_SEL_0(3'b000), .BLK_SEL_1(3'b000),
+        .RESET_MODE("SYNC")
+`include "charrom_init.vh"
+    ) rom (
+        .DOA(doa), .DOB(dob), .DIA(16'd0), .DIB(16'd0),
+        .BLKSELA(3'b000), .BLKSELB(3'b000),
+        .ADA({a_addr, 3'b000}), .ADB({b_addr, 3'b000}),
+        .WREA(1'b0), .WREB(1'b0), .CLKA(clk), .CLKB(clk),
+        .CEA(1'b1), .CEB(1'b1), .OCEA(1'b1), .OCEB(1'b1),
+        .RESETA(1'b0), .RESETB(1'b0)
+    );
+    always @(*) begin
+        a_dout = doa[7:0];
+        b_dout = dob[7:0];
+    end
+`else
     reg [7:0] mem [0:2047];
 
     initial $readmemh("charrom.hex", mem);
@@ -188,6 +217,7 @@ module coco_charrom (
         a_dout <= mem[a_addr];
         b_dout <= mem[b_addr];
     end
+`endif
 
 endmodule
 

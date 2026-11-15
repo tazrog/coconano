@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 import build as B
 import dsk
 import harness as H
-from harness import BREAK, CAPS, CLEAR, DOWN, ENTER, RIGHT, UP
+from harness import BREAK, CAPS, CLEAR, DOWN, ENTER, LEFT, RIGHT, UP
 
 FAILS = []
 TMP = tempfile.mkdtemp(prefix='ledger')
@@ -595,9 +595,21 @@ def t_typeahead_autosave():
     # R in the payee list: monthly, then weekly, counted from its entry
     h.type('P', 300)
     h.type('R', 200)
-    check('Mon. 14' in h.row(2), 'R: monthly, on the day of its entry')
+    check('Not at all' in h.row(21), 'R: asks how it repeats')
+    h.type(RIGHT, 100)
+    check('Monthly' in h.row(21), 'RIGHT: monthly')
+    h.type(ENTER, 200)
+    check('Next payment due' in h.row(21) and '03/14/2026' in h.row(21),
+          'and when: its day this month offered')
+    h.type(ENTER, 300)
+    check('Mon. 14' in h.row(2), 'monthly, on the day of its entry')
     h.type('R', 200)
-    check('Weekly' in h.row(2), 'R again: weekly')
+    h.type('R', 100)
+    check('Weekly' in h.row(21), 'R again in the prompt: weekly')
+    h.type(ENTER, 200)
+    check('03/21/2026' in h.row(21), 'offered: a week after its entry')
+    h.type(ENTER, 300)
+    check('Wk. 21' in h.row(2), 'weekly, next due the 21st')
     h.type(BREAK, 300)
     quiet(h)
     check(h.row(22).strip() == '', 'weekly from 3/14: nothing due on 3/14 itself')
@@ -625,7 +637,74 @@ def t_typeahead_autosave():
     check(('FIN2026', 'DAT') in names, 'FIN2026.DAT on the disk')
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big]
+def t_dates_recur():
+    """the arrows step a date a day, by each month's own length; a payee made
+    to repeat every two weeks is given its next date, and is due on it"""
+    d = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'dr.dsk')
+    h = H.Ledger(d)
+    assert h.wait_for('DATE', 20000, step=30), h.text()
+    steps = [('2/28/28', UP, '02/29/2028', 'leap year: 2/28 UP is 2/29'),
+             (None, RIGHT, '03/01/2028', 'RIGHT: 3/1, past February\'s last'),
+             (None, LEFT, '02/29/2028', 'LEFT on a whole date: a day back'),
+             (None, DOWN, '02/28/2028', 'DOWN: a day back'),
+             ('2/28/27', UP, '03/01/2027', 'not a leap year: 2/28 UP is 3/1'),
+             ('4/30/26', UP, '05/01/2026', '30 days in April'),
+             ('3/31/26', UP, '04/01/2026', '31 in March'),
+             ('5/1/26', DOWN, '04/30/2026', 'and back into April: its 30th'),
+             ('12/31/26', RIGHT, '01/01/2027', 'the year turns over'),
+             (None, LEFT, '12/31/2026', 'and back')]
+    for typed, key, want, what in steps:
+        if typed:
+            h.type(CLEAR + typed, 30)
+        h.type(key, 60)
+        check(want in h.row(3), what + ' (%s)' % h.row(3).strip())
+    h.type(CLEAR + '3/1', 30)
+    h.type(LEFT, 30)
+    check('3/ ' in h.row(3) + ' ' and '02/' not in h.row(3), 'LEFT while typing: rubs out')
+    h.type(CLEAR + '3/14/26' + ENTER, 30)
+    assert h.wait_for('Quit', 3000, step=10), h.text()
+    check(unpack(word(h, 'workdate')) == datetime.date(2026, 3, 14), 'the work date: 3/14/26')
+    h.type('A', 60)
+    h.type(UP, 60)
+    check('ARROWS' in h.row(23) and 'arrows change the day' in h.row(2), 'adding: UP to the date, the arrows said')
+    h.type(LEFT, 60)
+    check('03/13/2026' in h.row(2), 'adding: LEFT, the day before')
+    h.type(RIGHT + RIGHT, 60)
+    check('03/15/2026' in h.row(2), 'RIGHT twice: the day after')
+    h.type(LEFT + ENTER, 60)
+    check('03/14/2026' in h.row(2), 'LEFT, ENTER: 3/14 and on to the payee')
+    h.type('Paycheck' + ENTER, 60)
+    h.type('sal', 30)
+    h.type(ENTER + '1200' + ENTER, 200)
+    h.type(BREAK, 100)
+    check(h.wait_for('Quit', 3000), 'one entry, 3/14')
+    quiet(h)
+    h.type('P', 300)
+    h.type('R', 200)
+    h.type(RIGHT * 3, 100)
+    check('Every 2 wks' in h.row(21), 'R: every two weeks')
+    h.type(ENTER, 200)
+    check('03/28/2026' in h.row(21), 'offered: two weeks after its entry')
+    h.type(CLEAR + '3/10', 30)
+    h.type(ENTER, 300)
+    check('2wk 10' in h.row(2), 'next due the 10th, as typed')
+    h.type(BREAK, 300)
+    quiet(h)
+    check('1 recurring payment(s) due by Mar 14' in h.row(22), 'the summary: 3/10 due')
+    h.type('M', 300)
+    check('03/10/26' in h.row(3), 'M offers it on 3/10')
+    h.type('Y', 300)
+    h.type(' ', 300)
+    quiet(h)
+    check(word(h, 'nrec') == 2 and h.row(22).strip() == '', 'entered: the reminder gone')
+    h.type('D', 200)
+    h.type(CLEAR + '3/24/26' + ENTER, 300)
+    quiet(h)
+    check('1 recurring payment(s) due by Mar 24' in h.row(22), 'two weeks on, 3/24: due again')
+    h.close()
+
+
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None

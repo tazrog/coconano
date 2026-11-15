@@ -542,6 +542,11 @@ datescr lda     #T_DATE
         jsr     at
         ldx     #s_dq2
         jsr     puts
+        lda     #6
+        ldb     #2
+        jsr     at
+        ldx     #s_dq3
+        jsr     puts
         ldx     #s_dfoot
         jsr     footer
         ldd     workdate
@@ -562,9 +567,13 @@ datescr lda     #T_DATE
         stx     f_buf
         lda     #1
         sta     f_fresh
-ds1     jsr     edit
+ds1     jsr     dedit           ; (the arrows: + and -)
         cmpa    #K_BRK
         beq     ds9
+        cmpa    #'+'
+        beq     ds3
+        cmpa    #'-'
+        beq     ds4
         cmpa    #K_ENTER
         bne     ds1
         ldd     workdate
@@ -582,11 +591,35 @@ ds2     cmpd    workdate
         sta     catdirty
         sta     dirty
 ds9     rts
+ds3     lda     #1              ; a day on
+        bra     ds5
+ds4     lda     #-1             ; a day back
+ds5     sta     dsx
+        ldd     workdate        ; (from the date in the field)
+        std     refdate
+        ldx     #ebuf
+        jsr     parsdate
+        bcs     ds6
+        jsr     dstep           ; (the month's own length, leap years)
+        bcs     ds1
+        jsr     fmtdate
+        ldu     #ebuf
+        jsr     strcpy
+        lda     #1              ; (typing replaces it again)
+        sta     f_fresh
+        lda     #ROWS-2         ; (any "not a date" gone)
+        jsr     clrrow
+        bra     ds1
+ds6     ldx     #s_baddate
+        jsr     status
+        bra     ds1
 s_dq1   fcc     "Today's date:"
         fcb     0
 s_dq2   fcc     "ENTER keeps it, or type 11/9, 11/9/26 or the day."
         fcb     0
-s_dfoot fcc     "{ENTER} use this date  {CLEAR} type it again"
+s_dq3   fcc     "Up or Right: a day on.  Down or Left: a day back."
+        fcb     0
+s_dfoot fcc     "{ENTER} use this date {ARROWS} a day {CLEAR} type again"
         fcb     0
 s_baddate fcc   "That is not a date."
         fcb     0

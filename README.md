@@ -62,7 +62,7 @@ it, how to use it, and how it is put together.
 | BASIC ROM | **not in the bitstream**: built from `/ROMS` at every power-up, or from a ROM set |
 | HDMI | 720x480p59.94 or 720x576p50 with 48 kHz audio; or plain DVI 640x480 for a computer monitor |
 | Analogue audio | a 1-bit sigma-delta output on pin 86 for a headphone jack |
-| Keyboard | a USB keyboard through a Raspberry Pi Pico, laid out COCO NATURAL or PC MODERN |
+| Keyboard | a USB keyboard through a Raspberry Pi Pico, in the PC layout: keys type what is printed on them |
 | Joysticks | real 6-pin DIN sticks through an MCP3008, or USB gamepads through the Pico |
 | Cartridges | 8 or 16 KB images, autostarting as on the real machine |
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
@@ -424,10 +424,10 @@ file it came from.
 | Key | |
 |---|---|
 | **F12** | open the menu; inside it, back to the home page |
-| **F1** or left **Ctrl** | CARTS |
+| **F1** | CARTS |
 | **F2** or **Super** | DISKS |
-| **F3** or left **Alt** | TAPES |
-| **F4**, or **Tab** in COCO NATURAL | SETTINGS |
+| **F3** | TAPES |
+| **F4** | PRINTS: the print jobs, and a viewer for them |
 | **F6** | rewind the tape on the deck, at any time |
 | **F8** | fast forward the tape past its last recording, at any time |
 | **Page Up / Page Down** (menu) | 16 rows at a time |
@@ -435,10 +435,12 @@ file it came from.
 | **Home** | CLEAR |
 | **Escape** | BREAK; in the menu, back one level |
 
-Ctrl, Alt, Super and Tab are not CoCo keys, so the shortcuts take nothing
-from the machine; right Alt is left alone for AltGr. In **PC MODERN**, Tab is
+Super is not a CoCo key, so the shortcuts take nothing from the machine.
+SETTINGS has no key of its own: it is a row on the home page. Keys type what
+is printed on them (the COCO NATURAL layout was removed on 2026-11-15): Tab is
 the right arrow, and `[` and `]` type as printed (the CoCo's SHIFT-DOWN and
-SHIFT-RIGHT).
+SHIFT-RIGHT). SHIFT-0 (lower case on and off) and SHIFT-@ (pause a listing)
+have no PC key yet.
 
 **Volume** has ten steps of 3 dB; full volume is exactly the unscaled signal,
 and it starts at full at every power-up. It applies to HDMI and the headphone
@@ -479,8 +481,11 @@ EJECT DISK        IN 0123 *...       empties that drive; which drives are full
 NEW BLANK DISK    NEW03 (ENTER)      makes NEWnn.DSK in the folder shown
 ```
 
-**Renaming.** On a file in CARTS, DISKS, TAPES or CUSTOM ROMS press **Right**,
-or just start typing. Letters and digits type (eight at most), Backspace or
+On a disk, **Right** puts it in the first empty drive; pressed again it moves
+the disk to the next drive (0, 1, 2, 3, then round to 0). **Left** ejects it.
+
+**Renaming.** On a file in CARTS, DISKS, TAPES or CUSTOM ROMS press **R**,
+or just start typing (any letter but R). Letters and digits type (eight at most), Backspace or
 Left deletes, **Enter** saves, **Escape** cancels. Only the eight-character
 name changes, so a mounted disk or the tape on the deck carries on. A name
 already used in that folder is refused. Folders are not renamed.
@@ -570,6 +575,14 @@ a job ends after 2.5 s with nothing sent; past 128 KB it carries on in the next
 number. With no `/PRINTS` folder there is no printer. The SD card program
 copies the jobs off as text and as a PDF on green-bar paper.
 
+**PRINTS** in the menu (**F4**) lists the jobs, and **Enter** shows one on
+screen, 56 columns, a line to a row. **Down** carries on where the screen
+stopped and on into the next 512-byte page; **Up** goes back to the top of
+the page, then to the page before; **Escape** goes back to the list. The page
+is read into the printer's own 512-byte buffer, which is free whenever no job
+is open, so the viewer costs no memory of its own. It assumes the file is in
+one contiguous run, as every job the printer writes is.
+
 Nothing on the card changes until a job closes: its clusters are found free
 when it opens, filled as it goes, and the FAT chain and directory entry are
 written at the end, so a power cut mid-job leaves no trace.
@@ -609,7 +622,6 @@ first save.
 | VDG chip | MC6847 / MC6847T1 | the T1 shows true lower case once a program sets GM0 (`POKE 65314,16`), as in a CoCo 2B |
 | Speed poke | OFF / POKE 65495,0 / POKE 65497,0 | runs as if the poke had been typed; back to normal while the cassette motor runs |
 | Video standard | 480P NTSC 60HZ / 576P PAL 50HZ | 720x480p59.94 or 720x576p50; PAL gives a 50 Hz field interrupt, as a PAL machine does |
-| Keyboard layout | COCO NATURAL / PC MODERN | Natural: each key is the CoCo key in its place (SHIFT-2 is a quote). Modern: the symbol printed on the key |
 | Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR sends plain DVI at 640x480 60 Hz, the one mode every display must accept; no HDMI sound there, use the jack |
 | HDMI audio | ON / OFF | OFF sends silence to the display and leaves the jack playing |
 
@@ -628,8 +640,34 @@ and no RTL can change that. In order of how likely each is to help:
 3. **A short, good cable straight into the display**, with no adapters,
    switches, soundbars or receivers in between, and try another input.
 4. **PC MONITOR** for computer monitors, which often refuse the television
-   modes 720x480 and 720x576. 720p and 1080p are not possible: the whole design
-   runs off one 27 MHz clock, and 1080p is beyond this part's serialisers.
+   modes 720x480 and 720x576.
+5. **The Monitor edition** (below) if a computer monitor still shows nothing:
+   it sends 1280x720, which every monitor takes. 1080p is beyond this part's
+   serialisers.
+
+### The Monitor edition (720p)
+
+```bash
+make monitor
+FS=impl/pnr/coco2_monitor.fs tools/flash.sh flash
+```
+
+A second bitstream, `impl/pnr/coco2_monitor.fs`, with the same machine and a
+different video output: **1280x720 DVI**, as the Tang09 sends, for computer
+monitors that will not show the 480p/576p television modes. 720p59.94 when
+the CoCo is NTSC, 720p50 when it is PAL. ASPECT 4:3 draws the picture 960
+wide with black either side; 16:9 fills the screen. There is no HDMI sound
+(DVI has none), so use the headphone jack; the DISPLAY setting's HDMI TV /
+PC MONITOR choice does nothing here, and the DISPLAY button only switches
+between 60 Hz and 50 Hz every second press.
+
+The chip is full, so this edition makes room by building the character ROM
+as one dual-port block instead of two (`tools/gen_charrom_init.py`) and by
+leaving out the HDMI audio packets. The CoCo runs off the 27 MHz crystal
+directly, and `src/video/dvi720.v` scales its raster to 720p through a
+two-line buffer, locked to it line for line (see that file's header).
+`sim/rtl/tb_dvi720.v` checks the lock and the scaling. To go back, flash
+the normal `impl/pnr/coco2.fs`.
 
 ---
 

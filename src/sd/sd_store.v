@@ -67,6 +67,12 @@ module sd_store #(
     output wire        sd_mosi,
     input  wire        sd_miso,
     output reg         sd_cs,
+    // Which socket the bus is talking to: 0 = the Tang Nano's own microSD
+    // slot, 1 = the carrier board's (CoCo Nano REV 6 J5, the Full CoCo's
+    // J5).  The top level steers CS, CLK, MOSI and MISO with it.  Power-up
+    // tries slot 0; if that card cannot be brought up -- no card, no answer,
+    // no FAT -- it tries slot 1 once, and stays on whichever came up.
+    output reg         slot,
 
     // --- catalogue ---------------------------------------------------------
     output reg  [7:0]  n_total,        // entries catalogued
@@ -76,8 +82,12 @@ module sd_store #(
     output reg  [7:0]  b_cust,         // first /CUSTOM entry: where the menu
                                        // starts listing, /ROMS being the
                                        // machine's own and not a choice
-    // {0, entry[6:0], char[2:0]}, or {1, 4'd0, slot[2:0], char} for the slots
-    // after the catalogue: the folders open (0, 1) and the drives' disks (4-7).
+    output reg  [7:0]  b_prn,          // first /PRINTS entry: the PRINTS list
+                                       // is b_prn up to n_total
+    // {0, entry[6:0], char[2:0]} for the catalogue; {5'b10101, slot[2:0],
+    // char} for the name slots -- the folders open (0, 1), STANDARD (2), the
+    // drives' disks (4-7); and the menu's labels and the print viewer's page
+    // (see the name RAM's map below).
     input  wire [10:0] name_addr,
     output wire [7:0]  name_char,
 
@@ -239,6 +249,23 @@ module sd_store #(
     input  wire        prn_stb,
     input  wire [7:0]  prn_byte,
     output wire        prn_busy,
+    // The menu is showing PRINTS: someone wants to read what was printed, so
+    // a job ends after an eighth of the usual quiet (0.3 s, not 2.5) and is
+    // in the list at once rather than a few seconds after it was opened.
+    input  wire        prn_look,
+
+    // The menu's print viewer.  view_req asks for 512-byte page `view_page`
+    // of catalogue entry act_idx, which lands in names[1536-2047] -- the
+    // printer's own buffer, free whenever no job is open -- where the overlay
+    // reads it through name_addr.  view_len is how many of those bytes are
+    // the file's, view_more whether a page follows.  view_ready drops at a
+    // request, and again if a print job opens (it writes into the same
+    // buffer), and rises when the page is in.
+    input  wire        view_req,
+    input  wire [7:0]  view_page,      // 0-255: 128 KB, a print job's most
+    output reg         view_ready,
+    output reg  [9:0]  view_len,
+    output reg         view_more,
 
     // --- card state --------------------------------------------------------
     // --- auto start -----------------------------------------------------------
@@ -269,9 +296,9 @@ module sd_store #(
 
     localparam E_NONE=4'd0, E_CMD0=4'd1, E_ACMD41=4'd2, E_R1=4'd3,
                E_TOKEN=4'd4, E_FS=4'd5, E_NOFILE=4'd6, E_WRITE=4'd7,
-               E_BIG=4'd8,
-               // 9 was E_NOCFG, "no COCO2.CFG on the card", which nothing can
-               // report any more: a save with no file creates one.
+               // 8 was E_BIG, which nothing raised.  9 was E_NOCFG, "no
+               // COCO2.CFG on the card", which nothing can report any more:
+               // a save with no file creates one.
 
                // creating a file: no run of free clusters long enough, and
                // no usable end-of-directory slot to publish it in
@@ -298,12 +325,24 @@ module sd_store #(
     // folders open (level 1, level 2), copied in as each one is entered so the
     // title bar can name it after the list has been replaced by its contents.
     // 2048 x 8 is still one block RAM, as 1024 x 8 was.
+    //
+    // The whole RAM, as tools/gen_menu_text.py lays it out:
+    //    0-1023     the catalogue
+    //    1024-1343  the menu's home-page labels, 32 bytes a row
+    //    1344-1407  the name slots, 8 bytes each
+    //    1408-1535  the SETTINGS labels, 16 bytes a row
+    //    1536-2047  the printer's buffer, and the print viewer's page
+    // The labels and STANDARD (slot 2) are in the bitstream, from
+    // menu_text.hex; nothing writes them.  Every region's address is bits
+    // side by side, so no reader needs an adder.
     reg [7:0] names [0:2047];
+    initial $readmemh("menu_text.hex", names);
     reg [10:0] nm_waddr;
-    // Slots after the catalogue, at names[1024 + slot*8]: 0 and 1 the folders
-    // open (level 1, level 2), 4-7 the disk in drives 0-3.  The drive's copy
-    // is what lets the DRIVE row name a disk mounted from another folder,
-    // whose catalogue entry is no longer in the list.
+    // Name slots, at names[1344 + slot*8]: 0 and 1 the folders open (level
+    // 1, level 2), 2 "STANDARD" (the ROM list's row for /ROMS), 4-7 the disk
+    // in drives 0-3.  The drive's copy is what lets the DRIVE row name a disk
+    // mounted from another folder, whose catalogue entry is no longer in the
+    // list.
     //
     // A name is copied out of the catalogue into its slot through the read
     // port, borrowed from the overlay for eight clocks.
@@ -366,7 +405,14 @@ module sd_store #(
     end
 
     // --- one disk sector, 256 bytes -----------------------------------------
+    // A block RAM, the one coco_charrom's single dual-port block freed: as
+    // distributed RAM it was 32 RAM16s, about 190 logic cells.  Not in the
+    // Monitor edition, whose 720p line buffer (dvi720.v) has that block.
+`ifdef MONITOR720
     reg [7:0] dbuf [0:255];
+`else
+    (* syn_ramstyle = "block_ram" *) reg [7:0] dbuf [0:255];
+`endif
     // A .DSK sector is 256 bytes and an SD sector is 512, so rewriting one
     // means putting the other half back unchanged.  dbuf holds the CPU's new
     // data, so the untouched half is read into here first.  Distributed RAM:
@@ -427,7 +473,9 @@ module sd_store #(
                // sector in so a few bytes of it can be changed
                PH_FSCAN=4'd10, PH_RMW=4'd11,
                // walking /TAPES for the entry of a tape to rename
-               PH_REN=4'd12;
+               PH_REN=4'd12,
+               // a page of a print file, into names[1536 + byte]
+               PH_VIEW=4'd13;
 
     // --- directory entry under construction ---------------------------------
     reg [7:0]  dname [0:10];
@@ -503,7 +551,6 @@ module sd_store #(
     reg        rs_bad, rs_walk, rs_first, rs_new, rs_rebuild;
     reg        rset_pending, rset_stdq;
     reg [6:0]  rset_ix;
-    reg [3:0]  std_cnt;                // "STANDARD" into name slot 2, once
     assign rs_std = (rs_clust == 28'd0) || rs_bad;
     wire rs_go    = (stage == 3'd3) && (rs_clust != 28'd0) && !rs_bad;
     wire rs_block = (stage == 3'd4) && rs_walk && (rs_first || rs_bad);
@@ -530,9 +577,8 @@ module sd_store #(
     reg        comb_on;                // ... and that is what the machine runs
     reg        tape_auto;              // this mount is the power-up one
     reg        cfg_done;               // settings already read this power-up
-    reg        auto_boot;              // this load is the power-up one
 
-    reg [31:0] cur_cluster, next_cluster, file_cluster, file_size, bytes_done;
+    reg [31:0] cur_cluster, next_cluster, file_size, bytes_done;
     reg [7:0]  sec_in_clust;
     reg        to_rom;                 // this load goes to the BASIC ROM
     reg        to_half;                // ... into its top half, $A000
@@ -557,6 +603,10 @@ module sd_store #(
     // Requests are latched rather than acted on directly: they can arrive at
     // any time, and the FSM is usually in the middle of something.
     reg        load_pending, mount_pending, save_pending, secr_pending;
+    reg        view_pending;           // a print page asked for
+    reg [6:0]  view_idx;
+    reg [17:0] view_last;              // the file's last byte: page, offset
+    reg [7:0]  view_pg;
     // CSAVE recording.  Bytes land in the shared sector buffer 256 at a time
     // and each full block is written into the mounted scratch file, which is
     // recognised by name so a real tape can never be overwritten.
@@ -778,6 +828,10 @@ module sd_store #(
     reg        prn_slot_have;
     reg [3:0]  np_d1, np_d0;           // next free PRINTnn number, as digits
     wire prn_end  = &prn_quiet;
+    // Quiet long enough for the job to end: the full time, or an eighth of it
+    // while the menu is showing PRINTS.
+    wire prn_done = prn_end
+                 || (prn_look && (prn_quiet[PRN_QUIET_W-1:PRN_QUIET_W-3] != 3'd0));
     // something is owed to a file that is not open yet
     wire prn_want = prn_hold_v || prn_lf || (prn_cnt != 10'd0);
     wire prn_full = prn_secs[8];
@@ -859,7 +913,7 @@ module sd_store #(
       H_MNT=35,   H_MNTCL=36,  H_MNTFAT=37, H_MNTHDR=38, H_MNTDONE=39,
       H_SECGO=40, H_SECRD=41,  H_SECDONE=42,
       H_SAVE=43,  H_SAVE2=44,
-      W_CMD=45,   W_GAP=46,    W_GAP_W=47, W_TOKEN=48, W_TOKEN_W=49,
+      W_GAP=46,    W_GAP_W=47, W_TOKEN=48, W_TOKEN_W=49,
       W_DATA=50,  W_DATA_W=51, W_CRC=52,   W_CRC_W=53,  W_DATA_P=81,
       W_RESP=54,  W_RESP_W=55, W_BUSY=56,  W_BUSY_W=57, W_END=58, W_END_W=59,
       S_ERROR=60,
@@ -891,7 +945,9 @@ module sd_store #(
       // the virtual printer: a job's run found, a sector of it written
       P_OPEN2=118, P_WDONE=119,
       // a ROM set picked
-      H_RSETW=120, H_RSET2=121, H_RSCAN=122;
+      H_RSETW=120, H_RSET2=121, H_RSCAN=122,
+      // the menu's print viewer: one page of a /PRINTS file into names[]
+      V_W=123, V_GO=124, V_GO2=125, V_DONE=126;
 
     reg [6:0]  st, ret, sec_ret, w_ret;
     // The catalogue's write port is otherwise only used by the scan and by
@@ -930,6 +986,8 @@ module sd_store #(
     wire [19:0] tok_limit = (phase == PH_SEC) ? TOK_SEC : 20'hFFFFF;
     reg [15:0] acmd_tries;
     reg [7:0]  pwr_cnt;
+    reg        card_up;      // init got as far as a FAT volume
+    reg        slot_tried;   // the other slot has had its turn
     reg [1:0]  crc_cnt;
     reg [19:0] busy_tries;
 
@@ -1114,7 +1172,7 @@ module sd_store #(
          (stage == 3'd3) ? (is_cas || is_wav) :
          (stage == 3'd4) ? (is_rom || is_ccc) :
          (stage == 3'd5) ? (is_rom || is_ccc) :
-         (stage[0] && !dattr[1]));        // /AUTO: any file not hidden
+         !dattr[1]);                      // /PRINTS and /AUTO: any file not hidden
 
     // PRINTnn.TXT, a finished print job, so the next one gets a new number
     wire is_printnn = (dname[0]=="P") && (dname[1]=="R") && (dname[2]=="I")
@@ -1142,8 +1200,8 @@ module sd_store #(
     // lists only this one.
     wire hit_cust  = ent_live && ent_dir &&
                      ((name8 == "CUSTOM  ") || (name8 == "CUSTOMS "));
-    // Where the virtual printer's jobs go.  Not catalogued: nothing in it is
-    // anything the menu loads.
+    // Where the virtual printer's jobs go.  Catalogued last, after /CUSTOM,
+    // for the menu's PRINTS list and its viewer.
     wire hit_prints = ent_live && ent_dir &&
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO2   ");
@@ -1311,10 +1369,14 @@ module sd_store #(
             b_tape    <= 8'd0;
             b_rom     <= 8'd0;
             b_cust    <= 8'd0;
+            b_prn     <= 8'd0;
             status    <= ST_INIT;
             err       <= E_NONE;
             retries   <= 3'd0;
             pwr_cnt   <= 8'd0;
+            slot      <= 1'b0;
+            card_up   <= 1'b0;
+            slot_tried <= 1'b0;
             nw_active <= 1'b0;
             eval      <= 1'b0;
             dir_end   <= 1'b0;
@@ -1326,6 +1388,13 @@ module sd_store #(
             found     <= 8'd0;
             phase     <= PH_NONE;
             load_pending  <= 1'b0;
+            view_pending  <= 1'b0;
+            view_idx      <= 7'd0;
+            view_pg       <= 8'd0;
+            view_last     <= 18'd0;
+            view_ready    <= 1'b0;
+            view_len      <= 10'd0;
+            view_more     <= 1'b0;
             mount_pending <= 1'b0;
             tapem_pending <= 1'b0;
             taper_pending <= 1'b0;
@@ -1355,7 +1424,7 @@ module sd_store #(
             rs_clust   <= 28'd0; cfg_rs <= 28'd0; rs_bad <= 1'b0; rs_walk <= 1'b0;
             rs_first   <= 1'b0;  rs_new <= 1'b0;  rs_rebuild <= 1'b0;
             rset_pending <= 1'b0; rset_stdq <= 1'b0; rset_ix <= 7'd0;
-            rs_idx     <= 7'd0;  rs_seen <= 1'b0; std_cnt <= 4'd0;
+            rs_idx     <= 7'd0;  rs_seen <= 1'b0;
             rs_busy    <= 1'b0;
             tape_auto <= 1'b0;
             tape_scratch <= 1'b0; meta_scr <= 1'b0; meta_blank <= 1'b0;
@@ -1424,7 +1493,6 @@ module sd_store #(
             to_rom    <= 1'b0; to_half <= 1'b0;
             rom_nocart <= 1'b0; was_rom <= 1'b0; busy_wronly <= 1'b0;
             cfg_done   <= 1'b0;
-            auto_boot  <= 1'b0;
         end else begin
             tx_start <= 1'b0;
             ren_ok   <= 1'b0;
@@ -1451,6 +1519,14 @@ module sd_store #(
 
             // --- latch incoming requests -----------------------------------
             if (load_req)  begin load_pending  <= 1'b1; pending_idx <= act_idx; end
+            if (view_req) begin
+                view_pending <= 1'b1;
+                view_idx     <= act_idx;
+                view_pg      <= view_page;
+                view_ready   <= 1'b0;
+            end
+            // A print job writes into the page's buffer.
+            if (prn_open) view_ready <= 1'b0;
             if (mount_req) begin
                 mount_pending <= 1'b1;
                 mount_idx     <= act_idx;
@@ -1632,19 +1708,6 @@ module sd_store #(
                 tape_mounted <= 1'b0;
                 decb_loaded  <= 1'b0;
             end
-            // "STANDARD", the COCO ROMS list's row for /ROMS, into name slot
-            // 2 once after reset: the overlay draws it as it draws a name,
-            // which costs no label literal
-            if (!std_cnt[3] && nm_free && !prn_open) begin
-                nm_we    <= 1'b1;
-                nm_waddr <= {1'b1, 4'd0, 3'b010, std_cnt[2:0]};
-                case (std_cnt[2:0])
-                3'd0: nm_wdata <= "S"; 3'd1: nm_wdata <= "T"; 3'd2: nm_wdata <= "A";
-                3'd3: nm_wdata <= "N"; 3'd4: nm_wdata <= "D"; 3'd5: nm_wdata <= "A";
-                3'd6: nm_wdata <= "R"; default: nm_wdata <= "D";
-                endcase
-                std_cnt  <= std_cnt + 4'd1;
-            end
             if (hard_req) begin
                 hard_pending <= 1'b1;
                 dsk_mounted  <= 1'b0;
@@ -1671,12 +1734,10 @@ module sd_store #(
             if (forget_req && dk_found) begin
                 load_pending <= 1'b1;
                 pending_idx  <= dk_idx;
-                auto_boot    <= 1'b1;     // a reload, not a new choice to save
             end else if (forget_req && comb_on && big_found) begin
                 // the disk ROM lives in the BASIC's own file: load it again
                 load_pending <= 1'b1;
                 pending_idx  <= big_idx;
-                auto_boot    <= 1'b1;
             end
             if (sec_req) begin
                 secr_pending <= 1'b1;
@@ -2186,6 +2247,11 @@ module sd_store #(
                         ob_wdata <= rx_data;
                     end
                 end
+                PH_VIEW: begin
+                    nm_we    <= 1'b1;
+                    nm_waddr <= {2'b11, didx};
+                    nm_wdata <= rx_data;
+                end
                 PH_HDR: begin
                     // A JVC header starts with the sector count per track.
                     if (didx == 9'd0) dsk_spt <= (rx_data >= 8'd1 && rx_data <= 8'd36)
@@ -2301,6 +2367,7 @@ module sd_store #(
                 fat_begin     <= part_lba + {16'd0, reserved};
                 cluster_begin <= part_lba + {16'd0, reserved}
                                  + (fat_size * {24'd0, nfats});
+                card_up      <= 1'b1;
                 status       <= ST_DIR;
                 stage        <= 3'd0;
                 found        <= 8'd0;
@@ -2346,6 +2413,7 @@ module sd_store #(
                 if (stage == 3'd2) b_tape <= found;
                 if (stage == 3'd3) b_rom  <= found;
                 if (stage == 3'd4) b_cust <= found;
+                if (stage == 3'd5) b_prn  <= found;
 
                 // Settings are read between the root scan and the
                 // subdirectories, not after everything.  The saved boot ROM is
@@ -2362,9 +2430,9 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                // /PRINTS is walked after /CUSTOM, and adds nothing to the
-                // catalogue: `found` is where /CUSTOM left it.  Then /AUTO,
-                // at power-up only, whose file goes in past n_total.
+                // /PRINTS is walked after /CUSTOM, and its files end the
+                // catalogue: n_total is where they stop.  Then /AUTO, at
+                // power-up only, whose file goes in past n_total.
                 end else if ((stage[2:1] == 2'b11) && (stage[0] || !sub_have[6])) begin
                     if (!stage[0]) n_total <= found;
                     if (stage[0]) begin
@@ -2403,7 +2471,6 @@ module sd_store #(
                         if (bas_rank != 2'd0) begin
                             load_pending <= 1'b1;
                             pending_idx  <= bas_idx;
-                            auto_boot    <= 1'b1;
                             boot_after   <= dk_found;
                         end
                         rs_new <= 1'b0;
@@ -2585,7 +2652,7 @@ module sd_store #(
                 // A full sector of it, or the part of one there is once the
                 // job has gone quiet.  Straight out of names[] into the run.
                 end else if (prn_open && !prn_op && !prn_full
-                             && (prn_cnt[9] || (prn_end && prn_dirty))) begin
+                             && (prn_cnt[9] || (prn_done && prn_dirty))) begin
                     prn_op <= 1'b1;
                     lba    <= mk_lba;
                     wmode  <= WM_PRN;
@@ -2596,7 +2663,7 @@ module sd_store #(
                 // the shared sector buffer, so it waits for the drive to be
                 // quiet, as a rename does.
                 end else if (prn_open && !prn_op && fdc_idle
-                             && (prn_full || (prn_end && !prn_dirty
+                             && (prn_full || (prn_done && !prn_dirty
                                               && !prn_hold_v && !prn_lf))) begin
                     // Quiet: what is in the buffer is the last sector, already
                     // written.  Full: it is the start of the next file.
@@ -2697,7 +2764,6 @@ module sd_store #(
                     if (dk_found || (comb_on && big_found)) begin
                         load_pending <= 1'b1;
                         pending_idx  <= dk_found ? dk_idx : big_idx;
-                        auto_boot    <= 1'b1;
                     end else begin
                         busy <= 1'b1;
                         st   <= H_HARD;
@@ -2718,6 +2784,15 @@ module sd_store #(
                 end else if (rs_rebuild && !save_pending && !mk_pending && !mk_busy) begin
                     rs_rebuild <= 1'b0;
                     st         <= H_RSCAN;
+                // A page for the print viewer, while no print job holds the
+                // buffer it goes into.  A job opens only from here, so none
+                // can start while the page is being read.
+                end else if (view_pending && !prn_open && !prn_want && !prn_op
+                             && n_total != 8'd0) begin
+                    view_pending <= 1'b0;
+                    view_ready   <= 1'b0;
+                    meta_raddr   <= view_idx;
+                    st           <= V_W;
                 end else if (mk_pending && !prn_open) begin
                     mk_pending <= 1'b0;
                     mk_busy    <= 1'b1;
@@ -2785,7 +2860,6 @@ module sd_store #(
                 to_half      <= (rl_mode == 2'd2);
                 vec_hi       <= 8'd0;
                 ecb_sig      <= 2'd0;
-                auto_boot <= 1'b0;
                 if (ms_q == 32'd0 || mc_q < 32'd2) begin
                     err <= E_NOFILE; st <= S_ERROR;
                 end else st <= H_FILESEC;
@@ -2904,11 +2978,9 @@ module sd_store #(
                     if (ecb_sig == 2'b11) begin
                         rl_mode      <= 2'd1;
                         load_pending <= 1'b1;
-                        auto_boot    <= 1'b1;      // it is not a fresh choice
                     end else if (vec_hi[7:5] == 3'b101) begin
                         rl_mode      <= 2'd2;
                         load_pending <= 1'b1;
-                        auto_boot    <= 1'b1;
                     end
                 end else if ((rl_mode == 2'd1) && !bas_ok
                              && (bas_rank != 2'd0) && (bas_idx != pending_idx)) begin
@@ -2917,7 +2989,6 @@ module sd_store #(
                     // vector of its own.  So the card is asked for one.
                     load_pending <= 1'b1;
                     pending_idx  <= bas_idx;
-                    auto_boot    <= 1'b1;
                 end else if ((rl_mode == 2'd2) && !ecb_ok && ext_found
                              && (ext_idx != pending_idx)) begin
                     // The other way round: a Color BASIC has just gone in at
@@ -2928,7 +2999,6 @@ module sd_store #(
                     // apart, the Extended one is fetched now.
                     load_pending <= 1'b1;
                     pending_idx  <= ext_idx;
-                    auto_boot    <= 1'b1;
                 end else if (boot_after && dk_found
                              && (dk_idx != pending_idx)) begin
                     // The BASIC is in; now the card's disk ROM goes on top of
@@ -2937,7 +3007,6 @@ module sd_store #(
                     boot_after   <= 1'b0;
                     load_pending <= 1'b1;
                     pending_idx  <= dk_idx;
-                    auto_boot    <= 1'b1;
                 end
                 // Out of /ROMS (or a set, or /CUSTOM) and a BASIC, or half of
                 // one: not a cartridge.  Anything else that size is kept as
@@ -3119,6 +3188,50 @@ module sd_store #(
             end
 
             // ================= tape ========================================
+            // ---- the print viewer: page view_pg of entry view_idx -------
+            // Printer files are written into one contiguous run of
+            // clusters, so page n is n sectors on from the first: no FAT
+            // walk.  (A file copied on from a PC is almost always laid out
+            // the same way; one that is not shows the wrong text from its
+            // second cluster on.)
+            V_W: st <= V_GO;
+            // Sizes in 18 bits: a page number is 8, so nothing past 128 KB
+            // is reachable anyway, and anything longer reads as that long.
+            // The page goes in as sec_in_clust, which clust_lba already adds.
+            V_GO: begin
+                cur_cluster  <= mc_q;
+                sec_in_clust <= view_pg;
+                view_last    <= ((ms_q[29:18] != 12'd0) ? 18'h3FFFF : ms_q[17:0]) - 18'd1;
+                if (mc_q[31:1] == 31'd0 || ms_q[29:0] == 30'd0) begin
+                    view_len   <= 10'd0;
+                    view_more  <= 1'b0;
+                    view_ready <= !view_pending;
+                    st         <= H_IDLE;
+                end else
+                    st <= V_GO2;
+            end
+            V_GO2: if ({1'b0, view_pg} > view_last[17:9]) begin
+                // past the end of the file
+                view_len   <= 10'd0;
+                view_more  <= 1'b0;
+                view_ready <= !view_pending;
+                st         <= H_IDLE;
+            end else begin                     // clust_lba follows cur_cluster
+                lba     <= clust_lba;
+                phase   <= PH_VIEW;
+                sec_ret <= V_DONE;
+                st      <= S_SEC;
+            end
+            V_DONE: begin
+                view_len   <= ({1'b0, view_pg} == view_last[17:9])
+                              ? ({1'b0, view_last[8:0]} + 10'd1) : 10'd512;
+                view_more  <= ({1'b0, view_pg} < view_last[17:9]) && (view_pg != 8'd255);
+                // another page asked for meanwhile: that one, not this
+                view_ready <= !view_pending;
+                phase      <= PH_NONE;
+                st         <= H_IDLE;
+            end
+
             T_MNTW: st <= T_MNT;
             T_MNT: begin
                 tape_first   <= mc_q;
@@ -3390,15 +3503,15 @@ module sd_store #(
                 end
             end
             // Eight characters through the borrowed read port, each written
-            // a clock after it was addressed: names[1024 + slot*8 + c].  The
+            // a clock after it was addressed: names[1344 + slot*8 + c].  The
             // address is eleven bits with the top one set; ten bits would
-            // land on catalogue entries 64 and 65 instead (the first build
-            // of this did exactly that).
+            // land on catalogue entries instead (the first build of this did
+            // exactly that).
             H_CDN: begin
                 cdn_c <= cdn_c + 4'd1;
                 if (cdn_c != 4'd0) begin
                     nm_we    <= 1'b1;
-                    nm_waddr <= {1'b1, 4'd0, cpy_slot, cdn_c[2:0] - 3'd1};
+                    nm_waddr <= {5'b10101, cpy_slot, cdn_c[2:0] - 3'd1};
                     nm_wdata <= name_q;
                 end
                 if (cdn_c == 4'd7) cdn_on <= 1'b0;
@@ -3943,7 +4056,22 @@ module sd_store #(
             // ================= error =======================================
             // A failure while serving the drive must still answer the FDC,
             // otherwise DECB spins in its BUSY poll forever.
-            S_ERROR: if (wr_disk) begin
+            // Bring-up failed on the first socket: try the other one, from
+            // the top (74+ clocks at the slow rate, then CMD0).  Only once,
+            // and only before a card was up, so a card with no FAT in one
+            // slot and none in the other still ends in ST_ERR as before.
+            S_ERROR: if (!card_up && !slot_tried) begin
+                slot       <= ~slot;
+                slot_tried <= 1'b1;
+                sd_cs      <= 1'b1;
+                fast       <= 1'b0;
+                pwr_cnt    <= 8'd0;
+                retries    <= 3'd0;
+                phase      <= PH_NONE;
+                err        <= E_NONE;
+                status     <= ST_INIT;
+                st         <= S_PWRUP;
+            end else if (wr_disk) begin
                 wr_disk  <= 1'b0;
                 secw_ack <= 1'b1;
                 secw_err <= 1'b1;

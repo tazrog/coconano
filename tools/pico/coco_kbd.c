@@ -203,21 +203,20 @@ static const menu_key_t EXTRA_KEY[] = {
                //       and the FPGA, which knows the layout, ignores bit 7
 };
 
-// The same three again on keys a hand finds without looking.  Ctrl, Alt and
-// the Super key are not on a CoCo keyboard at all and nothing here has ever
-// read them -- only Shift is looked at, in shift_down() -- so binding them
-// cannot take a keystroke away from the machine.  They arrive in the HID
-// modifier bitmap, not the key array, so they need their own table: bit 0 is
-// left Ctrl, 1 left Shift, 2 left Alt, 3 left Super, and 4 to 7 the same on
-// the right.
+// DISKS again on the Super key, which a hand finds without looking.  It is not
+// on a CoCo keyboard and nothing here reads it otherwise -- only Shift is
+// looked at, in shift_down() -- so binding it cannot take a keystroke away
+// from the machine.  Modifiers arrive in the HID modifier bitmap, not the key
+// array, so they need their own table: bit 0 is left Ctrl, 1 left Shift, 2
+// left Alt, 3 left Super, and 4 to 7 the same on the right.
 //
-// Right Alt is the one left out on purpose: on a European layout AltGr types
-// symbols, and those keystrokes belong to the machine.
+// Left Ctrl and left Alt used to open CARTS and TAPES the same way; they were
+// dropped (2026-11-15), so Ctrl and Alt now do nothing on a CoCo 2.  Right Alt
+// was always left alone: on a European layout AltGr types symbols, and those
+// keystrokes belong to the machine.
 typedef struct { uint8_t mask; uint8_t bit; } mod_key_t;
 static const mod_key_t EXTRA_MOD[] = {
-    {0x01,3},  // left Ctrl     CARTS
     {0x88,4},  // either Super  DISKS
-    {0x04,5},  // left Alt      TAPES
 };
 
 // The four keys a CoCo 3 keyboard has and a CoCo 2's does not, and the two

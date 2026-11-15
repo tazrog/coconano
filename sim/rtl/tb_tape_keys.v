@@ -26,15 +26,15 @@ module tb_tape_keys;
         .btn_menu_press(1'b0), .btn_next_press(1'b0),
         .key_menu(keys[MENU]), .key_up(keys[UP]), .key_down(keys[DOWN]),
         .key_enter(keys[ENTER]), .key_esc(keys[ESC]),
-        .key_carts(keys[CARTS]), .key_disks(1'b0), .key_tapes(1'b0), .key_setts(keys[SETTS]),
+        .key_carts(keys[CARTS]), .key_disks(1'b0), .key_tapes(1'b0), .key_prints(1'b0),
         .key_rew(keys[REW]), .key_tend(keys[TEND]), .key_pgup(1'b0), .key_pgdn(1'b0),
         .no_basic(1'b0),
         .key_right(1'b0), .key_pos(6'd0), .key_pos_stb(1'b0),
         .ren_ok(1'b0), .ren_err(1'b0),
-        .n_total(8'd6), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
+        .n_total(8'd6), .b_prn(8'd6),
+        .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
         .b_cust(8'd4),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
-        .dsk_mounted(1'b0),
         .set_loaded(16'h0001), .set_valid(set_valid),
         .menu_open(menu_open), .level(level), .sel(sel),
         .folder_base(), .folder_files(), .first_file(), .total_rows(),
@@ -56,6 +56,15 @@ module tb_tape_keys;
     endtask
     task us(input integer n); repeat (n * 27) @(posedge clk); endtask
     task press(input integer k); begin #1 keys[k] = 1; @(posedge clk); #1 keys[k] = 0; us(5); end endtask
+    // SETTINGS has no key of its own: F12 to the home page, down to it, Enter
+    task open_settings;
+        begin
+            if (!menu_open) press(MENU);
+            press(MENU);
+            repeat (5) press(DOWN);
+            press(ENTER);
+        end
+    endtask
 
     integer rews = 0, tends = 0;
     always @(posedge clk) begin if (act_trew) rews = rews + 1; if (act_tend) tends = tends + 1; end
@@ -81,7 +90,7 @@ module tb_tape_keys;
         press(CARTS);
         both("CARTS");
         check(level == L_CART, "  still in CARTS");
-        press(SETTS); press(DOWN);
+        open_settings; press(DOWN);
         both("SETTINGS");
         check(level == L_SET && sel == 8'd1, "  still on ARTIFACT COLOR, nothing changed");
         check(settings == 16'h0001, "  no setting touched");

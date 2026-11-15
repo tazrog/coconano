@@ -33,11 +33,11 @@ int main(void) {
     modifiers = 0x02; check(extra_byte() == 0, "left Shift alone does nothing");
     modifiers = 0x20; check(extra_byte() == 0, "right Shift alone does nothing");
     modifiers = 0x40; check(extra_byte() == 0, "right Alt is left alone (AltGr)");
-    modifiers = 0x01; check(extra_byte() == 1u << 3, "left Ctrl goes to CARTS");
-    modifiers = 0x10; check(extra_byte() == 0, "right Ctrl is free again");
+    modifiers = 0x01; check(extra_byte() == 0, "left Ctrl is no shortcut");
+    modifiers = 0x10; check(extra_byte() == 0, "nor is right Ctrl");
+    modifiers = 0x04; check(extra_byte() == 0, "nor is left Alt");
     modifiers = 0x08; check(extra_byte() == 1u << 4, "the Super key goes to DISKS");
     modifiers = 0x80; check(extra_byte() == 1u << 4, "and so does the right one");
-    modifiers = 0x04; check(extra_byte() == 1u << 5, "left Alt goes to TAPES");
 
     clear();
     hold(0x2B); check(extra_byte() == 1u << 7, "Tab goes to SETTINGS on bit 7, natural layout only");

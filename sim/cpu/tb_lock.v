@@ -40,6 +40,8 @@ module tb_lock;
 
     reg nreset = 0, nreset_m = 0, nirq = 1, nfirq = 1, nnmi = 1, nhalt = 1;
 
+    wire [111:0] regs_m;
+
     cpu6809e newc (
         .clk(clk), .e_fall(e_fall), .q_fall(q_fall), .D(din_n), .DOut(dout_n), .ADDR(addr_n), .RnW(rnw_n),
         .nIRQ(nirq), .nFIRQ(nfirq), .nNMI(nnmi), .nHALT(nhalt), .nRESET(nreset),
@@ -48,7 +50,6 @@ module tb_lock;
         .D(din_m), .DOut(dout_m), .ADDR(addr_m), .RnW(rnw_m), .E(E), .Q(Q),
         .nIRQ(nirq), .nFIRQ(nfirq), .nNMI(nnmi), .nHALT(nhalt), .nRESET(nreset_m),
         .nDMABREQ(1'b1), .BS(), .BA(), .AVMA(), .BUSY(), .LIC(lic_m), .RegData(regs_m));
-    wire [111:0] regs_m;
     // the registers, compared whenever the new core is fetching an opcode: by
     // then both have finished the instruction before, so a difference that
     // never reached the bus (a flag, a pointer) is caught where it happened

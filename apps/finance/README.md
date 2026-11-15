@@ -24,7 +24,9 @@ itself, is [`NANO_LEDGER_Manual.pdf`](NANO_LEDGER_Manual.pdf). Its source is
 ## Day to day
 
 The program asks for the date when it starts (the CoCo has no clock): ENTER
-keeps the last one, or type `11/9`, `11/9/26` or just the day. Then the
+keeps the last one, the arrows move it a day (**UP** or **RIGHT** on,
+**DOWN** or **LEFT** back, across month ends by each month's own length and
+February's in a leap year), or type `11/9`, `11/9/26` or just the day. Then the
 **summary**: this month, the year so far and an average month; income and
 spending for the last twelve months as bars; this month's biggest spending
 against its budgets; and the recurring payments due by the work date and not entered yet.
@@ -46,7 +48,10 @@ against its budgets; and the recurring payments due by the work date and not ent
 
 ![Adding](screens/add.png)
 
-The date stays from one entry to the next; **+** and **-** move it a day.
+The date stays from one entry to the next; the arrows (or **+** and **-**)
+move it a day. **LEFT** is also the CoCo's rub-out key (a PC's Backspace and
+Left arrive as the same key), so it steps the day only while the field holds
+a whole date; once a date is being typed it rubs out.
 Type the first letters of a payee: those that match come up underneath,
 the most used first, with their usual category and last amount. **ENTER**
 takes the top one (or **UP/DOWN** chooses another) and goes straight to
@@ -73,15 +78,19 @@ totals and the reports take it off rather than adding it. A refund leaves the
 payee's last amount and day as they were.
 
 Mark payees that come again (rent, salary, subscriptions) with **R** in the
-payee list: monthly, weekly, every two weeks or yearly. Monthly ones are due
-on their usual day in each month without an entry for them; weekly and
-fortnightly ones 7 or 14 days after their last entry (`P_LAST`, kept in the
-payee); yearly ones on their last entry's month and day. The summary reminds
-you of those due in the work month up to the work date, and **M** there enters
-them all at once, on their days. One due later in the month waits for its day;
-one the payee already has an entry for on that day (or that month, for a
-monthly one; refunds do not count) is never entered twice. `recur.asm` has the rules once, for the reminder, M and the
-forecast.
+payee list. It asks how it repeats (**LEFT**/**RIGHT**, or **R** again:
+monthly, weekly, every two weeks, yearly or not at all) and then the date the
+next payment is due, offered as things stand and stepped with the arrows like
+any date. Monthly ones are due on that day of the month in each month without
+an entry for them; weekly and fortnightly ones every 7 or 14 days from it
+(`P_LAST` is set 7 or 14 days before, as if that were the last entry, and
+each entry moves it on); yearly ones on its month and day. The payee list
+shows the day each is next due (`Mon. 14`, `Wk. 21`, `2wk 10`). The summary
+reminds you of those due in the work month up to the work date, and **M**
+there enters them all at once, on their days. One due later in the month
+waits for its day; one the payee already has an entry for on that day (or
+that month, for a monthly one; refunds do not count) is never entered twice.
+`recur.asm` has the rules once, for the reminder, M and the forecast.
 
 ### The register and finding
 

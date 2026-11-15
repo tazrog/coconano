@@ -634,6 +634,41 @@ dvalid  pshs    a
 dvbad   orcc    #1
         puls    a,pc
 
+; dstep: D the date D a day on (dsx 1) or back (dsx -1), across the ends
+; of months (their own lengths, February's in a leap year) and years.
+; Carry set if that is past the dates there are.
+dstep   jsr     dunpack
+        tst     dsx
+        bmi     dst5
+        inc     dd              ; tomorrow
+        jsr     dim
+        cmpa    dd
+        bhs     dst8
+        lda     #1              ; past the month's last: the 1st of the next
+        sta     dd
+        inc     dm
+        lda     dm
+        cmpa    #13
+        blo     dst8
+        lda     #1
+        sta     dm
+        inc     dy
+        bra     dst8
+dst5    dec     dd              ; yesterday
+        bne     dst8
+        dec     dm              ; before the 1st: the last of the month before
+        bne     dst6
+        lda     #12
+        sta     dm
+        dec     dy
+dst6    jsr     dim
+        sta     dd
+dst8    jsr     dvalid
+        bcs     dst9
+        jsr     dpack
+        andcc   #$FE
+dst9    rts
+
 ; fmtdate: the date D as MM/DD/YYYY at NUMBUF (X at it); fmtds: MM/DD/YY
 fmtdate pshs    d,u
         jsr     dunpack

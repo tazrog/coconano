@@ -390,7 +390,9 @@ void menu_draw(void) {
 		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", base_of(d));
 		put_str(2, 18, h, K_DIM);
 	}
-	put_str(2, 20, ren_on ? "ENTER SAVE  ESC CANCEL  LEFT DELETE" : "ENTER SELECT  ESC BACK  RIGHT RENAME", K_DIM);
+	put_str(2, 20, ren_on ? "ENTER SAVE  ESC CANCEL  LEFT DELETE"
+	             : level == L_DISKS ? "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME"
+	             : "ENTER SELECT  ESC BACK  R RENAME", K_DIM);
 }
 
 /* ---- keys -------------------------------------------------------------------- */
@@ -499,6 +501,29 @@ static void rename_done(void) {
 	} else { menu_message(r == 0 ? "RENAME FAILED: NAME USED" : "RENAME FAILED: NOT FOUND"); msg_warn = 1; }
 }
 
+/* The lowest drive holding the disk on row `sel`, or -1: the drive its stars
+ * and the Nano's RIGHT / LEFT go by. */
+static int disk_drive(void) {
+	const char *p = ents[rows[sel].arg].path;
+	for (int d = 0; d < 4; d++) if (drives[d].data && !strcmp(drives[d].path, p)) return d;
+	return -1;
+}
+
+/* RIGHT on a disk: into the first empty drive (drive 0 if all four are full),
+ * or, already in drive n, on to drive n+1 -- 3 round to 0.  LEFT: out. */
+static void disk_arrow(int right) {
+	struct entry *e = &ents[rows[sel].arg];
+	int d = disk_drive();
+	if (!right) { if (d >= 0) disk_eject(d); return; }
+	int to = 0;
+	if (d >= 0) { disk_eject(d); to = (d + 1) & 3; }
+	else for (int k = 3; k >= 0; k--) if (!drives[k].data) to = k;
+	act_drive = to;
+	if (disk_mount(to, e->path)) {
+		char m[48]; snprintf(m, sizeof m, "%s IN DRIVE %d", e->name, to); menu_message(m);
+	} else menu_message("THAT DISK CANNOT BE READ");
+}
+
 static int can_rename(void) {
 	return sel < nrows && rows[sel].kind == R_FILE && !ents[rows[sel].arg].is_dir
 	       && (level == L_CARTS || level == L_DISKS || level == L_TAPES || level == L_ROMSETS);
@@ -553,14 +578,19 @@ void menu_key(int key, int ch) {
 		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 1) & 3;
 		else if (rows[sel].kind == R_SETTING) setting_step(rows[sel].arg);
 		else if (rows[sel].kind == R_VOLUME) { muted = 0; if (volume < 10) volume++; }
-		else if (can_rename()) { ren_on = 1; ren_row = sel; ren_buf[0] = 0; }
+		else if (level == L_DISKS && can_rename()) disk_arrow(1);
 		break;
 	case MK_LEFT:
 		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 3) & 3;
 		else if (rows[sel].kind == R_VOLUME && volume > 0) volume--;
+		else if (level == L_DISKS && can_rename()) disk_arrow(0);
 		break;
-	case MK_CHAR:
-		if (can_rename() && isalnum(ch)) { ren_on = 1; ren_row = sel; ren_buf[0] = toupper(ch); ren_buf[1] = 0; }
+	case MK_CHAR:   /* R opens the editor empty; any other letter or digit goes in */
+		if (can_rename() && isalnum(ch)) {
+			ren_on = 1; ren_row = sel;
+			if (toupper(ch) == 'R') ren_buf[0] = 0;
+			else { ren_buf[0] = toupper(ch); ren_buf[1] = 0; }
+		}
 		break;
 	case MK_F6: if (level == L_TAPES) tape_rewind(); break;
 	case MK_F8: if (level == L_TAPES) tape_wind_end(); break;

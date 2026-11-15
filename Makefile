@@ -1,8 +1,14 @@
 # CoCo 2 on Tang Nano 20K
 GOWIN ?= /home/tazrog/Gowin_V1.9.11.03_Education_Linux
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
+# gw_sh still starts Qt; headless, it must not look for a display.  And on a
+# system whose fontconfig is newer than the FreeType bundled with Gowin,
+# gw_sh dies at once with "undefined symbol: FT_Done_MM_Var" -- so the
+# system's own FreeType is loaded first when there is one.
+SYS_FT := $(firstword $(wildcard /usr/lib/libfreetype.so.6 /usr/lib64/libfreetype.so.6 /usr/lib/x86_64-linux-gnu/libfreetype.so.6))
+GW_ENV  = QT_QPA_PLATFORM=offscreen $(if $(SYS_FT),LD_PRELOAD=$(SYS_FT))
 
-.PHONY: all roms clean flash sram firmware report sim check
+.PHONY: all roms clean flash sram firmware report sim check monitor flash-monitor sram-monitor
 
 all: impl/pnr/coco2.fs
 
@@ -27,17 +33,43 @@ RTL := $(shell sed -n 's|^add_file -type verilog \./||p' build.tcl)
 
 impl/pnr/coco2.fs: $(RTL) \
                    constraints/coco2.cst constraints/coco2.sdc \
-                   src/mem/rom_basic.hex src/video/charrom.hex
-	# coco_memory.v reads both by bare name, which Gowin resolves against
-	# the project root: real copies there, not symlinks, so the folder backs up
-	cp src/mem/rom_basic.hex src/video/charrom.hex .
+                   src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex \
+                   src/video/charrom_init.vh
+	# coco_memory.v reads both ROMs by bare name, and sd_store.v the menu's
+	# labels, which Gowin resolves against the project root: real copies
+	# there, not symlinks, so the folder backs up
+	cp src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex .
 	python3 tools/check_states.py
 	python3 tools/version.py next
-	# gw_sh still starts Qt; headless, it must not look for a display
-	QT_QPA_PLATFORM=offscreen $(GW_SH) build.tcl
+	$(GW_ENV) $(GW_SH) build.tcl
 	test impl/pnr/coco2.fs -nt VERSION
 	python3 tools/version.py built
 	python3 tools/make_firmware.py
+
+# The Monitor edition: the same machine with 1280x720 DVI out, for computer
+# monitors that show nothing on 480p/576p (src/video/dvi720.v).  No HDMI
+# audio; the sound is on the headphone jack.  impl/pnr/coco2_monitor.fs.
+MON_RTL := $(shell sed -n 's|^add_file -type verilog \./||p' build_monitor.tcl)
+
+monitor: impl/pnr/coco2_monitor.fs
+
+sram-monitor: monitor
+	FS=impl/pnr/coco2_monitor.fs ./tools/flash.sh sram
+
+flash-monitor: monitor
+	FS=impl/pnr/coco2_monitor.fs ./tools/flash.sh flash
+
+impl/pnr/coco2_monitor.fs: $(MON_RTL) \
+                   constraints/coco2.cst constraints/coco2_monitor.sdc \
+                   src/mem/rom_basic.hex src/video/charrom.hex src/video/charrom_init.vh \
+                   src/sd/menu_text.hex
+	cp src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex .
+	python3 tools/check_states.py
+	$(GW_ENV) $(GW_SH) build_monitor.tcl
+	test impl/pnr/coco2_monitor.fs -nt build_monitor.tcl
+
+src/video/charrom_init.vh: src/video/charrom.hex tools/gen_charrom_init.py
+	python3 tools/gen_charrom_init.py $< $@
 
 # The BASIC window is built EMPTY and stays that way.  Color BASIC and
 # Extended Color BASIC are Microsoft's and Tandy's, so no image of either goes
@@ -51,6 +83,10 @@ src/mem/rom_basic.hex: tools/rom2hex.py
 
 src/video/charrom.hex: tools/gen_charrom.py
 	python3 tools/gen_charrom.py $@
+
+# The menu's labels, the name RAM's starting contents (see the script)
+src/sd/menu_text.hex: tools/gen_menu_text.py
+	python3 tools/gen_menu_text.py
 
 # The portable firmware zip for the build that is there now: release/
 # coco2nano-firmware-<version>.zip.  Every build makes one already; this

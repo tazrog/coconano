@@ -2,63 +2,125 @@
 
 ## REV 6 (100 x 100 mm board): `gen_rev6_case.py`
 
-A **tray and a lid**, 104.8 x 104.8 x 31.6 mm closed, with a close-fitting
-window for every connector: `rev6_case.stl` (the tray, 29.6 mm tall) and
-`rev6_lid.stl` (2 mm, printed upside down as it comes). The walls are 2 mm
-thick, 0.4 mm from the board's edges, and reach 22 mm over the board's top,
-clear of the tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
+**Two halves, top and bottom**, 105.8 x 105.8 x 32.1 mm closed, with a
+close-fitting window for every connector: `rev6_case.stl` (the bottom half,
+10.6 mm tall, 17.6 at the joystick tabs) and `rev6_lid.stl` (the top half,
+21.5 mm, printed upside down as it comes). The walls are 2.5 mm thick, 0.4 mm
+from the board's edges, and reach 22 mm over the board's top, clear of the
+tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 
-| Wall | Window | Size |
-|---|---|---|
-| rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm |
-| rear | **USB-C cable**, under the Pico | 6 x 6.5 mm |
-| rear | Tang Nano **HDMI** | 17 x 8 mm |
-| rear | **DISPLAY** button, under the HDMI | 5 mm round |
-| rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round |
-| right | **PHONES** | 7 mm round |
-| right | **microSD card**, in a finger dimple | 13 x 4 mm |
-| front | **RESET** | 5 mm round |
+| Wall | Window | Size | Split |
+|---|---|---|---|
+| rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm | whole in the top half |
+| rear | **USB-C cable**, under the Pico | 6 x 6.5 mm | through it |
+| rear | Tang Nano **HDMI** | 17 x 8 mm | whole in the top half |
+| rear | **DISPLAY** button, under the HDMI | 5 mm round | through it |
+| rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
+| right | **PHONES** | 7 mm round | through it |
+| right | **microSD card**, in a finger dimple | 13 x 4 mm | through it |
+| front | **RESET** | 5 mm round | through it |
 
-**How the board still gets in.** Each window is cut as a slot running up from
-the window to the top of the wall, so the board drops in from above with
-everything that pokes into or through a wall (the DIN rings, the headphone
-barrel, the two buttons' plungers). The lid has a **tongue** for
-each slot that drops back into it and closes it down to the window. Where a
-plug has to reach a socket through the wall (HDMI, micro-USB, the DINs) the
-wall is thinned from outside round the window to 1 mm, so the plug seats; at
-the microSD card it is thinned to 0.8 mm as a dimple for a finger.
+**The split.** The halves meet in the middle of each port's window, so the
+board, with everything that pokes into or through a wall (the DIN rings, the
+headphone barrel, the two buttons' plungers), drops into the bottom half with
+those parts in the lower halves of their windows, and the top half comes down
+over them. The line runs round the case 3 mm over the board's top (`SPLIT`),
+which is the middle of PHONES and within 0.6 mm (`SNAP`) of the middle of the
+USB-C cable slot, the microSD card and both buttons, so those are split on the
+line itself. At each joystick socket it steps up to the ring's centre, 10 mm
+over the board: the bottom half rises there as a **tab** with the lower half
+of the ring cut in it, and the top half has a **notch** to match, 0.25 mm
+(`FIT`) clear round the tab's sides and top. The flat of the line has no
+gap: the halves sit on each other there.
+
+The HDMI and the micro-USB are each stacked over a lower opening (DISPLAY, the
+USB-C cable) in the same stretch of wall. One stretch can split at only one
+height, and the lower opening has to be split for its part to go in, so those
+two windows are whole in the top half. That works because neither socket
+reaches into the wall (the modules stop at the board's edge; the script checks
+it from their courtyards), so the top half comes down past them.
+
+Where a plug has to reach a socket through the wall (HDMI, micro-USB, the
+DINs) the wall is thinned from outside round the window to 1.2 mm, so the plug
+seats; at the microSD card it is thinned to 1.2 mm too, as a dimple for a
+finger.
 
 **The buttons.** RESET and DISPLAY are 6 x 6 mm right-angle tactiles with
 round plungers long enough to reach out through the wall, as on the REV 3
 case: each has a plain 5 mm round hole on the plunger's axis, 3.5 mm above the
-board, and no dimple. The board hangs each switch 1.3 mm past its edge, so its
-body pokes 0.7 mm into the wall; a 1.1 mm pocket in the wall's inside face
-takes it, and the lid's tongue is cut to match.
+board, and no dimple. The split passes 0.5 mm under the hole's centre, which
+the 4 mm plunger clears (checked). The board hangs each switch 1.3 mm past its
+edge, so its body pokes 0.7 mm into the wall; a 1.1 mm pocket in the wall's
+inside face takes it, through both halves.
 
 **The USB-C cable.** The Nano's USB-C faces the front. Plug a USB-C cable
 with a **90° plug** into it with the cable leaving to the **west** (toward the
 Pico), lead it down in front of the Pico, back underneath it between its two
-header rows (the Pico stands 8.5 mm up on them), and **lay it in the cable
-slot** in the rear wall under the Pico's micro-USB before the lid goes on. A
-cable up to 5 mm thick fits. `../coconanopcb/renders/case_*.png` show the
-route.
+header rows (the Pico stands 8.5 mm up on them), and **lay it in the lower
+half of its slot** in the rear wall under the Pico's micro-USB before the top
+half goes on. A cable up to 5 mm thick fits. `../coconanopcb/renders/case_*.png`
+show the route.
 
 **Assembly.** The halves screw together from **underneath**, as a real
-CoCo 2's do, so the top stays clean. Drop the board in, lay the USB-C cable in
-its slot, and put the lid on (its tongues go into the slots and its five posts
-come down onto the board's mounting holes). Turn the case over and drive five
-**M3 x 16 screws** (self-tapping, or machine screws cutting their own thread)
-up through the floor: each goes through a standoff and the board and 11.4 mm
-into a 2.5 mm pilot in a lid post, so each one holds the lid on and clamps
-the board between standoff and post. The heads sit in 6.2 mm counterbores,
-3 mm deep, in bosses under the floor, so the case stands flat. Print both
+CoCo 2's do, so the top stays clean. Drop the board into the bottom half, lay
+the USB-C cable in its slot, and put the top half on (its notches go over the
+joystick tabs and its five posts come down onto the board's mounting
+holes). Turn the case over and drive five
+**M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
+screws cutting their own thread) up through the floor: each goes through a
+standoff and the board and 8.6 mm
+into a 2.5 mm pilot in a top-half post, so each one holds the halves together and clamps
+the board between standoff and post. The heads sit in 90° countersinks,
+6.8 mm across and 0.2 mm below the underside, in bosses under the floor, so
+the case stands flat. Print both
 parts as they come, flat side down: PETG or PLA, 0.2 mm layers, no supports.
 
-**Vents.** A band of 23 slots, 1.8 mm wide on a 4 mm pitch, runs right across
-the top toward the rear, the way a CoCo 2's does. The name is toward the
-front.
+**Reinforcement**, for the places a print breaks:
 
-**With the lid on, the Tang Nano's own S1 / S2 buttons cannot be reached.**
+- **Nothing thinner than three lines of a 0.4 mm nozzle** where the wall is
+  thinned for a plug: 1.2 mm (`KEEP`; it was 1.0, and 0.8 at the card). The
+  script fails if any is thinner.
+- **The thinning stops at the edge of its own stretch of wall**, so the strips
+  of wall between the windows on the rear keep their whole 2.5 mm.
+- **The joystick tabs' top corners are rounded**, 1.5 mm (`SLOT_R`), and their
+  feet are filleted into the split line by the same radius, so a crack has no
+  sharp corner to start from; the top half's notches follow them. The script
+  checks no window meets a rounded corner.
+- **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
+  (H1 and H2 8.5, H3 7.3, H4 and H5 7.5; they were all 7), for more plastic
+  round each screw's pilot, and still flared into the top.
+- **Webs tie the posts near a wall to that wall**: 2 mm thick, the full
+  height under the top, from H1, H3, H4 and H5 to the side walls and from H3
+  and H4 to the front, each clear of every part by 0.3 mm. A post is no longer
+  a lone pillar.
+- **The centre post (H2) is gusseted.** It has no wall near enough for a web,
+  and a print snapped it where it meets the top. It now flares deeper and
+  wider (6 mm down, 15 mm across, `LONE_FLARE_*`), and four tapered gussets,
+  2 mm thick, run out from it under the top (`GUS_*`): 12 mm deep at the post,
+  down to the rib depth at their ends. East and south go 13 mm out, west 9 mm
+  (cut short by the Nano's USB-C plug), and north goes 15 mm on to the rib
+  beside the vents, tying the post into the ribs. Any post with no web gets
+  them, each arm cut short to clear every part by 0.3 mm. Print the top half
+  with 4 or more perimeters as well as the 40% infill: a post's strength at
+  its base is mostly in its walls.
+- Also, as before: 2.5 mm walls and top, ribs under the top round the walls
+  and beside the vents, a fillet inside the walls at the floor, and the
+  standoffs flared into their bosses.
+
+The weakest place left is the two horns of each joystick tab on the bottom
+half, beside the ring: 2.5 mm wide, 7 mm tall and 1.2 mm thick, because the
+plug's moulding needs the thinning and the strips of wall either side leave
+no room for a wider tab. Handle the empty bottom half by its floor, not by
+those horns.
+
+**Vents.** Two groups of slots in the top toward the rear, one over each
+half (`VENT_X`, with a 6 mm solid strip down the middle, `VENT_GAP`). The
+slots run side to side, 1.8 mm wide on a 4 mm pitch, eight to a group,
+covering the same 30 mm band (`VENT_Y`) the old front-to-back slots did. A
+rib under the top runs either side of the band and down the strip between
+the groups. The top carries no lettering.
+
+**With the top half on, the Tang Nano's own S1 / S2 buttons cannot be reached.**
 Use the keyboard: **F12** opens the menu. The **DISPLAY** button at the
 rear, under the HDMI, steps through the four display modes without it.
 
@@ -70,14 +132,17 @@ python3 gen_rev6_case.py     # checks, then writes the .scad and .stl files
 It reads `../coconanopcb/board_geometry.json`, so the windows follow the
 parts if the board changes. Before writing anything it checks that every
 part sits inside its window with 0.3 mm round it, that every part that
-crosses a wall fits down its slot (so the board goes in), that the windows
-stay clear of the floor and the lid, that no post of wall between two slots
-is under 3 mm, that no standoff touches a pad, that the lid's posts miss
+crosses a wall passes the split line both ways (so the board goes into the
+bottom half and the top half comes down over it), that the HDMI and
+micro-USB sockets stop at the board's edge, that the windows stay clear of
+the floor and the top, that no strip of wall between two windows' stretches
+is under 3 mm, that no standoff touches a pad, that the top half's posts miss
 every part and the USB-C plug and its cable, that each screw bites 8 mm or
 more into its post without reaching the pilot's end, and that the vents miss
 the posts. Then `../coconanopcb/render.py`
 renders the board in it, open (`case_*.png`), closed (`closed_*.png`) and
-with the lid lifted off (`exploded_rear.png`).
+with the top half lifted off (`exploded_rear.png`). Without `openscad` it
+still writes the `.scad` files, and exits 2.
 
 ## REV 1-5 (100 x 55 mm board)
 

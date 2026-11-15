@@ -564,31 +564,267 @@ psm1    ldd     ps_top
         subd    #CL_N-1
         std     ps_top
         bra     psd
-psrep   jsr     pscur           ; how it recurs: the next of none,
-        bcs     ps1_c           ;   monthly, weekly, every two weeks,
-        std     ps_p            ;   yearly
+; R: how payee lit recurs -- chosen with the arrows (or R again), then the
+; date its next payment is due, so the summary's reminder and M know when
+; to offer it: a monthly one takes its day of the month (P_DAY) from it, a
+; weekly or two-weekly one counts on from it (P_LAST is set 7 or 14 days
+; before, as if that were its last entry) and a yearly one takes its month
+; and day.  The date offered is where it would fall as things stand.
+psrep   jsr     pscur
+        bcs     ps1_c
+        std     ps_p
         jsr     getpay
         lda     PAYB+P_FLAG
-        tfr     a,b
         anda    #RP_MASK
-        andb    #~RP_MASK
+        cmpa    #RP_YR
+        bls     prp0
+        clra
+prp0    sta     rp_k
+prp1    lda     #ROWS-3         ; the kind
+        jsr     clrrow
+        lda     #ROWS-3
+        ldb     #1
+        jsr     at
+        ldx     #s_rqq
+        jsr     puts
+        lda     #1
+        sta     inv
+        lda     rp_k
+        ldb     #13
+        mul
+        ldx     #s_rqk
+        abx
+        jsr     puts
+        clr     inv
+        ldx     #s_rqfoot
+        jsr     footer
+prp1k   jsr     getkey
+        jsr     upcase
+        cmpa    #K_BRK
+        beq     prpx
+        cmpa    #K_ENTER
+        beq     prp3
+        cmpa    #'R'
+        beq     prp2r
+        cmpa    #K_RIGHT
+        beq     prp2r
+        cmpa    #K_UP
+        beq     prp2r
+        cmpa    #K_LEFT
+        beq     prp2l
+        cmpa    #K_DOWN
+        beq     prp2l
+        bra     prp1k
+prp2r   lda     rp_k
         inca
         cmpa    #RP_YR
-        bls     prp1
+        bls     prp2s
         clra
-prp1    stb     ps_fl
-        ora     ps_fl
-        sta     PAYB+P_FLAG
-        anda    #RP_MASK        ; counted from its last entry: found, the
-        cmpa    #RP_WK          ;   first time it is needed
-        blo     prp2
-        ldd     PAYB+P_LAST
-        bne     prp2
-        jsr     paylast
-        std     PAYB+P_LAST
-prp2    ldd     ps_p
-        jsr     putpay
+prp2s   sta     rp_k
+        bra     prp1
+prp2l   lda     rp_k
+        deca
+        bpl     prp2s
+        lda     #RP_YR
+        bra     prp2s
+prpx    lda     #ROWS-3
+        jsr     clrrow
+        lda     #ROWS-2
+        jsr     clrrow
         jmp     psd
+
+prp3    lda     rp_k            ; not recurring: nothing to ask
+        lbeq    prp8
+        jsr     rpdef           ; the date it would be due
+        jsr     fmtdate
+        ldu     #ebuf
+        jsr     strcpy
+        lda     #1
+        sta     f_fresh
+prp3d   lda     #ROWS-3
+        jsr     clrrow
+        lda     #ROWS-3
+        ldb     #1
+        jsr     at
+        ldx     #s_rqd
+        jsr     puts
+        lda     #ROWS-3
+        sta     f_row
+        lda     #20
+        sta     f_col
+        lda     #12
+        sta     f_w
+        lda     #10
+        sta     f_max
+        lda     #2
+        sta     f_mode
+        ldx     #ebuf
+        stx     f_buf
+        ldx     #s_rqdfoot
+        jsr     footer
+prp4    jsr     dedit           ; (the arrows: + and -)
+        cmpa    #K_BRK
+        beq     prpx
+        cmpa    #'+'
+        beq     prp5a
+        cmpa    #'-'
+        beq     prp5b
+        cmpa    #K_ENTER
+        beq     prp6
+        bra     prp4
+prp5a   lda     #1
+        bra     prp5
+prp5b   lda     #-1
+prp5    sta     dsx
+        ldd     workdate
+        std     refdate
+        ldx     #ebuf
+        jsr     parsdate
+        bcs     prpbad
+        jsr     dstep           ; (the month's own length, leap years)
+        bcs     prp4
+        jsr     fmtdate
+        ldu     #ebuf
+        jsr     strcpy
+        lda     #1
+        sta     f_fresh
+        lda     #ROWS-2
+        jsr     clrrow
+        bra     prp4
+prpbad  ldx     #s_baddate
+        jsr     status
+        bra     prp4
+
+prp6    ldd     workdate
+        std     refdate
+        ldx     #ebuf
+        jsr     parsdate
+        bcs     prpbad
+        std     rp_d
+        jsr     dunpack
+        lda     rp_k
+        cmpa    #RP_MON
+        bne     prp6w
+        lda     dd              ; monthly: its day
+        sta     PAYB+P_DAY
+        bra     prp8
+prp6w   cmpa    #RP_YR
+        beq     prp6y
+        ldb     #7              ; weekly, two-weekly: 7 or 14 days before
+        cmpa    #RP_2WK
+        bne     prp6a
+        ldb     #14
+prp6a   stb     rp_n
+        lda     #-1
+        sta     dsx
+        ldd     rp_d
+prp7    jsr     dstep
+        bcs     prpbad
+        dec     rp_n
+        bne     prp7
+        std     PAYB+P_LAST
+        bra     prp8
+prp6y   lda     dy              ; yearly: the same day a year before
+        beq     prpbad
+        deca
+        sta     dy
+        jsr     dim             ; (29 February: the 28th)
+        cmpa    dd
+        bhs     prp6z
+        sta     dd
+prp6z   jsr     dpack
+        std     PAYB+P_LAST
+prp8    lda     PAYB+P_FLAG
+        anda    #~RP_MASK
+        ora     rp_k
+        sta     PAYB+P_FLAG
+        ldd     ps_p
+        jsr     putpay
+        jmp     prpx
+
+; rpdef: D the date payee PAYB (repeating as rp_k) would next be due, as it
+; stands: in the work month for a monthly one, on from its last entry for a
+; weekly or two-weekly one (the first in the work month or after), its
+; month and day this year for a yearly one; the work date if there is
+; nothing to go by.
+rpdef   lda     rp_k
+        cmpa    #RP_MON
+        beq     rpd_m
+        cmpa    #RP_YR
+        beq     rpd_y
+        ldd     PAYB+P_LAST     ; weekly, two-weekly
+        beq     rpd_w
+        pshs    d
+        ldd     workdate        ; (the 1st of the work month)
+        jsr     dunpack
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     rp_d
+        ldb     #7
+        lda     rp_k
+        cmpa    #RP_2WK
+        bne     rpd1
+        ldb     #14
+rpd1    stb     rp_n
+        puls    d
+rpd2    pshs    d
+        lda     rp_n
+        sta     da_n
+        puls    d
+        pshs    d
+        jsr     dadd
+        cmpd    ,s++            ; (past the dates there are)
+        bls     rpd_w
+        cmpd    rp_d
+        blo     rpd2
+        rts
+rpd_w   ldd     workdate
+        rts
+rpd_m   ldd     workdate        ; monthly: its day in the work month
+        jsr     dunpack
+        lda     PAYB+P_DAY
+        beq     rpd_m2          ; (none yet: the work date)
+        jsr     dim
+        cmpa    PAYB+P_DAY
+        bls     rpd_m1
+        lda     PAYB+P_DAY
+rpd_m1  sta     dd
+rpd_m2  jmp     dpack
+rpd_y   ldd     PAYB+P_LAST     ; yearly: its month and day this year
+        beq     rpd_w
+        jsr     dunpack
+        lda     dm
+        ldb     dd
+        pshs    d
+        ldd     workdate
+        jsr     dunpack
+        puls    d
+        sta     dm
+        stb     dd
+        jsr     dim
+        cmpa    dd
+        bhs     rpd_m2
+        sta     dd
+        jmp     dpack
+s_rqq   fcc     "Repeats: "
+        fcb     0
+s_rqk   fcc     " Not at all "          ; RP_NONE (13 bytes each)
+        fcb     0
+        fcc     " Monthly    "          ; RP_MON
+        fcb     0
+        fcc     " Weekly     "          ; RP_WK
+        fcb     0
+        fcc     " Every 2 wks"          ; RP_2WK
+        fcb     0
+        fcc     " Yearly     "          ; RP_YR
+        fcb     0
+s_rqd   fcc     "Next payment due:"
+        fcb     0
+s_rqfoot fcc    "{ARROWS} or {R} change it {ENTER} next {BREAK} cancel"
+        fcb     0
+s_rqdfoot fcc   "{ENTER} keep this date {ARROWS} a day {BREAK} cancel"
+        fcb     0
 psedit  jsr     pscur
         bcs     ps1_c
         std     ps_p

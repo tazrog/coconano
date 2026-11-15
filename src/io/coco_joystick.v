@@ -22,16 +22,15 @@
 // holds a 6-bit position per axis and compares it against the DAC register.
 // Software cannot tell the difference.
 //
-// Axis positions come from either source:
-//   SRC_PAD  a USB gamepad through the Pico bridge -- works with no extra
-//            hardware, digital directions snap to the end stops
-//   SRC_ADC  real CoCo joysticks through an external SPI ADC on the 6-pin DIN
-//            45322 jacks -- see docs/joysticks.md for the wiring.  Every Tandy
-//            stick is the same five-wire arrangement, two 100K pots and a
-//            switch, so 26-3008, 26-3012/A and 26-3012B all read identically
-//            here.  The Deluxe's second button is its pin 6, fire 2, which
-//            coco2_top.v puts on PIA0 PA2 (right) and PA3 (left), as a CoCo 3
-//            does; a one-button stick has no pin 6 and is unaffected.
+// The axis positions and fire buttons come in on the adc_* inputs, already
+// chosen by coco2_top.v: real CoCo joysticks through the SPI ADC on the 6-pin
+// DIN 45322 jacks (see docs/joysticks.md for the wiring), or else a USB
+// gamepad's analog axes relayed by the Pico bridge.  Every Tandy stick is the
+// same five-wire arrangement, two 100K pots and a switch, so 26-3008,
+// 26-3012/A and 26-3012B all read identically here.  The Deluxe's second
+// button is its pin 6, fire 2, which coco2_top.v puts on PIA0 PA2 (right) and
+// PA3 (left), as a CoCo 3 does; a one-button stick has no pin 6 and is
+// unaffected.
 // ---------------------------------------------------------------------------
 
 `default_nettype none
@@ -46,14 +45,9 @@ module coco_joystick (
     input  wire        sel_a,
     input  wire        sel_b,
 
-    // USB gamepad, from the Pico bridge (kbd_bridge)
-    input  wire        pad_present,
-    input  wire        pad_l, pad_r, pad_u, pad_d,
-    input  wire        pad_a, pad_b,
-
-    // real joysticks via an external SPI ADC (see docs/joysticks.md).
-    // adc_valid stays low until that hardware is fitted, and the gamepad is
-    // used instead.
+    // the stick positions and buttons, from the ADC or the gamepad (see
+    // coco2_top.v); adc_valid is low when neither is answering, and every
+    // axis then reads centred.
     input  wire        adc_valid,
     input  wire [6:0]  adc_ax0, adc_ax1, adc_ax2, adc_ax3,
     input  wire        adc_btn_right_n, adc_btn_left_n,
@@ -66,18 +60,12 @@ module coco_joystick (
     // Seven bits of stick position against the DAC's six.  See the comparator
     // note below: the extra bit is not resolution, it is headroom.
     localparam [6:0] CENTRE = 7'd64;
-    localparam [6:0] MIN    = 7'd0;
-    localparam [6:0] MAX    = 7'd127;
 
-    // --- gamepad: digital directions snap to the end stops ------------------
-    wire [6:0] pad_x = pad_l ? MIN : (pad_r ? MAX : CENTRE);
-    wire [6:0] pad_y = pad_u ? MIN : (pad_d ? MAX : CENTRE);
-
-    // --- choose the axis source ---------------------------------------------
+    // --- the axis source -------------------------------------------------------
     // With no ADC fitted and no gamepad plugged in, every axis reads centred,
     // which is what an unconnected CoCo joystick port does.
-    wire [6:0] ax0 = adc_valid ? adc_ax0 : (pad_present ? pad_x : CENTRE);
-    wire [6:0] ax1 = adc_valid ? adc_ax1 : (pad_present ? pad_y : CENTRE);
+    wire [6:0] ax0 = adc_valid ? adc_ax0 : CENTRE;
+    wire [6:0] ax1 = adc_valid ? adc_ax1 : CENTRE;
     wire [6:0] ax2 = adc_valid ? adc_ax2 : CENTRE;
     wire [6:0] ax3 = adc_valid ? adc_ax3 : CENTRE;
 
@@ -129,11 +117,10 @@ module coco_joystick (
     // glitched SPI frame was enough to open that window, which on a breadboard
     // happens often enough to look like an unreliable button.
     //
-    // Two switches wired to one PIA input are parallel contacts, so the
-    // sources are ANDed active-low: either one pulled low pulls the line low.
-    // That is what the hardware does and it needs no validity flag at all.
-    assign btn_right_n = adc_btn_right_n & ~(pad_present & pad_a);
-    assign btn_left_n  = adc_btn_left_n  & ~(pad_present & pad_b);
+    // A stick's button and a gamepad's are parallel contacts on one PIA
+    // input, ANDed active-low in coco2_top.v; they need no validity flag.
+    assign btn_right_n = adc_btn_right_n;
+    assign btn_left_n  = adc_btn_left_n;
 
 endmodule
 

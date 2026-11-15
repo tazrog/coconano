@@ -251,24 +251,29 @@ sm8     inc     sm_i
 sm9     puls    d,x,y,u,pc
 
 ; ---------------------------------------------------------------------------
-; paylast: D the date of payee ps_p's last entry that is not a refund (the
-; work date if it has none)
-paylast pshs    x,y
-        ldy     nrec
-pl1     cmpy    #0
-        beq     pl8
-        leay    -1,y
-        tfr     y,d
-        jsr     getrec
-        ldd     REC+R_PAY
-        cmpd    ps_p
-        bne     pl1
-        tst     REC+R_CAT
-        bmi     pl1
-        ldd     REC+R_DATE
-        puls    x,y,pc
-pl8     ldd     workdate
-        puls    x,y,pc
+; nextdue: D the date weekly or two-weekly payee PAYB is next due: its last
+; entry and 7 or 14 days (0 if it has none to count from).  dy dm dd kept.
+nextdue pshs    x
+        ldd     PAYB+P_LAST
+        beq     nd9
+        ldx     dy
+        pshs    x
+        ldx     dd
+        pshs    x
+        ldb     #7
+        lda     PAYB+P_FLAG
+        anda    #RP_MASK
+        cmpa    #RP_2WK
+        bne     nd1
+        ldb     #14
+nd1     stb     da_n
+        ldd     PAYB+P_LAST
+        jsr     dadd
+        puls    x
+        stx     dd
+        puls    x
+        stx     dy
+nd9     puls    x,pc
 
 ; prrep: payee PAYB's repeat at the cursor, in 7 columns
 prrep   pshs    d,x
@@ -285,18 +290,29 @@ prr1    ldb     #8
         lda     PAYB+P_FLAG
         anda    #RP_MASK
         cmpa    #RP_MON
-        bne     prr9
+        bne     prr2
         clra
         ldb     PAYB+P_DAY
+        jsr     prnum
+        bra     prr9
+prr2    cmpa    #RP_WK          ; weekly, every two weeks: the day of the
+        blo     prr9            ;   month it is next due (on to the next
+        cmpa    #RP_2WK         ;   only once that one is entered)
+        bhi     prr9
+        jsr     nextdue
+        cmpd    #0
+        beq     prr9
+        andb    #31
+        clra
         jsr     prnum
 prr9    puls    d,x,pc
 s_reps  fcc     "       "       ; RP_NONE   (8 bytes each)
         fcb     0
         fcc     "Mon. "         ; RP_MON (then the day)
         fcb     0,0,0
-        fcc     "Weekly "       ; RP_WK
-        fcb     0
-        fcc     "2 weeks"       ; RP_2WK
-        fcb     0
+        fcc     "Wk. "          ; RP_WK (then the day it is next due)
+        fcb     0,0,0,0
+        fcc     "2wk "          ; RP_2WK (the same)
+        fcb     0,0,0,0
         fcc     "Yearly "       ; RP_YR
         fcb     0

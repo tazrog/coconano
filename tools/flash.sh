@@ -45,6 +45,9 @@ if [[ ! -f "$FS" ]]; then
     echo "no bitstream at $FS -- run 'make' first" >&2
     exit 1
 fi
+# programmer_cli does not resolve a relative --fsFile against our working
+# directory ("Not found any data File"), so always hand it an absolute path.
+FS="$(realpath "$FS")"
 
 find_gowin() {
     local c
@@ -102,13 +105,16 @@ if ! "$CLI" --scan-cables 2>&1 | grep -q "Cable found"; then
 fi
 
 if ! "$CLI" --scan 2>&1 | grep -qE "device\(s\) found"; then
-    cat >&2 <<'MSG'
+    cat >&2 <<MSG
 The cable is visible but the FPGA is not answering. Almost always this is the
 ftdi_sio kernel driver holding the JTAG interface. Fix it with:
 
-    sudo ./unbind-ftdi.sh          (tools/unbind-ftdi.sh in the project)
+    sudo $(realpath --relative-to="$PWD" "$DIR/unbind-ftdi.sh")
 
-or unplug the board and plug it back in, if 99-gowin-fpga.rules is installed.
+or, once and for all, install the udev rule and replug the board:
+
+    sudo cp $(realpath --relative-to="$PWD" "$DIR/99-gowin-fpga.rules") /etc/udev/rules.d/
+    sudo udevadm control --reload-rules
 
 MSG
     exit 1

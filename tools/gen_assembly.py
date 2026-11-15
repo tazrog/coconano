@@ -22,14 +22,15 @@ GEOM = os.path.join(HERE, "..", "hardware", "coconanopcb", "board_geometry.json"
 OUT = os.path.join(HERE, "..", "docs", "img")
 
 STEPS = [
-    ("RESISTORS", ["R10", "R11", "R12"], "standing upright"),
+    ("RESISTORS", ["R10", "R11", "R12"], "lying flat"),
     ("THE DIP-16 SOCKET", ["U3"], "notch to the silkscreen"),
     ("CERAMIC CAPACITORS", ["C1", "C2", "C3", "C4", "C5", "C6", "C10", "C11"], "no polarity"),
+    ("THE BUTTONS", ["SW4", "SW1", "J4"], "DISPLAY goes in before the Nano"),
     ("THE FOUR 1×20 HEADERS", ["U1", "U2"], "fit them on the modules first"),
-    ("C12, THE ELECTROLYTIC", ["C12"], "+ leg in the WEST pad, stripe east"),
+    ("C12, THE ELECTROLYTIC", ["C12"], "+ leg in the square pad"),
     ("THE JOYSTICK SOCKETS", ["J1", "J2"], "buzz them out first"),
     ("THE HEADPHONE JACK", ["J3"], "barrel out over the edge"),
-    ("THE RESET BUTTON AND J4", ["SW1", "J4"], "plunger out of the south edge"),
+    ("THE microSD MODULE", ["J5"], "flat, eight wire links"),
 ]
 
 S = 7.0            # px per mm
@@ -159,11 +160,23 @@ def body(s, fp, state):
             s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1.5" fill="%s"/>'
                   % (X(bx + bw - 2.6 if east else bx - 0.8), Y(by + bh / 2 - 1.8), 3.4 * S, 3.6 * S,
                      col("#1c1a17", "#8e978f")))
-        else:                                     # plunger south (or north)
+        else:                                     # plunger south or north
+            north = dy > 0
             s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="%s" stroke="%s" stroke-width="1.5"/>'
-                  % (X(bx + 1.6), Y(by + 0.8), (bw - 3.2) * S, (bh - 2.6) * S, col("#e8e8e8", "#c3c9c4"), col("#555", "#7d857f")))
+                  % (X(bx + 1.6), Y(by + (1.8 if north else 0.8)), (bw - 3.2) * S, (bh - 2.6) * S,
+                     col("#e8e8e8", "#c3c9c4"), col("#555", "#7d857f")))
             s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1.5" fill="%s"/>'
-                  % (X(bx + bw / 2 - 1.8), Y(by + bh - 2.6), 3.6 * S, 3.4 * S, col("#1c1a17", "#8e978f")))
+                  % (X(bx + bw / 2 - 1.8), Y(by - 0.8 if north else by + bh - 2.6), 3.6 * S, 3.4 * S,
+                     col("#1c1a17", "#8e978f")))
+    elif lib.startswith("SD_Adafruit"):
+        # the module lying flat, its card socket at the slot edge
+        s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="%s" stroke="%s" stroke-width="1.5" opacity="0.92"/>'
+              % (X(bx + 0.4), Y(by + 0.4), (bw - 0.8) * S, (bh - 0.8) * S, col("#2456d6", "#aab3ad"), col("#0f2c5c", "#7d857f")))
+        s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="%s"/>'
+              % (X(bx + bw - 16.0), Y(by + bh / 2 - 7.0), 15.0 * S, 14.0 * S, col("#e6e8ec", "#c3c9c4")))
+        for p in fp["pads"]:
+            s.add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>'
+                  % (X(p["at"][0]), Y(p["at"][1]), 0.8 * S, col("#d4ab47", "#b5bcb6")))
     elif lib.startswith("PinHeader"):
         xs = [p["at"][0] for p in fp["pads"]]; ys = [p["at"][1] for p in fp["pads"]]
         s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1" fill="%s"/>'
@@ -173,7 +186,7 @@ def body(s, fp, state):
             s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
                   % (X(x) - 0.4 * S, Y(y) - 0.4 * S, 0.8 * S, 0.8 * S, col("#d4ab47", "#b5bcb6")))
 
-def board(s, g):
+def board(s, g, usb_note=True):
     w, h = g["board"]["w"], g["board"]["h"]
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#2f6b45" stroke="#163a24" stroke-width="2"/>'
           % (X(0), Y(0), w * S, h * S))
@@ -186,7 +199,9 @@ def board(s, g):
     # the Nano's USB-C end, read off its rotation: drawn south, 180 = north
     nano = [f for f in g["footprints"] if f["ref"] == "U1"][0]
     usb_n = abs(nano.get("rot", 0)) % 360 == 180
-    s.text(X(nano["at"][0]), Y(0) + 16 if usb_n else Y(h) - 8, "USB-C this end", 12, "#cfe0d2", 700, "middle")
+    nb = nano["bbox"]
+    if usb_note:
+        s.text(X(nano["at"][0]), Y(0) + 16 if usb_n else Y(nb[1] + nb[3]) + 16, "USB-C this end", 12, "#cfe0d2", 700, "middle")
 
 def label(s, fp, txt, colour, placed):
     """A tag beside the part, clear of other tags."""
@@ -206,10 +221,11 @@ def label(s, fp, txt, colour, placed):
     s.text(box[0] + box[2] / 2, box[1] + 16, txt, 14, "#1c1a17", 900, "middle")
 
 VALUE = {"R10": "R10 220Ω", "R11": "R11 220Ω", "R12": "R12 1kΩ",
-         "C1": "C1 10n", "C2": "C2 10n", "C3": "C3 10n", "C4": "C4 10n", "C5": "C5 10n",
+         "C1": "C1 10n", "C2": "C2 10n", "C3": "C3 10n", "C4": "C4 10n", "C5": "C5 100n",
          "C6": "C6 1µ", "C10": "C10 47n", "C11": "C11 220n", "C12": "C12 220µF",
          "U3": "U3 socket", "U1": "U1 headers", "U2": "U2 headers", "J1": "J1", "J2": "J2",
-         "J3": "J3", "SW1": "SW1 RESET", "J4": "J4 optional"}
+         "J3": "J3", "SW1": "SW1 RESET", "J4": "J4 optional", "SW4": "SW4 DISPLAY",
+         "J5": "J5 microSD"}
 
 def render(step_i):
     g = json.load(open(GEOM))
@@ -263,7 +279,7 @@ def render_map():
     H = int(TOP + 2 * M + g["board"]["h"] * S) + 20
     s = Svg(W, H)
     s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
-    board(s, g)
+    board(s, g, usb_note=False)
     for fp in g["footprints"]:
         draw_pads(s, fp)
     for fp in g["footprints"]:
@@ -316,8 +332,12 @@ def render_map():
             ("U3", "U3 · MCP3008 converter", "#f2c21b"), ("J3", "J3 · HEADPHONES", "#1f5fd0"),
             ("C6", "C5, C6 · converter supply", "#e39a33"),
             ("C12", "R10–R12, C10–C12 · audio filter", "#7fa7e8"),
+            ("J5", "J5 · microSD card", "#7fa7e8"),
             ("SW1", "SW1 · RESET", "#f07a18"),
-            ("J4", "J4 · external reset (optional)", "#f07a18")]
+            ("J4", "J4 · external reset (optional)", "#f07a18"),
+            ("SW4", "SW4 · DISPLAY", "#f07a18")]
+    # top to bottom, so the leaders do not cross
+    tags.sort(key=lambda t: fps[t[0]]["bbox"][1] + fps[t[0]]["bbox"][3] / 2)
     tx = X(g["board"]["w"]) + 24
     ty0 = Y(2)
     for k, (ref, txt, col) in enumerate(tags):
@@ -365,8 +385,6 @@ def _hole_signal(ref, pad):
            # REV 6: FIRE 2 has its own net and FPGA pin (NETLIST.md)
            ("FIRE2_R" if ref == "J1" else "FIRE2_L"): "FIRE2"}.get(net)
     want = SOCKET[pad["num"]]
-    if want == "FIRE2" and got == "FIRE":    # (before REV 6: wired to FIRE)
-        got = "FIRE2"
     if want == "SHELL" and got == "GND":
         got = "SHELL"
     assert got == want, ("socket hole disagrees with the board", ref, pad["num"], net, want)
@@ -391,8 +409,9 @@ def _goes_to(g, ref, sig):
     if sig in ("FIRE", "FIRE2"):
         nano = [n for r, n in on if r == "U1"]
         assert len(nano) == 1, (ref, sig, on)
-        other = "hole 8" if sig == "FIRE" else "hole 4"
-        return "Tang Nano pin %s, and %s" % (_nano_label(nano[0]), other)
+        # each button has a pin of its own: the other hole is not on this net
+        assert not any(r == ref and n == ("8" if sig == "FIRE" else "4") for r, n in on), (ref, sig, on)
+        return "Tang Nano pin %s" % _nano_label(nano[0])
     if sig == "V+":
         assert ("U1", "19") in on and ("U3", "16") in on, on
         return "the 3.3&nbsp;V rail: Nano 3V3, MCP3008 VDD"

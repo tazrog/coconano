@@ -254,6 +254,9 @@ pm_i    rmb     1
 pi_c    rmb     1               ; paidin: the category byte read
 sm_i    rmb     1
 ps_fl   rmb     1
+rp_k    rmb     1               ; R: the repeat chosen (RP_*)
+rp_n    rmb     1               ; R: days to count
+rp_d    rmb     2               ; R: a date
 fc_pg   rmb     1               ; the forecast: its page (C, T, U),
 fc_top  rmb     1               ;   the first due one shown,
 fc_m0   rmb     1               ;   its first month
@@ -282,7 +285,7 @@ en_cat  rmb     1
 en_neg  rmb     1               ; the amount typed with a - (R_NEG)
 en_pay  rmb     2
 en_field rmb    1
-en_step rmb     1
+dsx     rmb     1               ; dstep: 1 a day on, -1 back
 en_cfoc rmb     1
 en_saved rmb    1
 en_dbuf rmb     12

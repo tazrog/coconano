@@ -79,8 +79,6 @@ module mc6847 (
     localparam [23:0] C_MAGENTA  = 24'hFF1CFF;
     localparam [23:0] C_ORANGE   = 24'hFF8100;
     localparam [23:0] C_BLACK    = 24'h000000;
-    localparam [23:0] C_DKGREEN  = 24'h003F00;
-    localparam [23:0] C_DKORANGE = 24'h910000;
 
     function [23:0] palette;
         input [2:0] idx;

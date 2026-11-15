@@ -9,6 +9,7 @@
 `timescale 1ns/1ps
 `default_nettype none
 module tb_dskcon;
+    integer slow_first;                   // +slow_first=<cycles>, set below
     reg pclk = 0;
     always #18.518 pclk = ~pclk;          // 27 MHz
 
@@ -334,7 +335,6 @@ module tb_dskcon;
 
     integer fd, i, t, errs;
     reg [15:0] t8a;
-    integer slow_first;
     reg [8*256:1] rompath, dskpath;
     integer cached;
     initial begin

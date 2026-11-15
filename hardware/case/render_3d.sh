@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The board, and the board in its tall case, rendered by KiCad for the manual.
 #
-#   docs/img/case_3d_cover.png   the cover: the board in the tall case, the
-#                                top see-through
-#   docs/img/case_3d_tall.png    the tall case closed, for its section
-#   docs/img/board_3d_angle.png  the bare board, for "The board in pictures"
+#   docs/img/case_3d_tall.png    the tall case closed (REV 1-5 board)
+#
+# The manuals' cover and board pictures are REV 6's now, from
+# ../coconanopcb/render.py manual; this script no longer writes them.
 #   docs/img/case_icon.png       the closed tall case, square, on nothing: the
 #                                SD card program's icon, copied to
 #                                coco2_sdcard/icon.png as well
@@ -128,7 +128,7 @@ $K pcb render --side top --quality high --background transparent --perspective \
 $K pcb render --side top --quality high --background transparent --perspective \
    --rotate "-50,0,24" --zoom 0.34 --width 2400 --height 2400 \
    -o "$R/tall_raw.png" "$R/closed.kicad_pcb" | tail -1
-python3 - "$R/cover_raw.png" "$IMG/case_3d_cover.png" "$R/tall_raw.png" "$IMG/case_3d_tall.png" <<'PYEOF'
+python3 - "$R/cover_raw.png" "$R/cover_unused.png" "$R/tall_raw.png" "$IMG/case_3d_tall.png" <<'PYEOF'
 import sys, gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
@@ -150,7 +150,7 @@ for raw, out in zip(sys.argv[1::2], sys.argv[2::2]):
 PYEOF
 $K pcb render --side top --quality high --background opaque --perspective --floor \
    --rotate "-38,0,-22" --zoom 1.0 --width 1800 --height 1100 \
-   -o "$IMG/board_3d_angle.png" "$R/bare.kicad_pcb" | tail -1
+   -o "$R/bare_unused.png" "$R/bare.kicad_pcb" | tail -1
 fi
 # The icon: the closed tall case, seen from above its joystick corner, then
 # cropped to what was drawn and centred on a square.
@@ -193,5 +193,5 @@ rm -rf "$R"
 if [ "$ONLY" = icon ]; then
     echo "wrote case_icon.png, and copied it to coco2_sdcard/icon.png"
 else
-    echo "wrote case_3d_cover.png, case_3d_tall.png, board_3d_angle.png and case_icon.png (copied to coco2_sdcard/icon.png)"
+    echo "wrote case_3d_tall.png and case_icon.png (copied to coco2_sdcard/icon.png)"
 fi

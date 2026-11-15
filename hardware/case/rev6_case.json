@@ -2,7 +2,8 @@
  "floor": 2.0,
  "board_underside": 6.0,
  "board_top": 7.6,
+ "split": 10.6,
  "wall_top": 29.6,
  "lid_top": 32.1,
- "screws": "M3 x 16, five, up through the floor into the lid posts"
+ "screws": "M3 x 16, five, up through the floor into the top half's posts"
 }

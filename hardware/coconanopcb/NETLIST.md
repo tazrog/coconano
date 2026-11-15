@@ -539,10 +539,12 @@ under the module is still cheap insurance.
 | `SD_CS` | 7 (CS) | 8 | 27 | `sd2_cs` |
 | — | 8 (CD, card detect: not connected) | | | |
 
-These are the FPGA's second copy of its SD bus, the same as the Full CoCo's:
-the clock, data and select go to both the Nano's own slot and this one, and
-MISO is the AND of the two. **Use one card at a time** — leave the Nano's own
-slot empty.
+These are the FPGA's second SD socket, the same pins as the Full CoCo's. It
+has its own select, and the firmware (20261108.10b on) clocks only one
+socket at a time: at power-up it tries the Nano's own slot, and if no card
+comes up there it uses this one. With a card in both, the Nano's own slot
+is used and J5 is never touched. Either slot works with the other one
+empty.
 
 ## Keyboard bridge
 

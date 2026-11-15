@@ -111,6 +111,7 @@ module sam (
     // way along a scanline -- at half speed those writes land at twice the
     // horizontal spacing, which is a wrong picture however the palette is
     // handled.
+    reg  [15:0] ctrl;                  // the control register, below
     wire        turbo = ctrl[12] || force_rate[1]
                      || ((ctrl[11] || force_rate[0]) && !sel_ram);
 
@@ -212,8 +213,7 @@ module sam (
     // -----------------------------------------------------------------------
     // Control register
     // -----------------------------------------------------------------------
-    reg [15:0] ctrl;
-
+    // (ctrl is declared above, where `turbo` first reads it.)
     wire sam_write = cpu_vma && !cpu_rnw && (cpu_addr[15:5] == 11'b1111_1111_110);
 
     always @(posedge clk or negedge coco_rst_n) begin

@@ -199,7 +199,7 @@ next1:
         typing_reset(0); memset(held, 0, 6);
         modifiers = 0x05; held[0] = 0x04; held[1] = 0x41;    // Ctrl+Alt, A, F8
         kbd_payloads(f, 1000);
-        check(f[16] == ((1u << 3) | (1u << 5)), "0xA8 byte 0: Ctrl and Alt are CARTS and TAPES");
+        check(f[16] == 0, "0xA8 byte 0: Ctrl and Alt are no CoCo 2 shortcut");
         check(f[17] == 1, "0xA8 byte 1: F8, for the CoCo 2");
         check(f[18] == 3, "0xA8 byte 2: ALT and CTRL, for the CoCo 3");
         check(f[19] == 0 && f[23] == 0, "the rest of 0xA8 is zero");

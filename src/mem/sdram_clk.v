@@ -30,6 +30,7 @@ module sdram_clk (
     input  wire clk27,
     output wire sdram_clk,        // 54 MHz, for the controller and arbiter
     output wire sdram_clk_ps,     // the same, phase shifted, for the device
+    output wire clk27_out,        // CLKOUTD = 54 / 2: the Monitor edition's pclk
     output wire locked
 );
 
@@ -61,7 +62,7 @@ module sdram_clk (
         .RESET_P(1'b0),
         .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0),
         .PSDA(4'b0), .DUTYDA(4'b0), .FDLY(4'b0),
-        .CLKOUTD(), .CLKOUTD3()
+        .CLKOUTD(clk27_out), .CLKOUTD3()
     );
 
 endmodule

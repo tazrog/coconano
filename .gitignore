@@ -23,6 +23,8 @@ src/mem/rom_basic.hex
 src/video/charrom.hex
 rom_basic.hex
 charrom.hex
+# the root copy the build makes of src/sd/menu_text.hex
+/menu_text.hex
 
 *.rom
 *.ROM
