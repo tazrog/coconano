@@ -65,13 +65,20 @@
 //    saw.  $FF98's MOCH bit is ignored for the same reason: it monochromed the
 //    composite output and did nothing on RGB.
 //
-// 2. COCO mode uses the MC6847's own fixed colours rather than the palette.
-//    On real hardware COCO mode still runs through the palette registers, and
-//    the boot ROM loads them with CoCo-compatible values to make that work.
-//    Using the 6847's colours directly gives the same picture for every
-//    program that does not reprogram the palette while in COCO mode, and it
-//    guarantees the boot screen and all CoCo 2 software look exactly as they
-//    do on the CoCo 2 core, which is the thing worth being certain of.
+// 2. COCO mode runs through the palette registers, as on a real GIME, with
+//    the slots XRoar's tcc1014.c uses: 0-7 the MC6847's eight colours (the
+//    four-colour graphics take 0-3 or 4-7 by CSS, semigraphics 0-7 on 8),
+//    8-11 the two-colour graphics' background and foreground for each colour
+//    set, and 12-15 text's dark and bright green and orange.  The boot ROM
+//    loads those with CoCo-compatible values, so CoCo 2 software looks as it
+//    always did; a CoCo 3 program that reprograms them while in a COCO mode
+//    -- many cartridges do, for colours a CoCo 2 never had -- gets its own.
+//    (Until 2026-11-15 COCO mode used the 6847's fixed colours and ignored
+//    the palette.)  A slot still holding the boot ROM's own value is drawn
+//    in the 6847's colour, as it always was here, because the measured GIME
+//    colours for those values are much darker (see "the ROM's own palette").
+//    Artifact colour in PMODE 4 is decoded from the pixel pattern, as a
+//    television does, not looked up.
 // ---------------------------------------------------------------------------
 
 `default_nettype none
@@ -312,7 +319,24 @@ module gime_video (
     // walk has to have advanced once already, or the first two displayed lines
     // both show row 0.
     // -----------------------------------------------------------------------
-    wire [18:0] base   = coco_mode ? {3'b111, vdg_base} : voff;
+    // COCO mode's start is the SAM's F0-F6 for bits 15-9 and $FF9D/$FF9E for
+    // the rest -- XRoar: B = (Y & $701FF) | (F << 9).  The boot ROM sets
+    // $FF9D to $E0, the top 64K, which is where a CoCo 2 program expects its
+    // screen; a CoCo 3 program can move a COCO-mode screen anywhere in the
+    // 512K by changing it.  (Until 2026-11-15 bits 18-16 were wired to 111.)
+    wire [18:0] base   = coco_mode ? {voff[18:16], vdg_base[15:9], voff[8:0]}
+                                   : voff;
+    // ... and it is taken ONCE a frame, at the top of the raster, ahead of the
+    // top border: XRoar sets B from Y and F as vertical sync ends and never
+    // again in that frame.  A program that flips pages by writing $FF9D (or
+    // the SAM's F bits) after the field interrupt gets the new page whole on
+    // the next frame.  Until 2026-11-15 the live value was added on every
+    // line, so a flip landed part way down the screen -- the top of one page
+    // over the bottom of the other for a frame.
+    reg  [18:0] base_q;
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n)                                     base_q <= 19'd0;
+        else if ((hcount == 10'd0) && (vcount == 10'd0)) base_q <= base;
     wire [18:0] stride = (hven && !coco_mode) ? 19'd256 : {11'd0, bpr};
 
     reg [18:0] row_base;
@@ -422,7 +446,7 @@ module gime_video (
     // 705E0.  A real CoCo 3 boots into COCO mode with an unshifted screen, so
     // whatever the ROM leaves in $FF9F, the VDG-compatible path ignores it.
     wire [7:0]  coco_hoff = coco_mode ? 8'd0 : hoff;
-    wire [18:0] line_addr = base + row_base + {11'd0, coco_hoff};
+    wire [18:0] line_addr = base_q + row_base + {11'd0, coco_hoff};
     wire       kick      = (hcount == 10'd0) && !vcount[0];
 
     always @(posedge clk or negedge rst_n) begin
@@ -536,6 +560,7 @@ module gime_video (
                      + {7'd0, row_off};
 
     // Byte out of the 32-bit word, little endian: byte 0 is bits 7:0.
+    reg [1:0] lb_sel;
     reg [7:0] lb_byte;
     always @(*) begin
         case (lb_sel)
@@ -548,7 +573,6 @@ module gime_video (
 
     // lb_sel has to travel with the word, not with the address: the address is
     // presented one clock before lb_q answers it.
-    reg [1:0] lb_sel;
     always @(posedge clk) lb_sel <= daddr[1:0];
 
     always @(*) lb_raddr = {buf_sel, daddr[7:2]};
@@ -681,9 +705,12 @@ module gime_video (
     wire text_on  = (glyph_px || underln) && !blink_of;
 
     // --- the palette index --------------------------------------------------
+    reg [3:0] coco_idx;         // COCO mode's slot, worked out further down
     reg [3:0] pidx;
     always @(*) begin
-        if (m_text)
+        if (coco_mode)
+            pidx = coco_idx;
+        else if (m_text)
             pidx = att ? (text_on ? {1'b1, cur_attr[2:0]} : {1'b0, cur_attr[5:3]})
                        : (text_on ? 4'd1 : 4'd0);
         else case (ppbl)
@@ -822,22 +849,66 @@ module gime_video (
 
     wire [23:0] art_pix = {clamp8(r_s), y8, clamp8(b_s)};
 
-    reg [23:0] coco_px;
+    // The palette slot for a COCO-mode pixel (see the header: XRoar's).
+    // Outside the picture it is the border: in graphics the colour set's
+    // foreground slot, 9 or 11, as XRoar has it; in text the border is black
+    // and takes no slot (coco_bdr_blk).
     always @(*) begin
-        if (m_alpha) begin
-            if (sg_mode) coco_px = sg_on ? vdg_colour(sg_col) : C_BLACK;
-            else         coco_px = alpha_on ? (css_b ? C_ORANGE : C_GREEN) : C_BLACK;
-        end else if (gm[0]) begin
-            // 1 bpp: the colour-set foreground against black
-            coco_px = art_mode ? art_pix : bit1 ? (css_b ? C_BUFF : C_GREEN) : C_BLACK;
-        end else begin
-            // 2 bpp: four colours from the set, index {CSS, pair}
-            coco_px = vdg_colour({css_b, bit2});
-        end
+        if (!active)       coco_idx = {2'b10, css_bdr, 1'b1};
+        else if (m_alpha) begin
+            if (sg_mode)   coco_idx = sg_on ? {1'b0, sg_col} : 4'd8;
+            else           coco_idx = {2'b11, css_b, alpha_on};
+        end else if (gm[0])
+            // 1 bpp: the colour set's background or foreground
+                           coco_idx = {2'b10, css_b, bit1};
+        else
+            // 2 bpp: four colours from the set, slot {CSS, pair}
+                           coco_idx = {1'b0, css_b, bit2};
     end
+    wire coco_bdr_blk = coco_mode && !active && !ag;
 
-    // In graphics modes the MC6847's border is colour 0 of the active set.
-    wire [23:0] coco_border = ag ? (css_bdr ? C_BUFF : C_GREEN) : C_BLACK;
+    // --- the ROM's own palette, drawn as the CoCo 2 core always drew it -------
+    // The boot ROM fills the sixteen slots from one of two tables (composite
+    // at $E654, RGB at $E664; they differ only in slots 1-3 and 5-6).  Through
+    // the measured GIME colours those come out darker than a CoCo 2's 6847 --
+    // the boot screen's green is #428C00 against #07FF00 -- and every CoCo 2
+    // program, which never touches the palette, went dim with them.  So a
+    // slot that still holds the ROM's value for it is drawn in the 6847's own
+    // colour, as before 2026-11-15; a value a program has put there (Mind
+    // Roll's blues, say) is looked up like any GIME colour.
+    function [5:0] rom_cmp;
+        input [3:0] i;
+        case (i)
+            4'd0: rom_cmp = 6'h12; 4'd1: rom_cmp = 6'h24; 4'd2: rom_cmp = 6'h0B;
+            4'd3: rom_cmp = 6'h07; 4'd4: rom_cmp = 6'h3F; 4'd5: rom_cmp = 6'h1F;
+            4'd6: rom_cmp = 6'h09; 4'd7: rom_cmp = 6'h26;
+            4'd9, 4'd13: rom_cmp = 6'h12;  4'd11: rom_cmp = 6'h3F;
+            4'd15: rom_cmp = 6'h26;
+            default: rom_cmp = 6'h00;   // 8, 10, 12, 14: black
+        endcase
+    endfunction
+    function [5:0] rom_rgb;
+        input [3:0] i;
+        case (i)
+            4'd1: rom_rgb = 6'h36; 4'd2: rom_rgb = 6'h09; 4'd3: rom_rgb = 6'h24;
+            4'd5: rom_rgb = 6'h1B; 4'd6: rom_rgb = 6'h2D;
+            default: rom_rgb = rom_cmp(i);
+        endcase
+    endfunction
+    function [23:0] slot_6847;
+        input [3:0] i;
+        case (i)
+            4'd0, 4'd9, 4'd13: slot_6847 = C_GREEN;
+            4'd1:  slot_6847 = C_YELLOW;   4'd2: slot_6847 = C_BLUE;
+            4'd3:  slot_6847 = C_RED;      4'd5: slot_6847 = C_CYAN;
+            4'd4, 4'd11: slot_6847 = C_BUFF;
+            4'd6:  slot_6847 = C_MAGENTA;
+            4'd7, 4'd15: slot_6847 = C_ORANGE;
+            default: slot_6847 = C_BLACK;
+        endcase
+    endfunction
+    wire coco_rom_col = coco_mode && !coco_bdr_blk
+                     && ((pal_colour == rom_cmp(coco_idx)) || (pal_colour == rom_rgb(coco_idx)));
 
     // -----------------------------------------------------------------------
     // Output
@@ -847,37 +918,44 @@ module gime_video (
     // three.  The palette table's registered read is the first of them, so a
     // GIME colour is looked up in stage 1 and chosen in stage 2.
     // -----------------------------------------------------------------------
-    wire [5:0] gcol = active ? pal_colour : brdr;
+    wire [5:0] gcol = (active || coco_mode) ? (coco_bdr_blk ? 6'd0 : pal_colour)
+                                            : brdr;
 
-    reg [23:0] pal_q, rgb_d1, rgb_dd, rgb_d2;
-    reg        use_pal, blend;
+    reg [23:0] pal_q, art_q, fix_q, px_prev, rgb_d2;
+    reg        de1, art1, fix1, blend;
     always @(posedge clk) pal_q <= pal_rom[{cmp, gcol}];
+    // stage 1: the palette's colour, the 6847's for a slot the ROM set, or
+    // the artifact decode beside them
+    wire [23:0] px1 = !de1 ? 24'd0 : art1 ? art_q : fix1 ? fix_q : pal_q;
 
     // COCO graphics are smoothed the way a television's luma bandwidth does
     // it: each HDMI pixel averaged with the one before, so the doubled
     // A A B B becomes A A (A+B)/2 B -- a ramp across every pixel boundary
     // instead of a hard step.  Graphics only; text needs every edge it has.
-    wire [8:0] sm_r = {1'b0, rgb_d1[23:16]} + {1'b0, rgb_dd[23:16]};
-    wire [8:0] sm_g = {1'b0, rgb_d1[15:8]}  + {1'b0, rgb_dd[15:8]};
-    wire [8:0] sm_b = {1'b0, rgb_d1[7:0]}   + {1'b0, rgb_dd[7:0]};
+    wire [8:0] sm_r = {1'b0, px1[23:16]} + {1'b0, px_prev[23:16]};
+    wire [8:0] sm_g = {1'b0, px1[15:8]}  + {1'b0, px_prev[15:8]};
+    wire [8:0] sm_b = {1'b0, px1[7:0]}   + {1'b0, px_prev[7:0]};
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            use_pal <= 1'b0;
+            de1     <= 1'b0;
+            art1    <= 1'b0;
+            art_q   <= 24'd0;
+            fix_q   <= 24'd0;
+            fix1    <= 1'b0;
             blend   <= 1'b0;
-            rgb_d1  <= 24'd0;
-            rgb_dd  <= 24'd0;
+            px_prev <= 24'd0;
             rgb_d2  <= 24'd0;
             rgb     <= 24'd0;
         end else begin
-            use_pal <= !coco_mode && de;
-            blend   <=  coco_mode && ag;
-            rgb_d1  <= !coco_mode ? 24'd0
-                     : active     ? coco_px
-                     : de         ? coco_border : 24'd0;
-            rgb_dd  <= rgb_d1;
-            rgb_d2  <= use_pal ? pal_q
-                     : blend   ? {sm_r[8:1], sm_g[8:1], sm_b[8:1]} : rgb_d1;
+            de1     <= de;
+            art1    <= coco_mode && active && m_alpha == 1'b0 && gm[0] && art_mode;
+            art_q   <= art_pix;
+            fix_q   <= slot_6847(coco_idx);
+            fix1    <= coco_rom_col;
+            blend   <= coco_mode && ag;
+            px_prev <= px1;
+            rgb_d2  <= blend ? {sm_r[8:1], sm_g[8:1], sm_b[8:1]} : px1;
             rgb     <= rgb_d2;
         end
     end

@@ -50,3 +50,9 @@ sim/.deps/
 
 # XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
 sim/cpu/ref6809
+Gowin_*.tar.gz
+
+# Cart, disk and tape collections (images and their download zips) -- never committed
+Coco2&3/
+COCO3Only/
+*.zip

@@ -249,7 +249,7 @@ def run_case(spc, fails):
 
     made = []
     for name, size, fill in ((b"NEW00   DSK", 161280, 0xFF),
-                             (b"COCO2   CFG", 512, 0x00),
+                             (b"COCO3   CFG", 512, 0x00),
                              (b"NEW01   DSK", 161280, 0xFF)):
         c, e = create(v, name, size, fill, v.root_cl)
         nclusts = 1 if size <= SEC else NCLUST.get(v.spc, 0)

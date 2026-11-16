@@ -57,11 +57,11 @@ module pia6821 (
     output wire [7:0] dbg_crb
 );
 
-    assign dbg_cra = cra;
-    assign dbg_crb = crb;
-
     reg [7:0] ddra, ora, cra;
     reg [7:0] ddrb, orb, crb;
+
+    assign dbg_cra = cra;
+    assign dbg_crb = crb;
 
     assign pa_ddr  = ddra;
     assign pb_ddr  = ddrb;

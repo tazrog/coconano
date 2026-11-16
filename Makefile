@@ -1,6 +1,14 @@
 # CoCo 3 on Tang Nano 20K
-GOWIN ?= /home/tazrog/Gowin_V1.9.11.03_Education_Linux
+# The Gowin install: a Gowin* folder in the home directory, or the archive
+# unpacked straight into it (~/IDE, ~/Programmer).  GOWIN=<folder> overrides.
+GOWIN ?= $(patsubst %/IDE/bin/gw_sh,%,$(firstword $(wildcard $(HOME)/Gowin*/IDE/bin/gw_sh $(HOME)/IDE/bin/gw_sh /opt/[Gg]owin*/IDE/bin/gw_sh)))
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
+# The freetype Gowin ships is older than a current fontconfig wants, and gw_sh
+# then stops at once with "undefined symbol: FT_Done_MM_Var".  Preloading the
+# system's freetype cures it; where there is none at this path, nothing is
+# preloaded.  gw_sh still starts Qt, so headless it must not look for a display.
+GW_PRELOAD ?= $(wildcard /usr/lib/libfreetype.so.6 /usr/lib/x86_64-linux-gnu/libfreetype.so.6)
+GW_ENV  = QT_QPA_PLATFORM=offscreen $(if $(GW_PRELOAD),LD_PRELOAD=$(firstword $(GW_PRELOAD)))
 
 .PHONY: all roms clean flash sram firmware report sim check
 
@@ -29,7 +37,7 @@ impl/pnr/coco3.fs: $(RTL) \
                    charrom.hex palette.hex
 	python3 tools/check_states.py
 	python3 tools/version.py next
-	$(GW_SH) build.tcl
+	$(GW_ENV) $(GW_SH) build.tcl
 	test impl/pnr/coco3.fs -nt VERSION
 	python3 tools/version.py built
 	python3 tools/make_firmware.py
@@ -61,13 +69,14 @@ sram: all
 flash: all
 	./tools/flash.sh flash
 
-# Boot the real ROMs against a Python port of the disk controller and type DIR.
-# The real-RTL testbenches are in sim/rtl (see sim/README.md).
+# `make check`: the state numbering and string widths.  `make sim`: boot the
+# whole machine off a card image with your ROMs (tools/coco3_sim.py; needs
+# iverilog).  The other testbenches are listed in README.md, Testing.
 check:
 	python3 tools/check_states.py
 
 sim:
-	python3 sim/coco_tb.py ../disks/frogger.dsk
+	python3 tools/coco3_sim.py --ms 600 --disk $(firstword $(wildcard roms/[Dd]*.rom roms/[Dd]*.bin))
 
 report:
 	@python3 -c "import re,html;s=open('impl/pnr/coco3.rpt.txt').read();\

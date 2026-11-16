@@ -16,9 +16,13 @@
     README.txt            how to flash it, from the SD card program or a shell,
                           and the licence notices
     LICENSE.txt           the GNU GPL v3, the project's licence
+    coco_kbd.uf2          the keyboard Pico's firmware, when it has been built
+                          (tools/pico/build.sh): one firmware for the CoCo 2,
+                          the CoCo 3 and Nano09 alike
 
-The SD card program's Flash FPGA... takes the zip as it is, checks the
-manifest's SHA-256 against coco3.fs, and runs its flash.sh.
+The SD card program's Flash Nano... takes the zip as it is, checks the
+manifest's SHA-256 against coco3.fs, and runs its flash.sh; Flash keyboard
+Pico... copies the .uf2 onto a Pico plugged in with BOOTSEL held.
 
 There is no BASIC in the bitstream (the machine reads its ROMs from /ROMS on
 the card), so the zip holds no ROM image and can be handed to anyone.
@@ -33,6 +37,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FS = os.path.join(ROOT, "impl", "pnr", "coco3.fs")
+UF2 = os.path.join(ROOT, "tools", "pico", "build", "coco_kbd.uf2")
 FORMAT = 1          # bump if the manifest changes in a way readers must know
 
 README = """\
@@ -44,8 +49,18 @@ The FPGA bitstream for the CoCo 3 Nano: a Sipeed Tang Nano 20K
 
 Flash it with the SD card program
 ---------------------------------
-Press "Flash FPGA..." and choose this zip as it is -- no need to unzip it.
-The program checks the bitstream against manifest.json before it writes.
+Choose the CoCo 2 profile, press "Flash Nano..." and choose this zip as it
+is -- no need to unzip it.  The program checks the bitstream against
+manifest.json before it writes.
+
+The keyboard's Pico
+-------------------
+coco_kbd.uf2 is the firmware for the Pico that reads the USB keyboard.  It
+is the same for every machine the board runs -- the CoCo 2, the CoCo 3 and
+Nano09 -- so it only needs flashing when it is updated, not when the board
+changes machine.  Take the keyboard off the Pico, hold its BOOTSEL button
+while plugging it into a computer, and copy coco_kbd.uf2 onto the RPI-RP2
+drive that appears (or use the SD card program's Flash keyboard Pico...).
 
 Flash it from a shell
 ---------------------
@@ -161,6 +176,8 @@ def main(argv=None):
         add(z, "unbind-ftdi.sh", src("tools/unbind-ftdi.sh"), 0o755)
         add(z, "99-gowin-fpga.rules", src("tools/99-gowin-fpga.rules"))
         add(z, "LICENSE.txt", src("LICENSE"))
+        if os.path.isfile(UF2):
+            add(z, "coco_kbd.uf2", src(UF2))
 
     # read it back before it gets its real name
     with zipfile.ZipFile(part) as z:

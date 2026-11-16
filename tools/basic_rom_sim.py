@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Where the BASIC ROM comes from, on the real sd_store against real cards.
+"""Where the CoCo 3's ROM comes from, on the real sd_store against real cards.
 
     python3 tools/basic_rom_sim.py
 
-The bitstream carries no BASIC: `src/mem/rom_basic.hex` is 16 KB of zeros and
-the machine loads an operating system off the card instead.  This builds three
+The bitstream carries no ROM: the machine loads one off the card.  This builds
 FAT32 cards with mkfs.vfat and runs sim/rtl/tb_basic.v -- sd_store.v itself,
 talking SPI to sim/rtl/sd_card_model.v -- over each of them:
 
-  1. /ROMS has a 16 KB ROM and the card has no COCO3.CFG.  It must come up on
-     that ROM: dropping one in the folder is all a user should have to do.
-  2. /ROMS has nothing 16 KB.  `bas_ok` must stay low, which is what holds the
-     CPU in reset and puts the menu on screen.
-  3. COCO3.CFG names a different 16 KB ROM.  The saved choice must win.
+  * /ROMS with the 32 KB ROM alone, and with a disk ROM beside it;
+  * the same files named .BIN;
+  * a card shared with a CoCo 2 (a 16 KB BASIC): no CoCo 3 ROM, so `bas_ok`
+    stays low, which holds the CPU and puts the menu up;
+  * a 32 KB ROM that is not called COCO3, listed first: COCO3 still wins;
+  * HARD RESET and the menu's ROM row: the disk ROM is loaded again;
+  * ROM sets: a folder of /CUSTOM picked, the power-up after it, STANDARD
+    again, a set whose folder has gone, a set with no ROM in it.
+
+The ROMs are synthetic -- shaped like the real ones (a RESET vector into the
+ROM, "DK" and the DISK EXTENDED banner) -- so the test needs none of yours.
+If roms/coco3.rom and a disk ROM are there, they are tried as well.
 
 Needs iverilog and udisksctl; no root.
 """
@@ -52,27 +58,6 @@ def cfg_boot_of(img):
                        capture_output=True)
 
 
-def real_roms():
-    """The user's own Color BASIC, Disk BASIC and Extended BASIC, if they are
-    on this machine.  Synthetic images prove the rules; these prove the rules
-    are the right ones -- a real bas13.rom really does end $A027, and a real
-    disk11.rom really does begin DK and carry the DISK EXTENDED banner that
-    decides whether the cartridge is kept."""
-    for d in (os.path.join(os.path.dirname(ROOT), "roms"),
-              os.path.join(os.path.dirname(ROOT), "roms", "Backup")):
-        got = {}
-        for want, name in (("BAS13.ROM", "bas13.rom"),
-                           ("DISK11.ROM", "disk11.rom"),
-                           ("EXTBAS11.ROM", "extbas11.rom")):
-            q = os.path.join(d, name)
-            if os.path.isfile(q):
-                with open(q, "rb") as f:
-                    got["ROMS/" + want] = f.read()
-        if len(got) == 3:
-            return got
-    return None
-
-
 def cart_at(g):
     """The two bytes a load put at $C000, or None if nothing was loaded."""
     c = g.get("CART")
@@ -96,22 +81,30 @@ def udisks(*args):
                           check=True, capture_output=True, text=True).stdout
 
 
-def rom(tag, size, basic=True):
+def rom(tag, size=32768, basic=True):
     """A ROM whose first bytes say which file it is.
 
-    `basic` puts a 6809 RESET vector into $A000-$BFFF in the last two bytes,
-    which is what a real Color BASIC has there ($A027 in bas13.rom) and what
-    the FPGA checks before believing an image is an operating system.  Without
-    it this is a cartridge ROM, like the real hdbdos images, whose last two
-    bytes are ordinary code."""
+    `basic` puts a 6809 RESET vector into the ROM in its last two bytes -- a
+    real CoCo 3 ROM has $8C1B there -- which is what the FPGA checks before
+    believing an image is something the 6809 can start on."""
     body = tag.encode() + bytes((i * 7 + 3) & 0xFF for i in range(size - len(tag) - 2))
-    return body + (b"\xa0\x27" if basic else b"\x44\x39")
+    return body + (b"\x8c\x1b" if basic else b"\x00\x39")
+
+
+def diskrom(tag, size=8192, banner=True):
+    """A disk ROM: "DK", and the banner Disk BASIC carries."""
+    body = b"DK" + tag.encode() + (b" DISK EXTENDED COLOR BASIC " if banner else b"")
+    return body + bytes((i * 5 + 1) & 0xFF for i in range(size - len(body)))
+
+
+def total(data):
+    return str(sum(data))
 
 
 def make_card(img, files, boot=None):
     with open(img, "wb") as f:
         f.truncate(40 * 1024 * 1024)
-    subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO2", img],
+    subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO3", img],
                    check=True, capture_output=True)
     loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
     try:
@@ -122,8 +115,8 @@ def make_card(img, files, boot=None):
             with open(p, "wb") as f:
                 f.write(data)
         if boot is not None:
-            # 512 bytes: "CC2CFG01", the settings word, the boot ROM's cluster
-            cfg = b"CC2CFG01" + struct.pack("<HI", 0x0001, boot) + bytes(498)
+            # 512 bytes: "CC3CFG01", the settings word, the ROM set's cluster
+            cfg = b"CC3CFG01" + struct.pack("<HI", 0x0009, boot) + bytes(498)
             with open(os.path.join(card, "COCO3.CFG"), "wb") as f:
                 f.write(cfg)
         os.sync()
@@ -134,7 +127,7 @@ def make_card(img, files, boot=None):
                        capture_output=True)
 
 
-FATSCAN = os.path.join(ROOT, "coco2_sdcard", "fatscan.py")
+FATSCAN = os.path.join(ROOT, "coco3_sdcard", "fatscan.py")
 
 
 def first_cluster(img, folder, name):
@@ -171,7 +164,8 @@ def run(vvp, work, img, pick=None, keep=None):
     The card model writes through to the image, so `keep` saves the card as
     the machine left it -- which is how the next power-up is simulated."""
     shutil.copy(img, os.path.join(work, "card.img"))
-    cmd = ["vvp", "-n", vvp] + ([f"+pick={pick}"] if pick is not None else [])
+    extra = [] if pick is None else [pick] if isinstance(pick, str) else [f"+pick={pick}"]
+    cmd = ["vvp", "-n", vvp] + extra
     out = subprocess.run(cmd, cwd=work, capture_output=True,
                          text=True, timeout=1800).stdout
     if keep:
@@ -183,9 +177,45 @@ def run(vvp, work, img, pick=None, keep=None):
     got = {}
     for line in out.splitlines():
         p = line.split()
-        if p and p[0] in ("BAS", "OK", "ROM", "ENTRIES", "EXT", "COL",
-                          "VEC", "CART"):
+        if p and p[0] in ("BAS", "OK", "ROM", "ENTRIES", "HEAD",
+                          "VEC", "CART", "RS", "DIRS", "SUMS"):
             got[p[0]] = p[1:]        # after "-- picked" these are overwritten
+    return got
+
+
+def folder_cluster(img, path):
+    """A folder's first cluster, off the SD card tool's reader."""
+    import json
+    out = json.loads(subprocess.run([sys.executable, FATSCAN, img], check=True,
+                                    capture_output=True, text=True).stdout)
+    d, name = path.rsplit("/", 1)
+    for e in out["listing"]:
+        if e[0] == d and e[1] == name and e[4]:
+            return e[2]
+    raise KeyError(path)
+
+
+def pickset(vvp, work, img, arg, keep=None):
+    """Power up on this card, then pick a ROM set off the list (+rset=<n> or
+    +rstd) as the menu does; what the machine is afterwards."""
+    shutil.copy(img, os.path.join(work, "card.img"))
+    args = [arg] if isinstance(arg, str) else list(arg)
+    out = subprocess.run(["vvp", "-n", vvp, *args], cwd=work,
+                         capture_output=True, text=True, timeout=1800).stdout
+    if keep:
+        shutil.copy(os.path.join(work, "card.img"), keep)
+    if "TB DONE" not in out:
+        print(out[-2000:])
+        FAILS.append("the simulation did not finish")
+        return {}
+    got, seen = {}, False
+    for line in out.splitlines():
+        if line.startswith("-- picked"):
+            seen, got = True, {}       # the last step's report is the answer
+            continue
+        p = line.split()
+        if seen and p:
+            got.setdefault(p[0], p[1:])
     return got
 
 
@@ -198,328 +228,186 @@ def main():
                     os.path.join(ROOT, "src", "sd", "sd_store.v"),
                     os.path.join(ROOT, "src", "sd", "sd_spi.v")], check=True)
 
-    base = {"CARTS/GALAGA.CCC": rom("CART", 8192, basic=False),
-            "ROMS/DISK11.ROM": rom("DECB", 8192, basic=False)}   # a cartridge
-    big = {"ROMS/COCOBAS.ROM": rom("BAS1", 16384),
-           "ROMS/HDBDOS.ROM": rom("BAS2", 16384)}
+    c3, dk = rom("C3RM"), diskrom("d1")
+    cart = {"CARTS/GAME.CCC": rom("CART", 16384, basic=False)}
 
-    print("a card with a 16 KB ROM and no COCO3.CFG")
-    img1 = os.path.join(work, "one.img")
-    make_card(img1, {**base, **big})
-    g = run(vvp, work, img1)
-    check(g.get("OK") == ["1"], "it comes up with a BASIC in the window")
-    check(g.get("BAS", ["0"])[0] != "0", "a candidate was found in /ROMS")
-    check(hexof(g.get("EXT", [])) == "BAS1",
-          f"COCOBAS.ROM is what filled $8000 (read {hexof(g.get('EXT', []))!r})")
-    check(g.get("ROM", ["0"])[0] == "16384", "all 16384 bytes of it, both halves")
-    check(g.get("VEC") == ["a027"], "and its reset vector is at $BFFE")
+    print("/ROMS holds the 32 KB ROM and nothing else")
+    img = os.path.join(work, "one.img")
+    make_card(img, {**cart, "ROMS/COCO3.ROM": c3})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["1"], "the machine has a ROM")
+    check(hexof(g.get("HEAD", [])) == "C3RM" and g.get("ROM") == ["32768"],
+          f"all 32 KB of it, from the start ({g.get('ROM')}, {hexof(g.get('HEAD', []))!r})")
+    check(g.get("VEC") == ["8c1b"], f"with its RESET vector at the top ({g.get('VEC')})")
+    check(g.get("SUMS", ["", ""])[0] == total(c3), "byte for byte")
+    check(cart_at(g) is None, "and nothing in the cartridge slot")
 
-    print("\nthe least a card can carry: an 8 KB Color BASIC")
-    img8 = os.path.join(work, "eight.img")
-    make_card(img8, {**base, "ROMS/COCOBAS.ROM": rom("CBAS", 8192)})
-    g = run(vvp, work, img8)
-    check(g.get("OK") == ["1"], "it starts on Color BASIC alone")
-    check(hexof(g.get("COL", [])) == "CBAS",
-          f"at $A000, where Color BASIC belongs (read {hexof(g.get('COL', []))!r})")
-    check(g.get("VEC") == ["a027"], "with its reset vector at $BFFE")
-    check(g.get("EXT") == ["00", "00", "00", "00"],
-          f"and $8000 is left empty, which is a CoCo without Extended BASIC "
-          f"(read {g.get('EXT')})")
+    print("\nthe same with a disk ROM beside it")
+    img = os.path.join(work, "two.img")
+    make_card(img, {**cart, "ROMS/DISK11.ROM": dk, "ROMS/COCO3.ROM": c3})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["1"] and g.get("SUMS", ["", ""])[0] == total(c3),
+          "the 32 KB ROM is in, whichever the folder lists first")
+    check(cart_at(g) == "444b" and g.get("SUMS", ["", ""])[1] == total(dk),
+          f"and the disk ROM is in the cartridge slot ({g.get('CART')})")
+    c = g.get("CART", ["0"] * 5)
+    check(c[2] == "1" and c[4] == "1" and c[3] == "0",
+          f"kept as a disk ROM: banner, DK, not thrown out ({c})")
 
-    print("\nwith nothing chosen, the ranked BASIC wins over a lone Extended half")
-    imge = os.path.join(work, "ecb.img")
-    make_card(imge, {**base,
-                     "ROMS/EXTBAS.ROM": rom("EX", 8192, basic=False),
-                     "ROMS/COCOBAS.ROM": rom("CBAS", 8192)})
-    g = run(vvp, work, imge)
-    check(g.get("OK") == ["1"], "the machine starts")
-    check(hexof(g.get("COL", [])) == "CBAS",
-          f"on COCOBAS.ROM, which is a whole one (read {hexof(g.get('COL', []))!r})")
-    check(hexof(g.get("EXT", [])) != "EX",
-          "the Extended half is left alone until someone chooses it")
+    print("\n   HARD RESET")
+    got = pickset(vvp, work, img, "+hard")
+    check(got.get("CART", ["0", ""])[0] == "1" and got.get("SUMS", ["", ""])[1] == total(dk),
+          "loads the disk ROM again, as a power cycle does")
+    print("\n   the menu's ROM row")
+    got = pickset(vvp, work, img, "+forget")
+    check(got.get("CART", ["0", ""])[0] == "1" and got.get("SUMS", ["", ""])[1] == total(dk),
+          "loads the disk ROM again")
 
-    print("\nan old COCO3.CFG naming the Extended half changes nothing")
-    imgb = os.path.join(work, "ecbboot.img")
-    make_card(imgb, {**base,
-                     "ROMS/EXTBAS.ROM": rom("EX", 8192, basic=False),
-                     "ROMS/COCOBAS.ROM": rom("CBAS", 8192)}, boot=0)
-    set_boot(imgb, first_cluster(imgb, "ROMS", "EXTBAS.ROM"))
-    g = run(vvp, work, imgb)
-    check(hexof(g.get("COL", [])) == "CBAS",
-          f"the ranked BASIC still wins (read {hexof(g.get('COL', []))!r})")
-    check(g.get("OK") == ["1"], "so the machine starts")
-    check(g.get("VEC") == ["a027"], "with Color BASIC's reset vector at $BFFE")
+    print("\n   a cartridge picked from the list")
+    got = pickset(vvp, work, img, "+pick=0")
+    check(got.get("CART", ["0", "0000"])[1] == "4341" and got.get("CART")[2] == "0",
+          f"goes into the slot in the disk ROM's place ({got.get('CART')})")
+    check(got.get("ROM") == ["0"], "and the internal ROM is not touched")
 
-    print("\na card whose only ROM is an 8 KB cartridge")
-    imgc = os.path.join(work, "cart.img")
-    make_card(imgc, base)
-    g = run(vvp, work, imgc)
-    check(g.get("ROM", ["1"])[0] == "0",
-          "nothing reaches the BASIC window: it is no BASIC and says so itself")
-    check(g.get("OK") == ["0"], "so the machine does not start")
+    print("\na 16128-byte disk ROM dump, and both files named .BIN")
+    big = diskrom("d2", 16128)
+    img = os.path.join(work, "bin.img")
+    make_card(img, {"ROMS/DISK21.BIN": big, "ROMS/COCO3.BIN": c3})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["1"] and g.get("SUMS", ["", ""])[0] == total(c3),
+          "COCO3.BIN is taken for the ROM")
+    check(cart_at(g) == "444b" and g.get("SUMS", ["", ""])[1] == total(big),
+          f"and all of DISK21.BIN for the disk ROM ({g.get('CART')}, {g.get('SUMS')})")
 
-    print("\nthe ranking: a cartridge ROM listed first does not win")
-    imgr = os.path.join(work, "rank.img")
-    # DISK11 is listed before COCOBAS and is exactly as big.  Taking the first
-    # 8 KB ROM in the folder would pick it, and the machine would not start.
-    make_card(imgr, {"ROMS/DISK11.ROM": rom("DECB", 8192, basic=False),
-                     "ROMS/COCOBAS.ROM": rom("CBAS", 8192)})
-    g = run(vvp, work, imgr)
-    check(g.get("OK") == ["1"], "it starts")
-    check(hexof(g.get("COL", [])) == "CBAS",
-          f"on COCOBAS.ROM, not the DECB above it (read {hexof(g.get('COL', []))!r})")
+    print("\na card shared with a CoCo 2: 16 KB of BASIC and a disk ROM")
+    img = os.path.join(work, "c2.img")
+    make_card(img, {"ROMS/COCOBAS.ROM": rom("BAS2", 16384), "ROMS/DECB11.ROM": dk})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["0"], "is no CoCo 3: the CPU is held and the menu says so")
+    check(g.get("ROM") == ["0"], "and the CoCo 2's BASIC never goes into the ROM")
 
-    print("\na card with nothing 8 KB in /ROMS")
-    img2 = os.path.join(work, "two.img")
-    make_card(img2, {"CARTS/GALAGA.CCC": rom("CART", 8192, basic=False),
-                     "ROMS/SMALL.ROM": rom("TINY", 4096, basic=False)})
-    g = run(vvp, work, img2)
-    check(g.get("OK") == ["0"], "bas_ok stays low, so the CPU stays in reset")
-    check(g.get("BAS", ["1"])[0] == "0", "nothing was taken for a BASIC")
-    check(g.get("ROM", ["1"])[0] == "0", "and nothing was written to the window")
+    print("\nanother 32 KB ROM listed before COCO3.ROM")
+    img = os.path.join(work, "rank.img")
+    make_card(img, {"ROMS/AAA.ROM": rom("OTHR"), "ROMS/COCO3.ROM": c3})
+    g = run(vvp, work, img)
+    check(hexof(g.get("HEAD", [])) == "C3RM", f"COCO3 wins by name ({hexof(g.get('HEAD', []))!r})")
+    print("\na 32 KB ROM under any other name, alone")
+    img = os.path.join(work, "any.img")
+    make_card(img, {"ROMS/MYROM.ROM": rom("OTHR")})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "OTHR", "is the machine's ROM")
+    print("\na 32 KB file that is no ROM (no RESET vector into it)")
+    img = os.path.join(work, "bad.img")
+    make_card(img, {"ROMS/COCO3.ROM": rom("JUNK", basic=False)})
+    g = run(vvp, work, img)
+    check(g.get("OK") == ["0"], "does not release the CPU")
 
-    print("\nnor does one naming the second of two 16 KB images")
-    img3 = os.path.join(work, "three.img")
-    make_card(img3, {**base, **big}, boot=0)
-    clust = first_cluster(img3, "ROMS", "HDBDOS.ROM")
-    set_boot(img3, clust)
-    g = run(vvp, work, img3)
-    check(g.get("OK") == ["1"], "it comes up with a BASIC in the window")
-    check(hexof(g.get("EXT", [])) == "BAS1",
-          f"and it is the ranked one, not the cluster the card names "
-          f"(read {hexof(g.get('EXT', []))!r})")
+    romsets(vvp, work, c3, dk)
 
-    # The user's own card, 2026-09-20: three 8 KB files copied in by hand,
-    # one of each kind, which is what found all this.
-    real = real_roms()
-    print("\nthe three-ROM card: Color BASIC, a DECB cartridge, Extended BASIC"
-          + ("  (their real images)" if real else "  (stand-ins)"))
-    imgu = os.path.join(work, "user.img")
-    three = real or {
-        "ROMS/BAS13.ROM": rom("CB", 8192),
-        "ROMS/DISK11.ROM": b"DK" + rom("xx", 8192, basic=False)[2:],
-        "ROMS/EXTBAS11.ROM": b"EX" + rom("xx", 8192, basic=False)[2:]}
-    cb_head = "\xa1\xcb" if real else "CB"
-    make_card(imgu, three)
-    g = run(vvp, work, imgu)
-    check(g.get("OK") == ["1"], "it starts: BAS13.ROM is a BASIC")
-    check(hexof(g.get("COL", []))[:2] == cb_head,
-          f"Color BASIC is at $A000 ({g.get('COL')})")
-    # The half that was missing, and what made Disk BASIC fall back to plain
-    # Color BASIC: DECB is an extension OF Extended BASIC.
-    check(hexof(g.get("EXT", []))[:2] == "EX",
-          f"and EXTBAS11.ROM is fetched in at $8000 with it ({g.get('EXT')})")
-    # Nothing has ever been chosen on this card -- there is no COCO3.CFG at
-    # all -- and the machine still comes up with drives, because /ROMS holds
-    # a disk ROM and that is the whole of the question.
-    check(cart_at(g) == "444b",
-          f"and DISK11.ROM goes on top unasked ({cart_at(g)})")
-    if real:
-        check(decb_live(g), "a live disk ROM on a card nobody has configured")
-
-    n_rom = int(g["ENTRIES"][1])
-    print("\n   picking DISK11.ROM off the list")
-    g = run(vvp, work, imgu, pick=n_rom + 1)
-    check(cart_at(g) == "444b", f"it loads as a cartridge at $C000 ({cart_at(g)})")
-    check(g.get("ROM", ["1"])[0] == "0", "nothing went near the BASIC window")
-    check(g.get("OK") == ["1"], "so the machine still has its BASIC")
-    if real:
-        check(decb_live(g), "and it is kept as a disk ROM, banner and all")
-
-    print("\n   picking EXTBAS11.ROM off the list")
-    g = run(vvp, work, imgu, pick=n_rom + 2)
-    check(hexof(g.get("EXT", []))[:2] == "EX", "Extended BASIC goes to $8000")
-    check(hexof(g.get("COL", []))[:2] == cb_head, "with Color BASIC under it")
-    check(g.get("OK") == ["1"], "and the machine has both halves")
-
-    print("\n   picking BAS13.ROM off the list")
-    g = run(vvp, work, imgu, pick=n_rom)
-    check(hexof(g.get("COL", []))[:2] == cb_head,
-          "it goes to $A000, not the cartridge window")
-    check(g.get("OK") == ["1"], "and the machine keeps running")
-
-    print("\n   choosing a ROM writes nothing to COCO3.CFG")
-    # Nothing is remembered: the machine is built from /ROMS at every power-up
-    # and a custom ROM is a choice for this session only.  Bytes 10-13 of
-    # COCO3.CFG, which used to hold the boot ROM's cluster, stay zero -- and a
-    # card that already has something there is not corrected, only ignored.
-    imgm = os.path.join(work, "mix.img")
-    make_card(imgm, three, boot=0)
-    step = imgm
-    for n, (name, off) in enumerate([("DISK11.ROM", 1), ("EXTBAS11.ROM", 2),
-                                     ("BAS13.ROM", 0)]):
-        nxt = os.path.join(work, f"mix{n}.img")
-        run(vvp, work, step, pick=n_rom + off, keep=nxt)
-        step = nxt
-        check(cfg_boot_of(step) == 0,
-              f"{n + 1}. chose {name}; the card still remembers nothing "
-              f"(bytes 10-13 read {cfg_boot_of(step)})")
-        g = run(vvp, work, step, keep=nxt)
-        check(g.get("OK") == ["1"] and cart_at(g) == "444b",
-              "   and the power-up after it is the whole machine again")
-        check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-        check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-        if real:
-            check(decb_live(g), "   with a live disk ROM, read off /ROMS")
-
-    print("\n/CUSTOM is a separate folder, and not part of the machine")
-    # Custom ROMs live in /CUSTOM so that /ROMS holds exactly the operating
-    # system.  Nothing in /CUSTOM is a candidate for the BASIC, the Extended
-    # half or the disk ROM, however it is named -- which is what stops an
-    # HDBDOS.ROM or a DRAGON.ROM being mistaken for part of the machine.
-    imgx = os.path.join(work, "custom.img")
-    make_card(imgx, {**three,
-                     "CUSTOM/HDBDOS.ROM": b"DK" + rom("hd", 8192, basic=False)[2:],
-                     "CUSTOM/DRAGON.ROM": rom("DR", 8192, basic=False)})
-    g = run(vvp, work, imgx)
-    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
-    check(b_cust_ - b_rom_ == 3, f"/ROMS has its three entries ({b_cust_ - b_rom_})")
-    check(n_tot - b_cust_ == 2, f"/CUSTOM has its two, after them ({n_tot - b_cust_})")
-    check(g.get("OK") == ["1"], "the machine starts")
-    check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-    check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-    check(cart_at(g) == "444b",
-          f"   and /ROMS' own disk ROM on top, not either custom one "
-          f"({cart_at(g)})")
-    if real:
-        check(decb_live(g), "   live, so the drives are there")
-    print("\n   picking a custom ROM off the list")
-    g = run(vvp, work, imgx, pick=b_cust_)          # CUSTOM/HDBDOS.ROM
-    check(cart_at(g) == "444b", f"it loads into the cartridge window ({cart_at(g)})")
-    check(g.get("ROM", ["1"])[0] == "0", "and nothing went near the BASIC window")
-    check(g.get("OK") == ["1"], "so the machine still has its BASIC")
-
-    print("\nthe order /ROMS lists them in must not decide anything")
-    # The user's card, 2026-09-21: three hand-copied 8 KB files, so all three
-    # ranked the same on their directory entries and the FIRST one won the
-    # tie.  On a card listing disk11.rom first the machine loaded a cartridge
-    # as its operating system, got no BASIC, and came up on the menu -- which
-    # is why it only worked after picking BAS13 by hand.
-    for first in ("DISK11.ROM", "EXTBAS11.ROM", "BAS13.ROM"):
-        keys = ["ROMS/" + first] + [k for k in three if k != "ROMS/" + first]
-        imgo = os.path.join(work, "order%s.img" % first[:3])
-        make_card(imgo, {k: three[k] for k in keys})     # written in this order
-        g = run(vvp, work, imgo)
-        print(f"\n   /ROMS lists {first} first")
-        check(g.get("OK") == ["1"], "   the machine starts with no help")
-        check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-        check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-        check(cart_at(g) == "444b", f"   the disk ROM on top ({cart_at(g)})")
-        if real:
-            check(decb_live(g), "   live: Disk Extended Color BASIC, unasked")
-
-    print("\na choice saved by an older build does not keep the disk ROM out")
-    # The user's own card, 2026-09-20: COCO3.CFG named cluster 623936, saved
-    # back when picking ANY ROM saved it -- including a BASIC half.  Every
-    # build after faithfully put that half back on top of the BASIC, where it
-    # does nothing, and the disk ROM never loaded.  The card is asked what its
-    # ROMs ARE, and that answer beats what it was once told.
-    for named in ("EXTBAS11.ROM", "BAS13.ROM", "DISK11.ROM", None):
-        imgs = os.path.join(work, "stale%s.img" % (named or "none"))
-        make_card(imgs, three, boot=0)
-        if named:
-            set_boot(imgs, first_cluster(imgs, "ROMS", named))
-        g = run(vvp, work, imgs)
-        what = named or "a cluster that matches nothing"
-        print(f"\n   COCO3.CFG says {what}")
-        check(g.get("OK") == ["1"], "   the machine starts")
-        check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-        check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-        check(cart_at(g) == "444b",
-              f"   and the disk ROM is on top either way ({cart_at(g)})")
-        if real:
-            check(decb_live(g), "   live, so the drives are there")
-
-    print("\n/ROMS is scanned last, so the catalogue keeps room for it")
-    # A card with more cartridges than the catalogue can hold used to push
-    # /ROMS off the end -- and a machine with no BASIC will not start at all,
-    # which is a far worse failure than a disk missing from a list.
-    imgf = os.path.join(work, "crowd.img")
-    crowd = {f"CARTS/GAME{i:03d}.CCC": rom("CART", 8192, basic=False)
-             for i in range(130)}
-    make_card(imgf, {**crowd, **three})
-    g = run(vvp, work, imgf)
-    n_tot, n_b_rom = int(g["ENTRIES"][0]), int(g["ENTRIES"][1])
-    check(n_tot - n_b_rom == 3,
-          f"all three ROMs are catalogued ({n_tot - n_b_rom} of 3), "
-          f"with 130 cartridges ahead of them")
-    check(g.get("OK") == ["1"], "so the machine still starts")
-    check(cart_at(g) == "444b", "with its disk ROM")
-
-    print("\nwhat is in /ROMS is the whole of the decision")
-    # Three cards, nothing chosen on any of them, each carrying one ROM less
-    # than the last.  The machine is whatever the card can make.
-    for label, want, expect_cart in [
-            ("BAS13 + EXTBAS11 + DISK11 -> a disk machine",
-             ("BAS13.ROM", "EXTBAS11.ROM", "DISK11.ROM"), True),
-            ("BAS13 + EXTBAS11 -> Extended BASIC, no drives",
-             ("BAS13.ROM", "EXTBAS11.ROM"), False),
-            ("BAS13 alone -> Color BASIC",
-             ("BAS13.ROM",), False)]:
-        print("\n   " + label)
-        imgs = os.path.join(work, "only%d.img" % len(want))
-        make_card(imgs, {("ROMS/" + n): three["ROMS/" + n] for n in want})
-        g = run(vvp, work, imgs)
-        check(g.get("OK") == ["1"], "   it starts")
-        check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-        if "EXTBAS11.ROM" in want:
-            check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-        else:
-            check(g.get("EXT") == ["00", "00", "00", "00"],
-                  f"   and $8000 stays empty ({g.get('EXT')})")
-        if expect_cart:
-            check(cart_at(g) == "444b",
-                  f"   and the disk ROM on top ({cart_at(g)})")
-            if real:
-                check(decb_live(g), "   live, so the drives are there")
-        else:
-            # Every 8 KB file out of /ROMS passes THROUGH the cartridge window
-            # before it is read and put where it belongs, so bytes at $C000
-            # prove nothing.  What matters is that the machine disowns them:
-            # rom_nocart is what stops the 6809 entering a cartridge.
-            c = g.get("CART", [])
-            check(len(c) > 3 and c[3] == "1" and not decb_live(g),
-                  f"   and no cartridge is left live at $C000 ({c})")
-
-    print("\npower off and on: the card decides, not what you last picked")
-    # Whatever is chosen off CUSTOM ROM is for this session.  Every power-up
-    # rebuilds the machine from /ROMS, so it comes back the same way every
-    # time -- there is no saved choice that can be wrong.
-    for name, off in [("DISK11.ROM", 1), ("EXTBAS11.ROM", 2), ("BAS13.ROM", 0)]:
-        imgp = os.path.join(work, f"cycle{off}.img")
-        make_card(imgp, three, boot=0)
-        after = os.path.join(work, f"cycle{off}-after.img")
-        run(vvp, work, imgp, pick=n_rom + off, keep=after)
-        check(cfg_boot_of(after) == 0,
-              f"choosing {name} saved no boot ROM "
-              f"(bytes 10-13 read {cfg_boot_of(after)})")
-        g2 = run(vvp, work, after)
-        check(g2.get("OK") == ["1"], "   and the next power-up has a BASIC")
-        check(hexof(g2.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
-        check(hexof(g2.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
-        check(cart_at(g2) == "444b" and (decb_live(g2) or not real),
-              f"   and the disk ROM off /ROMS, whatever was picked "
-              f"({g2.get('CART')})")
-
-    print("\nand it comes back the same way, cycle after cycle")
-    imgk = os.path.join(work, "keep.img")
-    make_card(imgk, three, boot=0)
-    step = imgk
-    for n, (name, off) in enumerate([("DISK11.ROM", 1), ("EXTBAS11.ROM", 2),
-                                     ("BAS13.ROM", 0), ("DISK11.ROM", 1)]):
-        nxt = os.path.join(work, f"keep{n}.img")
-        run(vvp, work, step, pick=n_rom + off, keep=nxt)
-        step = nxt
-        check(cfg_boot_of(step) == 0,
-              f"{n + 1}. chose {name}; nothing was written to COCO3.CFG")
-        g = run(vvp, work, step, keep=nxt)
-        check(g.get("OK") == ["1"] and cart_at(g) == "444b",
-              "   power cycle: the whole machine is back")
-        check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC under it")
+    here = os.path.join(ROOT, "roms")
+    real = os.path.join(here, "coco3.rom")
+    if os.path.isfile(real):
+        print("\nyour own roms/coco3.rom")
+        files = {"ROMS/COCO3.ROM": open(real, "rb").read()}
+        dname = next((f for f in sorted(os.listdir(here))
+                      if f.lower().startswith("d") and 8192 <= os.path.getsize(os.path.join(here, f)) < 16384), None)
+        if dname:
+            files["ROMS/" + os.path.splitext(dname)[0].upper()[:8] + ".ROM"] = \
+                open(os.path.join(here, dname), "rb").read()
+        img = os.path.join(work, "real.img")
+        make_card(img, files)
+        g = run(vvp, work, img)
+        check(g.get("OK") == ["1"] and g.get("VEC") == ["8c1b"],
+              f"comes up, RESET vector $8C1B ({g.get('VEC')})")
+        check(g.get("SUMS", ["", ""])[0] == total(files["ROMS/COCO3.ROM"]), "byte for byte")
+        if dname:
+            c = g.get("CART", ["0"] * 5)
+            check(c[0] == "1" and c[1] == "444b" and c[2] == "1" and c[3] == "0",
+                  f"with {dname} on top as its disk ROM ({c})")
+            check(g.get("SUMS", ["", ""])[1] == total(files[[k for k in files if k != "ROMS/COCO3.ROM"][0]]),
+                  "byte for byte")
 
     shutil.rmtree(work, ignore_errors=True)
-    print("\n" + ("ALL PASSED" if not FAILS else f"{len(FAILS)} FAILED"))
+    print("\n" + ("ALL PASSED" if not FAILS else f"{len(FAILS)} FAILED: " + "; ".join(FAILS)))
     return 1 if FAILS else 0
+
+
+def romsets(vvp, work, c3, dk):
+    """ROM sets: folders of /CUSTOM, each a whole machine like /ROMS, picked
+    off the ROM SETS list, saved in COCO3.CFG bytes 10-13 and built from at
+    every power-up after."""
+    alt, hdb = rom("ALT3"), diskrom("hb", banner=False)
+    std = {"ROMS/COCO3.ROM": c3, "ROMS/DISK11.ROM": dk}
+    sets = {"CUSTOM/ALT/ALT3.ROM": alt, "CUSTOM/ALT/DHDB.ROM": hdb,
+            "CUSTOM/NOROM/DHDB.ROM": hdb,
+            "CUSTOM/LOOSE.ROM": rom("LOOS", 8192, basic=False)}
+
+    print("\nROM sets: folders of /CUSTOM")
+    img = os.path.join(work, "sets.img")
+    make_card(img, {**std, **sets}, boot=0)
+    g = run(vvp, work, img)
+    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
+    dirs = [d for d in (int(x) for x in g.get("DIRS", [])) if d >= b_cust_]
+    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "C3RM",
+          f"with nothing chosen it is /ROMS' machine ({hexof(g.get('HEAD', []))!r})")
+    check(len(dirs) == 2, f"/CUSTOM lists its two folders as folders ({dirs})")
+    check(g.get("RS", [""])[0] == "1", "and STANDARD is the set in use")
+    if len(dirs) != 2:
+        return
+    alt_ix, nor_ix = dirs
+
+    print("\n   picking /CUSTOM/ALT")
+    after = os.path.join(work, "sets_alt.img")
+    got = pickset(vvp, work, img, f"+rset={alt_ix}", keep=after)
+    check(hexof(got.get("HEAD", [])) == "ALT3" and got.get("SUMS", ["", ""])[0] == total(alt),
+          f"the machine is rebuilt on the set's ROM ({hexof(got.get('HEAD', []))!r})")
+    check(got.get("OK") == ["1"], "and it runs")
+    check(got.get("SUMS", ["", ""])[1] == total(hdb),
+          f"the set's own disk ROM goes on top ({got.get('CART')})")
+    rs = got.get("RS", ["?"] * 5)
+    check(rs[0] == "0" and rs[1] == "1" and rs[2] == str(alt_ix),
+          f"the list marks ALT as the set in use ({rs})")
+    want = folder_cluster(after, "CUSTOM/ALT")
+    check(cfg_boot_of(after) == want,
+          f"COCO3.CFG bytes 10-13 hold the folder's cluster ({cfg_boot_of(after)}, want {want})")
+
+    print("\n   the power-up after it")
+    g = run(vvp, work, after)
+    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "ALT3",
+          f"comes straight up on the set ({hexof(g.get('HEAD', []))!r})")
+    check(g.get("SUMS", ["", ""])[1] == total(hdb), "with its disk ROM")
+    check(g.get("RS", ["?"])[0] == "0", "STANDARD is not marked")
+
+    print("\n   STANDARD again")
+    back = os.path.join(work, "sets_back.img")
+    got = pickset(vvp, work, after, "+rstd", keep=back)
+    check(hexof(got.get("HEAD", [])) == "C3RM" and got.get("SUMS", ["", ""])[1] == total(dk),
+          f"/ROMS' machine is back, disk ROM and all ({hexof(got.get('HEAD', []))!r})")
+    check(cfg_boot_of(back) == 0, f"and COCO3.CFG forgets the set ({cfg_boot_of(back)})")
+
+    print("\n   a set with no 32 KB ROM in it")
+    got = pickset(vvp, work, img, f"+rset={nor_ix}")
+    check(got.get("OK") == ["0"],
+          "holds the CPU and puts the menu up, as a card with no ROM does")
+
+    print("\n   a set whose folder has gone")
+    gone = os.path.join(work, "sets_gone.img")
+    make_card(gone, {**std, "CUSTOM/LOOSE.ROM": rom("LOOS", 8192, basic=False)}, boot=0)
+    set_boot(gone, first_cluster(gone, "CUSTOM", "LOOSE.ROM"))     # a file, not a folder
+    g = run(vvp, work, gone)
+    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "C3RM",
+          f"falls back to /ROMS ({hexof(g.get('HEAD', []))!r})")
+    check(g.get("RS", ["?"] * 4)[3] == "1", "and knows the saved set was no good")
+
+    print("\n   a set picked on a card with no COCO3.CFG")
+    nocfg = os.path.join(work, "sets_nocfg.img")
+    make_card(nocfg, {**std, "CUSTOM/ALT/ALT3.ROM": alt})
+    g = run(vvp, work, nocfg)
+    ix = [int(x) for x in g.get("DIRS", [])][0]
+    got = pickset(vvp, work, nocfg, f"+rset={ix}", keep=nocfg)
+    check(hexof(got.get("HEAD", [])) == "ALT3", f"rebuilt on the set ({hexof(got.get('HEAD', []))!r})")
+    check(cfg_boot_of(nocfg) == folder_cluster(nocfg, "CUSTOM/ALT"),
+          "and COCO3.CFG was made to hold it")
 
 
 if __name__ == "__main__":

@@ -11,9 +11,12 @@ card loader.  It prints a status line and the text screen every --step ms.
 
 A cold start writes and tests all 512K before it prints anything, so the
 banner needs half a second or so of simulated time.  --verilator compiles the
-same bench with Verilator (built once, under build/vl, and reused until a
-source changes): about 0.12 s of wall clock per simulated millisecond against
-iverilog's 2.7.  Every run stops at --ms, and --limit is a hard wall-clock cap.
+same bench with Verilator (~/opt/verilator, or the OSS CAD Suite's; it needs
+g++) once, under build/vl, and reuses it until a source changes: about 0.12 s
+of wall clock per simulated millisecond against iverilog's 2.7.  With --fast
+as well (build/vl_fast) the 135 MHz serial clock goes too and it is 0.08 s:
+a cartridge's title screen, four or five simulated seconds in, takes six
+minutes.  Every run stops at --ms, and --limit is a hard wall-clock cap.
 """
 import argparse
 import os
@@ -77,10 +80,20 @@ def main():
                          "A=1..Z=26, ENTER=48, SPACE=31)")
     ap.add_argument("--fire", action="append", default=[], type=int, metavar="MS",
                     help="press the right joystick button for 150 ms at MS (repeatable)")
+    ap.add_argument("--fire2", action="append", default=[], type=int, metavar="MS",
+                    help="press the right stick's SECOND button for 150 ms at MS (repeatable)")
+    ap.add_argument("--cfg", metavar="HEX",
+                    help="settings word for a COCO3.CFG on the card (0089 = 2 MB)")
+    ap.add_argument("--tape", help="a .CAS to put in /TAPES and on the deck at --mount-at")
+    ap.add_argument("--auto", help="a file to put in /AUTO, for the auto start")
     ap.add_argument("--type", dest="type_only", action="store_true",
                     help="type DIR and ENTER at --type-at, with or without a disk")
     ap.add_argument("--cart-at", type=int, default=600,
                     help="ms at which to load it, as the menu would")
+    ap.add_argument("--fast", action="store_true",
+                    help="leave out the HDMI transmitter, sound and menu drawing "
+                         "(sim/rtl/sim_fast_stubs.v): a program runs the same, about "
+                         "a quarter faster")
     ap.add_argument("--verilator", action="store_true",
                     help="compile with Verilator (~/opt/verilator) instead of iverilog")
     ap.add_argument("--limit", type=int, default=1800,
@@ -102,6 +115,15 @@ def main():
     if a.dsk:
         files["DISKS/" + os.path.basename(a.dsk).upper()[:8].split(".")[0] + ".DSK"] = \
             open(a.dsk, "rb").read()
+    if a.tape:
+        files["TAPES/" + os.path.basename(a.tape).upper()[:8].split(".")[0] + ".CAS"] = \
+            open(a.tape, "rb").read()
+    if a.auto:
+        stem, ext = os.path.splitext(os.path.basename(a.auto).upper())
+        files["AUTO/" + stem[:8] + ext[:4]] = open(a.auto, "rb").read()
+    if a.cfg:
+        word = int(a.cfg, 16)
+        files["COCO3.CFG"] = (b"CC3CFG01" + bytes([word & 255, word >> 8])).ljust(512, b"\0")
     make_card(os.path.join(out, "card.img"), files)
 
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_charrom.py"),
@@ -110,11 +132,15 @@ def main():
                     os.path.join(out, "palette.hex")], check=True, capture_output=True)
     rtl = [l.split("./", 1)[1].strip() for l in open(os.path.join(ROOT, "build.tcl"))
            if l.startswith("add_file -type verilog")]
+    if a.fast:
+        left_out = ("hdmi_tx.v", "coco_audio.v", "vol_osd.v", "menu_overlay.v", "pillarbox.v")
+        rtl = [f for f in rtl if os.path.basename(f) not in left_out]
+        rtl.append(os.path.join("sim", "rtl", "sim_fast_stubs.v"))
     srcs = [os.path.join(RTL, f) for f in
             ("tb_coco3.v", "gowin_prims.v", "sdram_device.v", "sd_card_model.v")] \
          + [os.path.join(ROOT, f) for f in rtl]
     if a.verilator:
-        exe = verilate(srcs)
+        exe = verilate(srcs, a.fast)
         cmd = [exe]
     else:
         vvp = os.path.join(out, "tb.vvp")
@@ -137,8 +163,14 @@ def main():
         plus += [f"+k{n}={t}", f"+kp{n}={pos}"]
     for n, t in enumerate(a.fire):
         plus.append(f"+fire{n}={t}")
+    for n, t in enumerate(a.fire2):
+        plus.append(f"+fireb{n}={t}")
     if a.type_only:
         plus.append(f"+type={a.type_at}")
+    if a.tape:
+        # catalogue order is carts, disks, tapes
+        plus += [f"+tape={a.mount_at}",
+                 f"+tapeidx={(1 if a.cart else 0) + (1 if a.dsk else 0)}"]
     if a.dsk:
         # the disk's catalogue entry: after the cartridge, if there is one
         plus += [f"+mount={a.mount_at}", f"+dsk={1 if a.cart else 0}",
@@ -168,20 +200,31 @@ def main():
 
 
 VL_HOME = os.path.expanduser("~/opt/verilator")
+OSS_CAD = os.path.expanduser("~/opt/oss-cad-suite")
 
 
-def verilate(srcs):
+def verilate(srcs, fast=False):
     """Build the bench with Verilator into build/vl once; rebuild only when a
     source is newer than the binary."""
-    vdir = os.path.join(ROOT, "build", "vl")
+    # --fast is a different source list, so a different binary
+    vdir = os.path.join(ROOT, "build", "vl_fast" if fast else "vl")
     exe = os.path.join(vdir, "obj_dir", "tb")
     if os.path.exists(exe) and all(os.path.getmtime(f) < os.path.getmtime(exe) for f in srcs):
         return exe
+    vbin = os.path.join(VL_HOME, "usr", "bin", "verilator")
     env = dict(os.environ, VERILATOR_ROOT=os.path.join(VL_HOME, "usr", "share", "verilator"))
+    if not os.path.exists(vbin):
+        # no private build: the OSS CAD Suite's, which finds its own root
+        vbin = os.path.join(OSS_CAD, "bin", "verilator")
+        env = dict(os.environ, PATH=os.path.join(OSS_CAD, "bin") + os.pathsep + os.environ["PATH"])
+        env.pop("VERILATOR_ROOT", None)
     print("verilating (a few minutes, once) ...", flush=True)
-    subprocess.run([os.path.join(VL_HOME, "usr", "bin", "verilator"), "--binary", "--timing",
+    # a stale obj_dir names the Verilator that made it in its .d files
+    shutil.rmtree(os.path.join(vdir, "obj_dir"), ignore_errors=True)
+    os.makedirs(vdir, exist_ok=True)
+    subprocess.run([vbin, "--binary", "--timing", "-O3", "-CFLAGS", "-O2",
                     "-j", "8", "-Wno-fatal", "-Wno-lint", "-Wno-style", "-Wno-TIMESCALEMOD",
-                    "-Wno-INITIALDLY", "-Wno-MULTIDRIVEN", "--top-module", "tb_coco3",
+                    "-Wno-INITIALDLY", "-Wno-MULTIDRIVEN", "-Wno-ZERODLY", *(["-DSIM_FAST_CLK"] if fast else []), "--top-module", "tb_coco3",
                     "-I" + os.path.join(ROOT, "src", "video"), "-o", "tb"] + srcs,
                    cwd=vdir, env=env, check=True, stdout=subprocess.DEVNULL)
     return exe

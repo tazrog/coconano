@@ -14,8 +14,9 @@
 //
 // Memory: everything the CPU reads lives in the in-package SDRAM, 8 MB
 //   $000000-$07FFFF  the 512K, through the GIME's MMU (gime_mmu.v)
-//   $080000-$087FFF  the 32 KB internal ROM, loaded off the card
-//   $088000-$08BFFF  the cartridge, 16 KB, loaded off the card
+//   $080000-$1FFFFF  the rest of 2 MB, with SETTINGS > MEMORY at 2 MB
+//   $200000-$207FFF  the 32 KB internal ROM, loaded off the card
+//   $208000-$20FFFF  the cartridge, up to 32 KB, loaded off the card
 //
 // CPU address map: the GIME's, see gime_mmu.v.  I/O as on a CoCo 2 --
 //   $FF00 PIA0, $FF20 PIA1, $FF40 the disk controller -- plus the GIME's
@@ -40,6 +41,15 @@ module coco3_top (
     // pull-up, so it is just a tactile switch to ground.
     input  wire        btn_reset_n,  // pin 49: tap = warm reset, hold = cold
 
+    // Extra copies of S1 and S2, in parallel with the module's own, and the
+    // CoCo Nano REV 6 board's DISPLAY button, a tactile switch to ground
+    // under the HDMI socket: each press steps to the next display mode
+    // (menu.v, vid_next).  All three sit at their pull-ups on a board
+    // without them.
+    input  wire        btn2_s1_n,    // pin 76
+    input  wire        btn2_s2_n,    // pin 42
+    input  wire        btn_vid_n,    // pin 29: DISPLAY button
+
     output wire        tmds_clk_p, tmds_clk_n,
     output wire [2:0]  tmds_d_p,   tmds_d_n,
 
@@ -53,6 +63,14 @@ module coco3_top (
     output wire        sd_mosi,
     input  wire        sd_miso,
     output wire        sd_cs,
+    // A second SD socket on four header pins (FPGA 27, 28, 25, 26): the CoCo
+    // Nano REV 6 board's J5.  Each socket has its own CS, and the one not in
+    // use gets no clock either.  sd_store picks the socket at power-up: the
+    // Nano's own slot if a card comes up there, otherwise this one.
+    output wire        sd2_clk,
+    output wire        sd2_mosi,
+    input  wire        sd2_miso,
+    output wire        sd2_cs,
 
     // Real CoCo joysticks: two 5-pin DIN jacks through an MCP3008 SPI ADC.
     // See docs/joysticks.md for the connector pinout and what to build.
@@ -62,6 +80,11 @@ module coco3_top (
     input  wire        adc_miso,
     input  wire        joy_btn_right_n,  // JK1 fire, momentary to ground
     input  wire        joy_btn_left_n,   // JK2 fire
+    // Fire 2, the sockets' centre contact (pin 6) on the REV 6 board, where
+    // a CoCo 3 reads it: right -> PIA0 PA2, left -> PA3.  Released on a
+    // one-button stick, and on a board that leaves the contact unwired.
+    input  wire        joy_btn2_right_n, // pin 30, JK1 pin 6
+    input  wire        joy_btn2_left_n,  // pin 41, JK2 pin 6
 
     output wire        audio_pwm,       // 1-bit sound, for a speaker
     output wire [5:0]  led,          // active low
@@ -161,7 +184,7 @@ module coco3_top (
     // putting a disk in no longer warm-restarts the machine.
     wire       cart_busy_wronly;
     wire       cart_busy_rst = cart_busy && !cart_busy_wronly;
-    wire       act_tape, act_hard;
+    wire       act_tape, act_hard, act_trew, act_tend;
     wire [1:0] act_drive;              // DISKS: which drive to mount into
     wire [3:0] drv_have;               // which of the four drives hold a disk
     wire [27:0] drv_idxs;              // and which catalogue entry each one holds
@@ -172,9 +195,30 @@ module coco3_top (
     wire       rom_nocart;
     wire       bas_ok;            // a BASIC ROM has come off the card
     wire       no_basic = !bas_ok;
+    // ROM sets: the menu's pick, and sd_store's answer -- which set is in
+    // use, and whether the machine is being built from one right now.  While
+    // it is, the CPU is held and the menu does not count the ROM, emptied
+    // for the rebuild, as a card with no BASIC.
+    wire       act_rset, act_rstd, rs_seen, rs_std, rs_busy;
+    wire [6:0] rs_idx;
+    wire       menu_nobas = no_basic && !rs_busy;
     wire [6:0] act_idx;
     wire       decb_loaded;
     wire       dk_sig;
+    // Declared here, ahead of their first use, because a simulator need not
+    // look forward for a name: each is driven where its block is, below.
+    reg        panel_reset, panel_hard;
+    reg        cart_irq;
+    wire       sel_pia0;
+    wire [7:0] pia1_cra, pia1_crb, pia1_pa_out;
+    wire       pia1_ca2;
+    wire       fdc_halt, fdc_nmi;
+    wire        tape_mounted, tape_need, tape_ready, cas_in;
+    wire        tape_home, tape_atend;
+    wire [31:0] tape_pos, tape_size;
+    wire [7:0]  tape_addr;
+    wire [7:0]  rec_byte;
+    wire        rec_stb, rec_idle, rec_armed, rec_busy;
     reg [15:0] coco_rst_cnt = 16'hFFFF;
     wire       coco_rst_n = rst_n && (&coco_rst_cnt);
 
@@ -186,7 +230,7 @@ module coco3_top (
     always @(posedge pclk) begin
         if (!rst_n)                        coco_rst_cnt <= 16'd0;
         else if (act_reset || act_basic || cart_busy_rst || panel_reset || panel_hard
-                 || no_basic)
+                 || no_basic || rs_busy)
                                            coco_rst_cnt <= 16'd0;
         else if (!(&coco_rst_cnt))         coco_rst_cnt <= coco_rst_cnt + 16'd1;
     end
@@ -196,7 +240,7 @@ module coco3_top (
     // Front panel buttons and the on-screen menu
     // -----------------------------------------------------------------------
     wire s1_press, s2_press;
-    wire s2_level;
+    wire s1_level, s2_level;
 
     // Stretch each button press to ~180 ms so it is visible on an LED. This is
     // purely diagnostic: it makes "the button was seen" observable separately
@@ -222,7 +266,6 @@ module coco3_top (
     wire       rst_btn_press, rst_btn_level;
     reg [25:0] rst_hold;
     reg        rst_hard_done;
-    reg        panel_reset, panel_hard;
 
     localparam [25:0] HOLD_1S = 26'd27_000_000;
 
@@ -258,41 +301,37 @@ module coco3_top (
     // configuration pin, and 79 did not work either -- so the one switch that
     // does work carries both jobs, which is what a real CoCo's single reset
     // button does anyway.
-    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .btn_n(btn_reset_n),
+    // one millisecond tick times every button (see buttons.v)
+    wire btn_tick;
+    button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
+
+    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_reset_n),
                           .level(rst_btn_level), .press(rst_btn_press));
 
-    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s1_n),
-                          .level(), .press(s1_press));
-    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .btn_n(btn_s2_n),
+    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n & btn2_s1_n),
+                          .level(s1_level), .press(s1_press));
+    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s2_n & btn2_s2_n),
                           .level(s2_level), .press(s2_press));
 
     // --- blind display-mode recovery ----------------------------------------
-    // S2 held for 1.5 s steps the video output through its four combinations
-    // of {480p, 576p} x {HDMI, DVI}.
+    // S2 held for 1.5 s steps to the next of the four display modes -- HDMI
+    // 480p, HDMI 576p, PC MONITOR (DVI) 480p, PC MONITOR 576p -- as the CoCo
+    // Nano board's DISPLAY button does with one press; S1 held for 1.5 s
+    // switches the video standard alone, 480p NTSC / 576p PAL.  Each is saved.
     //
     // This exists because the menu cannot help in the one situation where the
-    // output mode most needs changing.  The setting is reachable by eye and by
-    // keyboard, and neither is any use to someone looking at a display that
-    // shows nothing at all -- which is exactly when it has to be changed.
-    localparam [25:0] S2_HOLD_N = 26'd40_500_000;    // 1.5 s at 27 MHz
-    reg [25:0] s2_hold;
-    reg        vid_cycle;
-    always @(posedge pclk or negedge rst_n) begin
-        if (!rst_n) begin
-            s2_hold   <= 26'd0;
-            vid_cycle <= 1'b0;
-        end else if (s2_level) begin
-            // one pulse as the threshold is crossed, then nothing until the
-            // button is let go -- holding it down must not cycle repeatedly
-            if (s2_hold != S2_HOLD_N) begin
-                s2_hold   <= s2_hold + 26'd1;
-                vid_cycle <= (s2_hold == S2_HOLD_N - 26'd1);
-            end else vid_cycle <= 1'b0;
-        end else begin
-            s2_hold   <= 26'd0;
-            vid_cycle <= 1'b0;
-        end
-    end
+    // output mode most needs changing: a display that shows nothing at all.
+    //
+    // So that a hold is ONLY a hold, the buttons' menu actions (S2 open and
+    // select, S1 next) happen as a button is let go, and only if it was let
+    // go before 1.5 s (buttons.v's button_tap).
+    wire s1_tap, s2_tap, vid_cycle, std_cycle;
+    button_tap tap1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .level(s1_level), .tap(s1_tap), .hold(std_cycle));
+    button_tap tap2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .level(s2_level), .tap(s2_tap), .hold(vid_cycle));
+
+    wire vid_btn_press;
+    button_debounce btnvid (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_vid_n),
+                            .level(), .press(vid_btn_press));
 
     wire        menu_open;
     wire [2:0]  menu_level;
@@ -317,12 +356,11 @@ module coco3_top (
 
     // Machine configuration, held by the menu and saved to the card.
     //   [1:0] artifact colour   [2] 16:9   [3] composite monitor
-    //   [4]   PAL               [5] modern keyboard layout
+    //   [4]   PAL               [5] retired (was the keyboard layout)
     wire [15:0] settings;
     wire [1:0]  art_mode  = settings[1:0];
     wire        aspect16  = settings[2];
     wire        pal_mode  = settings[4];
-    wire        kbd_modern= settings[5];
     wire [15:0] set_loaded;
     wire        set_valid, set_save, cfg_present;
 
@@ -546,9 +584,12 @@ module coco3_top (
     wire sel_rom    = !ras && (sel == S_ROM);
     wire sel_cart   = !ras && (sel == S_CTS);
     wire sel_io     = !ras && (sel == S_PIA);
-    wire sel_pia0   = sel_io && !cpu_addr[5];       // $FF00-$FF1F
+    assign sel_pia0 = sel_io && !cpu_addr[5];       // $FF00-$FF1F
     wire sel_pia1   = sel_io &&  cpu_addr[5];       // $FF20-$FF3F
     wire sel_cts    = !ras && (sel == S_SCS);       // cartridge I/O, the FDC
+    // The CoCo 2 Nano's extended memory port (mem/xmem_port.v), above the
+    // disk controller's registers; the FDC is not selected for it.
+    wire sel_xmem   = sel_cts && (cpu_addr[4:2] == 3'b100);  // $FF50-$FF53
     // Corner 4: $FFE0-$FFFF always reads the internal ROM, from the top of
     // the 32K image rather than through the MMU.
     wire sel_vector = sel_rom && (cpu_addr[15:5] == 11'h7FF);
@@ -597,28 +638,106 @@ module coco3_top (
     // Where the CPU's access lands in the SDRAM.  The ROM and the cartridge
     // are regions of their own, which nothing but the loader writes: the
     // 6809 only ever writes when `ras` says RAM.
-    wire [14:0] cart_off = {cart_32k & ~phys_addr[14],
+    // Bank-switched 32K cartridges.  Some 32 KB cartridges are not one 32K
+    // ROM but two 16K banks behind a latch: a write to an even address in
+    // the cartridge I/O space ($FF40-$FF5F) picks the bank from D0, and
+    // every cartridge read then comes out of that bank -- at $C000 and, in
+    // the 32K-external map, at $8000 as well.  Mind Roll (Tandy 26-3100)
+    // is one: it writes 1 to $FF40 first thing and draws everything from
+    // bank 1, so read flat its pictures and text came out of the wrong half.
+    // XRoar calls this the GMC cartridge (gmc.c) and knows which images
+    // are which from a table of CRCs; this can't, so a 32K image is flat
+    // until it writes a bank number and banked from then on.  The flat 32K
+    // ones -- RAD Warrior, Rampage, GFL Football II, Silpheed -- never write
+    // there, and nothing changes for 8 and 16K images (a disk ROM's $FF40
+    // writes are the disk controller's, as before).  The bank is 0 after a
+    // reset, as the latch is; until the first write both maps agree on the
+    // CoCo 3's reset view, $C000 = the image's first 16K.
+    reg         cart_banked, cart_bank;
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n) begin
+            cart_banked <= 1'b0; cart_bank <= 1'b0;
+        end else if (ldr_we && ldr_cart && (ldr_addr[14:0] == 15'd0)) begin
+            cart_banked <= 1'b0; cart_bank <= 1'b0;       // a new cartridge
+        end else if (!coco_rst_n) begin
+            cart_bank <= 1'b0;
+        end else if (e_falling && !cpu_rnw && sel_cts && !sel_xmem && !cpu_addr[0]
+                     && cart_32k && cart_loaded) begin
+            cart_banked <= 1'b1;
+            cart_bank   <= cpu_dout[0];
+        end
+    end
+
+    wire [14:0] cart_off = cart_banked
+                         ? {cart_bank, phys_addr[13:0]}
+                         : {cart_32k & ~phys_addr[14],
                             (cart_16k | cart_32k) & phys_addr[13], phys_addr[12:0]};
-    wire [20:0] cpu_maddr = sel_ram    ? {2'b00, phys_addr}
-                          : sel_vector ? {6'b010000, 10'h3FF, cpu_addr[4:0]}
-                          : sel_rom    ? {6'b010000, phys_addr[14:0]}
-                          :              {6'b010001, cart_off};
+    //
+    // 2 MB (SETTINGS > MEMORY, settings[7]).  A GIME has six-bit bank
+    // registers, 64 x 8K = 512K, and every memory board that took a CoCo 3
+    // past that did it the same way: two more bits latched beside each of
+    // the sixteen registers, from D6 and D7 of the same write, steering the
+    // top two address lines.  That is all this is -- mmu_hi, written with
+    // $FFA0-$FFAF and read back with them.  The GIME itself knows nothing of
+    // it: its ROM decode, its MMU-off map ($38-$3F) and its video all work
+    // on the six bits, so they stay in the first 512K, and a program that
+    // writes $00-$3F -- everything written for a stock machine -- runs
+    // exactly as it does at 512K.  With the setting off the two bits are
+    // never stored and read back as zeros, as on a stock GIME.
+    wire        mem2m   = settings[7];
+    reg  [1:0]  mmu_hi [0:15];
+    integer     mh;
+    always @(posedge pclk) begin
+        if (!coco_rst_n || !mem2m) begin
+            for (mh = 0; mh < 16; mh = mh + 1) mmu_hi[mh] <= 2'b00;
+        end else if (e_falling && !cpu_rnw && gime_reg && (cpu_addr[7:4] == 4'hA))
+            mmu_hi[cpu_addr[3:0]] <= cpu_dout[7:6];
+    end
+    // as gime_mmu picks the six: not with the MMU off, not in the $FExx page
+    wire        mmu_on  = mmu_en && !(mc3 && (cpu_addr[15:8] == 8'hFE));
+    wire [1:0]  ram_hi  = mmu_on ? mmu_hi[{task_sel, cpu_addr[15:13]}] : 2'b00;
+    wire [1:0]  mmu_hi_rd = mmu_hi[cpu_addr[3:0]];
+
+    wire [21:0] cpu_maddr = sel_ram    ? {1'b0, ram_hi, phys_addr}
+                          : sel_vector ? {7'b1000000, 10'h3FF, cpu_addr[4:0]}
+                          : sel_rom    ? {7'b1000000, phys_addr[14:0]}
+                          :              {7'b1000001, cart_off};
     wire        cpu_mem   = sel_ram || sel_rom || sel_cart;
 
     // A cartridge byte comes with its offset into the image; anything else
     // the loader writes -- $0071, $0982 -- is RAM, in the last 64K of the
     // 512K, which is where the CPU sees $0000-$FFFF before the MMU is set up
     // and where the boot ROM's own task-0 map leaves it.
-    wire [20:0] ldr_maddr = ldr_cart ? {6'b010001, ldr_addr[14:0]}
-                                     : {5'b00111, ldr_addr};
+    wire [21:0] ldr_maddr = ldr_cart ? {7'b1000001, ldr_addr[14:0]}
+                                     : {6'b000111, ldr_addr};
+
+    // Extended memory: 1 MB through the port at $FF50-$FF53, as on the CoCo 2
+    // Nano, so its programs run here unchanged.  The bytes are the SDRAM's
+    // $300000-$3FFFFF -- above the 2 MB of RAM ($000000), the ROM ($200000)
+    // and the cartridge ($208000) -- and each access is one more turn at the
+    // request port below, after the loader and the CPU.
+    wire [7:0]  xmem_dout, xmem_wdata;
+    wire [19:0] xmem_addr;
+    wire        xmem_we, xmem_req;
+    reg         xmem_ack;                  // pclk here, so its sync is spare
+    reg  [7:0]  xmem_q;                    // the byte a fetch brought back
+    reg         rq_xm;                     // the one outstanding is the port's
+
+    xmem_port xport (
+        .clk(pclk), .rst_n(rst_n),
+        .sel(sel_xmem), .a(cpu_addr[1:0]), .rnw(cpu_rnw), .din(cpu_dout),
+        .e_falling(e_falling), .dout(xmem_dout),
+        .ram_addr(xmem_addr), .ram_din(xmem_wdata), .ram_we(xmem_we),
+        .req_tgl(xmem_req), .ack_tgl(xmem_ack), .ram_dout(xmem_q)
+    );
 
     reg         cyc_start;                 // the clock after E falls
     reg         cpu_pend;                  // the CPU's access wants the port
     reg         cpu_wait;                  // ... and is not back yet
     reg         ldr_pend;
-    reg  [20:0] ldr_q_addr;
+    reg  [21:0] ldr_q_addr;
     reg  [7:0]  ldr_q_data;
-    reg  [20:0] ram_addr;
+    reg  [21:0] ram_addr;
     reg  [7:0]  ram_din;
     reg         ram_we;
     reg         ram_req_tgl;
@@ -635,10 +754,11 @@ module coco3_top (
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
             cyc_start <= 1'b0; cpu_pend <= 1'b0; cpu_wait <= 1'b0;
-            ldr_pend  <= 1'b0; ldr_q_addr <= 21'd0; ldr_q_data <= 8'd0;
-            ram_addr  <= 21'd0; ram_din <= 8'd0; ram_we <= 1'b0;
+            ldr_pend  <= 1'b0; ldr_q_addr <= 22'd0; ldr_q_data <= 8'd0;
+            ram_addr  <= 22'd0; ram_din <= 8'd0; ram_we <= 1'b0;
             ram_req_tgl <= 1'b0; rq_cpu <= 1'b0; ram_q <= 8'hFF;
             ack_s1 <= 1'b0; ack_s2 <= 1'b0;
+            xmem_ack <= 1'b0; xmem_q <= 8'd0; rq_xm <= 1'b0;
         end else begin
             ack_s1    <= ram_ack_tgl;
             ack_s2    <= ack_s1;
@@ -646,7 +766,7 @@ module coco3_top (
 
             if (ldr_rom_we) begin
                 ldr_pend   <= 1'b1;
-                ldr_q_addr <= {6'b010000, ldr_rom_addr};
+                ldr_q_addr <= {7'b1000000, ldr_rom_addr};
                 ldr_q_data <= ldr_data;
             end else if (ldr_we) begin
                 ldr_pend   <= 1'b1;
@@ -667,6 +787,12 @@ module coco3_top (
                 end else if (cpu_wait && !cpu_pend) begin
                     cpu_wait <= 1'b0;          // one clock after ram_q
                 end
+                // ... or an extended-memory one: its byte, then the ack.
+                if (rq_xm) begin
+                    rq_xm    <= 1'b0;
+                    xmem_q   <= ram_dout;
+                    xmem_ack <= xmem_req;
+                end
                 // Then start the next: the loader first, it never waits long.
                 if (ldr_pend && !(ldr_rom_we || ldr_we)) begin
                     ldr_pend    <= 1'b0;
@@ -680,6 +806,17 @@ module coco3_top (
                     ram_addr    <= cpu_maddr;
                     ram_din     <= cpu_dout;
                     ram_we      <= !cpu_rnw && sel_ram;
+                    ram_req_tgl <= ~ram_req_tgl;
+                // The port last, and never in the clock the CPU's access is
+                // being raised (cyc_start), so it does not hold the CPU up:
+                // it goes in the gap after the CPU's access, well before the
+                // next E edge.
+                end else if ((xmem_req != xmem_ack) && !rq_xm && !rq_cpu
+                             && !cyc_start) begin
+                    rq_xm       <= 1'b1;
+                    ram_addr    <= {2'b11, xmem_addr};
+                    ram_din     <= xmem_wdata;
+                    ram_we      <= xmem_we;
                     ram_req_tgl <= ~ram_req_tgl;
                 end
             end
@@ -714,7 +851,7 @@ module coco3_top (
         // HARD RESET is a reboot, and a reboot of this machine is a machine
         // with nothing plugged into it.  Clearing the cold-start flag alone
         // would autostart the loaded cartridge again.
-        else if (act_hard || panel_hard)  cart_loaded <= 1'b0;
+        else if (act_hard || panel_hard || act_rset) cart_loaded <= 1'b0;
         else if (cart_busy)               cart_loaded <= 1'b1;
         // A ROM that is not a disk ROM is not a cartridge.
         else if (rom_nocart)              cart_loaded <= 1'b0;
@@ -725,7 +862,7 @@ module coco3_top (
     // -----------------------------------------------------------------------
     wire [7:0] pia0_dout, pia0_pa_out, pia0_pb_out, pia0_pa_ddr, pia0_pb_ddr;
     wire       pia0_irq, pia0_ca2, pia0_cb2;
-    wire [7:0] pia0_cra, pia0_crb, pia1_cra, pia1_crb;
+    wire [7:0] pia0_cra, pia0_crb;
     wire       vdg_hs_n, vdg_fs_n;
 
     // Keyboard matrix: 7 rows x 8 columns, all active low.  A row reads low
@@ -734,9 +871,9 @@ module coco3_top (
     // and turned back into matrix positions here.
     wire [55:0] br_matrix;
     wire [7:0]  br_menu;
-    wire [7:0]  br_extra;
+    wire [10:0] br_extra;
     wire [7:0]  br_c3;
-    wire        br_ok, br_mod_ok;
+    wire        br_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
     wire [5:0] pad_ax0, pad_ax1, pad_ax2, pad_ax3;
@@ -745,10 +882,9 @@ module coco3_top (
 
     kbd_bridge bridge (
         .clk(pclk), .rst_n(rst_n), .rx(kbd_serial),
-        .use_modern(kbd_modern),
         .matrix(br_matrix), .menu_keys(br_menu), .extra_keys(br_extra),
         .coco3_keys(br_c3),
-        .link_ok(br_ok), .mod_ok(br_mod_ok),
+        .link_ok(br_ok),
         .pad_ax0(pad_ax0), .pad_ax1(pad_ax1),
         .pad_ax2(pad_ax2), .pad_ax3(pad_ax3),
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
@@ -762,8 +898,10 @@ module coco3_top (
     //
     // ALT, CTRL, F1 and F2 are the CoCo 3's own keys, in row 6 beside SHIFT
     // (columns 3-6).  The bridge reports them on their own, so they are
-    // simply ORed into the matrix.
-    wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[3:0], 51'd0};
+    // simply ORed into the matrix.  The CoCo 3's F1 and F2 come from the PC's
+    // F5 and F6 (bridge bits 4 and 5): the PC's F1 and F2 are the menu's
+    // CARTS and DISKS, as on the CoCo 2 (since 2026-11-16).
+    wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[5:4], br_c3[1:0], 51'd0};
     wire [55:0] br_active = menu_open ? 56'd0 : br_keys;
 
 
@@ -777,7 +915,15 @@ module coco3_top (
         end
     endgenerate
 
-    wire [6:0] kb_rows = br_rows;
+    // The auto start's typing: one key, and SHIFT with it, pressed into the
+    // rows as the keyboard would.  See autostart.v.
+    wire       au_inj, au_inj_sh;
+    wire [5:0] au_inj_pos;
+    wire       au_key = au_inj && !cols_hi[au_inj_pos[2:0]];
+    wire       au_shk = au_inj && au_inj_sh && !cols_hi[7];
+    wire [6:0] kb_rows = br_rows
+                       & ~({7{au_key}} & (7'd1 << au_inj_pos[5:3]))
+                       & ~{au_shk, 6'd0};
 
     // The bridge reports menu keys as levels; the menu wants press events.
     reg  [7:0] br_menu_d;
@@ -787,12 +933,9 @@ module coco3_top (
     // The volume keys are levels too, and repeat is deliberately NOT wired:
     // one step per press, so a held key cannot run the level to an end while
     // the indicator is still fading in.
-    reg  [7:0] br_extra_d;
+    reg  [10:0] br_extra_d;
     always @(posedge pclk) br_extra_d <= br_extra;
-    wire [7:0] br_extra_press = br_extra & ~br_extra_d;
-    reg  [7:0] br_c3_d;
-    always @(posedge pclk) br_c3_d <= br_c3;
-    wire [7:0] br_c3_press = br_c3 & ~br_c3_d;
+    wire [10:0] br_extra_press = br_extra & ~br_extra_d;
 
     wire [6:0]  vol_mul;
     wire [3:0]  vol_level;
@@ -855,8 +998,16 @@ module coco3_top (
     // the pad's buttons; one that does not gives button 1 for any of them.
     wire       src_br_n = adc_btn_r_n & ~(pad_ok & (pad2_ok ? pad_b1_r : pad_btn_r));
     wire       src_bl_n = adc_btn_l_n & ~(pad_ok & (pad2_ok ? pad_b1_l : pad_btn_l));
-    wire       b2_r_n   = ~(pad_ok & pad2_ok & pad_b2_r);
-    wire       b2_l_n   = ~(pad_ok & pad2_ok & pad_b2_l);
+    // Button 2: the socket's own Fire 2 contact (REV 6 board), debounced
+    // like the panel buttons, or a gamepad's second button.  Parallel
+    // contacts again, so either one presses it.
+    wire fire2_r, fire2_l;
+    button_debounce f2r (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_right_n),
+                         .level(fire2_r), .press());
+    button_debounce f2l (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_left_n),
+                         .level(fire2_l), .press());
+    wire       b2_r_n   = ~(fire2_r | (pad_ok & pad2_ok & pad_b2_r));
+    wire       b2_l_n   = ~(fire2_l | (pad_ok & pad2_ok & pad_b2_l));
 
     coco_joystick joy (
         .clk(pclk), .rst_n(coco_rst_n),
@@ -879,8 +1030,9 @@ module coco3_top (
     //
     // A CoCo 3's two-button sticks put button 2 on PA2 (right) and PA3 (left),
     // in parallel with rows 2 and 3 the same way (XRoar's coco3.c: the four
-    // buttons are PA0-PA3).  RAMPAGE jumps on button 2.  Only a gamepad can
-    // press it here: the board leaves the sockets' Fire 2 contact unwired.
+    // buttons are PA0-PA3).  RAMPAGE jumps on button 2.  A gamepad's second
+    // button presses it, and so does a real two-button stick on a REV 6
+    // board, which wires the sockets' Fire 2 contact.
     wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:4],
                              kb_rows[3] & b2_l_n,
                              kb_rows[2] & b2_r_n,
@@ -907,8 +1059,8 @@ module coco3_top (
     //   PB1     single-bit sound        PB2      RAM size (1 = 64K)
     //   PB3     CSS                     PB4-PB6  GM0-GM2      PB7  A/G
     // -----------------------------------------------------------------------
-    wire [7:0] pia1_dout, pia1_pa_out, pia1_pb_out, pia1_pa_ddr, pia1_pb_ddr;
-    wire       pia1_irq, pia1_ca2, pia1_cb2;
+    wire [7:0] pia1_dout, pia1_pb_out, pia1_pa_ddr, pia1_pb_ddr;
+    wire       pia1_irq, pia1_cb2;
     wire [7:0] prn_byte;               // the virtual printer, below
     wire       prn_stb, prn_busy;
 
@@ -918,7 +1070,7 @@ module coco3_top (
         .din(cpu_dout), .dout(pia1_dout), .e_falling(e_falling),
         .pa_in({7'd0, cas_in}), .pa_out(pia1_pa_out), .pa_ddr(pia1_pa_ddr),
         .ca1_in(1'b1), .ca2_out(pia1_ca2),
-        .pb_in({5'b00000, 1'b1, 1'b0, prn_busy}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
+        .pb_in({5'b00000, 1'b1, 1'b0, 1'b0}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
         // CB1 is the cartridge slot's CART line -- see the autostart block
         // above for why this is a single edge rather than the Q clock.
         // Not for a disk ROM.  A real disk controller cartridge does not drive
@@ -974,7 +1126,6 @@ module coco3_top (
     // later -- the first edge a real Program Pak's toggling CART would give
     // the machine that it could see.
     reg [7:0] cart_irq_cnt;
-    reg       cart_irq;
 
     always @(posedge pclk) begin
         if (!coco_rst_n) begin
@@ -995,7 +1146,7 @@ module coco3_top (
     // disk controller cartridge would have carried, at $FF40-$FF4B.
     // -----------------------------------------------------------------------
     wire [7:0] fdc_dout;
-    wire       fdc_irq, fdc_drq, fdc_halt, fdc_nmi;
+    wire       fdc_irq, fdc_drq;
     wire       fdc_sec_req;
     wire [7:0] fdc_sec_track, fdc_sec_sector;
     wire [1:0] fdc_sec_drive;
@@ -1016,7 +1167,7 @@ module coco3_top (
 
     fdc1793 fdc (
         .clk(pclk), .rst_n(coco_rst_n),
-        .cs(sel_cts), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
+        .cs(sel_cts && !sel_xmem), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
         .din(cpu_dout), .dout(fdc_dout), .e_falling(e_falling),
         .sec_req(fdc_sec_req), .sec_track(fdc_sec_track),
         .sec_sector(fdc_sec_sector), .sec_drive(fdc_sec_drive),
@@ -1143,9 +1294,11 @@ module coco3_top (
         .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_keys(ren_keys),
         .ren_idx(act_idx), .ren_fail(ren_fail), .ren_why(ren_why),
         .drv_have(drv_have), .drv_idxs(drv_idxs), .act_drive(act_drive), .mk_stat(mk_stat), .new_num(new_num),
-        .msg(menu_msg), .no_basic(no_basic),
+        .msg(menu_msg), .no_basic(menu_nobas),
+        .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
-        .tape_mounted(tape_mounted), .tape_idx(tape_idx),
+        .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_home(tape_home),
+        .tape_atend(tape_atend),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .cg_addr(ovl_cg_addr), .cg_data(ovl_cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb)
@@ -1175,15 +1328,54 @@ module coco3_top (
 
     wire [23:0] rgb_out = ovl_on ? ovl_rgb : vol_on ? vol_rgb : rgb_pic;
 
+    // The program in /AUTO, started at power-up unless SHIFT is held.  The
+    // guard is the menu's two seconds AND the boot turbo: a CoCo 3 is still
+    // sizing its memory when a CoCo 2 is at OK, and the turbo ends at BASIC's
+    // first keyboard read -- the first moment typing can reach it.
+    wire        au_ready, au_ml, au_go, boot_guard;
+    wire [6:0]  au_idx;
+    wire [1:0]  au_kind;
+    wire [47:0] au_name;
+    autostart auto_start (
+        .clk(pclk), .rst_n(rst_n),
+        .ready(au_ready), .kind(au_kind), .ml(au_ml), .name(au_name),
+        .guard(boot_guard || bt_on), .shift(br_matrix[55]), .menu_open(menu_open),
+        .motor(pia1_cra[5] && pia1_ca2),
+        .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
+    );
+
+    // One SPI master, two sockets.  The idle socket is held deselected with
+    // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
+    // bytes -- and its MISO is ignored, so an empty or floating socket cannot
+    // spoil the other's reads.
+    wire spi_clk, spi_mosi, spi_cs, sd_slot;
+    assign sd_clk   = sd_slot ? 1'b0 : spi_clk;
+    assign sd_mosi  = sd_slot ? 1'b1 : spi_mosi;
+    assign sd_cs    = sd_slot ? 1'b1 : spi_cs;
+    assign sd2_clk  = sd_slot ? spi_clk  : 1'b0;
+    assign sd2_mosi = sd_slot ? spi_mosi : 1'b1;
+    assign sd2_cs   = sd_slot ? spi_cs   : 1'b1;
+    wire   spi_miso = sd_slot ? sd2_miso : sd_miso;
+
+    // The tape stays where it is, like a cassette: no rewinding by itself.
+    // A reset winds it back (a mount and the power-up do already).
+    wire [31:0] tape_head, tape_seek_pos;
+    wire        tape_moved, tape_seek;
+    wire        tape_rew = act_reset || act_basic || act_hard || panel_reset || panel_hard
+                        || act_trew;
+
     sd_store store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
-        .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
+        .sd_clk(spi_clk), .sd_mosi(spi_mosi), .sd_miso(spi_miso), .sd_cs(spi_cs),
+        .slot(sd_slot),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
-        .load_req(act_load), .mount_req(act_mount), .tape_req(act_tape),
-        .mount_drv(act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
+        .load_req(act_load || (au_go && (au_kind == 2'd0))),
+        .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
+        .tape_req(act_tape || (au_go && (au_kind == 2'd2))),
+        .mount_drv(au_go ? 2'd0 : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
         .mkdisk_req(act_mkdisk), .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(act_cd), .cd_up(act_cdup), .cd_home(act_cdhome), .cd_cat(act_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(cat_dir_bits),
@@ -1192,7 +1384,11 @@ module coco3_top (
         .ren_req(act_ren), .ren_keys(ren_keys), .ren_ok(ren_ok),
         .ren_err(ren_err), .ren_why(ren_why),
         .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
-        .act_idx(act_idx),
+        .rset_req(act_rset), .rset_std(act_rstd), .rs_idx(rs_idx), .rs_seen(rs_seen),
+        .rs_std(rs_std), .rs_busy(rs_busy),
+        .act_idx(au_go ? au_idx : act_idx),
+        .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
+        .au_name(au_name), .au_go(au_go),
         .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(1'b1),
         .wr_addr(ldr_addr), .wr_cart(ldr_cart), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
@@ -1207,12 +1403,15 @@ module coco3_top (
         .sec_ack(fdc_sec_ack), .sec_err(fdc_sec_err),
         .secw_req(fdc_secw_req), .secw_ack(fdc_secw_ack), .secw_err(fdc_secw_err),
         .rec_stb(rec_stb), .rec_byte(rec_byte), .rec_idle(rec_idle),
-        .rec_armed(rec_armed),
+        .rec_armed(rec_armed), .rec_busy(rec_busy),
         .wbuf_we(fdc_wbuf_we), .wbuf_addr(fdc_wbuf_addr), .wbuf_data(fdc_wbuf_data),
         .dsk_mounted(dsk_mounted), .dsk_idx(dsk_idx), .dsk_secs(dsk_secs),
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(tape_size),
         .tape_need(tape_need), .tape_pos(tape_pos), .tape_ready(tape_ready),
+        .tape_head(tape_head), .tape_moved(tape_moved),
+        .tape_rew_req(tape_rew), .tape_end_req(act_tend), .tape_atend(tape_atend),
+        .tape_seek(tape_seek), .tape_seek_pos(tape_seek_pos),
         .tape_addr(tape_addr),
         .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
         .status(sd_status), .err(sd_err)
@@ -1225,19 +1424,15 @@ module coco3_top (
     // hardware; the motor relay is PIA1 CA2.  Colour BASIC reads by timing the
     // transitions, so this reproduces the timing rather than the audio.
     // -----------------------------------------------------------------------
-    wire        tape_mounted, tape_need, tape_ready, cas_in;
-    wire [31:0] tape_pos, tape_size;
-    wire [7:0]  tape_addr;
     wire        tape_end;
 
     // What CSAVE is putting on the cassette output, decoded back into bytes
     // for sd_store to write to the tape file.
-    wire [7:0]  rec_byte;
-    wire        rec_stb, rec_idle, rec_armed;
     tape_record #(.CLK_HZ(27_000_000)) recorder (
         .clk(pclk), .rst_n(coco_rst_n),
         .dac(pia1_pa_out),
         .motor(pia1_cra[5] && pia1_ca2),
+        .hold(rec_busy),
         .byte_out(rec_byte), .byte_stb(rec_stb), .synced(),
         .idle(rec_idle)
     );
@@ -1257,49 +1452,58 @@ module coco3_top (
         .cas_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
         .need_data(tape_need), .pos(tape_pos), .data_ready(tape_ready),
         .buf_addr(tape_addr), .buf_data(fdc_buf_data), .file_size(tape_size),
-        .cas_in(cas_in), .at_end(tape_end)
+        .cas_in(cas_in), .at_end(tape_end),
+        .seek(tape_seek), .seek_pos(tape_seek_pos),
+        .head_up(tape_head), .moved(tape_moved), .home(tape_home)
     );
 
-    // The virtual printer.  What BASIC sends to the serial printer comes back
-    // here as bytes, and sd_store files each job on the card as
-    // /PRINTS/PRINTnn.TXT -- see printer_rx.v and sd_store.v.
-    printer_rx printer (
-        .clk(pclk), .rst_n(coco_rst_n),
-        .pa_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
-        .pa1(cpu_dout[1]),
-        .pb_rd(e_falling &&  cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b10 && pia1_crb[2]),
-        .byte_out(prn_byte), .byte_stb(prn_stb)
-    );
+    // No printer.  The CoCo 2 Nano files what BASIC prints as
+    // /PRINTS/PRINTnn.TXT; this core was full with it, and the room went to
+    // the CoCo 3's own features (ROM sets, auto start, the 2 MB option).  PB0,
+    // the printer's BUSY line, reads ready, so LLIST and PRINT #-2 run
+    // through into nothing, as on a CoCo with no printer cable -- but
+    // without waiting.  To bring it back: instantiate printer_rx as coco2_top
+    // does, and set sd_store's PRINTER parameter.
+    assign prn_stb  = 1'b0;
+    assign prn_byte = 8'd0;
+
+    wire f6_tape = menu_open && (menu_level == 3'd3);       // menu.v's L_TAPE
 
     menu menu_inst (
         .clk(pclk), .rst_n(rst_n),
-        .btn_menu_press(s2_press), .btn_next_press(s1_press),
-        .vid_cycle(vid_cycle),
+        .btn_menu_press(s2_tap), .btn_next_press(s1_tap),
+        .vid_cycle(vid_cycle), .std_cycle(std_cycle), .vid_next(vid_btn_press),
         .key_menu (br_menu_press[0]),   // F12
         .key_up   (br_menu_press[1]),
         .key_down (br_menu_press[2]),
         .key_enter(br_menu_press[3]),
         .key_esc  (br_menu_press[4]),
-        // The bridge reports F1 and left Ctrl on one bit, F2 and Super on
-        // another, F3 and left Alt on a third -- the CoCo 2's shortcuts.  On
-        // a CoCo 3 F1, F2, CTRL and ALT are keys, so a shortcut is ignored
-        // while the CoCo 3 key behind it is down, and F5 and F6 take over
-        // CARTS and DISKS.
-        .key_carts((br_extra_press[3] && !(br_c3[1] || br_c3[2])) || br_c3_press[4]),
-        .key_disks((br_extra_press[4] && !br_c3[3]) || br_c3_press[5]),
-        .key_tapes( br_extra_press[5] && !br_c3[0]),
-        // F4 in either layout; Tab (bit 7) only in the natural one, because
-        // in the modern layout the Pico types Tab as the right arrow.
-        .key_setts(br_extra_press[6] | (br_extra_press[7] & ~kbd_modern)),
-        .no_basic(no_basic),
-        .key_right(br_menu_press[6]),    // Right: rename
+        // The bridge reports F1 on one bit, F2 and Super on another, F3 on a
+        // third -- the CoCo 2's shortcuts, the same here.  (Until 2026-11-16
+        // F1 and F2 were the CoCo 3's own keys and F5/F6 stood in for them;
+        // now F5 and F6 are the CoCo 3's F1 and F2, see br_keys.)  An old
+        // Pico still sends left Ctrl and left Alt as CARTS and TAPES, which
+        // is why CTRL and ALT still gate them.
+        .key_carts(br_extra_press[3] && !br_c3[1]),
+        .key_disks(br_extra_press[4]),
+        .key_tapes(br_extra_press[5] && !br_c3[0]),
+        // F4: SETTINGS.  (Tab, bit 7, was SETTINGS in the natural layout,
+        // which is gone; Tab is the right arrow now.)
+        .key_setts(br_extra_press[6]),
+        .key_rew  (br_menu_press[7] && f6_tape),  // F6 in TAPES: rewind
+        .key_tend (br_extra_press[8]),   // F8: fast-forward the tape, any time
+        .key_pgup (br_extra_press[9]),   // Page Up / Down: a page of the list
+        .key_pgdn (br_extra_press[10]),
+        .no_basic(menu_nobas),
+        .key_right(br_menu_press[6]),    // Right: a disk into a drive, or the next one
+        .key_left (br_menu_press[5]),    // Left: a disk out of its drive
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
         .ren_ok(ren_ok), .ren_err(ren_err),
         .act_ren(act_ren), .ren_keys(ren_keys), .ren_edit(ren_edit),
         .ren_pos(ren_pos), .ren_fail(ren_fail),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
-        .decb_loaded(decb_loaded), .dsk_mounted(dsk_mounted),
+        .drv_have(drv_have), .drv_idxs(drv_idxs), .drv_listed(drv_listed),
         .set_loaded(set_loaded), .set_valid(set_valid),
         .menu_open(menu_open), .level(menu_level), .sel(menu_sel),
         .folder_base(menu_fbase), .folder_files(menu_ffiles),
@@ -1307,13 +1511,14 @@ module coco3_top (
         .settings(settings), .set_save(set_save),
         .act_idx(act_idx), .act_load(act_load), .act_drive(act_drive),
         .act_mkdisk(act_mkdisk),
-        .act_mount(act_mount), .act_tape(act_tape),
+        .act_mount(act_mount), .act_tape(act_tape), .act_trew(act_trew), .act_tend(act_tend),
         .act_eject(act_eject),
         .dir_bits(cat_dir_bits), .fold_cat(fold_cat), .fold_depth(fold_depth),
         .cd_busy(cd_busy),
         .act_cd(act_cd), .act_cdup(act_cdup), .act_cdhome(act_cdhome), .act_cat(act_cat),
         .act_reset(act_reset), .act_hard(act_hard), .act_basic(act_basic),
-        .msg(menu_msg)
+        .act_rset(act_rset), .act_rstd(act_rstd),
+        .msg(menu_msg), .boot_guard(boot_guard)
     );
 
     // -----------------------------------------------------------------------
@@ -1325,11 +1530,19 @@ module coco3_top (
         else if (sel_rom)    cpu_din = ram_q;       // the vector page too
         else if (sel_pia0)   cpu_din = pia0_dout;
         else if (sel_pia1)   cpu_din = pia1_dout;
+        else if (sel_xmem)   cpu_din = xmem_dout;
         else if (sel_cts)    cpu_din = fdc_dout;
         // The GIME returns six bits and leaves the top two to whatever the bus
-        // last held; this machine's open bus is $FF, so they read as ones.
+        // last held.  On a real CoCo 3 that is the 6809's dummy cycle just
+        // before the read, a fetch of $FFFF -- the RESET vector's low byte,
+        // $1B -- so they read as ZEROS.  Tetris (Tandy) depends on it: it
+        // writes $3F down to $00 into $FFBF and compares each one read back,
+        // and if they differ it decides the machine is a CoCo 2 and runs its
+        // CoCo 2 version.  (They read as ones here until 2026-11-16.)
         // Only $FF92/$FF93, the MMU banks and the palette read back at all.
-        else if (gime_read)  cpu_din = {2'b11, gime_dout[5:0]};
+        // At 2 MB a bank register reads back all eight bits it was given.
+        else if (gime_read)  cpu_din = {(mem2m && (cpu_addr[7:4] == 4'hA))
+                                        ? mmu_hi_rd : 2'b00, gime_dout[5:0]};
         else if (sel_cart)   cpu_din = cart_loaded ? ram_q : 8'hFF;
         else                 cpu_din = 8'hFF;   // open bus
     end

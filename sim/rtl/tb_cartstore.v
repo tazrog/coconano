@@ -20,7 +20,7 @@
 
 module rPLL #(parameter FCLKIN="27", IDIV_SEL=0, FBDIV_SEL=0, ODIV_SEL=8,
               DYN_IDIV_SEL="false", DYN_FBDIV_SEL="false", DYN_ODIV_SEL="false",
-              DYN_SDIV_SEL=2, PSDA_SEL="0000", DUTYDA_SEL="1000",
+              DYN_SDIV_SEL=2, PSDA_SEL="0000", DUTYDA_SEL="1000", DYN_DA_EN="false",
               CLKOUT_BYPASS="false", CLKOUTP_BYPASS="false", CLKOUTD_BYPASS="false",
               CLKOUTD_SRC="CLKOUT", CLKOUTD3_SRC="CLKOUT", CLKFB_SEL="internal",
               DEVICE="GW2AR-18C")
@@ -53,10 +53,13 @@ module tb_cartstore;
 
     coco3_top top (
         .clk27(clk27), .btn_s1_n(1'b1), .btn_s2_n(1'b1), .btn_reset_n(1'b1),
+        .btn2_s1_n(1'b1), .btn2_s2_n(1'b1), .btn_vid_n(1'b1),
+        .joy_btn2_right_n(1'b1), .joy_btn2_left_n(1'b1),
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
         .tmds_d_p(tmds_d_p), .tmds_d_n(tmds_d_n),
         .kbd_serial(1'b1),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(1'b1), .sd_cs(sd_cs),
+        .sd2_miso(1'b1),
         .adc_cs_n(adc_cs_n), .adc_sclk(adc_sclk), .adc_mosi(adc_mosi), .adc_miso(1'b1),
         .joy_btn_right_n(1'b1), .joy_btn_left_n(1'b1),
         .audio_pwm(audio_pwm), .led(led)

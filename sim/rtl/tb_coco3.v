@@ -37,7 +37,7 @@ module tb_coco3;
     wire [31:0] IO_sdram_dq;
 
     // 1 MB backed: the 512K, the ROM at $80000 and the cartridge at $88000.
-    sdram_device #(.WORDS(262144)) sdmem (
+    sdram_device #(.WORDS(1048576)) sdmem (
         .SDRAM_DQ(IO_sdram_dq), .SDRAM_A(O_sdram_addr), .SDRAM_BA(O_sdram_ba),
         .SDRAM_nCS(O_sdram_cs_n), .SDRAM_nWE(O_sdram_wen_n),
         .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n),
@@ -48,9 +48,16 @@ module tb_coco3;
     sd_card_model #(.IMAGE("card.img")) card (
         .sck(sd_clk), .mosi(sd_mosi), .cs_n(sd_cs), .miso(sd_miso));
 
+    integer kbreads = 0;
+    reg [15:0] last_pc = 0;
+    reg fire_n = 1'b1;
+    reg fire2_n = 1'b1;       // the right stick's second button (REV 6 pin)
+
     coco3_top dut (
         .clk27(clk),
         .btn_s1_n(1'b1), .btn_s2_n(1'b1), .btn_reset_n(1'b1),
+        .btn2_s1_n(1'b1), .btn2_s2_n(1'b1), .btn_vid_n(1'b1),
+        .sd2_clk(), .sd2_mosi(), .sd2_miso(1'b1), .sd2_cs(),
         .tmds_clk_p(tmds_ckp), .tmds_clk_n(tmds_ckn),
         .tmds_d_p(tmds_dp), .tmds_d_n(tmds_dn),
         .kbd_serial(1'b1),
@@ -58,6 +65,7 @@ module tb_coco3;
         .adc_cs_n(adc_cs_n), .adc_sclk(adc_sclk), .adc_mosi(adc_mosi),
         .adc_miso(1'b1),
         .joy_btn_right_n(fire_n), .joy_btn_left_n(1'b1),
+        .joy_btn2_right_n(fire2_n), .joy_btn2_left_n(1'b1),
         .audio_pwm(audio_pwm), .led(led),
         .O_sdram_clk(O_sdram_clk), .O_sdram_cke(O_sdram_cke),
         .O_sdram_cs_n(O_sdram_cs_n), .O_sdram_cas_n(O_sdram_cas_n),
@@ -88,8 +96,6 @@ module tb_coco3;
                      $time / 1_000_000_000, last_pc);
         end
     end
-    integer kbreads = 0;
-    reg [15:0] last_pc = 0;
 
     // --- a cartridge, loaded the way the menu loads one ---------------------
     // +cart=<ms>: at that time, ask sd_store for catalogue entry 0, which is
@@ -99,7 +105,7 @@ module tb_coco3;
     reg     cart_seen_c000 = 0, cirq_d = 0;
     initial begin
         if ($value$plusargs("cart=%d", cart_ms)) begin
-            #(cart_ms * 1_000_000);
+            #(cart_ms * 64'd1_000_000);
             @(posedge dut.pclk);
             force dut.act_idx  = 7'd0;
             force dut.act_load = 1'b1;
@@ -126,7 +132,7 @@ module tb_coco3;
     initial begin
         if ($value$plusargs("mount=%d", mount_ms)) begin
             if (!$value$plusargs("dsk=%d", dsk_idx)) dsk_idx = 0;
-            #(mount_ms * 1_000_000);
+            #(mount_ms * 64'd1_000_000);
             @(posedge dut.pclk);
             force dut.act_idx   = dsk_idx;
             force dut.act_drive = 2'd0;
@@ -138,9 +144,26 @@ module tb_coco3;
             $display("DISK mount asked at %0d ms (entry %0d)", mount_ms, dsk_idx);
         end
     end
+    // +tape=<ms> +tapeidx=<catalogue index>: put that tape on the deck, as
+    // the menu does.  Type CLOAD with +k<n> keys.
+    integer tape_ms = 0, tape_ix = 0;
+    initial begin
+        if ($value$plusargs("tape=%d", tape_ms)) begin
+            if (!$value$plusargs("tapeidx=%d", tape_ix)) tape_ix = 0;
+            #(tape_ms * 64'd1_000_000);
+            @(posedge dut.pclk);
+            force dut.act_idx  = tape_ix;
+            force dut.act_tape = 1'b1;
+            @(posedge dut.pclk);
+            force dut.act_tape = 1'b0;
+            #(1_000_000);
+            release dut.act_idx; release dut.act_tape;
+            $display("TAPE mount asked at %0d ms (entry %0d)", tape_ms, tape_ix);
+        end
+    end
     initial begin
         if ($value$plusargs("type=%d", type_ms)) begin
-            #(type_ms * 1_000_000);
+            #(type_ms * 64'd1_000_000);
             $display("TYPE DIR at %0d ms", type_ms);
             key(4); key(9); key(18); key(48);
         end
@@ -155,7 +178,7 @@ module tb_coco3;
     reg [15:0] t_lo = 16'hFFFF, t_hi = 0;
     initial if ($test$plusargs("trace")) trace = 1;
     always @(posedge dut.pclk) if (trace && dut.coco_rst_n && dut.e_falling) begin
-        if (!dut.cpu_rnw && dut.cpu_addr >= 16'hFF90 && dut.cpu_addr <= 16'hFFDF && gw < 400
+        if (!dut.cpu_rnw && dut.cpu_addr >= 16'hFF90 && dut.cpu_addr <= 16'hFFDF && gw < 3000
             && last_pc[15:13] != 3'b010) begin
             gw = gw + 1;
             $display("W %04X=%02X pc=%04X t=%0dus", dut.cpu_addr, dut.cpu_dout, last_pc,
@@ -226,10 +249,10 @@ module tb_coco3;
     initial begin
         if ($value$plusargs("frame=%d", frame_ms)) begin
             if (!$value$plusargs("frames=%d", frame_every)) frame_every = 0;
-            #(frame_ms * 1_000_000);
+            #(frame_ms * 64'd1_000_000);
             save_frame(frame_ms);
             while (frame_every > 0) begin
-                #(frame_every * 1_000_000);
+                #(frame_every * 64'd1_000_000);
                 frame_ms = frame_ms + frame_every;
                 save_frame(frame_ms);
             end
@@ -244,7 +267,6 @@ module tb_coco3;
     integer ev_pos[0:31];
     integer nev = 0, ei, ej, tmp_ms, tmp_pos;
     reg [8*8-1:0] kname;
-    reg fire_n = 1'b1;
     initial begin
         for (ei = 0; ei < 16; ei = ei + 1) begin
             $sformat(kname, "k%0d=", ei);
@@ -257,6 +279,10 @@ module tb_coco3;
             if ($value$plusargs({kname, "%d"}, tmp_ms)) begin
                 ev_ms[nev] = tmp_ms; ev_pos[nev] = -1; nev = nev + 1;
             end
+            $sformat(kname, "fireb%0d=", ei);
+            if ($value$plusargs({kname, "%d"}, tmp_ms)) begin
+                ev_ms[nev] = tmp_ms; ev_pos[nev] = -2; nev = nev + 1;
+            end
         end
         // in time order
         for (ei = 0; ei < nev; ei = ei + 1)
@@ -267,9 +293,13 @@ module tb_coco3;
                 end
         tmp_ms = 0;
         for (ei = 0; ei < nev; ei = ei + 1) begin
-            #((ev_ms[ei] - tmp_ms) * 1_000_000);
+            #((ev_ms[ei] - tmp_ms) * 64'd1_000_000);
             tmp_ms = ev_ms[ei];
-            if (ev_pos[ei] < 0) begin
+            if (ev_pos[ei] == -2) begin
+                $display("FIRE 2 at %0d ms", tmp_ms);
+                fire2_n = 1'b0; #(150_000_000); fire2_n = 1'b1;
+                tmp_ms = tmp_ms + 150;
+            end else if (ev_pos[ei] < 0) begin
                 $display("FIRE at %0d ms", tmp_ms);
                 fire_n = 1'b0; #(150_000_000); fire_n = 1'b1;
                 tmp_ms = tmp_ms + 150;
@@ -291,7 +321,7 @@ module tb_coco3;
     initial begin
         if ($value$plusargs("busdump=%d", bus_ms)) begin
             if (!$value$plusargs("busn=%d", bus_n)) bus_n = 2000;
-            #(bus_ms * 1_000_000);
+            #(bus_ms * 64'd1_000_000);
             bus_left = bus_n;
             $display("BUS dump from %0d ms", bus_ms);
         end
@@ -316,7 +346,7 @@ module tb_coco3;
     // address, task or map reaches them.
     integer pwatch_at = -1;
     initial if ($value$plusargs("pwatch=%h", pwatch_at)) ;
-    always @(posedge dut.pclk) if (dut.e_falling && dut.coco_rst_n && wlog < 300
+    always @(posedge dut.pclk) if (dut.e_falling && dut.coco_rst_n && wlog < 4000
             && ((watch_at >= 0 && dut.cpu_addr[15:4] == watch_at[15:4])
                 || (pwatch_at >= 0 && dut.sel_ram && dut.phys_addr[18:4] == pwatch_at[18:4]))) begin
         if (!dut.cpu_rnw || (dut.cpu_addr == watch_at[15:0] + 6)
@@ -367,7 +397,7 @@ module tb_coco3;
         if (!$value$plusargs("ms=%d", run_ms))   run_ms = 1500;
         if (!$value$plusargs("step=%d", step))   step = 100;
         for (ms = step; ms <= run_ms; ms = ms + step) begin
-            #(step * 1_000_000);
+            #(step * 64'd1_000_000);
             $display("T %0d ok=%0d run=%0d INIT0=%02X instr=%0d pc=%04X..%04X wait=%0d turbo=%0d sd=%0d",
                      ms, dut.bas_ok, dut.coco_rst_n, dut.regs.ctrl[0],
                      fetches, pc_lo, pc_hi, waits, dut.bt_on, dut.sd_status);

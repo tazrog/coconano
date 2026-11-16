@@ -77,6 +77,9 @@ module sdram_device #(
     integer n_read, n_write, n_refresh, n_act, n_oob, n_norow;
 
     integer i;
+    reg [31:0] dq_val;
+    reg [3:0]  lat, hold;
+
     initial begin
         for (i = 0; i < WORDS; i = i + 1) word[i] = 32'h00000000;
         for (i = 0; i < NBANK; i = i + 1) open_row[i] = 0;
@@ -95,8 +98,6 @@ module sdram_device #(
     wire [2:0] cmd = {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE};
     wire       sel = SDRAM_CKE && !SDRAM_nCS;
 
-    reg [31:0] dq_val;
-    reg [3:0]  lat, hold;
     reg [31:0] wnew;
     integer    wa;
 

@@ -1,9 +1,26 @@
 // ---------------------------------------------------------------------------
-// coco_kbd.c -- USB keyboard bridge for the CoCo 2 and CoCo 3 on a Tang Nano 20K,
-//               running on a Raspberry Pi Pico.
+// coco_kbd.c -- USB keyboard and gamepad bridge for every machine the Tang
+//               Nano 20K board runs -- the CoCo 2, the CoCo 3 and Nano09 --
+//               on a Raspberry Pi Pico.
 //
-// Replaces the Pi Zero bridge.  The wire protocol is unchanged, so the FPGA
-// needs no rebuild: kbd_bridge.v cannot tell the two apart.
+// ONE firmware for all three, so changing the board's machine never means
+// changing the Pico's.  The link only goes one way, Pico to FPGA, so the Pico
+// cannot ask which machine it is talking to; instead it sends what every one
+// of them needs, each in a place the others never read:
+//
+//   * the CoCo 2's: the matrix frames, the menu and volume keys, and F8 and
+//     Page Up/Down in byte 1 of 0xA8;
+//   * the CoCo 3's own keys -- ALT, CTRL, F1, F2, and F5/F6 standing in for
+//     the folder shortcuts -- in byte 2 of 0xA8, and its sticks' second
+//     button in bits a CoCo 2 never reads (see send_pad_state);
+//   * Nano09's: the keyboard's HID report as it is, in a frame of its own,
+//     0xA9, which neither CoCo FPGA syncs on.
+//
+// This file is the one source.  The CoCo 3 and Nano09 projects keep no Pico
+// firmware of their own any more (before 2026-10-20 each had a fork).
+//
+// It replaced the Pi Zero bridge without changing the wire protocol, so the
+// FPGA cannot tell the two apart.
 //
 // Frame, 10 bytes at 115200 8N1, idle high:
 //
@@ -14,8 +31,11 @@
 //   0xA6  modern PC layout    -- the key does what is printed on it, so
 //         SHIFT-2 is @, wherever the CoCo happens to keep it
 //   0xA7  gamepad axes and buttons, sent only while a pad is attached
-//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- in payload byte 0,
-//         and the CoCo 3's own keys -- ALT, CTRL, F1, F2 -- in byte 1
+//   0xA8  the volume keys -- F9 mute, F10 down, F11 up -- and the folder
+//         shortcuts in payload byte 0; F8, Page Up and Page Down in byte 1;
+//         the CoCo 3's own keys in byte 2
+//   0xA9  Nano09: the keyboard's state as an 8-byte HID boot report --
+//         [0] modifier bitmap, [1] reserved, [2..7] up to six usages held
 //
 // For 0xA5/0xA6 the payload is seven bytes of the CoCo's 7x8 matrix -- bit n
 // is matrix position row*8+column -- then one byte of menu keys.  Both layouts
@@ -31,9 +51,19 @@
 //
 // The Pi Zero read Linux evdev scancodes; TinyUSB gives USB HID usage codes
 // instead, so the tables below are the same mapping retargeted -- they are not
-// the Pi's numbers.  The same difference is why the gamepad half has a report
-// descriptor parser in it and the Pi's did not: evdev normalises every pad to
-// ABS_X/ABS_Y, and raw USB does not.
+// the Pi's numbers.  The same difference is why there is a report descriptor
+// parser in here and the Pi's had none: evdev normalises every pad to
+// ABS_X/ABS_Y and every keyboard to key codes, and raw USB does neither.
+//
+// Keyboards are read the way a PC reads them, in report protocol, through
+// their own report descriptors, and every HID interface is polled whether
+// anything here wants it or not.  Before 2026-10-24 only boot-protocol
+// keyboard interfaces were read, switched into boot protocol, and the rest
+// left unpolled.  It was changed for a Kisnt KN85's 2.4 GHz receiver, which
+// linked for about a second the old way and then dropped.  A wireless or NKRO
+// keyboard typically sends its keys with report IDs, or as a bitmap, or on an
+// interface that is not the boot one, and its receiver may have five or more
+// interfaces.
 // ---------------------------------------------------------------------------
 
 #include <stdint.h>
@@ -42,6 +72,7 @@
 #include "hardware/uart.h"
 #include "bsp/board.h"
 #include "tusb.h"
+#include "keymatrix.h"      // the Full CoCo board's built-in keyboard
 
 // Older TinyUSB does not define this.  The RP2040 has a single root hub port.
 #ifndef BOARD_TUH_RHPORT
@@ -111,8 +142,8 @@ static const int8_t NAT1[256] = {
 
 // --- modern layout ----------------------------------------------------------
 // What the PC key is printed with, unshifted and shifted.  Characters a CoCo
-// cannot produce -- ^ _ ~ [ ] { } \ | -- are dropped rather than silently
-// turned into something else.
+// cannot produce -- ^ _ ~ { } \ | -- are dropped rather than silently
+// turned into something else.  [ and ] it can: SHIFT-DOWN and SHIFT-RIGHT.
 typedef struct { uint8_t usage; char plain, shifted; } pc_key_t;
 static const pc_key_t PC_KEY[] = {
     {0x1E,'1','!'}, {0x1F,'2','@'}, {0x20,'3','#'}, {0x21,'4','$'},
@@ -135,6 +166,7 @@ static const char_key_t CHAR_KEY[] = {
     {'-',45,false},{'.',46,false},{'/',47,false},
     {'*',42,true },{'+',43,true },{'<',44,true },{'=',45,true },
     {'>',46,true },{'?',47,true },
+    {'[',28,true },{']',30,true },         // SHIFT-DOWN, SHIFT-RIGHT
 };
 
 // Keys that drive the on-screen menu rather than the CoCo.  These travel in
@@ -151,6 +183,7 @@ static const menu_key_t MENU_KEY[] = {
     {0x29,4},  // Esc
     {0x50,5},  // Left
     {0x4F,6},  // Right
+    {0x3F,7},  // F6    in the TAPES list: rewind the tape on the deck
 };
 
 // Volume and the folder shortcuts: neither CoCo keys nor menu keys.  Their own
@@ -170,27 +203,27 @@ static const menu_key_t EXTRA_KEY[] = {
                //       and the FPGA, which knows the layout, ignores bit 7
 };
 
-// The same three again on keys a hand finds without looking.  Ctrl, Alt and
-// the Super key are not on a CoCo keyboard at all and nothing here has ever
-// read them -- only Shift is looked at, in shift_down() -- so binding them
-// cannot take a keystroke away from the machine.  They arrive in the HID
-// modifier bitmap, not the key array, so they need their own table: bit 0 is
-// left Ctrl, 1 left Shift, 2 left Alt, 3 left Super, and 4 to 7 the same on
-// the right.
+// DISKS again on the Super key, which a hand finds without looking.  It is not
+// on a CoCo keyboard and nothing here reads it otherwise -- only Shift is
+// looked at, in shift_down() -- so binding it cannot take a keystroke away
+// from the machine.  Modifiers arrive in the HID modifier bitmap, not the key
+// array, so they need their own table: bit 0 is left Ctrl, 1 left Shift, 2
+// left Alt, 3 left Super, and 4 to 7 the same on the right.
 //
-// Right Alt is the one left out on purpose: on a European layout AltGr types
-// symbols, and those keystrokes belong to the machine.
+// Left Ctrl and left Alt used to open CARTS and TAPES the same way; they were
+// dropped (2026-11-15), so Ctrl and Alt now do nothing on a CoCo 2.  Right Alt
+// was always left alone: on a European layout AltGr types symbols, and those
+// keystrokes belong to the machine.
 typedef struct { uint8_t mask; uint8_t bit; } mod_key_t;
 static const mod_key_t EXTRA_MOD[] = {
-    {0x01,3},  // left Ctrl     CARTS
     {0x88,4},  // either Super  DISKS
-    {0x04,5},  // left Alt      TAPES
 };
 
 // The four keys a CoCo 3 keyboard has and a CoCo 2's does not, and the two
 // folder shortcuts that stand in for F1 and F2 once those are CoCo keys.
-// Payload byte 1 of the 0xA8 frame, which an FPGA built for the CoCo 2 never
-// reads -- it takes byte 0 and nothing else -- so one bridge serves both.
+// Payload byte 2 of the 0xA8 frame, which neither the CoCo 2's FPGA (bytes 0
+// and 1) nor Nano09's (it ignores 0xA8) reads.  It was byte 1 until the CoCo 2
+// took that byte for F8 and Page Up/Down; the CoCo 3's FPGA moved with it.
 //   bit 0 ALT (left Alt; AltGr is left out for the reason above)
 //   bit 1 CTRL (either)   bit 2 F1   bit 3 F2
 //   bit 4 F5, CARTS       bit 5 F6, DISKS
@@ -330,7 +363,7 @@ static void stroke_up(uint8_t u) {
         }
 }
 
-// One boot-protocol keyboard report.
+// One keyboard report in boot form, whatever shape the keyboard sent it in.
 static void typing_report(const uint8_t *report, uint32_t now) {
     const uint8_t *keys = &report[2];
     // Too many keys at once: the keyboard fills every slot with ErrorRollOver
@@ -408,21 +441,30 @@ static uint8_t menu_byte(void) {
     return b;
 }
 
-static uint8_t coco3_byte(void) {
-    uint8_t b = 0;
-    for (unsigned i = 0; i < sizeof COCO3_KEY / sizeof *COCO3_KEY; i++)
-        if (is_held(COCO3_KEY[i].usage)) b |= 1u << COCO3_KEY[i].bit;
-    for (unsigned i = 0; i < sizeof COCO3_MOD / sizeof *COCO3_MOD; i++)
-        if (modifiers & COCO3_MOD[i].mask) b |= 1u << COCO3_MOD[i].bit;
-    return b;
-}
-
 static uint8_t extra_byte(void) {
     uint8_t b = 0;
     for (unsigned i = 0; i < sizeof EXTRA_KEY / sizeof *EXTRA_KEY; i++)
         if (is_held(EXTRA_KEY[i].usage)) b |= 1u << EXTRA_KEY[i].bit;
     for (unsigned i = 0; i < sizeof EXTRA_MOD / sizeof *EXTRA_MOD; i++)
         if (modifiers & EXTRA_MOD[i].mask) b |= 1u << EXTRA_MOD[i].bit;
+    return b;
+}
+
+// The 0xA8 frame's second byte, the FPGA's extra_keys[10:8]: bit 0 is F8, in
+// TAPES the tape wound on past its last recording; bits 1 and 2 are Page Up
+// and Page Down, a page of the menu's list.  The other bits are spare.
+static uint8_t extra2_byte(void) {
+    return (is_held(0x41) ? 1u : 0u)
+         | (is_held(0x4B) ? 2u : 0u)
+         | (is_held(0x4E) ? 4u : 0u);
+}
+
+static uint8_t coco3_byte(void) {
+    uint8_t b = 0;
+    for (unsigned i = 0; i < sizeof COCO3_KEY / sizeof *COCO3_KEY; i++)
+        if (is_held(COCO3_KEY[i].usage)) b |= 1u << COCO3_KEY[i].bit;
+    for (unsigned i = 0; i < sizeof COCO3_MOD / sizeof *COCO3_MOD; i++)
+        if (modifiers & COCO3_MOD[i].mask) b |= 1u << COCO3_MOD[i].bit;
     return b;
 }
 
@@ -438,22 +480,27 @@ static void send_payload(uint8_t sync, const uint8_t *payload8) {
     uart_write_blocking(UART_ID, f, sizeof f);
 }
 
-// The three keyboard payloads, 0xA5, 0xA6 and 0xA8, back to back.
-static void kbd_payloads(uint8_t f[24], uint32_t now) {
-    memset(f, 0, 24);
+// The four keyboard payloads, 0xA5, 0xA6, 0xA8 and 0xA9, back to back.
+static void kbd_payloads(uint8_t f[32], uint32_t now) {
+    memset(f, 0, 32);
     typed_matrix(&f[0], 0, now);
     typed_matrix(&f[8], 1, now);
     f[7] = f[15] = menu_byte();
     // Byte 0, not byte 7: the bridge shifts the first payload byte into the
     // bottom of its register, which is where `extra_keys` is taken from.
     f[16] = extra_byte();
-    f[17] = coco3_byte();
+    f[17] = extra2_byte();
+    f[18] = coco3_byte();
+    // Nano09 does its own typing: the keyboard exactly as the host reported it
+    f[24] = modifiers;
+    memcpy(&f[26], held, 6);
 }
 
-static void send_kbd_state(const uint8_t f[24]) {
+static void send_kbd_state(const uint8_t f[32]) {
     send_payload(0xA5, &f[0]);
     send_payload(0xA6, &f[8]);
     send_payload(0xA8, &f[16]);
+    send_payload(0xA9, &f[24]);
 }
 
 // ---------------------------------------------------------------------------
@@ -510,6 +557,62 @@ typedef struct {
 
 static pad_t pads[MAX_PADS];
 
+// Keyboards in report protocol.  A keyboard's report descriptor says where
+// its keys are, in one of two shapes or both: an array of usages, the boot
+// report's six bytes or something like them, and a bitmap with one bit per
+// key, which is how an NKRO keyboard gets past six.  The modifiers are a
+// bitmap of usages E0-E7.  Every field is decoded the same way and all of
+// them are merged into one boot report, which is what typing_report and
+// Nano09's 0xA9 frame take.
+#define UP_KEYBOARD         0x07
+#define US_KEYBOARD         0x06
+
+typedef struct {
+    uint8_t  rid;
+    bool     bitmap;       // one bit per usage from umin up; else an array
+    uint16_t bit_off;
+    uint8_t  bit_size;     // array: bits per slot
+    uint16_t count;        // bits in the bitmap, slots in the array
+    int32_t  lmin, lmax;   // array: the values that mean a key
+    uint16_t umin;         // the usage of bit 0, or of the value lmin
+    uint8_t  mod;          // what this field said last: the modifiers,
+    uint8_t  key[6];       //   up to six other keys,
+    bool     roll;         //   and whether it said ErrorRollOver
+} kfield_t;
+
+#define KBD_FIELDS 4
+
+typedef struct {
+    bool     used;
+    uint8_t  dev, inst;
+    bool     numbered;
+    bool     boot_wanted;  // no descriptor to follow: switch it to boot reports
+    uint8_t  nf;
+    kfield_t f[KBD_FIELDS];
+} kbd_t;
+
+#define HID_IS_PAD 0x01
+#define HID_IS_KBD 0x02
+
+static void kbd_field(kbd_t *k, uint8_t rid, uint16_t off, uint32_t size, uint32_t count,
+                      int32_t lmin, int32_t lmax, uint16_t umin, bool variable) {
+    if (k->nf >= KBD_FIELDS || !count) return;
+    if (variable ? size != 1 : (size < 1 || size > 16)) return;
+    kfield_t *f = &k->f[k->nf++];
+    memset(f, 0, sizeof *f);
+    f->rid = rid; f->bitmap = variable; f->bit_off = off; f->bit_size = (uint8_t)size;
+    f->count = (uint16_t)(count > 256 ? 256 : count);
+    f->lmin = lmin; f->lmax = lmax; f->umin = umin;
+}
+
+// The boot report's own shape, for a boot keyboard whose descriptor could not
+// be read or followed: it is put into boot protocol, where this is fixed.
+static void kbd_boot_layout(kbd_t *k) {
+    k->nf = 0; k->numbered = false;
+    kbd_field(k, 0, 0, 1, 8, 0, 1, 0xE0, true);
+    kbd_field(k, 0, 16, 8, 6, 0, 255, 0, false);
+}
+
 // --- report descriptor walker ------------------------------------------------
 // Item payloads are 0, 1, 2 or 4 bytes, little endian.
 static uint32_t item_uval(const uint8_t *p, uint8_t n) {
@@ -535,7 +638,9 @@ static void field_set(field_t *f, uint8_t rid, uint16_t off, uint8_t size,
 
 static uint16_t bitpos[256];    // bit cursor per report ID; 0 is unnumbered
 
-static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
+// The walker reads one descriptor for both halves: a pad into p, and, when k
+// is given, a keyboard into k.  It says which it found.
+static uint8_t parse_hid_descriptor(pad_t *p, kbd_t *k, const uint8_t *d, uint16_t len) {
     uint16_t usage_page = 0;
     int32_t  lmin = 0, lmax = 0;
     uint32_t rsize = 0, rcount = 0;
@@ -543,6 +648,8 @@ static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
     uint16_t usages[16]; uint8_t n_usage = 0;
     uint32_t usage_min = 0, usage_max = 0;
     bool     is_pad = false, numbered = false;
+    uint8_t  depth = 0;
+    bool     in_kbd = false;     // inside a keyboard's application collection
 
     memset(bitpos, 0, sizeof bitpos);
 
@@ -578,16 +685,27 @@ static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
         } else if (btype == 0) {                // main
             if (btag == 10) {                   // Collection
                 if (bsize && data[0] == 0x01    // ...Application
-                    && usage_page == UP_GENERIC_DESKTOP && n_usage
-                    && (usages[0] == US_JOYSTICK || usages[0] == US_GAMEPAD))
-                    is_pad = true;
+                    && usage_page == UP_GENERIC_DESKTOP && n_usage) {
+                    if (usages[0] == US_JOYSTICK || usages[0] == US_GAMEPAD)
+                        is_pad = true;
+                    if (usages[0] == US_KEYBOARD && depth == 0)
+                        in_kbd = true;
+                }
+                if (depth < 255) depth++;
+            } else if (btag == 12) {            // End Collection
+                if (depth && --depth == 0) in_kbd = false;
             } else if (btag == 8) {             // Input
                 bool     constant = bsize && (data[0] & 0x01);
+                bool     variable = bsize && (data[0] & 0x02);
                 uint16_t start    = bitpos[rid];
                 uint32_t bits     = rsize * rcount;
                 if (bits > 0xFFFF) bits = 0xFFFF;
 
-                if (!constant && usage_page == UP_BUTTON) {
+                if (k && in_kbd && !constant && usage_page == UP_KEYBOARD) {
+                    uint16_t umin = (usage_min || usage_max) ? (uint16_t)usage_min
+                                  : n_usage ? usages[0] : 0;
+                    kbd_field(k, rid, start, rsize, rcount, lmin, lmax, umin, variable);
+                } else if (!constant && usage_page == UP_BUTTON) {
                     // the whole block at once; any button is the fire button
                     field_set(&p->btn, rid, start, (uint8_t)rsize, 0, (int32_t)rcount);
                 } else if (!constant && usage_page == UP_GENERIC_DESKTOP) {
@@ -616,7 +734,12 @@ static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
         }
     }
     p->numbered = numbered;
-    return is_pad;
+    if (k) k->numbered = numbered;
+    return (uint8_t)((is_pad ? HID_IS_PAD : 0) | (k && k->nf ? HID_IS_KBD : 0));
+}
+
+static bool parse_pad_descriptor(pad_t *p, const uint8_t *d, uint16_t len) {
+    return parse_hid_descriptor(p, NULL, d, len) & HID_IS_PAD;
 }
 
 // --- reading a report --------------------------------------------------------
@@ -692,6 +815,70 @@ static void pad_decode(pad_t *p, const uint8_t *rep, uint16_t len) {
     }
 }
 
+// --- reading a keyboard's report ---------------------------------------------
+static void kfield_add(kfield_t *f, uint32_t u, uint8_t *n) {
+    if (u >= 0xE0 && u <= 0xE7)       f->mod |= (uint8_t)(1u << (u - 0xE0));
+    else if (u == 0x01)               f->roll = true;           // ErrorRollOver
+    else if (u >= 0x04 && u < 0xE0 && *n < 6) f->key[(*n)++] = (uint8_t)u;
+}
+
+// True if the report had any of the keyboard's fields in it.
+static bool kbd_decode(kbd_t *k, const uint8_t *rep, uint16_t len) {
+    uint8_t        rid  = 0;
+    const uint8_t *body = rep;
+    uint16_t       blen = len;
+
+    if (k->numbered) {
+        if (!len) return false;
+        rid  = rep[0];
+        body = rep + 1;
+        blen = (uint16_t)(len - 1);
+    }
+    bool hit = false;
+    for (int i = 0; i < k->nf; i++) {
+        kfield_t *f = &k->f[i];
+        if (f->rid != rid) continue;
+        hit = true;
+        f->mod = 0; f->roll = false; memset(f->key, 0, sizeof f->key);
+        uint8_t n = 0;
+        for (uint16_t j = 0; j < f->count; j++) {
+            if (f->bitmap) {
+                if (get_bits(body, blen, (uint16_t)(f->bit_off + j), 1))
+                    kfield_add(f, (uint32_t)f->umin + j, &n);
+            } else {
+                int32_t v = (int32_t)get_bits(body, blen,
+                                              (uint16_t)(f->bit_off + j * f->bit_size), f->bit_size);
+                if (v < f->lmin || v > f->lmax) continue;               // no key in this slot
+                uint32_t u = (uint32_t)f->umin + (uint32_t)(v - f->lmin);
+                if (u) kfield_add(f, u, &n);
+            }
+        }
+    }
+    return hit;
+}
+
+// Every field of every keyboard as one boot report.  A receiver with a boot
+// interface and an NKRO one, or two keyboards, all type into the same CoCo.
+static void kbd_merge(const kbd_t *ks, int n, uint8_t out[8]) {
+    memset(out, 0, 8);
+    bool roll = false;
+    int  c    = 0;
+    for (int i = 0; i < n; i++) {
+        if (!ks[i].used) continue;
+        for (int j = 0; j < ks[i].nf; j++) {
+            const kfield_t *f = &ks[i].f[j];
+            out[0] |= f->mod;
+            roll   |= f->roll;
+            for (int x = 0; x < 6 && f->key[x]; x++) {
+                bool dup = false;
+                for (int y = 0; y < c; y++) if (out[2 + y] == f->key[x]) dup = true;
+                if (!dup && c < 6) out[2 + c++] = f->key[x];
+            }
+        }
+    }
+    if (roll) memset(&out[2], 0x01, 6);   // as a boot keyboard says it
+}
+
 // --- slots -------------------------------------------------------------------
 static pad_t *pad_find(uint8_t dev, uint8_t inst) {
     for (int i = 0; i < MAX_PADS; i++)
@@ -715,6 +902,201 @@ static void pad_release(uint8_t dev, uint8_t inst) {
 static bool pad_any(void) {
     for (int i = 0; i < MAX_PADS; i++) if (pads[i].used) return true;
     return false;
+}
+
+// A receiver can have its keyboard on more than one interface, so there is
+// a slot per interface, not per device.
+#define MAX_KBDS 4
+static kbd_t kbds[MAX_KBDS];
+
+static kbd_t *kbd_find(uint8_t dev, uint8_t inst) {
+    for (int i = 0; i < MAX_KBDS; i++)
+        if (kbds[i].used && kbds[i].dev == dev && kbds[i].inst == inst)
+            return &kbds[i];
+    return NULL;
+}
+static kbd_t *kbd_free_slot(void) {
+    for (int i = 0; i < MAX_KBDS; i++) if (!kbds[i].used) return &kbds[i];
+    return NULL;
+}
+static bool kbd_any(void) {
+    for (int i = 0; i < MAX_KBDS; i++) if (kbds[i].used) return true;
+    return false;
+}
+// ---------------------------------------------------------------------------
+// The built-in mechanical keyboard (Full CoCo board, hardware/fullcoco/)
+//
+// 61 switches in a 5 x 14 matrix with a 1N4148 per switch, anode at the
+// switch.  Each row is driven low in turn; the columns, pulled up, read low
+// where a switch on that row is closed.  keymatrix.h, generated from
+// hardware/fullcoco/layout.py, says which GPIOs and what each switch is: the
+// HID usage of the PC key that already does that job here, so the switches
+// become one more keyboard, merged with any USB ones into the same boot
+// report, and everything downstream -- typing, the menu, volume, the CoCo 3
+// keys -- is unchanged.  Use the COCO NATURAL layout with it: the keys are
+// where a CoCo has them.  CLEAR held plus a key stands in for the F keys
+// a CoCo 2 keyboard does not have (see km_poll).
+//
+// On the CoCo Nano board those GPIOs are not connected: the columns read
+// high through their pull-ups and no key is ever seen, so one firmware still
+// serves both boards.
+// ---------------------------------------------------------------------------
+#define KM_SETTLE_US 10
+#define KM_DEBOUNCE  5             // scans (1 ms apart) a change must hold
+#define KM_CLEAR_MS  400           // CLEAR held alone this long goes to the CoCo
+static uint16_t km_raw[KM_ROWS], km_state[KM_ROWS], km_prev[KM_ROWS];
+static uint16_t km_combo[KM_ROWS];  // keys pressed as CLEAR combinations
+static uint8_t  km_count[KM_ROWS];
+static uint8_t  km_mod, km_key[6];
+static bool     km_roll;
+
+// There are no F keys on a CoCo 2 keyboard, so the menu, the volume and the
+// folder shortcuts are CLEAR held down plus a key (KM_COMBO, from layout.py):
+// the pair is sent as the PC key the FPGA already answers to, F12 for the
+// menu and so on, and neither CLEAR nor the other key reaches the CoCo.  So
+// CLEAR is held back when it goes down:
+//   * let go with nothing else pressed: a CLEAR tap goes to the CoCo then;
+//   * held alone for KM_CLEAR_MS: it goes to the CoCo and stays down, for a
+//     game that reads CLEAR held;
+//   * an ordinary key pressed with it: both go to the CoCo, as typed;
+//   * a combination key pressed with it: that key's PC key instead, for as
+//     long as the key is held, and CLEAR is never seen.
+enum { CL_UP, CL_WAIT, CL_ON, CL_COMBO };
+static uint8_t  km_cl = CL_UP;
+static uint32_t km_cl_t;
+static bool     km_tap;             // CLEAR in the next report only
+
+static bool km_is_clear(int r, int c) { return KM_USAGE[r][c] == KM_CLEAR_USAGE; }
+
+static void km_init(void) {
+    for (int r = 0; r < KM_ROWS; r++) {
+        gpio_init(KM_ROW_GPIO[r]);
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_IN);       // idle rows float
+        gpio_put(KM_ROW_GPIO[r], 0);
+    }
+    for (int c = 0; c < KM_COLS; c++) {
+        gpio_init(KM_COL_GPIO[c]);
+        gpio_set_dir(KM_COL_GPIO[c], GPIO_IN);
+        gpio_pull_up(KM_COL_GPIO[c]);
+    }
+}
+
+// The debounced switches as a boot report: km_mod, km_key, km_roll.
+static void km_build(void) {
+    km_mod = 0; km_roll = false;
+    memset(km_key, 0, sizeof km_key);
+    int n = 0;
+    for (int r = 0; r < KM_ROWS; r++)
+        for (int c = 0; c < KM_COLS; c++) {
+            if (!(km_state[r] & (1u << c))) continue;
+            km_mod |= KM_MOD[r][c];
+            uint8_t u = KM_USAGE[r][c];
+            if (km_is_clear(r, c) && !(km_cl == CL_ON || km_tap)) continue;
+            if (km_combo[r] & (1u << c)) u = KM_COMBO[r][c];
+            if (!u) continue;
+            if (n < 6) km_key[n++] = u;
+            else km_roll = true;                     // a seventh key: as a USB keyboard says it
+        }
+    if (km_tap && n < 6) {                           // CLEAR already let go
+        bool have = false;
+        for (int i = 0; i < n; i++) if (km_key[i] == KM_CLEAR_USAGE) have = true;
+        if (!have) km_key[n++] = KM_CLEAR_USAGE;
+    }
+}
+
+// One pass over the matrix, every millisecond.  True when the report changed.
+static bool km_poll(uint32_t now) {
+    bool changed = false;
+    for (int r = 0; r < KM_ROWS; r++) {
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_OUT);      // drive this row low
+        busy_wait_us_32(KM_SETTLE_US);
+        uint32_t all = gpio_get_all();
+        gpio_set_dir(KM_ROW_GPIO[r], GPIO_IN);
+        uint16_t v = 0;
+        for (int c = 0; c < KM_COLS; c++)
+            if (!(all & (1u << KM_COL_GPIO[c]))) v |= 1u << c;
+        if (v != km_raw[r]) { km_raw[r] = v; km_count[r] = 0; }
+        else if (v != km_state[r] && ++km_count[r] >= KM_DEBOUNCE) {
+            km_state[r] = v; changed = true;
+        }
+    }
+    if (changed) {
+        // presses: CLEAR first, so CLEAR and a key in one scan still combine
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++)
+                if ((km_state[r] & ~km_prev[r] & (1u << c)) && km_is_clear(r, c)) {
+                    km_cl = CL_WAIT; km_cl_t = now;
+                }
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++) {
+                uint16_t bit = 1u << c;
+                if (!(km_state[r] & ~km_prev[r] & bit) || km_is_clear(r, c)) continue;
+                if (!KM_USAGE[r][c]) continue;               // SHIFT changes nothing
+                if (km_cl == CL_WAIT || km_cl == CL_COMBO) {
+                    if (KM_COMBO[r][c]) { km_combo[r] |= bit; km_cl = CL_COMBO; }
+                    else if (km_cl == CL_WAIT) km_cl = CL_ON;
+                }
+            }
+        // releases
+        for (int r = 0; r < KM_ROWS; r++)
+            for (int c = 0; c < KM_COLS; c++) {
+                uint16_t bit = 1u << c;
+                if (!(km_prev[r] & ~km_state[r] & bit)) continue;
+                km_combo[r] &= ~bit;
+                if (km_is_clear(r, c)) {
+                    if (km_cl == CL_WAIT) km_tap = true;
+                    km_cl = CL_UP;
+                }
+            }
+        memcpy(km_prev, km_state, sizeof km_prev);
+    }
+    if (km_cl == CL_WAIT && now - km_cl_t >= KM_CLEAR_MS) { km_cl = CL_ON; changed = true; }
+    if (changed) km_build();
+    return changed;
+}
+
+// After the report carrying a CLEAR tap has gone: the one without it.
+static bool km_tap_done(void) {
+    if (!km_tap) return false;
+    km_tap = false;
+    km_build();
+    return true;
+}
+
+// The switches into a merged boot report, as one more keyboard.
+static void km_merge(uint8_t out[8]) {
+    out[0] |= km_mod;
+    if (out[2] == 0x01) return;                      // already rolled over
+    if (km_roll) { memset(&out[2], 0x01, 6); return; }
+    int c = 0;
+    while (c < 6 && out[2 + c]) c++;
+    for (int i = 0; i < 6 && km_key[i]; i++) {
+        bool dup = false;
+        for (int j = 0; j < c; j++) if (out[2 + j] == km_key[i]) dup = true;
+        if (!dup && c < 6) out[2 + c++] = km_key[i];
+    }
+}
+
+static void kbd_update(uint32_t now) {
+    uint8_t r[8];
+    kbd_merge(kbds, MAX_KBDS, r);
+    km_merge(r);
+    typing_report(r, now);
+}
+
+// Devices whose every interface is set up.  A boot keyboard that needs
+// switching to boot protocol is only switched once its device is, because
+// the control pipe is busy until then.
+static bool dev_ready[CFG_TUH_DEVICE_MAX + 1];
+
+static void kbd_boot_switch(void) {
+    for (int i = 0; i < MAX_KBDS; i++) {
+        kbd_t *k = &kbds[i];
+        if (!k->used || !k->boot_wanted) continue;
+        if (k->dev > CFG_TUH_DEVICE_MAX || !dev_ready[k->dev]) continue;
+        if (tuh_hid_set_protocol(k->dev, k->inst, HID_PROTOCOL_BOOT)) k->boot_wanted = false;
+        return;                            // one at a time: it is one pipe
+    }
 }
 
 // 0xA7: four 6-bit axes, the two fire buttons, and a present flag.
@@ -756,48 +1138,75 @@ static void send_pad_state(void) {
 }
 
 // --- TinyUSB host callbacks -------------------------------------------------
+void tuh_mount_cb(uint8_t dev) {
+    if (dev <= CFG_TUH_DEVICE_MAX) dev_ready[dev] = true;
+}
+void tuh_umount_cb(uint8_t dev) {
+    if (dev <= CFG_TUH_DEVICE_MAX) dev_ready[dev] = false;
+}
+
+// Every interface gets its descriptor read, and is claimed as a keyboard, a
+// pad, both or neither by what the descriptor says it is.  A boot keyboard
+// whose descriptor is missing (too long to fetch) or says nothing this can
+// follow is put into boot protocol instead, where its reports have a fixed
+// shape.
 void tuh_hid_mount_cb(uint8_t dev, uint8_t inst, uint8_t const *desc, uint16_t len) {
-    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
-        kbd_present = true;
-        tuh_hid_receive_report(dev, inst);
-        return;
-    }
-    // Anything that is not a boot keyboard gets its descriptor read.  A pad
-    // that turns out not to be one is simply not claimed, and its reports are
-    // ignored -- a slot is only taken by something that says it is a joystick
-    // or a gamepad.
     pad_t probe;
+    kbd_t kprobe;
     memset(&probe, 0, sizeof probe);
-    if (desc && len && parse_pad_descriptor(&probe, desc, len)) {
+    memset(&kprobe, 0, sizeof kprobe);
+    uint8_t found = (desc && len) ? parse_hid_descriptor(&probe, &kprobe, desc, len) : 0;
+    if (!(found & HID_IS_KBD)
+        && tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
+        kbd_boot_layout(&kprobe);
+        kprobe.boot_wanted = true;
+        found |= HID_IS_KBD;
+    }
+    if (found & HID_IS_KBD) {
+        kbd_t *k = kbd_free_slot();
+        if (k) {
+            kprobe.used = true; kprobe.dev = dev; kprobe.inst = inst;
+            *k = kprobe;
+            kbd_present = true;
+        }
+    }
+    if (found & HID_IS_PAD) {
         pad_t *p = pad_claim(dev, inst);
         if (p) {
             probe.used = true; probe.dev = dev; probe.inst = inst;
             probe.ax = probe.ay = probe.asx = probe.asy = 32;
             *p = probe;
-            tuh_hid_receive_report(dev, inst);
         }
     }
+    // Polled whatever it is, as a PC polls it.  A receiver can hold up its
+    // radio link waiting for an interface nobody reads -- its consumer keys,
+    // its battery level -- so nothing is left unread.
+    tuh_hid_receive_report(dev, inst);
 }
 
 void tuh_hid_umount_cb(uint8_t dev, uint8_t inst) {
-    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD) {
-        memset(held, 0, sizeof held);      // release everything on unplug
-        modifiers   = 0;
-        kbd_present = false;
-        typing_reset(board_millis());
+    kbd_t *k = kbd_find(dev, inst);
+    if (k) {
+        k->used     = false;
+        kbd_present = kbd_any();
+        if (kbd_present) {
+            kbd_update(board_millis());    // what the others still hold
+        } else {
+            memset(held, 0, sizeof held);  // release everything on unplug
+            modifiers = 0;
+            typing_reset(board_millis());
+            kbd_update(board_millis());    // the built-in keys still held
+        }
     }
     pad_release(dev, inst);
 }
 
 void tuh_hid_report_received_cb(uint8_t dev, uint8_t inst,
                                 uint8_t const *report, uint16_t len) {
-    if (tuh_hid_interface_protocol(dev, inst) == HID_ITF_PROTOCOL_KEYBOARD
-        && len >= 8) {
-        typing_report(report, board_millis());   // report[1] is reserved
-    } else {
-        pad_t *p = pad_find(dev, inst);
-        if (p) pad_decode(p, report, len);
-    }
+    kbd_t *k = kbd_find(dev, inst);
+    if (k && kbd_decode(k, report, len)) kbd_update(board_millis());
+    pad_t *p = pad_find(dev, inst);
+    if (p) pad_decode(p, report, len);
     tuh_hid_receive_report(dev, inst);     // ask for the next one
 }
 
@@ -808,22 +1217,32 @@ int main(void) {
     uart_set_format(UART_ID, 8, 1, UART_PARITY_NONE);
     gpio_init(LED_PIN);
     gpio_set_dir(LED_PIN, GPIO_OUT);
+    tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT);   // as a PC leaves it
     tuh_init(BOARD_TUH_RHPORT);
 
-    uint32_t next = board_millis(), pad_next = next, led_at = next;
+    km_init();
+    uint32_t next = board_millis(), pad_next = next, led_at = next, km_next = next;
     bool led = false;
-    uint8_t sent[24] = {0};
+    uint8_t sent[32] = {0};
     typing_reset(next);
     for (;;) {
         tuh_task();
+        kbd_boot_switch();
 
         uint32_t now = board_millis();
+        if (now != km_next) {               // the built-in keyboard, every 1 ms
+            km_next = now;
+            if (km_poll(now)) {
+                kbd_update(now);
+                if (km_tap_done()) kbd_update(now);   // CLEAR tapped: down, then up
+            }
+        }
         typing_tick(now);
 
         // At once when anything changed, so a stroke reaches the CoCo as soon
         // as it starts rather than up to a tick later; and every REFRESH_MS
         // regardless, because the FPGA's watchdog wants to hear from us.
-        uint8_t f[24];
+        uint8_t f[32];
         kbd_payloads(f, now);
         if (memcmp(f, sent, sizeof f) || now - next >= REFRESH_MS) {
             next = now;

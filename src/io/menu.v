@@ -18,9 +18,15 @@
 //   (a folder inside CARTS, DISKS or TAPES is listed with a ">" and Enter
 //    opens it, two levels deep; row 0 reads "< UP" inside one, and Escape
 //    goes up too.  The title bar names the folders open.)
-//   COCO ROMS  >   /ROMS      operating-system ROMs: DECB, HDB-DOS, ...
-//   SETTINGS   >              machine configuration, saved to the card
+//   ROM SETS   >   /CUSTOM    row 1 STANDARD is the card's /ROMS; each folder
+//                             of /CUSTOM is a ROM set -- a whole machine, as
+//                             /ROMS is -- and Enter on one builds the machine
+//                             from it now and at every power-up after
+//                             (COCO3.CFG keeps it); a loose file loads once
+//   SETTINGS   >              machine configuration: live at once, saved to
+//                             the card once, on leaving the page
 //   RESET                     reset, keeping whatever is loaded
+//   HARD RESET                cold start, as at power-up
 //   EXIT                      close the menu, change nothing
 //
 // Controls
@@ -43,8 +49,8 @@ module menu (
     input  wire        clk,
     input  wire        rst_n,
 
-    input  wire        btn_menu_press,   // S2
-    input  wire        btn_next_press,   // S1
+    input  wire        btn_menu_press,   // S2 tapped (acts as it is let go)
+    input  wire        btn_next_press,   // S1 tapped
 
     // keyboard control, single-clock pulses
     input  wire        key_menu,         // F12   open / close
@@ -54,24 +60,36 @@ module menu (
     input  wire        key_esc,
 
     // Folder shortcuts.  One press goes straight to the list, from anywhere --
-    // closed, or already somewhere else in the menu.  Each has a function key
-    // and a key that does nothing on a CoCo, which is easier to find by touch
-    // without looking away from the screen.
-    input  wire        key_carts,        // F1,  or right Ctrl
+    // closed, or already somewhere else in the menu.  Each has a function key;
+    // DISKS also has the Super key, which does nothing on a CoCo and is easier
+    // to find by touch.  (The CoCo 2 Nano gave F4 to its PRINTS viewer; this
+    // machine has no printer, so F4 is still SETTINGS.)
+    input  wire        key_carts,        // F1
     input  wire        key_disks,        // F2,  or the Super key
-    input  wire        key_tapes,        // F3,  or left Alt
-    input  wire        key_setts,        // Tab: settings
+    input  wire        key_tapes,        // F3
+    input  wire        key_setts,        // F4: settings
+    input  wire        key_rew,          // F6: rewind the tape, at any time
+    input  wire        key_tend,         // F8: fast-forward it past the last recording, at any time
+    input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
+    input  wire        key_pgdn,
     // No BASIC has been loaded off the card, so the CPU is held in reset and
     // there is nothing else on screen.  The menu opens itself then, and only
     // then: a machine that found its ROM boots straight into it and never
     // shows this at all.
     input  wire        no_basic,
-    // Rename.  RIGHT on a file row, or simply typing a letter or digit there,
-    // opens the editor; the keys come as CoCo matrix positions from the
-    // bridge (1-26 A-Z, 32-41 0-9, 29 left arrow and 49 CLEAR delete).  The
-    // matrix does not reach the CoCo while the menu is open, so typing here
-    // cannot land in the program underneath.
+    // Rename.  R on a file row opens the editor empty; any other letter or
+    // digit typed there opens it with that character already in.  The keys
+    // come as CoCo matrix positions from the bridge (1-26 A-Z, 32-41 0-9,
+    // 29 left arrow and 49 CLEAR delete).  The matrix does not reach the CoCo
+    // while the menu is open, so typing here cannot land in the program
+    // underneath.
+    //
+    // RIGHT and LEFT on a disk in DISKS put it in a drive and take it out:
+    // RIGHT on a disk in no drive mounts it in the first empty one (drive 0
+    // if all four are full); on a disk already in drive n it moves it to
+    // drive n+1, drive 3 going round to drive 0.  LEFT ejects it.
     input  wire        key_right,
+    input  wire        key_left,
     input  wire [5:0]  key_pos,
     input  wire        key_pos_stb,
     input  wire        ren_ok,           // sd_store: the name was written
@@ -91,8 +109,11 @@ module menu (
     input  wire [1:0]  fold_depth,
     input  wire        cd_busy,
 
-    input  wire        decb_loaded,      // a disk ROM is in the cartridge window
-    input  wire        dsk_mounted,
+    // Which drives hold a disk, the catalogue entry in each (drive 3 first),
+    // and whether that entry is one of the rows listed now.
+    input  wire [3:0]  drv_have,
+    input  wire [27:0] drv_idxs,
+    input  wire [3:0]  drv_listed,
 
     // settings restored from the card at power-up
     input  wire [15:0] set_loaded,
@@ -108,10 +129,16 @@ module menu (
 
     output reg  [15:0] settings,
     output reg         set_save,         // pulse: persist `settings`
-    // S2 held long.  Steps the video output through its combinations so that a
+    // S2 held long: the next of the four display modes (HDMI TV / PC MONITOR
+    // by 480p NTSC / 576p PAL); S1 held long: 480p / 576p alone.  So that a
     // display showing nothing can be recovered without being able to see this
     // menu at all.
     input  wire        vid_cycle,
+    input  wire        std_cycle,
+    // The CoCo Nano board's DISPLAY button (REV 6): each press steps to the
+    // next of the four display modes -- HDMI 480p, HDMI 576p, MONITOR 480p,
+    // MONITOR 576p, and round again -- and saves it.
+    input  wire        vid_next,
     // Swaps the status row for a live joystick readout.  Not persisted either:
     // it is a bring-up aid, and a machine that came up showing it would just
     // look broken.
@@ -122,6 +149,8 @@ module menu (
     output reg         act_load,
     output reg         act_mount,
     output reg         act_tape,
+    output reg         act_trew,         // pulse: wind the tape on the deck back
+    output reg         act_tend,         // pulse: ... or on, past its last recording
     output reg         act_eject,
     output reg         act_cd,           // enter the folder at act_idx
     output reg         act_cdup,         // leave the folder the list is in
@@ -130,19 +159,23 @@ module menu (
     output reg         act_reset,
     output reg         act_hard,
     output reg         act_basic,
+    output reg         act_rset,         // pulse: use the ROM set at act_idx ...
+    output reg         act_rstd,         // ... or, with this, the card's /ROMS
 
     output reg         act_ren,          // rename act_idx to ren_keys
     output wire [47:0] ren_keys,         // eight matrix positions, 0 = blank
     output reg         ren_edit,         // the editor is open
     output reg  [3:0]  ren_pos,          // characters typed so far
     output reg         ren_fail,         // the last rename result was a failure
-    output reg  [2:0]  msg               // transient notice, see MSG_*
+    output reg  [2:0]  msg,              // transient notice, see MSG_*
+    output wire        boot_guard        // the power-up guard is running
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
                L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
 
-    localparam MSG_NONE=3'd0, MSG_NEEDDECB=3'd1, MSG_RENAME=3'd2,
+    // 1 is only ever shown for no_basic (msg_eff in the overlay)
+    localparam MSG_NONE=3'd0, MSG_RENAME=3'd2,
                MSG_MOUNTED=3'd3, MSG_SAVED=3'd4, MSG_EMPTY=3'd5,
                MSG_TAPE=3'd6, MSG_VIDMODE=3'd7;
 
@@ -154,8 +187,7 @@ module menu (
 
     // Settings rows (after "< BACK")
     localparam S_ART=6'd1, S_ASPECT=6'd2, S_MON=6'd3, S_VIDEO=6'd4,
-               S_KBD=6'd5,
-               S_HDMIMODE=6'd6, S_HDMIAUD=6'd7, S_SPEED=6'd8;
+               S_HDMIMODE=6'd5, S_HDMIAUD=6'd6, S_SPEED=6'd7, S_MEM=6'd8;
     localparam SET_ROWS = 8'd9;
 
     // Settings word.  Bit assignments are also the on-card format, so they
@@ -164,17 +196,20 @@ module menu (
     //   [2]   aspect    0 = 4:3, 1 = 16:9
     //   [3]   monitor   0 = RGB, 1 = composite: how a GIME colour looks
     //   [4]   standard  0 = NTSC 60 Hz, 1 = PAL 50 Hz
-    //   [5]   keyboard  0 = natural CoCo layout, 1 = modern PC layout
+    //   [5]   RETIRED 2026-11-15: was the keyboard layout, natural CoCo or
+    //         modern PC.  Only the modern PC layout is left.
     //   [6]   HDMI audio 0 = on, 1 = muted on HDMI (headphones keep playing)
-    //   [7]   RETIRED 2026-09-29: was "joystick ports wired", 1 or 2
+    //   [7]   memory    0 = 512K, 1 = 2 MB (eight-bit MMU registers; see
+    //                   coco3_top).  Was "joystick ports wired" until
+    //                   2026-09-29, held at zero since, so an old card reads 512K
     //   [8]   RETIRED 2026-09-28: was "real CoCo keyboard wired"
     //   [13]  display   0 = HDMI TV, 1 = PC MONITOR: plain DVI, no HDMI audio,
     //                   and with [2] at 4:3 the picture is pillarboxed by the
     //                   FPGA, because DVI has no way to carry the aspect
     //   [15:14] speed poke 0 off, 1 POKE 65495,0 (R0), 2 POKE 65497,0 (R1)
     //
-    // RETIRED, and held at zero by SET_KEEP below: [7] the joystick port
-    // count (both ports are always read now, see coco3_top), [8] the
+    // RETIRED, and held at zero by SET_KEEP below: [5] the keyboard layout,
+    // [8] the
     // real-keyboard enable (the matrix pins are gone, see coco3_top), [10:9]
     // sound smoothing, [11] 1-bit sound gain, [12] sound model.  Their menu
     // rows were troubleshooting controls for sound that is now right, and the
@@ -187,7 +222,7 @@ module menu (
     // Bit 6 was the tape monitor and is now HDMI AUDIO.  It was the one to
     // reuse because the SD card in use on 2026-09-16 had it clear ($3021) while
     // bit 12 was set: taking 12 would have come up with the sound muted.
-    localparam [15:0] SET_KEEP = ~16'b0001_1111_1000_0000;
+    localparam [15:0] SET_KEEP = ~16'b0001_1111_0010_0000;
     // With no COCO3.CFG: artifact phase A on a composite monitor, which is
     // what most CoCo 3s were plugged into, and everything else at zero.
     localparam [15:0] SET_DEFAULT = 16'h0009;
@@ -220,7 +255,8 @@ module menu (
     // The disks folder carries a DRIVE selector, an EJECT row and NEW BLANK
     // DISK between "< BACK" and the files.
     localparam D_DRIVE=6'd1, D_EJECT=6'd2, D_NEW=6'd3;
-    assign first_file = (level == L_DISK) ? 8'd4 : 8'd1;
+    // ... and the ROM list has STANDARD, the card's own /ROMS, as row 1.
+    assign first_file = (level == L_DISK) ? 8'd4 : (level == L_ROM) ? 8'd2 : 8'd1;
 
     // An empty folder still gets one row, so it can say so rather than showing
     // nothing but "< BACK".
@@ -237,6 +273,21 @@ module menu (
 
     // --- restore settings once, when the card has been read ------------------
     reg set_applied;
+
+    // --- save on leave ---------------------------------------------------------
+    // A settings row changes the live value at once, so the picture and the
+    // keyboard follow it straight away, but COCO3.CFG is written only once,
+    // when the SETTINGS page is left -- by < BACK, Escape, F12, a shortcut
+    // key or closing the menu -- and only if a row was changed.  So stepping
+    // ARTIFACT COLOR round to the one wanted is one write, not three, and a
+    // display mode picked by mistake is not kept across a power cycle unless
+    // the page is left in it.  "Left" is seen generically, one clock late,
+    // rather than at every transition out: in_set_q is where the menu was.
+    // The S1/S2 holds still save at once: they are the blind recovery, made
+    // with nothing on screen to leave.
+    reg set_dirty;
+    reg in_set_q;
+    wire in_set = menu_open && (level == L_SET);
 
     // --- power-up guard ------------------------------------------------------
     // Nothing may open the menu, and nothing may step the video mode, for the
@@ -255,6 +306,7 @@ module menu (
     // it takes itself off again the moment one arrives.
     reg        self_open;
     wire       booting = (boot_hold != 27'd0);
+    assign     boot_guard = booting;     // the auto start waits for it too
 
     // --- helpers -------------------------------------------------------------
     wire        on_file  = (level != L_ROOT) && (level != L_SET)
@@ -284,9 +336,33 @@ module menu (
     wire [5:0]  ren_wch  = ren_bs ? 6'd0 : key_pos;
     // Files only, in a list that has some: CARTS, DISKS, TAPES and ROMS.
     // Not a folder: the card side matches files only.
-    wire        can_ren  = on_file && (folder_files != 8'd0) && !sel_dir;
+    wire        any_dir  = on_file && (folder_files != 8'd0) && dir_bits[file_ix[6:0]];
+    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir;
+    // R, matrix position 18: open the editor empty.
+    wire        ren_key  = key_pos_stb && (key_pos == 6'd18);
 
-    // F1 / F2 / F3 / Tab.  Deliberately unconditional on menu_open: the point
+    // --- RIGHT / LEFT on a disk ----------------------------------------------
+    // Which drives hold the disk under the bar -- the same test the overlay's
+    // stars use -- and the lowest of them, which is the drive the stars show.
+    wire        on_disk  = (level == L_DISK) && can_ren && !cd_busy;
+    wire [3:0]  drv_hit;
+    genvar gd;
+    generate for (gd = 0; gd < 4; gd = gd + 1) begin : g_drv_hit
+        assign drv_hit[gd] = drv_have[gd] && drv_listed[gd]
+                          && (file_ix[6:0] == drv_idxs[gd*7 +: 7]);
+    end endgenerate
+    wire        in_drv   = drv_hit != 4'd0;
+    wire [1:0]  hit_drv  = drv_hit[0] ? 2'd0 : drv_hit[1] ? 2'd1
+                         : drv_hit[2] ? 2'd2 : 2'd3;
+    // The first empty drive, for a disk going in fresh.
+    wire [1:0]  free_drv = !drv_have[0] ? 2'd0 : !drv_have[1] ? 2'd1
+                         : !drv_have[2] ? 2'd2 : !drv_have[3] ? 2'd3 : 2'd0;
+    // A move is an eject from the old drive and, the next clock, a mount
+    // into the new one: sd_store takes both on act_drive.
+    reg         mv_pend;
+    reg  [1:0]  mv_drv;
+
+    // F1 / F2 / F3 / F4.  Deliberately unconditional on menu_open: the point
     // of a shortcut is that it lands in the same place whatever the menu was
     // doing, so pressing F2 while already three rows into CARTS goes to DISKS
     // rather than being swallowed as a navigation key.
@@ -304,13 +380,19 @@ module menu (
             settings    <= SET_DEFAULT;
             set_save    <= 1'b0;
             set_applied <= 1'b0;
+            set_dirty   <= 1'b0;
+            in_set_q    <= 1'b0;
             act_idx     <= 6'd0;
             act_drive   <= 2'd0;
             act_mkdisk  <= 1'b0;
             act_load    <= 1'b0;
             act_mount   <= 1'b0;
             act_tape    <= 1'b0;
+            act_trew    <= 1'b0;
+            act_tend    <= 1'b0;
             act_eject   <= 1'b0;
+            mv_pend     <= 1'b0;
+            mv_drv      <= 2'd0;
             act_ren     <= 1'b0;
             act_cd      <= 1'b0;
             act_cdup    <= 1'b0;
@@ -322,6 +404,8 @@ module menu (
             act_reset   <= 1'b0;
             act_hard    <= 1'b0;
             act_basic   <= 1'b0;
+            act_rset    <= 1'b0;
+            act_rstd    <= 1'b0;
             msg         <= MSG_NONE;
             msg_timer   <= 27'd0;
             boot_hold   <= BOOT_N;
@@ -331,6 +415,8 @@ module menu (
             act_load  <= 1'b0;
             act_mount <= 1'b0;
             act_tape  <= 1'b0;
+            act_trew  <= 1'b0;
+            act_tend  <= 1'b0;
             act_eject <= 1'b0;
             act_mkdisk <= 1'b0;
             act_ren   <= 1'b0;
@@ -340,6 +426,7 @@ module menu (
             act_reset <= 1'b0;
             act_hard  <= 1'b0;
             act_basic <= 1'b0;
+            act_rset  <= 1'b0;
             set_save  <= 1'b0;
 
             if (msg_timer != 27'd0) msg_timer <= msg_timer - 27'd1;
@@ -357,6 +444,28 @@ module menu (
                 ren_fail  <= ren_err;
                 msg       <= MSG_RENAME;
                 msg_timer <= 27'd81_000_000;          // 3 s
+            end
+
+            // F6 and F8 work the tape deck at any time -- menu closed, so
+            // from BASIC, or on any page of it -- as the buttons on a
+            // cassette recorder would.  F6 winds the tape on the deck back to
+            // its beginning, as picking it again would; F8 fast-forwards it to
+            // just past its last recording, with a blank window between, so
+            // a CSAVE made now goes after everything on it.  Neither key
+            // reaches the CoCo, which has no function keys, and neither
+            // changes what the menu is doing.  A rewind is what every reset
+            // does anyway, mid-CLOAD included; sd_store ignores F8 without a
+            // tape it can record on.
+            if (key_rew)  act_trew <= 1'b1;
+            if (key_tend) act_tend <= 1'b1;
+
+            // The second half of a RIGHT that moves a disk on a drive: the
+            // old drive was emptied last clock, now the new one is filled.
+            // act_idx is still the disk's.
+            if (mv_pend) begin
+                mv_pend   <= 1'b0;
+                act_drive <= mv_drv;
+                act_mount <= 1'b1;
             end
 
             if (jump) begin
@@ -383,8 +492,15 @@ module menu (
                     // Straight to the ROM list when there is no BASIC: that
                     // is the one thing the machine is waiting for.  Row 0 as
                     // everywhere else, because the list may be empty.
-                    level     <= no_basic ? L_ROM : L_ROOT;
-                    sel       <= 6'd0;
+                    // Closed from TAPES -- picking a tape closes it -- it
+                    // opens there again, on the same row, ready for the next.
+                    if (no_basic) begin
+                        level <= L_ROM;
+                        sel   <= 8'd0;
+                    end else if (level != L_TAPE) begin
+                        level <= L_ROOT;
+                        sel   <= 8'd0;
+                    end
                 end
             end else if (ren_edit) begin
                 // ---- rename editor ---------------------------------------
@@ -411,14 +527,34 @@ module menu (
                 end
             end else begin
                 // ---- navigation ------------------------------------------
-                // Two ways into the editor: RIGHT, or typing the first
-                // character of the new name, which goes straight in.
-                if ((key_right || ren_ch) && can_ren) begin
+                // Two ways into the editor: R, which opens it empty, or
+                // typing the first character of the new name, which goes
+                // straight in.
+                if ((ren_key || ren_ch) && can_ren) begin
                     ren_edit <= 1'b1;
                     act_idx  <= file_ix[6:0];
-                    ren_buf  <= ren_ch ? {42'd0, key_pos} : 48'd0;
-                    ren_pos  <= ren_ch ? 4'd1 : 4'd0;
+                    ren_buf  <= ren_key ? 48'd0 : {42'd0, key_pos};
+                    ren_pos  <= ren_key ? 4'd0 : 4'd1;
                     msg      <= MSG_NONE;
+                // RIGHT on a disk: into a drive, or on to the next drive.
+                end else if (key_right && on_disk && !mv_pend) begin
+                    act_idx   <= file_ix[6:0];
+                    msg       <= MSG_MOUNTED;
+                    msg_timer <= 27'd81_000_000;    // 3 s
+                    if (in_drv) begin
+                        act_drive <= hit_drv;
+                        act_eject <= 1'b1;
+                        mv_pend   <= 1'b1;
+                        mv_drv    <= hit_drv + 2'd1;
+                    end else begin
+                        act_drive <= free_drv;
+                        act_mount <= 1'b1;
+                    end
+                // LEFT on a disk: out of the drive it is in.
+                end else if (key_left && on_disk && in_drv && !mv_pend) begin
+                    act_drive <= hit_drv;
+                    act_eject <= 1'b1;
+                    if (msg == MSG_MOUNTED) msg <= MSG_NONE;
                 // F12 inside the menu: the home page, with every folder
                 // closed, so CARTS, DISKS and TAPES open at their tops again.
                 end else if (key_menu) begin
@@ -429,6 +565,13 @@ module menu (
                     sel <= ((sel + 8'd1) >= total_rows) ? 8'd0 : sel + 8'd1;
                 end else if (key_up) begin
                     sel <= (sel == 8'd0) ? (total_rows - 8'd1) : sel - 8'd1;
+                // A page is the 16 rows on screen, and stops at the ends
+                // rather than wrapping as the arrows do.  +-16 is the top
+                // four bits only.
+                end else if (key_pgdn) begin
+                    sel <= ((sel + 8'd16) >= total_rows) ? (total_rows - 8'd1) : sel + 8'd16;
+                end else if (key_pgup) begin
+                    sel <= (sel < 8'd16) ? 8'd0 : sel - 8'd16;
                 end else if (key_esc) begin
                     if (can_up) begin
                         // out of the subfolder, staying in the category
@@ -468,41 +611,25 @@ module menu (
                         S_ART: begin
                             settings[1:0] <= (settings[1:0] == 2'd2) ? 2'd0
                                                                     : settings[1:0] + 2'd1;
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_ASPECT: begin
                             settings[2] <= ~settings[2];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_MON: begin
                             settings[3] <= ~settings[3];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         S_VIDEO: begin
                             settings[4] <= ~settings[4];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
-                        end
-                        S_KBD: begin
-                            settings[5] <= ~settings[5];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         // The row showed the mode but did nothing when you
                         // pressed Enter on it: the only way to change it was
                         // S2 held for a second and a half, which is the blind
                         // recovery for a display showing nothing, not a
-                        // setting.  It toggles bit 13 alone -- the S2 hold
-                        // steps {DVI, PAL} as a pair because it is walking all
-                        // four combinations looking for one that lights.
+                        // setting.  It toggles bit 13, as the S2 hold does.
                         //
                         // Reports with MSG_VIDMODE rather than MSG_SAVED
                         // because that message names the mode and says
@@ -516,7 +643,7 @@ module menu (
                         // is not worth that.  1.5 s reads a short line.
                         S_HDMIMODE: begin
                             settings[13] <= ~settings[13];
-                            set_save  <= 1'b1;
+                            set_dirty <= 1'b1;
                             msg       <= MSG_VIDMODE;
                             msg_timer <= 27'd40_000_000;
                         end
@@ -526,9 +653,7 @@ module menu (
                         // the headphone output keeps its sound.
                         S_HDMIAUD: begin
                             settings[6] <= ~settings[6];
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
                         end
                         // SPEED POKE, settings[15:14]: off, POKE 65495,0,
                         // POKE 65497,0.  Zero in a settings word saved before
@@ -536,9 +661,14 @@ module menu (
                         S_SPEED: begin
                             settings[15:14] <= (settings[15:14] == 2'd2) ? 2'd0
                                                                          : settings[15:14] + 2'd1;
-                            set_save  <= 1'b1;
-                            msg       <= MSG_SAVED;
-                            msg_timer <= 27'd40_000_000;
+                            set_dirty <= 1'b1;
+                        end
+                        // MEMORY, settings[7]: 512K, as Tandy sold it, or
+                        // 2 MB.  Live at once, like the rest; a program that
+                        // is running keeps the blocks it has already mapped.
+                        S_MEM: begin
+                            settings[7] <= ~settings[7];
+                            set_dirty <= 1'b1;
                         end
                         default: ;
                         endcase
@@ -549,12 +679,20 @@ module menu (
                                  (level == L_DISK) ? R_DISK :
                                  (level == L_TAPE) ? R_TAPE : R_ROM;
                         level <= L_ROOT;
+                    end else if ((level == L_ROM) && (sel == 8'd1)) begin
+                        // STANDARD: the machine the card's /ROMS describes
+                        act_rset  <= 1'b1;
+                        act_rstd  <= 1'b1;
+                        menu_open <= 1'b0;
                     end else if ((level == L_DISK) && (sel == D_DRIVE)) begin
                         // Which drive the next mount goes into, and which one
                         // EJECT empties.  Not persisted: a machine that came
                         // up pointing at drive 3 would put the first disk you
                         // chose somewhere RS-DOS does not look by default.
                         act_drive <= act_drive + 2'd1;
+                        // (the MOUNTED message names act_drive: a new drive
+                        // would make it name the wrong one)
+                        if (msg == MSG_MOUNTED) msg <= MSG_NONE;
                     end else if ((level == L_DISK) && (sel == D_EJECT)) begin
                         act_eject <= 1'b1;
                     end else if ((level == L_DISK) && (sel == D_NEW)) begin
@@ -569,6 +707,12 @@ module menu (
                     end else if (!on_file || folder_files == 8'd0) begin
                         msg       <= MSG_EMPTY;
                         msg_timer <= 27'd40_000_000;
+                    end else if ((level == L_ROM) && any_dir) begin
+                        // a ROM set: the machine is built again from it
+                        act_idx   <= file_ix[6:0];
+                        act_rset  <= 1'b1;
+                        act_rstd  <= 1'b0;
+                        menu_open <= 1'b0;
                     end else if (sel_dir) begin
                         // A folder: read it in place of its category's own,
                         // cursor at the top of what comes back.
@@ -583,20 +727,18 @@ module menu (
                             menu_open <= 1'b0;
                         end
                         L_DISK: begin
-                            // The drive only exists while a disk ROM is in the
-                            // cartridge window; without one there is nothing on
-                            // the CoCo side that could read the image.
-                            if (decb_loaded) begin
-                                // The machine restarts as the disk goes in, so
-                                // close the menu and let it come back up.
-                                act_mount <= 1'b1;
-                                menu_open <= 1'b0;
-                                msg       <= MSG_MOUNTED;
-                                msg_timer <= 27'd60_000_000;
-                            end else begin
-                                msg       <= MSG_NEEDDECB;
-                                msg_timer <= 27'd80_000_000;
-                            end
+                            // Mounted whatever ROM is in: a disk ROM of any
+                            // make reads it, and without one the CoCo's own
+                            // ?SN ERROR on DIR says so.  The CoCo is NOT
+                            // reset (sd_store's busy_wronly): a running
+                            // program keeps running, so a disk can go in
+                            // when it asks for one.  The menu stays open --
+                            // the drive's star moves to the disk and the
+                            // message says which drive -- so another disk
+                            // can go into another drive; Escape leaves.
+                            act_mount <= 1'b1;
+                            msg       <= MSG_MOUNTED;
+                            msg_timer <= 27'd81_000_000;    // 3 s
                         end
                         L_TAPE: begin
                             // Mounting only rewinds and waits.  Nothing plays
@@ -620,26 +762,33 @@ module menu (
                 end
             end
 
+            // --- save on leave -----------------------------------------------
+            // Placed after the key handling, and before the holds, so a hold's
+            // own save (which carries every change) wins and clears the flag.
+            in_set_q <= in_set;
+            if (in_set_q && !in_set && set_dirty) begin
+                set_dirty <= 1'b0;
+                set_save  <= 1'b1;
+                msg       <= MSG_SAVED;
+                msg_timer <= 27'd40_000_000;
+            end
+
             // --- blind display recovery -------------------------------------
-            // Bits 4 and 13 together are the output mode: 480p/576p and
-            // HDMI/DVI.  Stepping the pair gives four tries, which is every
-            // combination this core can emit, and each one is saved so it
-            // survives a power cycle.
+            // Bit 13 is HDMI TV or PC MONITOR (DVI), bit 4 480p or 576p: each
+            // S2 hold or DISPLAY press steps to the next of their four
+            // combinations, and saves it, so it survives a power cycle.
             //
             // It also closes the menu, because the press that began the hold
             // will have opened it -- and on a blank display that would leave
             // the machine taking keystrokes into a menu nobody can see.
-            if (vid_cycle && !booting) begin
-                // DVI last, deliberately.  The pair used to be incremented as
-                // {pal, dvi}, which put DVI second -- so the very first press
-                // of S2 dropped the audio with nothing on screen to say so.
-                // Ordered {dvi, pal} the two HDMI modes come first and the
-                // sound survives both:
-                //
-                //   0  HDMI 480p      2  DVI 480p
-                //   1  HDMI 576p      3  DVI 576p
+            // S2 held, or the DISPLAY button: the next of the four modes,
+            // {bit 13, bit 4} counting 00 HDMI 480p, 01 HDMI 576p, 10 MONITOR
+            // 480p, 11 MONITOR 576p (owner, 2026-11-08: S2 does what the
+            // button does).
+            if ((vid_cycle || vid_next) && !booting) begin
                 {settings[13], settings[4]} <= {settings[13], settings[4]} + 2'd1;
                 set_save  <= 1'b1;
+                set_dirty <= 1'b0;
                 // Leave the menu OPEN, on the row this just changed.  The
                 // overlay only draws while the menu is open, so closing it
                 // would hide the one message that says whether the mode landed
@@ -651,6 +800,17 @@ module menu (
                 sel       <= S_HDMIMODE;
                 msg       <= MSG_VIDMODE;
                 msg_timer <= 27'd81_000_000;      // 3 s, long enough to read
+            end
+            // S1 held: the video standard, 480p NTSC or 576p PAL, the same way
+            if (std_cycle && !booting) begin
+                settings[4] <= ~settings[4];
+                set_save  <= 1'b1;
+                set_dirty <= 1'b0;
+                menu_open <= 1'b1;
+                level     <= L_SET;
+                sel       <= S_VIDEO;
+                msg       <= MSG_VIDMODE;
+                msg_timer <= 27'd81_000_000;
             end
         end
     end

@@ -1,7 +1,7 @@
 // Does the FPGA see the card the SD card tool just wrote?
 //
 // sd_store.v itself, against sd_card_model.v reading an image that
-// coco2_sdcard/tests/test_rtl.py has built with mkfs.vfat and filled by
+// coco3_sdcard/tests/test_rtl.py has built with mkfs.vfat and filled by
 // running the real transfer into it.  This does not check the card -- the
 // tool's own tests do that -- it DUMPS what the FPGA lists: the home menu,
 // then every folder it can open, one and two levels down, in the order the
@@ -13,6 +13,9 @@
 //   END
 //   OPEN <cat> <folder>            (and OPEN2 <cat> <folder> <folder>)
 //   BOOT <found> <index>
+//   AUTO <ready> <index> <kind> <ml> <name>     the /AUTO program
+//   AUTOGO <disk mounted> <drive 0 holds it> <tape on deck> <tape is it>
+//                                  after asking for it as autostart.v does
 `timescale 1ns/1ps
 `default_nettype none
 module tb_sdtool;
@@ -36,19 +39,29 @@ module tb_sdtool;
     wire cd_busy, busy;
     wire [3:0] status, err;
 
+    // the auto start's request, wired as coco3_top wires it
+    reg  auto_go = 0;
+    wire au_ready, au_ml;
+    wire [6:0] au_idx;
+    wire [1:0] au_kind;
+    wire [47:0] au_name;
+    wire dsk_mounted, tape_mounted;
+    wire [6:0] dsk_idx, tape_idx;
+    wire [3:0] drv_have;
+
     sd_store dut (
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .b_cust(b_cust),
         .name_addr(name_addr), .name_char(name_char),
-        .load_req(1'b0), .mount_req(1'b0), .mount_drv(2'd0),
-        .tape_req(1'b0), .eject_req(1'b0), .mkdisk_req(1'b0),
+        .load_req(1'b0), .mount_req(auto_go && (au_kind == 2'd1)), .mount_drv(2'd0),
+        .tape_req(auto_go && (au_kind == 2'd2)), .eject_req(1'b0), .mkdisk_req(1'b0),
         .mk_stat(), .new_num(),
         .cd_req(cd_req), .cd_up(cd_up), .cd_home(cd_home), .cd_cat(cd_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(dir_bits),
         .cd_busy(cd_busy), .dsk_listed(), .drv_listed(), .tape_listed(),
-        .forget_req(1'b0), .hard_req(1'b0), .act_idx(act_idx),
+        .forget_req(1'b0), .hard_req(1'b0), .act_idx(auto_go ? au_idx : act_idx),
         .ren_req(1'b0), .ren_keys(48'd0), .ren_ok(), .ren_err(), .ren_why(),
         .busy(busy), .busy_wronly(), .wr_slot(1'b1), .wr_addr(), .wr_data(), .wr_en(),
         .rom_addr(), .rom_we(), .decb_loaded(), .dk_sig(),
@@ -60,12 +73,13 @@ module tb_sdtool;
         .rom_nocart(),
         .sec_req(1'b0), .sec_track(8'd0), .sec_sector(8'd0), .sec_drive(2'd0),
         .sec_ack(), .sec_err(),
-        .dsk_mounted(), .dsk_idx(), .drv_have(), .drv_idxs(), .cur_drv(),
+        .dsk_mounted(dsk_mounted), .dsk_idx(dsk_idx), .drv_have(drv_have), .drv_idxs(), .cur_drv(),
         .dsk_secs(), .buf_addr(8'd0), .buf_data(),
-        .tape_mounted(), .tape_idx(), .tape_size(),
+        .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(),
         .tape_need(1'b0), .tape_pos(32'd0), .tape_ready(),
         .tape_addr(8'd0), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(),
-        .status(status), .err(err)
+        .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
+        .au_name(au_name), .au_go(auto_go), .status(status), .err(err)
     );
 
     integer fails = 0;
@@ -156,6 +170,15 @@ module tb_sdtool;
         end
     endtask
 
+    // the name as autostart.v gets it, six bits a character, back to ASCII
+    reg [63:0] au_text;
+    integer k;
+    always @(*) begin
+        for (k = 0; k < 8; k = k + 1)
+            au_text[8*k +: 8] = au_name[6*k + 5] ? {3'b010, au_name[6*k +: 5]}
+                                                 : {3'b001, au_name[6*k +: 5]};
+    end
+
     integer cat, a, b;
     reg [63:0] name1, name2;
     reg more, more2;
@@ -197,6 +220,13 @@ module tb_sdtool;
             end
         end
         do_home;
+        $display("AUTO %0d %0d %0d %0d %0s", au_ready, au_idx, au_kind, au_ml, au_text);
+        if (au_ready) begin
+            auto_go = 1; pulse_clk; auto_go = 0;
+            wait_idle(300);
+            $display("AUTOGO %0d %0d %0d %0d", dsk_mounted && drv_have[0],
+                     dut.drv_idx[0] == au_idx, tape_mounted, tape_idx == au_idx);
+        end
         if (fails == 0) $display("RTL DUMP DONE");
         else             $display("RTL DUMP FAILED");
         $finish;

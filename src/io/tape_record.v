@@ -33,6 +33,10 @@ module tape_record #(
 
     input  wire [7:0]  dac,          // PIA1 port A as the CPU drives it
     input  wire        motor,        // recording only runs with the motor on
+    // The card has not taken the last window yet (sd_store: a full window
+    // waiting to be written, or being written).  The leader and $3C made up
+    // here wait for it; see "held" below.
+    input  wire        hold,
 
     output reg  [7:0]  byte_out,     // a decoded byte
     output reg         byte_stb,
@@ -70,6 +74,18 @@ module tape_record #(
     reg [6:0]  lead_out;         // leader bytes still to send
     reg        sync_out;         // then the $3C
     reg        burst;            // a $3C has been heard since the motor came on
+    // The leader and $3C go out one a clock -- 97 bytes in 4 us -- into the
+    // same 256-byte buffer sd_store writes each window to the card from.  A
+    // window that filled part way through them was overwritten by the rest
+    // before it reached the card: its first bytes became the next window's
+    // leader and a stray $3C, and the load gave ?IO ERROR.  BASIC makes one
+    // such burst per save; EDTASM makes one per block, so its saves hit it
+    // whenever a block's leader straddled a window.  So the made-up bytes
+    // wait while the card is busy (`hold`), which is a few ms -- and a real
+    // byte decoded meanwhile, which can only come a whole byte later (3.3 ms
+    // at the fastest), is held here and sent straight after the $3C.
+    reg [7:0]  held_byte;
+    reg        held;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -78,18 +94,25 @@ module tape_record #(
             byte_out <= 8'd0; byte_stb <= 1'b0;
             quiet <= 25'd0; idle <= 1'b0;
             lead_out <= 7'd0; sync_out <= 1'b0; burst <= 1'b0;
+            held_byte <= 8'd0; held <= 1'b0;
         end else begin
             byte_stb <= 1'b0;
             idle     <= 1'b0;
 
             // One byte a clock: the next data byte is a whole bit period away.
-            if (lead_out != 7'd0) begin
+            // Not while the card is still taking the last window.
+            if (hold) begin
+            end else if (lead_out != 7'd0) begin
                 lead_out <= lead_out - 7'd1;
                 byte_out <= 8'h55;
                 byte_stb <= 1'b1;
             end else if (sync_out) begin
                 sync_out <= 1'b0;
                 byte_out <= 8'h3C;
+                byte_stb <= 1'b1;
+            end else if (held) begin
+                held     <= 1'b0;
+                byte_out <= held_byte;
                 byte_stb <= 1'b1;
             end
 
@@ -145,8 +168,14 @@ module tape_record #(
                             bitcnt   <= 4'd0;     // leader or noise: not kept
                         end else if (bitcnt == 4'd7) begin
                             bitcnt   <= 4'd0;
-                            byte_out <= nextsh;
-                            byte_stb <= 1'b1;
+                            // behind leader or a $3C still to go out: after them
+                            if (lead_out != 7'd0 || sync_out || held) begin
+                                held_byte <= nextsh;
+                                held      <= 1'b1;
+                            end else begin
+                                byte_out <= nextsh;
+                                byte_stb <= 1'b1;
+                            end
                         end else bitcnt <= bitcnt + 4'd1;
                     end else begin
                         // A pause between blocks.  The edge that would have

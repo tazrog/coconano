@@ -70,8 +70,17 @@ module hdmi_tx #(
     output wire [2:0]  tmds_d_p,    tmds_d_n
 );
 
-    wire hsync = ~hsync_n;
-    wire vsync = ~vsync_n;
+    // The sync bits on channel 0 -- the control tokens, the TERC4 nibble and
+    // the island guard band alike -- are the sync LEVELS, not "in the pulse"
+    // flags: DVI 1.0 and HDMI define C0/C1 as HSYNC/VSYNC themselves.  480p,
+    // 576p and 640x480 are all negative polarity, so the bit is LOW during
+    // the pulse.  Until 2026-11-15 these were inverted (`~hsync_n`), sending
+    // positive syncs: a TV keyed on DE did not care, but a monitor matching
+    // its mode table on polarity found neither 640x480 nor 720x480 -- an HP
+    // Pavilion 27xw showed HDMI 480p never and PC MONITOR only after its
+    // "going to sleep" re-scan.  (From the CoCo 2 Nano, 55f2e61.)
+    wire hsync = hsync_n;
+    wire vsync = vsync_n;
 
     // -----------------------------------------------------------------------
     // Period decode
@@ -126,6 +135,7 @@ module hdmi_tx #(
     reg [7:0]  send_fc;
 
     integer j;
+    wire nx_audio;                    // assigned below, with next_slot
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
             scnt      <= 4'd0;
@@ -192,7 +202,7 @@ module hdmi_tx #(
     // What the slot being started will carry.  `slot` only advances at
     // pkt_start, so during the packet itself these agree with want_* above.
     wire [8:0] next_slot = slot + 9'd1;
-    wire nx_audio = !((next_slot[5:0] == 6'd0)  || (next_slot[7:0] == 8'd16) ||
+    assign nx_audio = !((next_slot[5:0] == 6'd0)  || (next_slot[7:0] == 8'd16) ||
                       (next_slot[8:0] == 9'd48) || (next_slot[6:0] == 7'd32));
 
     reg [23:0] header;

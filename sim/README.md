@@ -1,137 +1,102 @@
-# Disk controller testbench
+# Simulation
 
-When this was written there was no Verilog simulator on this machine, so every
-change to `src/io/fdc1793.v` had to be argued from the code rather than tested.
-That is how several wrong versions of the write-protect bit and the HALT/NMI
-handshake got as far as the board.  `iverilog` is installed now -- see
-[Real-RTL testbenches](#real-rtl-testbenches) below.
+Everything here runs the synthesised RTL under `iverilog` (13 or later; the
+[OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) has it). Card
+images are made with `mkfs.vfat` and loop-mounted through `udisksctl`, so
+nothing needs root. Your own ROMs are read from `roms/` at the project root
+(`coco3.rom`, and a disk ROM whose name begins with `d`); none is in the
+repository.
 
-This closes the gap for the part that matters. It boots the real Color BASIC
-and Disk Extended Color BASIC images against a Python port of the FPGA's disk
-controller, points them at a real `.DSK`, types `DIR`, and prints the screen.
+## The whole machine
 
 ```bash
-make sim
+python3 tools/coco3_sim.py --ms 600 --disk roms/Disk21.bin
 ```
 
-The 6809 core is [MC6809](https://pypi.org/project/MC6809/), GPL v3. It is
-**not** vendored into this tree — the script downloads it into `sim/.deps/` on
-first run, which keeps the licence boundary clean.
+`sim/rtl/tb_coco3.v` is `coco3_top` with the real SDRAM controller
+(`sdram_device.v` is the memory), the real card loader and `sd_card_model.v`
+holding a FAT32 image. It prints a status line and the 32-column text screen
+every `--step` ms:
 
-## What it does and does not model
+```
+T 400 ok=1 run=1 INIT0=ce instr=70637 pc=010c..ffff wait=0 turbo=0 sd=10
+| DISK EXTENDED COLOR BASIC 2.1    |
+| COPR. 1982, 1986 BY TANDY        |
+```
 
-`FDC` in `coco_tb.py` is a line-by-line port of `fdc1793.v`: the same status
-layouts, the same command decode, the same DRQ/INTRQ/HALT conditions. If the
-two disagree, the port is wrong and should be corrected — it is meant to track
-the hardware, not replace it.
-
-Both PIAs are modelled properly -- `PIA` in `coco_tb.py` is a port of
-`pia6821.v`, including the port A / port B readback asymmetry and the
-"reading the data register clears the interrupt flags" behaviour the whole
-interrupt scheme rests on. Video timing drives HS on PIA0 CA1 and FS on CB1 at
-the real rates, so the 60 Hz interrupt fires and the CPU takes IRQs (about 3300
-in a typical run). That matters because DECB's disk NMI handler begins with
-`ANDCC #$AF`, which unmasks interrupts at exactly the point where the hardware
-misbehaves.
-
-Still stubbed: the VDG, the SAM, and sound. The screen is read straight out of
-video RAM at `$0400`.
-
-Crucially, the sector data comes **straight from the file**. The FAT32
-catalogue, the cluster-chain walk and the SD read in `sd_store.v` are not
-modelled at all, so a fault in those is invisible here. That is deliberate:
-it makes the testbench answer exactly one question — *is the controller's
-handshake with RS-DOS correct?* — and leaves the storage path to the
-on-screen diagnostics.
-
-## What it has ruled out
-
-The hardware fails on the first disk operation of a session and works on every
-one after. The testbench reproduces that sequence exactly -- DECB booting
-against an empty drive, the disk appearing afterwards -- and does **not**
-reproduce the failure. Ruled out so far:
-
-| Suspected | Result |
+| Option | |
 |---|---|
-| The controller handshake | Passes on all three revisions of it |
-| Interrupts being unmasked by the NMI handler | Modelled, thousands taken, still passes |
-| Slow sector fetch tripping DECB's timeout | Swept to 111 ms; DECB waits longer |
-| The `$0982` transfer-flag parity | Reaches `DIR` as `$00`, which is the working value |
-| Disk inserted after boot rather than before | Reproduced; still passes |
+| `--disk FILE` | a disk ROM for `/ROMS` |
+| `--cart FILE` `--cart-at MS` | a cartridge for `/CARTS`, loaded as the menu loads one |
+| `--dsk FILE` `--mount-at MS` `--type-at MS` | a disk in drive 0, then `DIR` typed |
+| `--tape FILE` | a tape on the deck at `--mount-at` |
+| `--auto FILE` | a file for `/AUTO`, started by the auto start |
+| `--cfg HEX` | a `COCO3.CFG` with that settings word (`0089`: 2 MB) |
+| `--key MS:POS` | a key held 60 ms (`A`=1 ... `Z`=26, `0`=32, ENTER=48), up to 16 |
+| `--fire MS` / `--fire2 MS` | the right stick's button 1 / button 2, 150 ms |
+| `--frame MS` `--frames N` | the HDMI picture as `frame_<ms>.ppm`, and every N ms after |
+| `--trace` | GIME, MMU and SAM writes, interrupts, the PC range |
+| `--watch HEX` / `--pwatch HEX` | CPU writes to 16 bytes at a CPU / physical address |
+| `--fast` | leave out HDMI, sound and the menu's drawing: a quarter quicker |
+| `--verilator` | compile with Verilator (`~/opt/verilator`, or the OSS CAD Suite's; needs `g++`) into `build/vl`, or `build/vl_fast` with `--fast` |
+| `--limit S` | wall-clock seconds before the run is stopped regardless |
+| `--out DIR` | the work folder; runs that overlap need one each |
 
-What is left that the model does not have: the SAM, the VDG, the exact cycle
-timing of the 6809 core (`sim/cpu/` checks that), and the fact that on real hardware DECB's ROM image
-lives in main RAM behind the cartridge decode rather than in a separate array.
+iverilog takes about 3 s of wall clock a simulated millisecond, more with
+several runs at once. Verilator takes 0.12 s, and 0.08 s with `--fast`, where
+the 135 MHz serial clock is left out too (`SIM_FAST_CLK` in `gowin_prims.v`):
+a cartridge's title screen, four or five seconds in, is a six-minute run. A cold start has the banner up at 400 ms; a cartridge
+asked for at 600 ms has reset the machine by 700, and BASIC enters it some
+850 ms after it was asked for.
 
-## Running variants
+`$time` in these benches is in **nanoseconds** (`timescale 1ns/1ps`), so one
+millisecond is `1e6`.
 
-`run()` takes `end_dly` and `use_halt`, which reproduce earlier revisions of
-the controller, so a behaviour change can be compared against the version that
-was on the board rather than guessed at.
+## The card side, on the real `sd_store.v`
 
-## Real-RTL testbenches
+| Run | Bench | What it checks |
+|---|---|---|
+| `tools/basic_rom_sim.py` | `tb_basic.v` | which file becomes the ROM, the disk ROM on top, `.BIN`, a card shared with a CoCo 2, HARD RESET, ROM sets |
+| `tools/sdslot_sim.py` | `tb_sdslot.v` | the two card sockets: the Nano's first, the board's if it is empty |
+| `tools/subfolder_sim.py` | `tb_sdfold.v` | folders in the lists, NEW BLANK DISK inside one |
+| `tools/tape_multi_sim.py` | `tb_tape.v` | a tape as a cassette: several saves, F6 and F8, the `<<<` and `>>>` marks |
+| `tools/rename_sim.py` | | renaming from the menu |
+| `tools/secfail_sim.py` | `tb_secfail.v` | a card that stops answering mid-read is answered and recovered from |
+| `tools/mkfile_test.py` | | file creation against `fsck.vfat` |
 
-`sim/rtl/` runs the synthesised modules themselves under `iverilog`: CPU, SAM,
-RAM, ROM, both PIAs, the WD1793 and the VDG.  The testbench stands in for
-`sd_store` and the card, and `gowin_prims.v` supplies a behavioural `DPB`.
-
-- `tb_dskcon.v` -- calls DSKCON twice the way `DIR` does.  It needs its own
-  stub as the BASIC image, so run it in a scratch directory with
-  `cp rom_basic_dskcon.hex rom_basic.hex` (`coco_memory.v` reads that bare
-  name from the working directory).  Given the real `rom_basic.hex` instead it
-  boots Color BASIC, sits in its RAM-sizing loop and never reaches DSKCON --
-  which looks exactly like a hang.  Its three required defines:
-
-  ```bash
-  iverilog -g2012 -s tb_dskcon -DSD_LATENCY=200 -DDONE_PC="16'h800E" \
-    -DLIMIT_MS=900 -o dsk.vvp ...
-  ```
-
-  `DONE_PC` is the stub's `BRA *` after the second DSKCON call, at `$800E`.
-  `+slow_first=<pclk cycles>` makes the FIRST read take that long, as a card
-  does; before 2026-09-21 the condition was inverted and it made every read
-  *after* the first the slow one instead.
-- `tb_dir.v`, `tb_warm.v` -- load Disk BASIC, mount a `.DSK` and type `DIR`
-  through the keyboard matrix.  `+skipmotor=1` skips DECB's two 0.6 s spin-up
-  delays.
-- `tb_sdfold.v`, `tb_sdtool.v`, `tb_basic.v` -- the real `sd_store.v` against
-  `sd_card_model.v` and a real FAT32 image.  Driven by `tools/subfolder_sim.py`,
-  `coco2_sdcard/tests/test_rtl.py` and `tools/basic_rom_sim.py`.
-- `tb_vdg.v` -- `video_timing` + `mc6847` + the character ROM drawing one line,
-  text or RG6 artifact colour, normal or PC MONITOR pillarbox (`+narrow=1`).
-  Driven by `tools/vdg_narrow_sim.py`, which checks every VDG pixel lands where
-  the 3-to-2 pillarbox puts it with the colour the normal layout gives it.
-- `tb_hdmi_de.v` -- the real `hdmi_tx` with `+mon=1` as PC MONITOR: prints each
-  run of non-control TMDS characters on a line, which is what a DVI sink takes
-  for pixels.  Monitor mode must be one run, 640 long, starting at 40.
-- `tb_secfail.v` -- the real `sd_store` against a card that answers one read's
-  command and then withholds its data token (`card.deadarm`, set from the
-  testbench).  The token wait expires and the failure must be ANSWERED and
-  recovered from; swallowing it froze the machine in a way no CoCo reset could
-  clear.  **This is the one fault path the testbenches above cannot reach**,
-  because they stand in for `sd_store` rather than running it.  Driven by
-  `tools/secfail_sim.py`; `sd_store`'s `TOK_SEC` parameter shrinks the 340 ms
-  wait so it runs in seconds.
-- `tb_menu_open.v` -- `menu.v` on its own: the menu appears only when the card
-  gave the machine no BASIC, and takes itself away when one arrives.  Runs in
-  under a minute with no card image.
+## Module benches
 
 ```bash
-iverilog -g2012 -o /tmp/m.vvp -s tb_menu_open sim/rtl/tb_menu_open.v src/io/menu.v
+iverilog -g2012 -I src/video -o /tmp/m.vvp -s tb_menu_keys sim/rtl/tb_menu_keys.v src/io/menu.v
 vvp -n /tmp/m.vvp
 ```
 
-Expect about 0.62 s of wall clock per millisecond simulated.  vvp buffers its
-output, so write the log to a file rather than piping it through `tail`.
+| Bench | Sources beside it | |
+|---|---|---|
+| `tb_menu_open.v`, `tb_menu_keys.v`, `tb_settings_save.v`, `tb_tape_keys.v` | `src/io/menu.v` | the menu's keys, pages and saves |
+| `tb_menu_drives.v` | `src/io/menu.v` | DISKS: Right into a drive and on round them, Left ejects, R renames |
+| `tb_buttons_hold.v` | `src/io/menu.v src/io/buttons.v` | S1/S2 taps and holds, the DISPLAY button |
+| `tb_tape_replay.v` | `src/io/tape_player.v` | a motor restart never replays a byte |
+| `tb_autostart.v` | `src/io/autostart.v` | what the auto start types (`tools/autostart_sim.py`) |
+| `tb_kbd_frames.v` | `src/io/kbd_bridge.v` | the Pico's frames, the CoCo 3's keys in byte 2 |
+| `tb_video.v`, `tb_sdram.v` | `src/gime/`, `src/mem/` | the GIME's video fetch and the SDRAM arbiter |
+| `tb_hdmi_de.v`, `tb_hdmi_audio.v`, `tb_pillarbox.v`, `tb_menu_colours.v` | `src/video/` | HDMI and the overlay |
 
-## A trap in these testbenches
+## Test programs
 
-`$time` here is in **nanoseconds** (`timescale 1ns/1ps`), so one millisecond is
-`1e6`.  Several older prints divide by `1e9` and therefore report `0 ms` for
-everything; do not copy them, and do not trust a "0 ms" in old output.
+- `sim/carts/mem2m.ccc` -- writes `A`-`E` to blocks `$00`, `$40`, `$80`,
+  `$C0`, `$01` through `$FFA2` and reads them back onto the top line: `ABCDE`
+  at 2 MB, `DDDDE` at 512K (the four alias). The ninth character is `$FFA2`
+  read back after `$40` was written.
+- `sim/tapes/tapetest.cas` -- a `CLOADM` tape whose program writes
+  `TAPELOADED` on the top line.
 
-- `tb_menu_colours.v` -- the real `menu_overlay.v` and character ROM drawing
-  one whole frame, root / DISKS / SETTINGS / TAPES, with a stub for the name
-  RAM. `python3 tools/menu_render.py` runs all four and writes
-  `sim/menu_scene0..3.png`: the menu's layout and colours, checked without a
-  build.
+## Left from the CoCo 2 core
+
+`tb_dir.v`, `tb_warm.v`, `tb_dskcon.v`, `tb_nitros9.v`, `tb_vdg.v`,
+`tb_printer.v` and `sim/coco_tb.py` came with the fork and name modules this
+tree does not have (`sam.v`, `mc6847.v`, `coco_memory.v`) or the printer,
+which is not built. They are kept for reference and do not run here; the same
+tests run in the coco2nano repository.
+
+The 6809 core's own tests are in [`sim/cpu/`](cpu/README.md).

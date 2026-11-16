@@ -63,6 +63,13 @@ module rPLL #(
     real skew;
     initial begin
         half_ns = 1000.0 / (27.0 * (FBDIV_SEL + 1) / (IDIV_SEL + 1)) / 2.0;
+`ifdef SIM_FAST_CLK
+        // coco3_sim.py --fast: nothing uses the 135 MHz serial clock once the
+        // HDMI transmitter is a stub, and every one of its edges is a pass
+        // of the simulator.  Run that PLL at the pixel rate and let CLKDIV
+        // pass it through: pclk's edges fall exactly where they did.
+        if (half_ns < 4.0) half_ns = half_ns * 5.0;
+`endif
         CLKOUT  = 1'b0;
         CLKOUTP = 1'b1;
         // The SDRAM's PLL is a SECOND, independent rPLL on the board.  Both
@@ -99,6 +106,9 @@ module CLKDIV #(
     initial begin
         div = (DIV_MODE == "2") ? 2 : (DIV_MODE == "3") ? 3 :
               (DIV_MODE == "4") ? 4 : (DIV_MODE == "5") ? 5 : 5;
+`ifdef SIM_FAST_CLK
+        div = 1;
+`endif
         cnt = 0; CLKOUT = 1'b0;
     end
     always @(HCLKIN) begin

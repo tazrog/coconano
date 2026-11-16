@@ -5,6 +5,7 @@ add_file -type verilog ./src/cpu/cpu6809e.v
 add_file -type verilog ./src/sdram/sdram.v
 add_file -type verilog ./src/mem/sdram_clk.v
 add_file -type verilog ./src/mem/coco3_ram.v
+add_file -type verilog ./src/mem/xmem_port.v
 add_file -type verilog ./src/gime/gime_sam.v
 add_file -type verilog ./src/gime/gime_mmu.v
 add_file -type verilog ./src/gime/gime_regs.v
@@ -15,8 +16,8 @@ add_file -type verilog ./src/io/coco_joystick.v
 add_file -type verilog ./src/io/joystick_adc.v
 add_file -type verilog ./src/io/tape_record.v
 add_file -type verilog ./src/io/tape_player.v
-add_file -type verilog ./src/io/printer_rx.v
 add_file -type verilog ./src/io/buttons.v
+add_file -type verilog ./src/io/autostart.v
 add_file -type verilog ./src/io/menu.v
 add_file -type verilog ./src/sd/sd_spi.v
 add_file -type verilog ./src/sd/sd_store.v

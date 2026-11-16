@@ -42,6 +42,10 @@ module menu_overlay (
     // something else.
     input  wire [3:0]  drv_listed,
     input  wire        tape_listed,
+    // ROM sets: the entry of the one in use (rs_seen), or STANDARD (rs_std)
+    input  wire [6:0]  rs_idx,
+    input  wire        rs_seen,
+    input  wire        rs_std,
     // The rename editor: open, characters typed, the eight CoCo matrix
     // positions, which entry, and how the last rename went.
     input  wire        ren_edit,
@@ -62,6 +66,8 @@ module menu_overlay (
     input  wire        no_basic,
     input  wire        tape_mounted,
     input  wire [6:0]  tape_idx,       // catalogue entry on the deck
+    input  wire        tape_home,      // ... and it is wound to its beginning
+    input  wire        tape_atend,     // ... or on past its last recording
     input  wire        cfg_present, cfg_valid,
 
     output wire [10:0] name_addr,
@@ -178,6 +184,10 @@ module menu_overlay (
     //   d       folder depth, 0 at the top of a category
     //   tr_col  the column the branch hangs from: 4, 6, 8
     //   n_col   where the name starts, two to the right of it
+    // (Declared before tr_d, which uses it.)  Inside a subfolder of the category this list belongs to: row 0 reads
+    // "< UP" and the title bar names the folders open.
+    wire fold_in  = ((level == L_CART) || (level == L_DISK) || (level == L_TAPE))
+                 && (fold_depth != 2'd0) && (fold_cat == (level[1:0] - 2'd1));
     wire [1:0] tr_d   = fold_in ? fold_depth : 2'd0;
     wire [5:0] tr_col = 6'd4 + {3'd0, tr_d, 1'b0};
     wire [5:0] n_col  = tr_col + 6'd2;
@@ -188,13 +198,15 @@ module menu_overlay (
     // The tape on the deck gets a star in front of its name in TAPES.
     wire tape_star = on_file_row && (level == L_TAPE) && tape_mounted
                   && tape_listed && (file_ix[6:0] == tape_idx);
+    // A tape that is not at its beginning says so instead: "<<<" after the
+    // name, where the star would be "*" before it -- or ">>>" once it is at
+    // the end of its last recording.  Three of one character, so no string
+    // to mux; '<' and '>' differ only in bit 1.
+    wire tape_rew_cols = tape_star && !tape_home
+                      && (tcol > n_col + 6'd8) && (tcol < n_col + 6'd12);
 
     // A folder row ends its label with ">", as the root's category rows do.
     wire row_dir  = on_file_row && dir_bits[file_ix[6:0]];
-    // Inside a subfolder of the category this list belongs to: row 0 reads
-    // "< UP" and the title bar names the folders open.
-    wire fold_in  = ((level == L_CART) || (level == L_DISK) || (level == L_TAPE))
-                 && (fold_depth != 2'd0) && (fold_cat == (level[1:0] - 2'd1));
     // Title bar, after the category: col 19 ">", 21-28 the first folder's
     // name, col 30 ">", 32-39 the second's.  The names are kept by sd_store
     // in the name RAM after the catalogue, entries 128 and 129.
@@ -271,13 +283,22 @@ module menu_overlay (
                  && drv_have[act_drive]
                  && (tcol >= C_VAL + 6'd4) && (tcol < C_VAL + 6'd12);
 
-    wire is_name = drv_name || ren_old
+    // The ROM list's row 1, STANDARD: its text is a name, kept by sd_store
+    // in name slot 2, so the row costs no label literal.  A star in column 3
+    // marks the set in use, there or on its folder's row.
+    wire rs_row  = entry_ok && (level == L_ROM) && (entry == 8'd1);
+    wire rs_name = rs_row && in_name;
+    wire set_star = (rs_row && rs_std)
+                 || (on_file_row && (level == L_ROM) && rs_seen && (file_ix[6:0] == rs_idx));
+
+    wire is_name = drv_name || ren_old || rs_name
                 || (on_file_row && in_name)
                 || path1 || path2;
 
     assign name_addr = drv_name ? {1'b1, 4'd0, 1'b1, act_drive, vcol[2:0] - 3'd4}
                      : (path1 || path2) ? {1'b1, 4'd0, 2'b00, path2, pcol[2:0]}
                      : ren_old ? {1'b0, ren_idx, tcol[2:0] - 3'd1}
+                     : rs_name ? {1'b1, 4'd0, 3'b010, ncol}
                      : {1'b0, file_ix[6:0], ncol};
 
     // --- text ----------------------------------------------------------------
@@ -292,7 +313,7 @@ module menu_overlay (
                 6'd1: lbl = "CARTS                  >";
                 6'd2: lbl = "DISKS                  >";
                 6'd3: lbl = "TAPES                  >";
-                6'd4: lbl = "LOAD CUSTOM ROM        >";
+                6'd4: lbl = "ROM SETS / CUSTOM ROMS >";
                 6'd5: lbl = "SETTINGS               >";
                 6'd6: lbl = "RESET                   ";
                 6'd7: lbl = "HARD RESET  (COLD START)";
@@ -305,11 +326,11 @@ module menu_overlay (
                 6'd2: lbl = "ASPECT RATIO            ";
                 6'd3: lbl = "MONITOR                 ";
                 6'd4: lbl = "VIDEO STANDARD          ";
-                6'd5: lbl = "KEYBOARD LAYOUT         ";
-                6'd6: lbl = "DISPLAY                 ";
-                6'd7: lbl = "HDMI AUDIO              ";
+                6'd5: lbl = "DISPLAY                 ";
+                6'd6: lbl = "HDMI AUDIO              ";
+                6'd7: lbl = "SPEED POKE              ";
                 // row 8, the last, is the default: one less mux input
-                default: lbl = "SPEED POKE              ";
+                default: lbl = "MEMORY                  ";
             endcase
         end else if (entry == 6'd0) begin
             lbl = "< BACK                  ";
@@ -319,7 +340,7 @@ module menu_overlay (
             lbl = "EJECT DISK              ";
         end else if ((level == L_DISK) && (entry == 6'd3)) begin
             lbl = "NEW BLANK DISK          ";
-        end else if (!on_file_row) begin
+        end else if (!on_file_row && !rs_row) begin
             lbl = "  (EMPTY)               ";
         end
         // Patched rather than a second literal: lbl is 192 bits wide, and a
@@ -398,19 +419,19 @@ module menu_overlay (
                 6'd2: val = {settings[2]  ? "16:9" : "4:3 ",
                              settings[13] ? " ON MONITOR " : "            "};
                 6'd3: val = settings[3] ? "COMPOSITE / TV  " : "RGB             ";
-                6'd4: val = settings[4] ? "PAL 50HZ        " : "NTSC 60HZ       ";
-                6'd5: val = settings[5] ? "PC MODERN       " : "COCO NATURAL    ";
-                6'd6: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
+                6'd4: val = settings[4] ? "576P  PAL 50HZ  " : "480P  NTSC 60HZ ";
+                6'd5: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
                 // One digit differs between the two pokes, so it is patched
                 // rather than chosen from three whole literals: see the ASPECT
                 // row for why that matters on this part.
                 // Same split as ASPECT: a monitor gets no HDMI audio at all,
                 // its sound is on the headphone jack.
-                6'd7: val = {settings[6]  ? "OFF " : "ON  ",
+                6'd6: val = {settings[6]  ? "OFF " : "ON  ",
                              settings[13] ? " (USE JACK) " : "            "};
-                6'd8: val = {(settings[15:14] == 2'd0) ? "OFF      " : "POKE 6549",
+                6'd7: val = {(settings[15:14] == 2'd0) ? "OFF      " : "POKE 6549",
                              (settings[15:14] == 2'd0) ? " " : settings[15] ? "7" : "5",
                              (settings[15:14] == 2'd0) ? "      " : ",0 X2 "};
+                6'd8: val = settings[7] ? "2 MB            " : "512K            ";
                 default: ;
             endcase
         end
@@ -432,7 +453,7 @@ module menu_overlay (
             L_CART: title = "COCO 3  >  CARTS        ";
             L_DISK: title = "COCO 3  >  DISKS        ";
             L_TAPE: title = "COCO 3  >  TAPES        ";
-            L_ROM:  title = "COCO 3  >  CUSTOM ROM   ";
+            L_ROM:  title = "COCO 3  >  ROM SETS     ";
             L_SET:  title = "COCO 3  >  SETTINGS     ";
             default: title = "COCO 3                  ";
         endcase
@@ -443,20 +464,15 @@ module menu_overlay (
     // character.  All six of these were 41 long, so every notice had been
     // rendering from its second letter -- "ETTINGS SAVED TO COCO3.C".  Only
     // the first 24 reach the screen anyway; the guard below is tcol 2..25.
-    // The no-BASIC notice shares slot 1 with "load a disk ROM first": both
-    // say "the thing you want needs a ROM out of this folder", both are shown
-    // in the warning colour, and sharing keeps `msg` three bits wide.  A
-    // ninth message would need a fourth bit AND a ninth 320-bit mux input.
+    // Slot 1 is the no-BASIC notice, which overrides whatever else is being
+    // said.  A ninth message would need a fourth bit AND a ninth 320-bit mux
+    // input.
     wire [2:0] msg_eff = no_basic ? 3'd1 : msg;
 
     reg [8*40-1:0] msgline;
     always @(*) begin
         case (msg_eff)
-            // Two outcomes from one 2:1 choice over the 21 characters that
-            // differ, not two whole 320-bit literals.
-            3'd1: msgline = {no_basic ? "THERE IS NO BASIC ROM"
-                                      : "LOAD A DISK ROM FIRST",
-                             " -- CUSTOM ROM     "};
+            3'd1: msgline = "THERE IS NO BASIC ROM -- CUSTOM ROM     ";
             // Three outcomes from two 2:1 choices over disjoint parts, not
             // three whole 320-bit literals -- see the ASPECT row in `val`.
             3'd2: msgline = {ren_fail ? "RENAME FAILED: " : "RENAMED        ",
@@ -498,9 +514,18 @@ module menu_overlay (
     end
 
     localparam [8*40-1:0] HELPLINE =
-        "ENTER SELECT  ESC BACK  RIGHT RENAME    ";
+        "ENTER SELECT  ESC BACK  R RENAME        ";
+    // In DISKS, the arrows: RIGHT puts the disk under the bar in a drive, or
+    // moves it on to the next one (3 round to 0); LEFT takes it out.
+    localparam [8*40-1:0] HELPDISK =
+        "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME  ";
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
+    // In TAPES the two tape keys are what is worth knowing: F6 winds the tape
+    // on the deck back to its start, F8 fast-forwards it past its last
+    // recording, ready for the next CSAVE.  ENTER needs no saying there.
+    localparam [8*40-1:0] HELPTAPE =
+        "ESC BACK  F6 REWIND  F8 FAST FORWARD    ";
 
     // --- character for this cell --------------------------------------------
     reg [7:0] fixed_ascii;
@@ -536,11 +561,15 @@ module menu_overlay (
             end
         end else if (trow == ROW_HELP) begin
             if (tcol >= 6'd2 && tcol < 6'd42)
-                fixed_ascii = (ren_edit ? HELPREN : HELPLINE) >> (8 * (6'd41 - tcol));
+                fixed_ascii = (ren_edit ? HELPREN : (level == L_TAPE) ? HELPTAPE :
+                               (level == L_DISK) ? HELPDISK : HELPLINE)
+                              >> (8 * (6'd41 - tcol));
         end else if (entry_ok && (tcol == C_CUR)) begin
             fixed_ascii = is_sel ? ">" : " ";
         end else if (entry_ok && (tcol == 6'd3)) begin
-            fixed_ascii = tape_star ? "*" : " ";
+            fixed_ascii = ((tape_star && tape_home) || set_star) ? "*" : " ";
+        end else if (tape_rew_cols) begin
+            fixed_ascii = tape_atend ? ">" : "<";
         end else if (entry_ok && in_val) begin
             fixed_ascii = val >> (8 * (4'd15 - vcol));
         end else if (drv_star) begin
@@ -612,7 +641,7 @@ module menu_overlay (
         else if (row_dir)                             row_fg = P_NAV;     // a folder
         // a disk that is in a drive, and the tape on the deck: the whole row
         else if ((level == L_DISK) && on_file_row && (drv_stars != 3'd0)) row_fg = P_CYAN;
-        else if (tape_star)                           row_fg = P_YELLOW;
+        else if (tape_star || set_star)               row_fg = P_YELLOW;
     end
 
     reg [3:0] fg0, bg0;

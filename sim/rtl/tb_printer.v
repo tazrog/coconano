@@ -76,7 +76,7 @@ module tb_printer;
         .tape_need(1'b0), .tape_pos(32'd0), .tape_ready(),
         .tape_addr(8'd0),
         .prn_stb(prn_stb), .prn_byte(prn_byte), .prn_busy(prn_busy),
-        .status(status), .err(err)
+        .au_go(1'b0), .status(status), .err(err)
     );
 
     integer fails = 0;

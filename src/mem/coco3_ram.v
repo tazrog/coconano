@@ -77,7 +77,7 @@ module coco3_ram #(
     // --- CPU port (request from the pclk domain) ---------------------------
     // 21 bits: the 512K below $080000, the ROM and the cartridge above it
     // (see coco3_top's memory map)
-    input  wire [20:0] cpu_addr,
+    input  wire [21:0] cpu_addr,
     input  wire [7:0]  cpu_din,
     input  wire        cpu_we,
     input  wire        cpu_req_tgl,    // flip to request one access
@@ -183,8 +183,9 @@ module coco3_ram #(
 
             case (st)
             S_IDLE: if (!sd_busy) begin
-                // The 512K sits in the bottom 512K of the 8 MB part, so a
-                // video address is the GIME's 19 bits zero-extended.
+                // The GIME's own 512K is the bottom 512K of the 8 MB part
+                // (and of the 2 MB, when that is on), so a video address is
+                // the GIME's 19 bits zero-extended.
                 if (vid_pending) begin
                     sd_addr <= {4'd0, vid_addr[18:2], 2'b00};
                     sd_rd   <= 1'b1;
@@ -193,7 +194,7 @@ module coco3_ram #(
                     sd_refresh <= 1'b1;
                     st         <= S_RWAIT;
                 end else if (cpu_pending) begin
-                    sd_addr <= {2'd0, cpu_addr};
+                    sd_addr <= {1'd0, cpu_addr};
                     sd_din  <= cpu_din;
                     sd_rd   <= ~cpu_we;
                     sd_wr   <=  cpu_we;
