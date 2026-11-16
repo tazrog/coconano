@@ -350,7 +350,7 @@ the fix. There is no cancel once the programmer is writing, because a
 half-written SPI flash leaves the board unbootable.
 
 **The keyboard's Pico runs one firmware for every machine**, `coco_kbd.uf2`
-([tools/pico/README.md](../tools/pico/README.md) says how each machine's keys
+([tools/pico/README.md](../coco2/tools/pico/README.md) says how each machine's keys
 travel where only that machine reads them), so switching the
 board's machine never touches the Pico. **Flash keyboard Pico…** is for when
 that firmware itself is updated. Take the keyboard off the Pico, hold the Pico's BOOTSEL

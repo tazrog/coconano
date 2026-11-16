@@ -25,3 +25,6 @@ __pycache__/
 /hardware/coconanopcb/coconanopcb_*3d.kicad_pcb
 /hardware/coconanopcb/coconanopcb_*3d.kicad_pro
 /hardware/coconanopcb/coconanopcb_*3d.kicad_prl
+
+# The manuals' intermediate pages -- coco2/tools/build_manual.py writes them
+/docs/.*_built.html

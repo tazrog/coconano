@@ -43,8 +43,6 @@ blank_disks/
 *~
 .DS_Store
 
-# The manual's intermediate page -- tools/make_manual.sh deletes it
-docs/.*_built.html
 
 # Fetched on demand by sim/coco_tb.py (GPL MC6809 package) -- never vendored
 sim/.deps/

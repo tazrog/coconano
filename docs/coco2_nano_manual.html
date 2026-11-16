@@ -485,12 +485,12 @@ routed first for exactly that reason; left until last they simply failed.</p>
 
 <div class="pair">
   <figure>
-    <img src="../../hardware/coconanopcb/board_top_layout.png" alt="">
+    <img src="../hardware/coconanopcb/board_top_layout.png" alt="">
     <figcaption>Front copper. Ground is a pour on both layers; the pale tracks
     are every signal net.</figcaption>
   </figure>
   <figure>
-    <img src="../../hardware/coconanopcb/board_bottom_layout.png" alt="">
+    <img src="../hardware/coconanopcb/board_bottom_layout.png" alt="">
     <figcaption>Back copper. Almost nothing lives here but ground and a few
     crossings, which is what makes the board easy to rework.</figcaption>
   </figure>
@@ -770,7 +770,7 @@ Nano's FPGA; the floor is solid.</p>
 </table>
 
 <figure>
-  <img src="../../hardware/case/thin_preview_top.svg" alt="">
+  <img src="../hardware/case/thin_preview_top.svg" alt="">
   <figcaption>The case from above, to scale, the label end on the right. The
   board (dashed) lies along the case against the north side. The vents are
   over the Tang Nano's FPGA, its HDMI socket and the joystick sockets stand
@@ -796,7 +796,7 @@ bottom half's wall top fits a groove in the top half's, which lines the
 halves up.</p>
 
 <figure>
-  <img src="../../hardware/case/thin_preview_section.svg" alt="">
+  <img src="../hardware/case/thin_preview_section.svg" alt="">
   <figcaption>The case cut through the board's screw. Posts and ribs carry
   the board clear of every solder joint, and the screw goes up through it into
   the top half's standoff.</figcaption>
@@ -879,14 +879,14 @@ is longer than the thin one, not wider: the joystick plugs only seat with
 the long sides as close to their sockets as the thin case has them.</p>
 
 <figure>
-  <img src="../../hardware/case/tall_preview_top.svg" alt="">
+  <img src="../hardware/case/tall_preview_top.svg" alt="">
   <figcaption>The tall case from above, to scale, the label end on the
   right: the row of vents over the Tang Nano, the small
   hole over the Pico's BOOTSEL button and, in gold, the four corner screws.</figcaption>
 </figure>
 
 <figure>
-  <img src="../../hardware/case/tall_preview_south.svg" alt="">
+  <img src="../hardware/case/tall_preview_south.svg" alt="">
   <figcaption>The tall case from the south: the windows for the keyboard's
   plug and the USB-C power plug, the microSD card's slot round it, and the
   reset button's round hole.</figcaption>
@@ -948,7 +948,7 @@ The newest is the one marked <b>Latest</b>.</p>
 <p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
 button: choose the zip as it is, without unzipping it. The program checks the
 bitstream against the manifest before anything is written. From a terminal it
-is <code>./coco2_sdcard.py --cli --flash</code> followed by the zip's path, or
+is <code>./nano_sdcard.py --cli --flash</code> followed by the zip's path, or
 nothing for the newest zip in <code>release/</code>. Without the SD card
 program, unzip it and run <code>bash flash.sh flash</code>.</p>
 <p>The script uses Gowin's <code>programmer_cli</code> if it can find it, in
@@ -1078,7 +1078,7 @@ one</b> — so folders are how you carry more than 128 files.</p>
 
 <h3 class="sec" id="s-sdtool">The SD card program</h3>
 
-<p class="lede">A Linux desktop program, in the <code>coco2_sdcard</code>
+<p class="lede">A Linux desktop program, in the <code>sdcard</code>
 folder of the project, that turns your own folders of cartridges, disks,
 tapes and ROMs into a card the machine reads, brings back what the machine
 saved on it, and programs the board as well.</p>
@@ -1093,10 +1093,10 @@ first.</p>
 <code>gir1.2-gtk-3.0</code>) and <code>udisks2</code>, which Ubuntu and Pop!_OS
 already have. <code>python3-numpy</code> is only needed to convert WAV tapes and
 <code>dosfstools</code> only to format a card. Install it once:</p>
-<pre><code>cd coco2_sdcard
+<pre><code>cd sdcard
 ./install.sh</code></pre>
 <p>That adds <b>Nano SD Card</b> to your application menu
-(<code>./install.sh --remove</code> takes it out). <code>./coco2_sdcard.py</code>
+(<code>./install.sh --remove</code> takes it out). <code>./nano_sdcard.py</code>
 runs it without installing.</p>
 
 <h4>Making a card</h4>
@@ -1228,21 +1228,21 @@ keyboard's window, with a straightened paper clip or a toothpick), and the progr
 appears. The zip carries it too.</p>
 
 <h4>From a terminal</h4>
-<pre><code>./coco2_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
-./coco2_sdcard.py --cli /media/$USER/COCO2 --cfg
-./coco2_sdcard.py --cli /media/$USER/COCO2 --sync      # bring saved disks and tapes back
-./coco2_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints   # the printouts, .TXT + .pdf
-./coco2_sdcard.py --cli --flash                       # program the newest firmware zip
-./coco2_sdcard.py --cli --flash ~/coco2nano-firmware-20261002.02b.zip
-./coco2_sdcard.py --cli --pico                        # the keyboard Pico's firmware
-./coco2_sdcard.py --cli --help</code></pre>
+<pre><code>./nano_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
+./nano_sdcard.py --cli /media/$USER/COCO2 --cfg
+./nano_sdcard.py --cli /media/$USER/COCO2 --sync      # bring saved disks and tapes back
+./nano_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints   # the printouts, .TXT + .pdf
+./nano_sdcard.py --cli --flash                       # program the newest firmware zip
+./nano_sdcard.py --cli --flash ~/coco2nano-firmware-20261002.02b.zip
+./nano_sdcard.py --cli --pico                        # the keyboard Pico's firmware
+./nano_sdcard.py --cli --help</code></pre>
 
 <div class="box note">
   <span class="h">It is checked against the machine itself</span>
   <p>The program's tests write a real FAT32 card image, then run the FPGA's own
   SD card code over it in simulation and have it build its menu. Every folder
   and entry, in order, has to match what the program predicted. The full
-  instructions are in <code>coco2_sdcard/README.md</code>.</p>
+  instructions are in <code>sdcard/README.md</code>.</p>
 </div>
 
 <!-- ============================ PART SIX: BREADBOARD ============================ -->
@@ -2695,14 +2695,14 @@ reasoning behind every decision in it.</p>
 
 <table class="two">
   <tr><th>For</th><th>See</th></tr>
-  <tr><td>Assembly, in the source tree's own words</td><td><code>coco2/docs/build_guide.md</code></td></tr>
+  <tr><td>Assembly, in the source tree's own words</td><td><code>docs/build_guide.md</code></td></tr>
   <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/coconanopcb/NETLIST.md</code></td></tr>
   <tr><td>The breadboard build: every wire, and the pictures</td><td><code>coco2/tools/gen_breadboard.py</code> — one table draws both</td></tr>
   <tr><td>Where to buy each part, and what can go wrong buying it</td><td><code>parts/README.md</code></td></tr>
-  <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>coco2/docs/joysticks.md</code></td></tr>
-  <tr><td>The headphone filter, measured</td><td><code>coco2/docs/headphones.md</code></td></tr>
+  <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>docs/joysticks.md</code></td></tr>
+  <tr><td>The headphone filter, measured</td><td><code>docs/headphones.md</code></td></tr>
   <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
-  <tr><td>The SD card program</td><td><code>coco2/coco2_sdcard/README.md</code></td></tr>
+  <tr><td>The SD card program</td><td><code>sdcard/README.md</code></td></tr>
   <tr><td>Everything else — how it works and what was measured</td><td><code>coco2/README.md</code></td></tr>
 </table>
 

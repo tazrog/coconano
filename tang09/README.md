@@ -15,7 +15,7 @@ programs are written in 6809 assembly and loaded from `.BIN` files on the SD car
 | Storage | microSD (either socket), FAT32 with folders |
 | OS | **TangOS** in 12 KB of ROM: a command line with folders, history, Tab completion, file commands (SAVE, COPY, DEL, REN, MKDIR), a loader, a memory monitor and a breakpoint debugger. **EDIT**, a full-screen text editor, is in `/BIN`. |
 
-**The memory map and every register: [docs/memory_map.md](docs/memory_map.md).**
+**The memory map and every register: [docs/memory_map.md](../docs/tang09/memory_map.md).**
 
 ```
 Tang09  6809 Computer   TangOS 1.0

@@ -23,7 +23,7 @@ import gen_menu_text  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-OUT = os.path.join(ROOT, "docs", "img", "menu")
+OUT = os.path.join(ROOT, "..", "docs", "img", "menu")
 SRC = ["sim/rtl/tb_manual_screens.v", "src/video/menu_overlay.v",
        "src/video/video_timing.v", "src/mem/coco_memory.v", "sim/rtl/gowin_prims.v"]
 

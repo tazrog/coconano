@@ -13,10 +13,10 @@ to be chosen. See [ROMs](#roms).
 
 **Building or using one?** Two printable, illustrated manuals:
 
-- **[`docs/CoCo_Nano_Build_Manual.pdf`](docs/CoCo_Nano_Build_Manual.pdf)** --
+- **[`docs/CoCo_Nano_Build_Manual.pdf`](../docs/CoCo_Nano_Build_Manual.pdf)** --
   building it: parts list, the board, fabrication, assembly step by step,
   programming both modules, and a breadboard build in three stages.
-- **[`docs/CoCo_Nano_Operators_Manual.pdf`](docs/CoCo_Nano_Operators_Manual.pdf)**
+- **[`docs/CoCo_Nano_Operators_Manual.pdf`](../docs/CoCo_Nano_Operators_Manual.pdf)**
   -- using it: the SD card, the on-screen menu page by page (every screen as
   the machine draws it), cartridges, disks, tapes, the printer, joysticks,
   displays, and programming in Color BASIC.
@@ -25,7 +25,7 @@ Rebuild both with `tools/make_manual.sh` after editing
 `docs/build_manual.html`, `docs/operator_manual.html` or `docs/manual.css`.
 Also:
 
-- **[`docs/build_guide.md`](docs/build_guide.md)** -- the same build in the
+- **[`docs/build_guide.md`](../docs/build_guide.md)** -- the same build in the
   source tree's own terms, cross-linked into the files.
 
 This file is the reference: what is in the machine, how to build and program
@@ -261,7 +261,7 @@ Real Tandy sticks (the 26-3008 and both Deluxe Joysticks) go into the DIN
 sockets and are read through the MCP3008. With no ADC fitted, a USB gamepad on
 the Pico drives the joystick ports instead; when both are there the ADC wins.
 Trim a real stick to centre with `PRINT JOYSTK(0);JOYSTK(1)`. See
-[`docs/joysticks.md`](docs/joysticks.md).
+[`docs/joysticks.md`](../docs/joysticks.md).
 
 ### Headphones
 
@@ -269,7 +269,7 @@ Pin 86 carries the same 48 kHz stream as HDMI, as a sigma-delta pulse train,
 and plays even on a PC monitor with no HDMI audio. The filter is two 220 Ω
 resistors, 47 nF and 220 nF to ground, 220 µF into the jack and a 1 kΩ bleed:
 seven parts, no transistor, no supply. Never wire a headphone straight to the
-pin. See [`docs/headphones.md`](docs/headphones.md).
+pin. See [`docs/headphones.md`](../docs/headphones.md).
 
 ---
 

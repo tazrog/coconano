@@ -493,7 +493,7 @@ that says it needs a CoCo Nano finds one here.
 
 Real Tandy sticks go into the DIN sockets and are read through the MCP3008;
 with no ADC fitted, a USB gamepad on the Pico drives the ports instead. See
-[`docs/joysticks.md`](docs/joysticks.md).
+[`docs/joysticks.md`](../docs/joysticks.md).
 
 A CoCo 3 stick has **two buttons**, read on PIA0 port A in parallel with the
 keyboard rows:

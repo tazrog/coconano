@@ -32,7 +32,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-DOCS = os.path.join(HERE, "..", "docs")
+DOCS = os.path.join(HERE, "..", "..", "docs")
 # name: (source, built page, how the other book refers to this one)
 BOOKS = {
     "build":    ("build_manual.html",    ".build_built.html",    "the Build Manual"),

@@ -233,7 +233,7 @@ profile.</p>
 
 <h3 class="sec" id="s-sd-install">Installing and starting it</h3>
 
-<p>The program is in the project's <code>coco2_sdcard</code> folder. It needs
+<p>The program is in the repository's <code>sdcard</code> folder. It needs
 Python 3 with GTK 3 and <code>udisks2</code>; <code>numpy</code> only to convert
 WAV tapes, and <code>dosfstools</code> only to format a card.</p>
 <table class="keep two">
@@ -242,12 +242,12 @@ WAV tapes, and <code>dosfstools</code> only to format a card.</p>
   <tr><td>Ubuntu, Debian, Pop!_OS</td><td><code>sudo apt install python3-gi gir1.2-gtk-3.0 udisks2 python3-numpy dosfstools</code></td></tr>
 </table>
 <p>Then, once:</p>
-<pre><code>cd coco2/coco2_sdcard
+<pre><code>cd sdcard
 ./install.sh</code></pre>
 <p>That adds <b>Nano SD Card</b> to your application menu, for your user only
 (<code>./install.sh --remove</code> takes it out again). Nothing is copied: the
 menu entry runs the program where it is, so updating the project updates the
-program. <code>./coco2_sdcard.py</code> runs it without installing.</p>
+program. <code>./nano_sdcard.py</code> runs it without installing.</p>
 
 <h3 class="sec" id="s-sd-window">The window</h3>
 
@@ -532,21 +532,21 @@ settings included. Then flash the board with that machine's firmware.</p>
 
 <h4>From a terminal</h4>
 <p>Everything can be done without the window, which is handy for scripts:</p>
-<pre><code>./coco2_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
-./coco2_sdcard.py --cli /media/$USER/COCO2              # transfer (syncs first)
-./coco2_sdcard.py --cli /media/$USER/COCO2 --cfg        # ... and write COCO2.CFG
-./coco2_sdcard.py --cli /media/$USER/COCO2 --sync       # bring saved disks and tapes back
-./coco2_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints     # the printouts
-./coco2_sdcard.py --cli /media/$USER/COCO2 --auto ~/disks/apex.dsk   # auto start
-./coco2_sdcard.py --cli --flash                         # the newest firmware zip
-./coco2_sdcard.py --cli --pico                          # the keyboard Pico's firmware
-./coco2_sdcard.py --cli --help                          # everything else</code></pre>
+<pre><code>./nano_sdcard.py --cli /media/$USER/COCO2 --dry-run    # show the plan only
+./nano_sdcard.py --cli /media/$USER/COCO2              # transfer (syncs first)
+./nano_sdcard.py --cli /media/$USER/COCO2 --cfg        # ... and write COCO2.CFG
+./nano_sdcard.py --cli /media/$USER/COCO2 --sync       # bring saved disks and tapes back
+./nano_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints     # the printouts
+./nano_sdcard.py --cli /media/$USER/COCO2 --auto ~/disks/apex.dsk   # auto start
+./nano_sdcard.py --cli --flash                         # the newest firmware zip
+./nano_sdcard.py --cli --pico                          # the keyboard Pico's firmware
+./nano_sdcard.py --cli --help                          # everything else</code></pre>
 
 <div class="box"><span class="h">Checked against the machine itself</span>
   <p>The program's tests write a real FAT32 card image, then run the machine's
   own SD card circuit over it in simulation and have it build its menu: every
   folder and entry, in order, has to match what the program predicted. The full
-  details are in <code>coco2_sdcard/README.md</code>.</p>
+  details are in <code>sdcard/README.md</code>.</p>
 </div>
 
 <!-- ============================ PART THREE: THE MENU ============================ -->

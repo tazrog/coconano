@@ -26,7 +26,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "..", "sdcard", "nano_sdcard.py")
-OUT = os.path.join(ROOT, "docs", "img", "sdtool")
+OUT = os.path.join(ROOT, "..", "docs", "img", "sdtool")
 TABS = ["card", "folders", "options", "autostart", "sync", "board"]
 
 

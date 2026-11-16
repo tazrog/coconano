@@ -28,7 +28,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 B = os.path.join(ROOT, "basic")
-EX = os.path.join(ROOT, "docs", "examples")
+EX = os.path.join(ROOT, "..", "docs", "examples")
 sys.path.insert(0, HERE)
 import dsk as disk  # noqa: E402
 

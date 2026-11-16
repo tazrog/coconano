@@ -37,7 +37,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "docs", "img")
+OUT = os.path.join(HERE, "..", "..", "docs", "img")
 
 # --- the Tang Nano's headers, counted from the USB-C end --------------------
 # NETLIST.md: "East header (pads 1-20)" and "West header (pads 21-40)".  With

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the two manuals:
-#     docs/CoCo_Nano_Build_Manual.pdf       from docs/build_manual.html
-#     docs/CoCo_Nano_Operators_Manual.pdf   from docs/operator_manual.html
+#     ../docs/CoCo_Nano_Build_Manual.pdf       from ../docs/build_manual.html
+#     ../docs/CoCo_Nano_Operators_Manual.pdf   from ../docs/operator_manual.html
 # Both use docs/manual.css.
 #
 #   1. tools/manual_screens.py redraws the menu pictures in the Operator's
@@ -33,7 +33,7 @@
 set -e
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-D="$ROOT/docs"
+D="$(dirname "$ROOT")/docs"
 
 [ -n "$NO_SCREENS" ] || python3 tools/manual_screens.py
 python3 tools/build_manual.py

@@ -290,12 +290,12 @@ flat with its own solder joints against the board.</p>
 
 <div class="pair">
   <figure>
-    <img src="../../hardware/coconanopcb/board_top_layout.png" alt="">
+    <img src="../hardware/coconanopcb/board_top_layout.png" alt="">
     <figcaption>Front copper. Ground is a pour on both layers; the pale tracks
     are every signal net.</figcaption>
   </figure>
   <figure>
-    <img src="../../hardware/coconanopcb/board_bottom_layout.png" alt="">
+    <img src="../hardware/coconanopcb/board_bottom_layout.png" alt="">
     <figcaption>Back copper: ground, and a few crossings.</figcaption>
   </figure>
 </div>
@@ -682,7 +682,7 @@ The newest is the one marked <b>Latest</b>.</p>
 <p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
 button: choose the zip as it is, without unzipping it. The program checks the
 bitstream against the manifest before anything is written. From a terminal it
-is <code>./coco2_sdcard.py --cli --flash</code> followed by the zip's path, or
+is <code>./nano_sdcard.py --cli --flash</code> followed by the zip's path, or
 nothing for the newest zip in <code>release/</code>. Without the SD card
 program, unzip it and run <code>bash flash.sh flash</code>.</p>
 <p>The script uses Gowin's <code>programmer_cli</code> if it can find it, in
@@ -1232,10 +1232,10 @@ reasoning behind every decision in it.</p>
   <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/coconanopcb/NETLIST.md</code></td></tr>
   <tr><td>The breadboard build: every wire, and the pictures</td><td><code>coco2/tools/gen_breadboard.py</code> — one table draws both</td></tr>
   <tr><td>Where to buy each part, and what can go wrong buying it</td><td><code>parts/README.md</code></td></tr>
-  <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>coco2/docs/joysticks.md</code></td></tr>
-  <tr><td>The headphone filter, measured</td><td><code>coco2/docs/headphones.md</code></td></tr>
+  <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>docs/joysticks.md</code></td></tr>
+  <tr><td>The headphone filter, measured</td><td><code>docs/headphones.md</code></td></tr>
   <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
-  <tr><td>The SD card program</td><td><code>coco2/coco2_sdcard/README.md</code></td></tr>
+  <tr><td>The SD card program</td><td><code>sdcard/README.md</code></td></tr>
   <tr><td>Everything else — how it works and what was measured</td><td><code>coco2/README.md</code></td></tr>
 </table>
 

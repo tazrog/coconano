@@ -3,7 +3,7 @@
 > **Built and working.** See *Staged bring-up* below — follow it in order and
 > each stage fails where the fault is, rather than at the end.
 >
-> A **USB gamepad on the Pico bridge** ([tools/pico](../tools/pico/)) is the
+> A **USB gamepad on the Pico bridge** ([tools/pico](../coco2/tools/pico/)) is the
 > alternative and needs no extra hardware at all. The two coexist: the MCP3008
 > takes priority when it is answering, and the pad takes over when it is not,
 > so pulling the chip needs no rebuild.
@@ -95,7 +95,7 @@ worth a meter check either way.
 > drawing rather than a physical view. Identify pins from the numbers moulded
 > into the socket, or buzz out a known-good joystick with a meter — do not
 > infer them from the picture.
-> `hardware/joystick_board/NETLIST.md` has the meter procedure: with a stick
+> `hardware/coconanopcb/NETLIST.md` has the meter procedure: with a stick
 > plugged in, the plug identifies each contact by its resistance signature.
 
 ### Confirmed against Tandy's own jack drawings
@@ -195,16 +195,18 @@ per-stick, it survives a rebuild, and it is what Tandy intended the levers for.
 
 ### 26-3012B
 
-Two buttons, red and black. It works as a one-button stick and that is not a
-limitation of this design — the manual states plainly that "the black button
-does not function with the colour computer or the colour computer 2." Fire 2
-is the centre contact, pin 6, and a CoCo 2 has nothing to read it with: PIA0
-PA0 and PA1 carry one button per port and the rest of PA is keyboard rows.
-The PCB drills and plates that hole and leaves it on no net.
+Two buttons, red and black. The manual states that "the black button does
+not function with the colour computer or the colour computer 2": fire 2 is the
+centre contact, pin 6, and a CoCo 2 reads one button per port, on PIA0 PA0
+and PA1.
 
-If you ever want it anyway — as a menu button rather than as anything a CoCo
-program could see — it is a wire from the socket's centre contact to a spare
-FPGA pin, plus a net in `build_pcb.py`.
+The REV 6 board (`hardware/coconanopcb/`) reads it anyway, the way a CoCo 3
+does: the centre contact has its own FPGA pin (30 right, 41 left), and fire 2
+appears on **PIA0 PA2** (right stick) and **PA3** (left), in parallel with
+keyboard rows 2 and 3. Programs written for two-button sticks see it; CoCo 2
+programs read only fire 1, as on the real machine. One-button sticks have no
+pin 6 and are unaffected. On REV 1-5 boards pin 6 is wired in parallel with
+fire 1.
 
 ### What about the 3.3 V supply?
 
@@ -234,7 +236,7 @@ Three ways round it, in the order worth trying:
 implemented: the bridge reads the pad's axes and sends them down the same wire
 as the keyboard, in a `0xA7` frame. Axes arrive already digital, so no ADC is
 involved at any point. This is the recommended answer if you do not
-specifically want the original sticks. See [tools/pico](../tools/pico/).
+specifically want the original sticks. See [tools/pico](../coco2/tools/pico/).
 
 A **DB9 adapter with an original Mega Drive or Atari stick** works through this
 route too, and is the closest thing to period-correct hardware without building

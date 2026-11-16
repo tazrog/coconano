@@ -159,7 +159,7 @@ A(f'<text x="40" y="{H-11}" class="s tiny">C3&#8217;s striped leg faces the '
 A('</svg>')
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                   "..", "docs", "headphone_breadboard.svg")
+                   "..", "..", "docs", "headphone_breadboard.svg")
 with open(out, "w") as f:
     f.write("\n".join(o))
 print("wrote", os.path.normpath(out))

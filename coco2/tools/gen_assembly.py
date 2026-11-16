@@ -19,7 +19,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEOM = os.path.join(HERE, "..", "..", "hardware", "coconanopcb", "board_geometry.json")
-OUT = os.path.join(HERE, "..", "docs", "img")
+OUT = os.path.join(HERE, "..", "..", "docs", "img")
 
 STEPS = [
     ("RESISTORS", ["R10", "R11", "R12"], "lying flat"),

@@ -31,7 +31,7 @@ set -euo pipefail
 ONLY="${1:-all}"
 cd "$(dirname "$0")"
 R="$PWD/.render"; mkdir -p "$R"
-IMG="$PWD/../../coco2/docs/img"
+IMG="$PWD/../../docs/img"
 
 python3 - "$R" <<'EOF'
 import sys, numpy as np
