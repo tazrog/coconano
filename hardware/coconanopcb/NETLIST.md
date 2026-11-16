@@ -4,7 +4,7 @@ One board carrying the Tang Nano 20K, the Pico keyboard bridge, the MCP3008
 and two joystick ports, replacing the breadboard.
 
 This file is the **design**: every net, and the reasoning behind it. For
-assembling one, see [`docs/build_guide.md`](../../docs/build_guide.md).
+assembling one, see [`coco2/docs/build_guide.md`](../../coco2/docs/build_guide.md).
 
 **REV 6 (2026-11-08): 100 x 100 mm, every connector on the rear.** The board
 was redrawn from scratch around one rule: cables go in at the back and hands

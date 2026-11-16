@@ -28,7 +28,7 @@
 #
 # If the board changes, re-export its geometry first so the assembly pictures
 # follow it:
-#     cd hardware/coconanopcb
+#     cd ../hardware/coconanopcb
 #     flatpak run --command=python3 org.kicad.KiCad export_geometry.py
 set -e
 cd "$(dirname "$0")/.."
@@ -46,7 +46,7 @@ print_pdf() {    # print_pdf <built html> <pdf>
     elif command -v google-chrome-stable >/dev/null; then
         google-chrome-stable "${args[@]}" 2>/dev/null
     else
-        flatpak run --filesystem="$ROOT" com.google.Chrome "${args[@]}" 2>/dev/null
+        flatpak run --filesystem="$(dirname "$ROOT")" com.google.Chrome "${args[@]}" 2>/dev/null
     fi
 }
 

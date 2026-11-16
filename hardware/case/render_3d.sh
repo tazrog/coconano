@@ -31,7 +31,7 @@ set -euo pipefail
 ONLY="${1:-all}"
 cd "$(dirname "$0")"
 R="$PWD/.render"; mkdir -p "$R"
-IMG="$PWD/../../docs/img"
+IMG="$PWD/../../coco2/docs/img"
 
 python3 - "$R" <<'EOF'
 import sys, numpy as np
@@ -188,7 +188,7 @@ src.copy_area(x0, y0, x1 - x0, y1 - y0, sq, (side - (x1 - x0)) // 2, (side - (y1
 sq.scale_simple(256, 256, GdkPixbuf.InterpType.HYPER).savev(sys.argv[2], "png", [], [])
 print("wrote", sys.argv[2])
 EOF
-cp "$IMG/case_icon.png" ../../coco2_sdcard/icon.png
+cp "$IMG/case_icon.png" ../../coco2/coco2_sdcard/icon.png
 rm -rf "$R"
 if [ "$ONLY" = icon ]; then
     echo "wrote case_icon.png, and copied it to coco2_sdcard/icon.png"

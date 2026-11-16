@@ -36,7 +36,7 @@ HDR_A = "73 74 75 85 77 15 16 27 28 25 26 29 30 31 17 20 19 18 3V3 GND".split()
 HDR_B = "5V GND 76 80 42 41 56 54 51 48 55 49 86 79 GND 3V3 72 71 53 52".split()
 label = {str(i + 1): HDR_A[i] for i in range(20)}
 label.update({str(i + 21): HDR_B[i] for i in range(20)})
-cst = open(os.path.join(HERE, "..", "..", "constraints", "coco2.cst")).read()
+cst = open(os.path.join(HERE, "..", "..", "coco2", "constraints", "coco2.cst")).read()
 port_at = {pin: port for port, pin in re.findall(r'^IO_LOC\s+"([^"]+)"\s+(\d+)', cst, re.M)}
 PORT_NET = {"adc_cs_n": "ADC_CS", "adc_sclk": "ADC_CLK", "adc_mosi": "ADC_DIN",
             "adc_miso": "ADC_DOUT", "kbd_serial": "KBD_TX", "joy_btn_right_n": "FIRE_R",

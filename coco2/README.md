@@ -200,14 +200,14 @@ headphone parts **and a 61-key mechanical keyboard** (MX switches), in a
 four-part printed case. Every connector is in the rear wall and the microSD card
 is in the right side. The Pico scans the keyboard (`tools/pico/keymatrix.h`), so
 the FPGA build is unchanged. See
-[`hardware/fullcoco/README.md`](hardware/fullcoco/README.md).
+[`hardware/fullcoco/README.md`](../hardware/fullcoco/README.md).
 
 ### The case
 
 `hardware/case/` generates two printable cases from `board_geometry.json`: a
 **thin** one the size of a Program Pak, with the joystick and HDMI sockets
 standing up through its top, and a **tall** one that covers everything. See
-[`hardware/case/README.md`](hardware/case/README.md).
+[`hardware/case/README.md`](../hardware/case/README.md).
 
 ### Wiring
 

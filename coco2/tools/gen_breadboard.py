@@ -802,7 +802,7 @@ def mcp_hole(pin):
 
 def check_mcp():
     import json
-    nl = json.load(open(os.path.join(HERE, "..", "hardware", "coconanopcb", "netlist.json")))
+    nl = json.load(open(os.path.join(HERE, "..", "..", "hardware", "coconanopcb", "netlist.json")))
     net_of = {int(pad[1]): net for net, pads in nl.items() for pad in pads if pad[0] == "U3"}
     used = set()
     for st in STEPS:

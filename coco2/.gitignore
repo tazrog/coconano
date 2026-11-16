@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+build/
+impl/
+# firmware zips (tools/make_firmware.py) -- build output, not source
+release/
+tools/pico/build/
+__pycache__/
+*.pyc
+
+# ---------------------------------------------------------------------------
+# ROM images, disks, cartridges and tapes are NEVER in this repository.
+#
+# This core ships with no BASIC in the bitstream: it reads the ROMs from
+# /ROMS on the SD card at run time, and without one it holds the CPU in
+# reset and says so on screen.  `make roms` generates the two .hex files the
+# build needs -- rom_basic.hex is generated BLANK, and charrom.hex is
+# synthesised by tools/gen_charrom.py -- so a clean checkout builds without
+# any ROM image being present.
+# ---------------------------------------------------------------------------
+src/mem/rom_basic.hex
+src/video/charrom.hex
+rom_basic.hex
+charrom.hex
+# the root copy the build makes of src/sd/menu_text.hex
+/menu_text.hex
+
+*.rom
+*.ROM
+*.ccc
+*.CCC
+*.dsk
+*.DSK
+*.cas
+*.CAS
+*.wav
+*.WAV
+*.bin
+blank_disks/
+
+# Editor / OS noise
+*~
+.DS_Store
+
+# The manual's intermediate page -- tools/make_manual.sh deletes it
+docs/.*_built.html
+
+# Fetched on demand by sim/coco_tb.py (GPL MC6809 package) -- never vendored
+sim/.deps/
+
+# Build logs
+/build.log
+
+# XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
+sim/cpu/ref6809
+
+# COCO2 NANO BASIC: the book's run cache and intermediate page, and the
+# headless test machine, which is built from an XRoar source tree
+basic/docs/book/.cache/
+basic/docs/book/.book_built.html
+basic/tools/cocomini
+
+# The games (games/) are kept out of this repository.
+games/
+
+# Third-party reference material (datasheets, product photos) -- local only
+ref/
