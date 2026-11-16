@@ -1,0 +1,1867 @@
+; ===========================================================================
+; report.asm -- the charts and tables.
+;
+;   1  income and spending month by month through a year (bars), the year's
+;      totals, its best and worst months, and how it compares with the year
+;      before
+;   2  spending (or income) by category for a month or a year (bars, each
+;      with its share, and the budget marked)
+;   3  the forecast: the recurring entries over the next twelve months
+;      (bars, a table with the running total, and what is due soon)
+;   4  year by year: bars and a table, the change from each year to the next
+;   5  the budget table: each category's budget, this month, what is left
+;      and the year so far
+;   6  where the money goes: the spending as a pie chart (pie.asm)
+;
+; Every figure is summed from the transactions when the report is drawn
+; (a month is a binary search and one pass along it), so nothing is kept
+; that could fall out of step with them.
+; ===========================================================================
+
+; reports: R -- the menu
+reports lda     #T_REP
+        jsr     ttl
+        ldx     #rpmenu
+        lda     #3
+rpm1    ldb     #4
+        jsr     at
+        jsr     puts
+        adda    #2
+        tst     ,x
+        bne     rpm1
+        ldx     #s_rpfoot
+        jsr     footer
+rpm2    jsr     getkey
+        cmpa    #K_BRK
+        beq     rpm9
+        suba    #'1'
+        cmpa    #5
+        bhi     rpm2
+        lsla
+        ldx     #rptab
+        jsr     [a,x]
+        bra     reports
+rpm9    rts
+rptab   fdb     rpmonths,rpcats,rpfcast,rpyears,rpbudget,rppie
+rpmenu  fcc     "1  Income and spending, month by month"
+        fcb     0
+        fcc     "2  Spending or income by category"
+        fcb     0
+        fcc     "3  Forecast: the recurring entries, 12 months on"
+        fcb     0
+        fcc     "4  Year by year"
+        fcb     0
+        fcc     "5  The budgets: this month and the year so far"
+        fcb     0
+        fcc     "6  Where the money goes: a pie chart"
+        fcb     0,0
+s_rpfoot fcc    "{1}-{6} a report  {Esc} back"
+        fcb     0
+
+; rpstart: the work date's month and year into rp_m, rp_y
+rpstart ldd     workdate
+        jsr     dunpack
+        lda     dm
+        sta     rp_m
+        lda     dy
+        sta     rp_y
+        rts
+
+; ---------------------------------------------------------------------------
+; the bar chart: ch_n groups of two bars (ch_in solid, ch_out shaded),
+; plotted from x ch_x, ch_w dots a group, from y ch_top ch_h high
+;
+barchart pshs   d,x,y,u
+        ldx     #ch_max         ; the biggest
+        jsr     clr32
+        clr     ch_i
+bc1     lda     ch_i
+        cmpa    ch_n
+        bhs     bc1e
+        lsla
+        lsla
+        ldx     #ch_in
+        leau    a,x
+        jsr     bcmax
+        leau    48,u
+        jsr     bcmax
+        inc     ch_i
+        bra     bc1
+bc1e        jsr     nicemax
+        lda     ch_top          ; the axes
+        adda    ch_h
+        sta     ch_base
+        lda     ch_h
+        inca
+        sta     gh
+        lda     ch_x
+        deca
+        ldb     ch_top
+        jsr     vline
+        lda     ch_n
+        ldb     ch_w
+        mul
+        incb
+        stb     gw
+        stb     ch_span
+        lda     ch_x
+        deca
+        ldb     ch_base
+        jsr     hline
+        lda     ch_span         ; the lines at the top and half way
+        deca
+        sta     gw
+        lda     ch_x
+        ldb     ch_top
+        jsr     dotline
+        lda     ch_span
+        deca
+        sta     gw
+        lda     ch_h
+        lsra
+        adda    ch_top
+        tfr     a,b
+        lda     ch_x
+        jsr     dotline
+        jsr     axislbl
+        clr     ch_i            ; the bars
+bc2     lda     ch_i
+        cmpa    ch_n
+        bhs     bc9
+        ldb     ch_w
+        mul
+        addb    ch_x
+        incb
+        stb     ch_bx
+        lda     ch_w
+        suba    #4
+        lsra
+        sta     ch_bw
+        ldb     ch_i            ; the income
+        lslb
+        lslb
+        ldx     #ch_in
+        abx
+        ldy     #P_SOLID
+        jsr     onebar
+        lda     ch_bx
+        adda    ch_bw
+        sta     ch_bx
+        ldb     ch_i            ; the spending
+        lslb
+        lslb
+        ldx     #ch_out
+        abx
+        ldy     #P_HALF
+        jsr     onebar
+        inc     ch_i
+        bra     bc2
+bc9     puls    d,x,y,u,pc
+
+; bcmax: ch_max = [U] if that is more
+bcmax   ldx     #ch_max
+        jsr     cmp32s
+        bcc     bm9
+        jsr     cpy32
+bm9     rts
+
+; onebar: the value [X] as a bar at ch_bx, ch_bw wide, pattern Y
+onebar  tst     ,x
+        bmi     ob9
+        jsr     iszero32
+        beq     ob9
+        ldu     #ch_max
+        clra
+        ldb     ch_h
+        jsr     scale
+        cmpd    #0
+        bne     ob1
+        ldb     #1              ; (something shows)
+ob1     cmpb    ch_h
+        bls     ob2
+        ldb     ch_h
+ob2     stb     gh
+        lda     ch_base
+        suba    gh
+        sta     gy
+        lda     ch_bx
+        sta     gx
+        lda     ch_bw
+        sta     gw
+        sty     gpat
+        jsr     fill
+ob9     rts
+
+; nicemax: ch_max made a round figure above it (1, 2 or 5 of a power of
+; ten dollars, $10 at least), in cents
+nicemax pshs    d,x,u
+        ldx     #ch_max
+        ldd     #100
+        jsr     divw
+        ldu     #nicet
+nm1     exg     x,u
+        jsr     cmp32u          ; nice >= max?
+        exg     x,u
+        bhs     nm2
+        cmpu    #nicet+4*18
+        bhs     nm2
+        leau    4,u
+        bra     nm1
+nm2     jsr     cpy32
+        ldd     #100
+        jsr     mulw
+        puls    d,x,u,pc
+nicet   fdb     0,10,0,20,0,50,0,100,0,200,0,500,0,1000,0,2000,0,5000
+        fdb     0,10000,0,20000,0,50000,1,$86A0,3,$0D40,7,$A120
+        fdb     $F,$4240,$1E,$8480,$4C,$4B40,$98,$9680
+
+; axislbl: the scale's figures left of the axis: the top, half and 0
+axislbl pshs    d,x
+        lda     ch_x
+        jsr     div5
+        deca
+        sta     ch_lw           ; the columns they have
+        lda     ch_top
+        lsra
+        lsra
+        lsra
+        clrb
+        jsr     at
+        ldx     #ch_max
+        lda     #F_SHORT
+        ldb     ch_lw
+        jsr     prc
+        lda     ch_h
+        lsra
+        adda    ch_top
+        lsra
+        lsra
+        lsra
+        clrb
+        jsr     at
+        ldx     #ft
+        ldu     #ch_max
+        jsr     cpy32
+        ldd     #2
+        jsr     divw
+        lda     #F_SHORT
+        ldb     ch_lw
+        jsr     prc
+        lda     ch_base
+        lsra
+        lsra
+        lsra
+        clrb
+        jsr     at
+        ldx     #s_zero
+        ldb     ch_lw
+        jsr     putsr
+        puls    d,x,pc
+s_zero  fcc     "0"
+        fcb     0
+
+; monlabels: the months' names under the groups on row ch_lrow, from month
+; A year B (ch_first), every ch_lstep'th one
+monlabels pshs  d,x
+        ldd     ch_first
+        std     ml_m
+        clr     ch_i
+ml1     lda     ch_i
+        cmpa    ch_n
+        bhs     ml9
+        ldb     ch_w            ; the middle of the group, less half
+        mul                     ;   the name (placed by the dot)
+        addb    ch_x
+        lda     ch_w
+        lsra
+        pshs    a
+        addb    ,s+
+        subb    #7
+        stb     pcx
+        lda     ch_lrow
+        sta     currow
+        inc     pxmode
+        lda     ml_m
+        jsr     prmon
+        clr     pxmode
+        lda     ml_m
+        ldb     ml_y
+        jsr     mnext
+        sta     ml_m
+        stb     ml_y
+        inc     ch_i
+        bra     ml1
+ml9     puls    d,x,pc
+
+; rphead: row 1: the heading at X, then the legend
+rphead  pshs    d,x
+        lda     #1
+        ldb     #1
+        jsr     at
+        jsr     puts
+        jsr     legend
+        puls    d,x,pc
+
+; ---------------------------------------------------------------------------
+; 1: income and spending month by month through year rp_y
+rpmonths jsr    rpstart
+rmo0    lda     #T_REP
+        jsr     ttl
+        lda     #1
+        ldb     #1
+        jsr     at
+        ldx     #s_r1h
+        jsr     puts
+        lda     rp_y
+        jsr     pryear
+        jsr     legend
+        lda     #1              ; the twelve months
+        sta     rp_i
+        ldx     #ch_in
+rmo1    lda     rp_i
+        ldb     rp_y
+        jsr     monthsum
+        ldu     #tin
+        jsr     cpy32
+        leax    48,x
+        ldu     #tout
+        jsr     cpy32
+        leax    -44,x
+        inc     rp_i
+        lda     rp_i
+        cmpa    #13
+        blo     rmo1
+        lda     #12
+        sta     ch_n
+        lda     #24
+        sta     ch_top
+        lda     #96
+        sta     ch_h
+        lda     #40
+        sta     ch_x
+        lda     #18
+        sta     ch_w
+        jsr     barchart
+        lda     #1
+        ldb     rp_y
+        std     ch_first
+        lda     #16
+        sta     ch_lrow
+        jsr     monlabels
+        jsr     r1table
+        ldx     #s_r1foot
+        jsr     footer
+rmo5    jsr     getkey
+        cmpa    #K_BRK
+        beq     rmo9
+        cmpa    #K_LEFT
+        beq     rmo6
+        cmpa    #K_RIGHT
+        bne     rmo5
+        lda     rp_y
+        cmpa    #127
+        bhs     rmo5
+        inc     rp_y
+        bra     rmo0
+rmo6    lda     rp_y
+        beq     rmo5
+        dec     rp_y
+        bra     rmo0
+rmo9    rts
+s_r1h   fcc     "INCOME AND SPENDING, "
+        fcb     0
+s_r1foot fcc    "{<} {>} another year  {Esc} back"
+        fcb     0
+
+; r1table: the year's totals, averages, best and worst months, and the year
+; before (rows 18-21)
+r1table ldx     #yr_in          ; the totals of the months
+        jsr     clr32
+        ldx     #yr_out
+        jsr     clr32
+        clr     rp_nm           ; months with anything
+        ldu     #ch_in
+rt1     ldx     #yr_in
+        jsr     add32
+        jsr     iszero32b
+        leau    48,u
+        ldx     #yr_out
+        jsr     add32
+        leau    -44,u
+        cmpu    #ch_in+48
+        blo     rt1
+        lda     #17             ; the headings
+        ldb     #1
+        jsr     at
+        ldx     #s_r1cols
+        jsr     puts
+        lda     #18
+        ldb     #1
+        jsr     at
+        ldx     #s_yrtot
+        jsr     puts
+        ldx     #yr_in
+        ldu     #yr_out
+        jsr     prio            ; income, spending, net, saved
+        lda     #19             ; a month on average (of those with any)
+        ldb     #1
+        jsr     at
+        ldx     #s_yravg
+        jsr     puts
+        lda     rp_nm
+        beq     rt2
+        ldx     #tin
+        ldu     #yr_in
+        jsr     cpy32
+        clra
+        ldb     rp_nm
+        jsr     divw
+        ldx     #tout
+        ldu     #yr_out
+        jsr     cpy32
+        clra
+        ldb     rp_nm
+        jsr     divw
+        ldx     #tin
+        ldu     #tout
+        jsr     prio
+rt2     jsr     bestworst       ; row 20
+        lda     #21             ; the year before
+        ldb     #1
+        jsr     at
+        ldb     rp_y
+        beq     rt9
+        decb
+        jsr     yearsum
+        ldx     #tin
+        jsr     iszero32
+        bne     rt3
+        ldx     #tout
+        jsr     iszero32
+        beq     rt9
+rt3     ldx     #s_vs
+        jsr     puts
+        lda     rp_y
+        deca
+        jsr     pryear
+        lda     #':'
+        jsr     putc
+        ldx     #s_inc2
+        jsr     puts
+        ldx     #yr_in
+        ldu     #tin
+        jsr     prchg
+        ldx     #s_out2
+        jsr     puts
+        ldx     #yr_out
+        ldu     #tout
+        jsr     prchg
+rt9     rts
+s_yrtot fcc     "The year:"
+        fcb     0
+s_yravg fcc     "A month: "
+        fcb     0
+s_r1cols fcc    "                In      Out       Net   Saved"
+        fcb     0
+s_vs    fcc     "Against "
+        fcb     0
+s_inc2  fcc     " income "
+        fcb     0
+s_out2  fcc     ", spending "
+        fcb     0
+; iszero32b: rp_nm counted if the month at U had income or spending
+iszero32b pshs  x
+        tfr     u,x
+        jsr     iszero32
+        bne     iz1
+        leax    48,x
+        jsr     iszero32
+        beq     iz2
+iz1     inc     rp_nm
+iz2     puls    x,pc
+
+; prio: [X] in, [U] out, their net and the share saved at the cursor, in
+; columns 9, 9, 10 and 8 wide (whole dollars)
+prio    pshs    d,x,u
+        stx     pi_i
+        stu     pi_o
+        lda     #F_WHOLE
+        ldb     #9
+        jsr     prc
+        ldx     pi_o
+        lda     #F_WHOLE
+        ldb     #9
+        jsr     prc
+        ldx     #tnet
+        ldu     pi_i
+        jsr     cpy32
+        ldu     pi_o
+        jsr     sub32
+        lda     #F_PLUS+F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     #tin
+        ldu     pi_i
+        jsr     cpy32
+        jsr     savedpct
+        bcs     pio9
+        ldx     #tpct
+        ldb     #8
+        jsr     prpct
+pio9    puls    d,x,u,pc
+
+; prchg: the change from [U] to [X] as a per cent ("new" where [U] is 0)
+prchg   pshs    d,x,u
+        ldx     #tnet           ; tnet = X - U
+        ldu     2,s
+        jsr     cpy32
+        ldu     4,s
+        jsr     sub32
+        ldx     4,s             ; of U
+        jsr     iszero32
+        beq     pcg8
+        ldu     4,s
+        ldx     #tin
+        jsr     cpy32
+        ldx     #tpct
+        ldu     #tnet
+        jsr     pctof
+        ldx     #s_plus
+        tst     tpct
+        bmi     pcg1
+        jsr     puts
+pcg1    ldx     #tpct
+        clrb
+        jsr     prpct
+        puls    d,x,u,pc
+pcg8    ldx     #s_new
+        jsr     puts
+        puls    d,x,u,pc
+s_plus  fcc     "+"
+        fcb     0
+s_new   fcc     "(new)"
+        fcb     0
+
+; bestworst: row 20: the months with the best and worst net
+bestworst lda   #20
+        ldb     #1
+        jsr     at
+        lda     rp_nm
+        beq     bw9
+        clr     bw_b
+        clr     bw_w
+        ldd     #$8000          ; best = the least there is, worst the most
+        std     bw_bv
+        clr     bw_bv+2
+        clr     bw_bv+3
+        ldd     #$7FFF
+        std     bw_wv
+        ldd     #$FFFF
+        std     bw_wv+2
+        clr     rp_i
+bw1     lda     rp_i            ; net of month i
+        lsla
+        lsla
+        ldx     #ch_in
+        leau    a,x
+        ldx     #tnet
+        jsr     cpy32
+        leau    48,u
+        jsr     sub32
+        ldu     #bw_bv
+        jsr     cmp32s          ; net > best?
+        bls     bw2
+        exg     x,u
+        jsr     cpy32           ; (U is tnet now)
+        exg     x,u
+        lda     rp_i
+        sta     bw_b
+bw2     ldx     #tnet
+        ldu     #bw_wv
+        jsr     cmp32s
+        bcc     bw3
+        ldx     #bw_wv
+        ldu     #tnet
+        jsr     cpy32
+        lda     rp_i
+        sta     bw_w
+bw3     inc     rp_i
+        lda     rp_i
+        cmpa    #12
+        blo     bw1
+        ldx     #s_best
+        jsr     puts
+        lda     bw_b
+        inca
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        ldx     #bw_bv
+        lda     #F_PLUS+F_WHOLE
+        clrb
+        jsr     prc
+        ldx     #s_worst
+        jsr     puts
+        lda     bw_w
+        inca
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        ldx     #bw_wv
+        lda     #F_PLUS+F_WHOLE
+        clrb
+        jsr     prc
+bw9     rts
+s_best  fcc     "Best month: "
+        fcb     0
+s_worst fcc     "   Worst month: "
+        fcb     0
+
+; ---------------------------------------------------------------------------
+; 2: by category, for month rp_m of rp_y (or the whole year)
+rpcats  jsr     rpstart
+        clr     rp_yr           ; 0 a month, 1 the year
+        clr     rp_kind         ; 0 spending, 1 income
+rca0    lda     #T_REP
+        jsr     ttl
+        lda     #1
+        ldb     #1
+        jsr     at
+        ldx     #s_r2s
+        tst     rp_kind
+        beq     rca0b
+        ldx     #s_r2i
+rca0b   jsr     puts
+        tst     rp_yr
+        bne     rca1
+        lda     rp_m
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        lda     rp_m
+        ldb     rp_y
+        jsr     monthsum
+        bra     rca2
+rca1    ldb     rp_y
+        jsr     yearsum
+rca2    lda     rp_y
+        jsr     pryear
+        tst     rp_kind
+        bne     rca3
+        jsr     rankexp
+        ldx     #tout
+        bra     rca4
+rca3    jsr     rankinc
+        ldx     #tin
+rca4    ldu     #rp_tot
+        exg     x,u
+        jsr     cpy32
+        lda     nrank
+        beq     rca8
+        ldx     #rank           ; the biggest sets the scale
+        lda     ,x
+        jsr     cttot
+        ldu     #ch_max
+        exg     x,u
+        jsr     cpy32
+        clr     rp_i
+rca5    lda     rp_i
+        cmpa    nrank
+        bhs     rca8
+        cmpa    #18
+        bhs     rca8
+        jsr     r2line
+        inc     rp_i
+        bra     rca5
+rca8    jsr     r2share
+        lda     #21
+        ldb     #1
+        jsr     at
+        ldx     #s_total
+        jsr     puts
+        ldx     #rp_tot
+        clra
+        ldb     #14
+        jsr     prc
+        tst     nrank
+        bne     rca8b
+        ldx     #s_nothing
+        jsr     puts
+rca8b   ldx     #s_r2foot
+        jsr     footer
+rca9    jsr     getkey
+        jsr     upcase
+        cmpa    #K_BRK
+        beq     rcax
+        cmpa    #'M'
+        beq     rcam
+        cmpa    #'Y'
+        beq     rcay
+        cmpa    #'I'
+        beq     rcai
+        cmpa    #K_LEFT
+        beq     rcal
+        cmpa    #K_RIGHT
+        bne     rca9
+        tst     rp_yr           ; on
+        bne     rcar2
+        lda     rp_m
+        ldb     rp_y
+        jsr     mnext
+        sta     rp_m
+        stb     rp_y
+        bra     rca0
+rcar2   inc     rp_y
+        bra     rca0
+rcal    tst     rp_yr           ; back
+        bne     rcal2
+        dec     rp_m
+        bne     rca0
+        lda     #12
+        sta     rp_m
+rcal2   dec     rp_y
+        bra     rca0
+rcam    clr     rp_yr
+        bra     rca0
+rcay    lda     #1
+        sta     rp_yr
+        bra     rca0
+rcai    lda     rp_kind
+        eora    #1
+        sta     rp_kind
+        bra     rca0
+rcax    rts
+s_r2s   fcc     "SPENDING BY CATEGORY, "
+        fcb     0
+s_r2i   fcc     "INCOME BY CATEGORY, "
+        fcb     0
+s_total fcc     "Total"
+        fcb     0
+s_nothing fcc   "   (nothing in this time)"
+        fcb     0
+s_r2foot fcc    "{<} {>} back/on {M}onth {Y}ear {I}ncome/spending {Esc} back"
+        fcb     0
+
+; r2share: row 2: one bar the width of the page, cut into each category's
+; share in its colour (as its own bar below), the rest (past the 18 shown)
+; in grey
+r2share pshs    d,x,u
+        ldx     #rp_tot         ; nothing (or less than nothing): no bar
+        tst     ,x
+        bmi     rsh9
+        jsr     iszero32
+        beq     rsh9
+        ldx     #ft
+        jsr     clr32
+        lda     #R2S_X
+        sta     rsh_x
+        clr     rp_i
+rsh1    lda     rp_i
+        cmpa    nrank
+        bhs     rsh8
+        cmpa    #18
+        bhs     rsh8
+        ldx     #rank
+        lda     a,x
+        jsr     cttot           ; its total, added to those before it
+        tst     ,x
+        bmi     rsh7
+        tfr     x,u
+        ldx     #ft
+        jsr     add32
+        ldu     #rp_tot         ; where its part ends
+        ldd     #R2S_W
+        jsr     scale
+        cmpd    #R2S_W
+        bls     rsh2
+        ldd     #R2S_W
+rsh2    addb    #R2S_X
+        tfr     b,a
+        suba    rsh_x
+        bls     rsh7
+        sta     gw
+        ldx     #rkcol
+        ldb     rp_i
+        lda     b,x
+        sta     gcol
+        bsr     rshpart
+rsh7    inc     rp_i
+        bra     rsh1
+rsh8    lda     #R2S_X+R2S_W    ; the rest
+        suba    rsh_x
+        bls     rsh9
+        sta     gw
+        lda     #C_AXIS
+        sta     gcol
+        bsr     rshpart
+rsh9    clr     gcol
+        puls    d,x,u,pc
+; rshpart: gw dots of the bar from rsh_x, colour gcol (rsh_x moves on)
+rshpart lda     rsh_x
+        sta     gx
+        adda    gw
+        sta     rsh_x
+        lda     #2*8+1
+        sta     gy
+        lda     #6
+        sta     gh
+        jmp     fill
+R2S_X   equ     5               ; the share bar: from column 1
+R2S_W   equ     245             ;   to the page's right edge
+
+; the categories' colours, biggest first (the bitmap's palette: the colour
+; cube, 16 + 36r + 6g + b)
+rkcol   fcb     16+36*1+6*4+5   ; sky blue
+        fcb     16+36*5+6*3+1   ; orange
+        fcb     16+36*2+6*5+2   ; lime
+        fcb     16+36*5+6*1+3   ; pink
+        fcb     16+36*4+6*2+5   ; violet
+        fcb     16+36*5+6*5+1   ; yellow
+        fcb     16+36*1+6*5+4   ; aqua
+        fcb     16+36*5+6*2+1   ; red-orange
+        fcb     16+36*3+6*3+5   ; periwinkle
+        fcb     16+36*4+6*4+2   ; khaki
+        fcb     16+36*2+6*3+5   ; blue
+        fcb     16+36*5+6*4+4   ; peach
+        fcb     16+36*3+6*5+3   ; mint
+        fcb     16+36*5+6*3+5   ; lilac
+        fcb     16+36*3+6*1+1   ; brick
+        fcb     16+36*1+6*3+3   ; teal
+        fcb     16+36*4+6*5+5   ; ice
+        fcb     16+36*5+6*5+4   ; cream
+
+; r2line: ranked category rp_i on row rp_i+3: name, bar, amount, share
+r2line  pshs    d,x,u
+        lda     rp_i
+        adda    #3
+        sta     rp_row
+        ldb     #1
+        jsr     at
+        ldx     #rank
+        ldb     rp_i
+        lda     b,x
+        sta     rp_c
+        ldb     #CNAMELEN
+        jsr     prcat
+        lda     rp_c            ; the bar: 21 cells from column 13
+        jsr     cttot
+        stx     rp_p
+        ldu     #ch_max
+        ldd     #R2_W
+        jsr     scale
+        tstb
+        bne     r2a
+        incb
+r2a     stb     gw
+        lda     #R2_X
+        sta     gx
+        lda     rp_row
+        ldb     #8
+        mul
+        addb    #1
+        stb     gy
+        lda     #6
+        sta     gh
+        ldx     #rkcol          ; in its colour
+        ldb     rp_i
+        lda     b,x
+        sta     gcol
+        jsr     fill
+        lda     gx              ; and a swatch of it before its name
+        pshs    a
+        lda     gw
+        pshs    a
+        lda     #1
+        sta     gx
+        lda     #3
+        sta     gw
+        jsr     fill
+        puls    a
+        sta     gw
+        puls    a
+        sta     gx
+        clr     gcol
+        tst     rp_yr           ; a month's spending: the budget marked
+        bne     r2d
+        tst     rp_kind
+        bne     r2d
+        lda     rp_c
+        jsr     catp
+        ldd     C_BUD,x
+        beq     r2d
+        std     ft+2
+        ldd     #0
+        std     ft
+        ldx     #ft
+        ldd     #100
+        jsr     mulw
+        lda     rp_row
+        ldb     #8
+        mul
+        stb     gy
+        lda     #8
+        sta     gh
+        jsr     r2tick
+r2d     lda     rp_row
+        ldb     #34
+        jsr     at
+        ldx     rp_p
+        clra
+        ldb     #10
+        jsr     prc
+        ldx     #tin            ; its share of the total
+        ldu     #rp_tot
+        jsr     cpy32
+        ldx     #tpct
+        ldu     rp_p
+        jsr     pctof
+        ldb     #7
+        jsr     prpct
+        puls    d,x,u,pc
+; r2tick: the budget's mark across the bar's row, in amber: ft the
+; budget, gy and gh the row
+R2_X    equ     13*5            ; the bars' first dot
+R2_W    equ     100             ; and the longest
+r2tick  ldx     #ft
+        ldu     #ch_max
+        ldd     #R2_W
+        jsr     scale
+        cmpd    #R2_W+2
+        blo     r2t1
+        ldb     #R2_W+2
+r2t1    addb    #R2_X
+        stb     gx
+        lda     #1
+        sta     gw
+        lda     #C_WARN         ; an amber mark
+        sta     gcol
+        jsr     fill
+        clr     gcol
+        rts
+
+; ---------------------------------------------------------------------------
+; 3: the forecast: the twelve months from the work month, from the
+; recurring entries (in the work month: what is entered, and what is
+; still due).  C the chart, T the table, U what is due soon.
+rpfcast lda     #'C'
+        sta     fc_pg
+        clr     fc_top
+        jsr     fcsums
+rf0     lda     #T_REP
+        jsr     ttl
+        lda     fc_pg
+        cmpa    #'T'
+        beq     rf1t
+        cmpa    #'U'
+        beq     rf1u
+        jsr     fcchart
+        bra     rf2
+rf1t    jsr     fctable
+        bra     rf2
+rf1u    jsr     fcsoon
+rf2     ldx     #s_fcfoot
+        jsr     footer
+rf3     jsr     getkey
+        cmpa    #K_BRK
+        beq     rf9
+        ldb     fc_pg           ; what is due soon: UP and DOWN move it
+        cmpb    #'U'
+        bne     rf5
+        cmpa    #K_UP
+        bne     rf4
+        tst     fc_top
+        beq     rf3
+        dec     fc_top
+        bra     rf0
+rf4     cmpa    #K_DOWN
+        bne     rf5
+        lda     fc_top
+        adda    #FC_ROWS
+        cmpa    nmiss
+        bhs     rf3
+        inc     fc_top
+        bra     rf0
+rf5     jsr     upcase
+        cmpa    #'C'
+        beq     rf6
+        cmpa    #'T'
+        beq     rf6
+        cmpa    #'U'
+        bne     rf3
+rf6     sta     fc_pg
+        bra     rf0
+rf9     rts
+s_fcfoot fcc    "{C}hart {T}able {U}pcoming {UP}/{DOWN} {Esc} back"
+        fcb     0
+FC_ROWS equ     17
+
+; fcsums: ch_in/ch_out the twelve months' income and spending from fc_m0
+; of fc_y0 (the work month); fc_cnt the recurring entries counted
+fcsums  ldd     workdate
+        jsr     dunpack
+        lda     dm
+        sta     fc_m0
+        lda     dy
+        sta     fc_y0
+        ldx     #ch_in
+fs1_f   clr     ,x+
+        cmpx    #ch_in+96
+        blo     fs1_f
+        ldd     #0
+        std     fc_cnt
+        lda     fc_m0           ; this month: what is entered
+        ldb     fc_y0
+        jsr     monthsum
+        ldx     #ch_in
+        ldu     #tin
+        jsr     cpy32
+        ldx     #ch_out
+        ldu     #tout
+        jsr     cpy32
+        lda     fc_m0           ; the dates: this month's 1st to the
+        sta     dm              ;   last day of the twelfth month
+        lda     fc_y0
+        sta     dy
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     oc_from
+        lda     fc_m0
+        ldb     fc_y0
+        ldx     #11
+fs2_f   jsr     mnext
+        leax    -1,x
+        bne     fs2_f
+        cmpb    #127
+        bls     fs3_f
+        ldd     #$0C7F          ; (no further than 2127)
+fs3_f   sta     dm
+        stb     dy
+        jsr     dim
+        sta     dd
+        jsr     dpack
+        std     oc_to
+        ldx     #fcadd
+        stx     oc_fn
+        jmp     allocc
+; fcadd: payee PAYB's usual amount, due on date D, into its month
+fcadd   jsr     dunpack
+        lda     dy
+        suba    fc_y0
+        ldb     #12
+        mul
+        addb    dm
+        subb    fc_m0
+        cmpb    #12
+        bhs     fca9
+        lslb
+        lslb
+        ldx     #ch_in
+        abx
+        lda     PAYB+P_CAT
+        jsr     isinc
+        bne     fca1
+        leax    48,x            ; (ch_out)
+fca1    pshs    x
+        ldx     #ft
+        ldu     #PAYB+P_AMT
+        jsr     ld24
+        puls    x
+        ldu     #ft
+        jsr     add32
+        ldd     fc_cnt
+        addd    #1
+        std     fc_cnt
+fca9    andcc   #$FE
+        rts
+
+; fchead: row 1: the heading at X, then the work month
+fchead  lda     #1
+        ldb     #1
+        jsr     at
+        jsr     puts
+        lda     fc_m0
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        lda     fc_y0
+        jmp     pryear
+
+; fcchart: the twelve months as bars, the totals, the running total
+fcchart ldx     #s_fch
+        jsr     fchead
+        jsr     legend
+        lda     #12
+        sta     ch_n
+        lda     #24
+        sta     ch_top
+        lda     #96
+        sta     ch_h
+        lda     #40
+        sta     ch_x
+        lda     #18
+        sta     ch_w
+        jsr     barchart
+        lda     fc_m0
+        ldb     fc_y0
+        std     ch_first
+        lda     #16
+        sta     ch_lrow
+        jsr     monlabels
+        ldx     #yr_in          ; the twelve months together
+        jsr     clr32
+        ldx     #yr_out
+        jsr     clr32
+        ldu     #ch_in
+fcc1    ldx     #yr_in
+        jsr     add32
+        leau    48,u
+        ldx     #yr_out
+        jsr     add32
+        leau    -44,u
+        cmpu    #ch_in+48
+        blo     fcc1
+        lda     #17
+        ldb     #1
+        jsr     at
+        ldx     #s_r1cols
+        jsr     puts
+        lda     #18
+        ldb     #1
+        jsr     at
+        ldx     #s_fc12
+        jsr     puts
+        ldx     #yr_in
+        ldu     #yr_out
+        jsr     prio
+        lda     #19             ; a month on average
+        ldb     #1
+        jsr     at
+        ldx     #s_yravg
+        jsr     puts
+        ldx     #tin
+        ldu     #yr_in
+        jsr     cpy32
+        ldd     #12
+        jsr     divw
+        ldx     #tout
+        ldu     #yr_out
+        jsr     cpy32
+        ldd     #12
+        jsr     divw
+        ldx     #tin
+        ldu     #tout
+        jsr     prio
+        jsr     fcrun           ; row 20: the running total
+        lda     #20
+        ldb     #1
+        jsr     at
+        ldx     #s_fcend
+        jsr     puts
+        ldx     #fc_run
+        lda     #F_WHOLE+F_PLUS
+        clrb
+        jsr     prc
+        ldx     #s_fclow
+        jsr     puts
+        ldx     #fc_low
+        lda     #F_WHOLE+F_PLUS
+        clrb
+        jsr     prc
+        ldx     #s_fcin
+        jsr     puts
+        lda     fc_lowm
+        jsr     prmon
+        lda     #21
+        ldb     #1
+        jsr     at
+        ldx     #s_fcnote
+        ldd     fc_cnt
+        bne     fcc2
+        ldx     #s_fcnone
+fcc2    jmp     puts
+s_fch   fcc     "FORECAST FROM "
+        fcb     0
+s_fc12  fcc     "12 months"
+        fcb     0
+s_fcend fcc     "At the end: "
+        fcb     0
+s_fclow fcc     "   Lowest: "
+        fcb     0
+s_fcin  fcc     " in "
+        fcb     0
+s_fcnote fcc    "This month: what is entered, and what is still due."
+        fcb     0
+s_fcnone fcc    "Nothing recurs: R in the payee list marks payees."
+        fcb     0
+
+; fcrun: fc_run the twelve months' net added up; fc_low its lowest after
+; any month, in month fc_lowm
+fcrun   pshs    d,x,u
+        ldx     #fc_run
+        jsr     clr32
+        clr     rp_i
+fcr1    lda     rp_i
+        lsla
+        lsla
+        ldx     #ch_in
+        leau    a,x
+        ldx     #fc_run
+        jsr     add32
+        leau    48,u
+        jsr     sub32
+        lda     rp_i            ; the lowest so far?
+        beq     fcr2
+        ldu     #fc_low
+        jsr     cmp32s
+        bcc     fcr3
+fcr2    ldx     #fc_low
+        ldu     #fc_run
+        jsr     cpy32
+        lda     rp_i
+        adda    fc_m0
+        deca
+fcr2b   cmpa    #12
+        blo     fcr2c
+        suba    #12
+fcr2c   inca
+        sta     fc_lowm
+fcr3    inc     rp_i
+        lda     rp_i
+        cmpa    #12
+        blo     fcr1
+        puls    d,x,u,pc
+
+; fctable: the twelve months as figures, with the running total
+fctable ldx     #s_fch
+        jsr     fchead
+        lda     #2
+        ldb     #1
+        jsr     at
+        ldx     #s_fct
+        jsr     puts
+        lda     #2
+        jsr     invrow
+        ldx     #fc_run
+        jsr     clr32
+        lda     fc_m0
+        ldb     fc_y0
+        std     ml_m
+        clr     rp_i
+fct1    lda     rp_i
+        adda    #3
+        ldb     #1
+        jsr     at
+        lda     ml_m
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        lda     ml_y
+        jsr     pryear
+        lda     rp_i
+        lsla
+        lsla
+        ldx     #ch_in
+        leax    a,x
+        stx     pi_i
+        leax    48,x
+        stx     pi_o
+        ldx     pi_i
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     pi_o
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     #tnet
+        ldu     pi_i
+        jsr     cpy32
+        ldu     pi_o
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #10
+        jsr     prc
+        ldx     #fc_run
+        ldu     #tnet
+        jsr     add32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #11
+        jsr     prc
+        lda     ml_m
+        ldb     ml_y
+        jsr     mnext
+        sta     ml_m
+        stb     ml_y
+        inc     rp_i
+        lda     rp_i
+        cmpa    #12
+        blo     fct1
+        lda     #16
+        ldb     #1
+        jsr     at
+        ldx     #s_total
+        jsr     puts
+        ldx     #yr_in
+        jsr     clr32
+        ldx     #yr_out
+        jsr     clr32
+        ldu     #ch_in
+fct2    ldx     #yr_in
+        jsr     add32
+        leau    48,u
+        ldx     #yr_out
+        jsr     add32
+        leau    -44,u
+        cmpu    #ch_in+48
+        blo     fct2
+        lda     #16
+        ldb     #9
+        jsr     at
+        ldx     #yr_in
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     #yr_out
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     #tnet
+        ldu     #yr_in
+        jsr     cpy32
+        ldu     #yr_out
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #10
+        jsr     prc
+        lda     #18
+        ldb     #1
+        jsr     at
+        ldx     #s_fcnote
+        ldd     fc_cnt
+        bne     fct3
+        ldx     #s_fcnone
+fct3    jmp     puts
+s_fct   fcc     "Month       Income  Spending       Net    Running"
+        fcb     0
+
+; fcsoon: the recurring entries due from the work month's 1st to 30 days
+; after the work date, not entered yet, by date (miss[], up to MAXMISS)
+fcsoon  ldd     workdate
+        jsr     dunpack
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     oc_from
+        lda     #30
+        sta     da_n
+        ldd     workdate
+        jsr     dadd
+        std     oc_to
+        clr     nmiss
+        ldx     #fmadd
+        stx     oc_fn
+        jsr     allocc
+        jsr     sortmiss
+        lda     #1
+        ldb     #1
+        jsr     at
+        ldx     #s_fcs1
+        jsr     puts
+        ldd     oc_from
+        jsr     fmtds
+        jsr     puts
+        ldx     #s_fcs2
+        jsr     puts
+        ldd     oc_to
+        jsr     fmtds
+        jsr     puts
+        ldx     #s_fcs3
+        jsr     puts
+        lda     fc_top          ; (fewer now than before?)
+        cmpa    nmiss
+        blo     fso0
+        clr     fc_top
+fso0    lda     nmiss
+        bne     fso1
+        lda     #4
+        ldb     #3
+        jsr     at
+        ldx     #s_fcs0
+        jmp     puts
+fso1    lda     #2
+        ldb     #1
+        jsr     at
+        ldx     #s_fcsh
+        jsr     puts
+        lda     #2
+        jsr     invrow
+        ldx     #yr_in          ; the totals of all of them
+        jsr     clr32
+        ldx     #yr_out
+        jsr     clr32
+        clr     pm_i
+fso2    lda     pm_i
+        cmpa    nmiss
+        bhs     fso8
+        ldx     #miss
+        ldb     pm_i
+        lslb
+        lslb
+        abx
+        ldd     ,x
+        std     REC+R_PAY
+        ldd     2,x
+        std     REC+R_DATE
+        ldd     REC+R_PAY
+        jsr     getpay
+        ldx     #ft
+        ldu     #PAYB+P_AMT
+        jsr     ld24
+        ldx     #yr_out
+        lda     PAYB+P_CAT
+        jsr     isinc
+        beq     fso3
+        ldx     #yr_in
+fso3    ldu     #ft
+        jsr     add32
+        lda     PAYB+P_CAT
+        jsr     isinc
+        bne     fso4
+        ldx     #ft
+        jsr     neg32
+fso4    lda     pm_i            ; on the screen?
+        suba    fc_top
+        bcs     fso7
+        cmpa    #FC_ROWS
+        bhs     fso7
+        adda    #3
+        ldb     #1
+        jsr     at
+        ldd     REC+R_DATE
+        jsr     fmtds
+        jsr     puts
+        lda     #32
+        jsr     putc
+        ldx     #PAYB
+        ldb     #LNAMEW
+        jsr     putsn
+        lda     PAYB+P_CAT
+        ldb     #CNAMELEN
+        jsr     prcat
+        ldx     #ft
+        lda     #F_PLUS
+        ldb     #10
+        jsr     prc
+fso7    inc     pm_i
+        bra     fso2
+fso8    lda     #21             ; their totals
+        ldb     #1
+        jsr     at
+        ldx     #s_fcsin
+        jsr     puts
+        ldx     #yr_in
+        lda     #F_WHOLE
+        clrb
+        jsr     prc
+        ldx     #s_fcsout
+        jsr     puts
+        ldx     #yr_out
+        lda     #F_WHOLE
+        clrb
+        jsr     prc
+        ldx     #s_fcsnet
+        jsr     puts
+        ldx     #tnet
+        ldu     #yr_in
+        jsr     cpy32
+        ldu     #yr_out
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        clrb
+        jmp     prc
+s_fcs1  fcc     "DUE "
+        fcb     0
+s_fcs2  fcc     " TO "
+        fcb     0
+s_fcs3  fcc     ", NOT ENTERED YET"
+        fcb     0
+s_fcs0  fcc     "Nothing recurring is due."
+        fcb     0
+s_fcsh  fcc     "Date     Payee              Category        Amount"
+        fcb     0
+s_fcsin fcc     "In "
+        fcb     0
+s_fcsout fcc    "   Out "
+        fcb     0
+s_fcsnet fcc    "   Net "
+        fcb     0
+
+; ---------------------------------------------------------------------------
+; 4: year by year: the last ten years with anything (to the work year)
+rpyears lda     #T_REP
+        jsr     ttl
+        ldx     #s_r4h
+        jsr     rphead
+        jsr     rpstart
+        ldd     nrec            ; from the first year there is
+        beq     ry0
+        ldd     #0
+        jsr     recdate
+        lsra
+        sta     ry_a
+        ldd     nrec
+        subd    #1
+        jsr     recdate
+        lsra
+        cmpa    rp_y
+        bls     ry0b
+        sta     rp_y
+        bra     ry0b
+ry0     lda     rp_y
+        sta     ry_a
+ry0b    lda     rp_y            ; ten at most
+        suba    ry_a
+        cmpa    #9
+        bls     ry1
+        lda     rp_y
+        suba    #9
+        sta     ry_a
+ry1     lda     rp_y
+        suba    ry_a
+        inca
+        sta     ch_n
+        clr     rp_i
+        ldx     #ch_in
+ry2     ldb     ry_a
+        addb    rp_i
+        jsr     yearsum
+        ldu     #tin
+        jsr     cpy32
+        leax    48,x
+        ldu     #tout
+        jsr     cpy32
+        leax    -44,x
+        inc     rp_i
+        lda     rp_i
+        cmpa    ch_n
+        blo     ry2
+        lda     #16
+        sta     ch_top
+        lda     #56
+        sta     ch_h
+        lda     #28
+        sta     ch_x
+        lda     #22
+        sta     ch_w
+        jsr     barchart
+        clr     rp_i            ; the years under them
+ry3     lda     rp_i
+        cmpa    ch_n
+        bhs     ry4
+        ldb     #22             ; (placed by the dot, under the middle)
+        mul
+        addb    #28+11-10
+        stb     pcx
+        lda     #9
+        sta     currow
+        inc     pxmode
+        lda     ry_a
+        adda    rp_i
+        jsr     pryear
+        clr     pxmode
+        inc     rp_i
+        bra     ry3
+ry4     lda     #11             ; the table
+        ldb     #1
+        jsr     at
+        ldx     #s_r4t
+        jsr     puts
+        lda     #11
+        jsr     invrow
+        clr     rp_i
+ry5     lda     rp_i
+        cmpa    ch_n
+        bhs     ry9
+        adda    #12
+        ldb     #1
+        jsr     at
+        lda     ry_a
+        adda    rp_i
+        jsr     pryear
+        lda     rp_i
+        lsla
+        lsla
+        ldx     #ch_in
+        leax    a,x
+        stx     pi_i
+        leax    48,x
+        stx     pi_o
+        ldx     pi_i
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     pi_o
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        ldx     #tnet
+        ldu     pi_i
+        jsr     cpy32
+        ldu     pi_o
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #10
+        jsr     prc
+        ldx     #tin
+        ldu     pi_i
+        jsr     cpy32
+        jsr     savedpct
+        bcs     ry6
+        ldx     #tpct
+        ldb     #8
+        jsr     prpct
+        bra     ry7
+ry6     ldb     #8
+        jsr     spaces
+ry7     lda     rp_i            ; the spending against the year before
+        beq     ry8
+        ldb     #1
+        jsr     spaces
+        ldx     pi_o
+        leau    -4,x
+        jsr     prchg
+ry8     inc     rp_i
+        bra     ry5
+ry9     ldx     #s_r4foot
+        jsr     footer
+        jsr     getkey
+        rts
+s_r4h   fcc     "YEAR BY YEAR"
+        fcb     0
+s_r4t   fcc     "Year    Income  Spending       Net   Saved Change"
+        fcb     0
+s_r4foot fcc    "{Esc} back"
+        fcb     0
+
+; ---------------------------------------------------------------------------
+; 5: the budgets, for month rp_m of rp_y and its year so far
+rpbudget jsr    rpstart
+rb0     lda     #T_REP
+        jsr     ttl
+        lda     #1
+        ldb     #1
+        jsr     at
+        ldx     #s_r5h
+        jsr     puts
+        lda     rp_m
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        lda     rp_y
+        jsr     pryear
+        lda     #2
+        ldb     #1
+        jsr     at
+        ldx     #s_r5t
+        jsr     puts
+        lda     #2
+        jsr     invrow
+        lda     rp_m            ; the year to the end of the month
+        sta     dm
+        lda     rp_y
+        sta     dy
+        jsr     dim
+        sta     dd
+        jsr     dpack
+        std     d_to
+        lda     #1
+        sta     dm
+        sta     dd
+        jsr     dpack
+        std     d_from
+        jsr     sumrange
+        ldx     #cattot         ; (kept)
+        ldu     #cs_mon
+rb1_r     ldd     ,x++
+        std     ,u++
+        cmpx    #cattot+4*MAXCAT
+        blo     rb1_r
+        lda     rp_m            ; and the month
+        ldb     rp_y
+        jsr     monthsum
+        ldx     #bt_bud
+        jsr     clr32
+        ldx     #bt_mon
+        jsr     clr32
+        ldx     #bt_ytd
+        jsr     clr32
+        clr     rp_i
+        clr     rp_row
+rb2_r     lda     rp_i            ; each spending category in order
+        cmpa    nexp
+        bhs     rb8
+        ldx     #catord
+        ldb     rp_i
+        lda     b,x
+        sta     rp_c
+        jsr     r5line
+        inc     rp_i
+        bra     rb2_r
+rb8     lda     #21             ; the totals
+        ldb     #1
+        jsr     at
+        ldx     #s_total
+        ldb     #12
+        jsr     putsn
+        ldx     #bt_bud
+        lda     #F_WHOLE
+        ldb     #7
+        jsr     prc
+        ldx     #bt_mon
+        lda     #F_WHOLE
+        ldb     #8
+        jsr     prc
+        ldx     #ft2
+        ldu     #bt_bud
+        jsr     cpy32
+        ldu     #bt_mon
+        jsr     sub32
+        lda     #F_PLUS+F_WHOLE
+        ldb     #8
+        jsr     prc
+        ldx     #bt_ytd
+        lda     #F_WHOLE
+        ldb     #9
+        jsr     prc
+        ldx     #s_r5foot
+        jsr     footer
+rb9_r     jsr     getkey
+        cmpa    #K_BRK
+        beq     rbx
+        cmpa    #K_LEFT
+        beq     rbl
+        cmpa    #K_RIGHT
+        bne     rb9_r
+        lda     rp_m
+        ldb     rp_y
+        jsr     mnext
+        sta     rp_m
+        stb     rp_y
+        jmp     rb0
+rbl     dec     rp_m
+        bne     rbl1
+        lda     #12
+        sta     rp_m
+        dec     rp_y
+rbl1    jmp     rb0
+rbx     rts
+s_r5h   fcc     "BUDGETS, "
+        fcb     0
+s_r5t   fcc     "Category     Budget   Month    Left     Year Used"
+        fcb     0
+s_r5foot fcc    "{<} {>} another month {Esc} back"
+        fcb     0
+
+; r5line: category rp_c's figures into the totals, and on the next row if
+; it has any (a budget, or spending this year) and there is room
+r5line  pshs    d,x,u
+        lda     rp_c            ; the budget in cents
+        jsr     catp
+        ldd     C_BUD,x
+        std     ft2+2
+        ldd     #0
+        std     ft2
+        ldx     #ft2
+        ldd     #100
+        jsr     mulw
+        ldu     #ft2
+        ldx     #bt_bud
+        jsr     add32
+        lda     rp_c
+        jsr     cttot
+        tfr     x,u
+        ldx     #bt_mon
+        jsr     add32
+        lda     rp_c
+        ldb     #4
+        mul
+        ldx     #cs_mon
+        abx
+        tfr     x,u
+        ldx     #bt_ytd
+        jsr     add32
+        tfr     u,x             ; worth a row?
+        jsr     iszero32
+        bne     r5r
+        ldx     #ft2
+        jsr     iszero32
+        beq     r5e
+r5r     lda     rp_row
+        cmpa    #18
+        bhs     r5e
+        adda    #3
+        ldb     #1
+        jsr     at
+        inc     rp_row
+        lda     rp_c
+        ldb     #CNAMELEN
+        jsr     prcat
+        ldx     #ft2
+        jsr     iszero32
+        bne     r5a
+        ldx     #s_dash
+        ldb     #7
+        jsr     putsr
+        bra     r5b
+r5a     lda     #F_WHOLE
+        ldb     #7
+        jsr     prc
+r5b     lda     rp_c            ; this month
+        jsr     cttot
+        stx     rp_p
+        lda     #F_WHOLE
+        ldb     #8
+        jsr     prc
+        ldx     #ft2            ; left over (if it has a budget)
+        jsr     iszero32
+        bne     r5c
+        ldb     #8
+        jsr     spaces
+        bra     r5d
+r5c     ldx     #ft
+        ldu     #ft2
+        jsr     cpy32
+        ldu     rp_p
+        jsr     sub32
+        lda     #F_PLUS+F_WHOLE
+        ldb     #8
+        jsr     prc
+r5d     lda     rp_c            ; the year so far
+        ldb     #4
+        mul
+        ldx     #cs_mon
+        abx
+        lda     #F_WHOLE
+        ldb     #9
+        jsr     prc
+        ldx     #ft2            ; used: the month against the budget
+        jsr     iszero32
+        beq     r5e
+        ldu     #ft2
+        ldx     #tin
+        jsr     cpy32
+        lda     rp_c
+        jsr     cttot
+        tfr     x,u
+        ldx     #tpct
+        jsr     pctof
+        ldd     #10
+        jsr     divw
+        lda     #4
+        sta     fdw
+        ldd     tpct+2
+        jsr     prnumr
+        lda     #'%'
+        jsr     putc
+r5e     puls    d,x,u,pc
