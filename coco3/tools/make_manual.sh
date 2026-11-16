@@ -23,7 +23,7 @@
 #
 # If the board changes, re-export its geometry first so the assembly pictures
 # follow it:
-#     cd hardware/joystick_board
+#     cd ../hardware/coconanopcb
 #     flatpak run --command=python3 org.kicad.KiCad export_geometry.py
 set -e
 cd "$(dirname "$0")/.."
@@ -33,7 +33,7 @@ OUT="$D/CoCo2_Nano_Manual.pdf"
 
 python3 tools/build_manual.py
 
-flatpak run --filesystem="$ROOT" com.google.Chrome \
+flatpak run --filesystem="$(dirname "$ROOT")" com.google.Chrome \
     --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
     --print-to-pdf="$OUT" "file://$D/.manual_built.html" 2>/dev/null
 

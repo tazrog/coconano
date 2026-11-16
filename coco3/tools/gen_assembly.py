@@ -18,7 +18,7 @@ import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEOM = os.path.join(HERE, "..", "hardware", "joystick_board", "board_geometry.json")
+GEOM = os.path.join(HERE, "..", "..", "hardware", "coconanopcb", "board_geometry.json")
 OUT = os.path.join(HERE, "..", "docs", "img")
 
 STEPS = [

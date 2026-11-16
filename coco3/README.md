@@ -135,9 +135,9 @@ reload the rules, and replug the board.
 
 ## Hardware
 
-The board is the CoCo Nano's -- `hardware/coconanopcb/` in the
-[coco2nano](https://github.com/tazrog/coco2nano) repository, where its build
-manual, case and wiring live. This core drives the same pins:
+The board is the CoCo Nano's -- [`../hardware/coconanopcb/`](../hardware/coconanopcb/)
+in this repository, shared with the CoCo 2 core, whose build manual covers
+it, the case and the wiring. This core drives the same pins:
 
 | Signal | FPGA pin |
 |---|---|
@@ -695,8 +695,7 @@ src/video/               menu overlay, volume bar, raster, pillarbox, HDMI
 coco3_sdcard/            the SD card program as it was when this core forked
                          (the CoCo Nano's own now has a CoCo 3 profile)
 docs/                    joysticks, headphones, the CoCo 2 Nano's manual
-hardware/                the first joystick board and case (the current board
-                         is in the coco2nano repository)
+../hardware/             the board and cases, shared with coco2/ and tang09/
 sim/                     RTL testbenches, the 6809 tests, test cartridge and tape
 tools/                   build, card, firmware and test tools
 tools/pico/              the keyboard bridge firmware

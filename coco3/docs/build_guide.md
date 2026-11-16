@@ -40,7 +40,7 @@ You supply the ROMs. Nothing in this project contains Color BASIC; see
 
 | Qty | Item | Note |
 |---|---|---|
-| 1 | PCB, 100 × 55 mm, 2-layer, REV 2 | gerbers in [`../hardware/joystick_board/`](../hardware/joystick_board/) |
+| 1 | PCB, 100 × 55 mm, 2-layer, REV 2 | gerbers in [`../../hardware/coconanopcb/`](../../hardware/coconanopcb/) |
 
 ### Modules — not soldered, they sit on header
 
@@ -125,13 +125,13 @@ Boards from the current files read `1=V+ 2=GND 3=X` / `4=FIRE 5=Y 8=FIRE2`,
 confirmed on 2026-09-27 by buzzing a real socket out on a breadboard, pad by pad, and a stick working on it. Buzzing a socket out before you
 solder it is still two minutes well spent: with a joystick plugged in, the plug
 identifies every contact for you. The procedure is under "Buzzing it out" in
-[`../hardware/joystick_board/NETLIST.md`](../hardware/joystick_board/NETLIST.md).
+[`../../hardware/coconanopcb/NETLIST.md`](../../hardware/coconanopcb/NETLIST.md).
 
 ---
 
 ## Getting the board made
 
-Upload [`../hardware/joystick_board/coco2_joystick-fab.zip`](../hardware/joystick_board/) —
+Upload [`../../hardware/coconanopcb/coconanopcb-fab.zip`](../../hardware/coconanopcb/) —
 it holds F.Cu, B.Cu, both silkscreens, both solder masks, Edge.Cuts and
 separate PTH/NPTH Excellon drill files.
 
@@ -422,13 +422,13 @@ them either.
 
 | | |
 |---|---|
-| Board files, netlist, the reasoning behind every net | [`../hardware/joystick_board/NETLIST.md`](../hardware/joystick_board/NETLIST.md) |
+| Board files, netlist, the reasoning behind every net | [`../../hardware/coconanopcb/NETLIST.md`](../../hardware/coconanopcb/NETLIST.md) |
 | Where to buy each part | [`../../parts/README.md`](../../parts/README.md) |
 | Joystick bring-up, trimming, what the Deluxe's levers do | [`joysticks.md`](joysticks.md) |
 | The headphone filter, measured | [`headphones.md`](headphones.md) |
 | The keyboard bridge | [`../tools/pico/README.md`](../tools/pico/README.md) |
 | The SD card program | [`../coco2_sdcard/README.md`](../coco2_sdcard/README.md) |
-| A printed case: two STLs, and what to measure first | [`../hardware/case/README.md`](../hardware/case/README.md) |
+| A printed case: two STLs, and what to measure first | [`../../hardware/case/README.md`](../../hardware/case/README.md) |
 | Operating the finished machine | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part seven |
 | Building it on a breadboard instead | [`CoCo2_Nano_Manual.pdf`](CoCo2_Nano_Manual.pdf), part six |
 | Everything else | [the main README](../README.md) |
