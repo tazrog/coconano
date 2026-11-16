@@ -71,3 +71,6 @@ hardware/coconanopcb/models3d/
 hardware/coconanopcb/coconanopcb_*3d.kicad_pcb
 hardware/coconanopcb/coconanopcb_*3d.kicad_pro
 hardware/coconanopcb/coconanopcb_*3d.kicad_prl
+
+# Third-party reference material (datasheets, product photos) -- local only
+ref/
