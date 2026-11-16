@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Nano SD Card -- set up one SD card for the Tang Nano 20K's machines: the
-CoCo 2, the CoCo 3 or Nano09, each a profile with its own folders, settings
-and firmware.  Cartridges, disks, tapes and ROMs (or Nano09's files) go on in
+CoCo 2, the CoCo 3 or the Tang09, each a profile with its own folders, settings
+and firmware.  Cartridges, disks, tapes and ROMs (or the Tang09's files) go on in
 the layout and names that machine's FPGA reads; what the machine saved comes
 back first (sync); and the board and its keyboard Pico can be flashed with
 the profile's release.
 
-    ./coco2_sdcard.py                  the window
-    ./coco2_sdcard.py --cli CARD [..]  the same thing from a terminal (--help)
+    ./nano_sdcard.py                   the window
+    ./nano_sdcard.py --cli CARD  [..]  the same thing from a terminal (--help)
 """
 
 import argparse
@@ -28,9 +28,9 @@ APP_TITLE = "Nano SD Card"
 # Command line
 # ==========================================================================
 def cli(argv):
-    ap = argparse.ArgumentParser(prog="coco2_sdcard.py --cli",
+    ap = argparse.ArgumentParser(prog="nano_sdcard.py --cli",
                                  description="Lay out an SD card for the Tang Nano "
-                                             "20K's CoCo 2, CoCo 3 or Nano09.")
+                                             "20K's CoCo 2, CoCo 3 or Tang09.")
     ap.add_argument("card", nargs="?", help="the card's mount point")
     ap.add_argument("--profile", choices=sdcore.PROFILE_ORDER,
                     help="the machine to set the card up for (default: the "
@@ -39,7 +39,7 @@ def cli(argv):
         ap.add_argument(f"--{kind}s", dest=kind, metavar="DIR",
                         help=f"{label} folder ('' to leave that folder alone)")
     ap.add_argument("--files", dest="file", metavar="DIR",
-                    help="Nano09: the folder copied onto the card's root")
+                    help="Tang09: the folder copied onto the card's root")
     ap.add_argument("--no-blank-tapes", action="store_true",
                     help="do not add the ten blank tapes in /TAPES/BLANK")
     ap.add_argument("--no-folders", action="store_true",
@@ -58,9 +58,8 @@ def cli(argv):
     ap.add_argument("--settings", type=lambda s: int(s, 0), default=None,
                     help="settings word for it (default: the profile's settings)")
     ap.add_argument("--auto", metavar="FILE",
-                    help="CoCo 2 and Nano09: the program the machine starts by itself "
-                         "at power-up (CoCo 2: a disk, tape or cartridge; Nano09: a "
-                         ".BIN, .BAT or .BAS), kept in the profile; '' for none")
+                    help="CoCo 2: the program the machine starts by itself at power-up "
+                         "(a disk, tape or cartridge), kept in the profile; '' for none")
     ap.add_argument("--auto-program", metavar="NAME",
                     help="with --auto and a disk: the program on it to start "
                          "(default: its first BASIC program)")
@@ -1693,12 +1692,6 @@ def gui():
                      "loaded. A disk's saved files and high scores come back to the "
                      "file chosen here at every sync. Needs CoCo 2 firmware "
                      "20261027.01b or later.",
-            "nano09": "Nano09 starts this one program (.BIN, .BAT or .BAS) by itself "
-                      "each time the board is switched on. It goes on the card as "
-                      "/AUTO/AUTO.BIN (.BAT, .BAS), before any AUTOEXEC in the root. "
-                      "Hold <b>SHIFT</b> while the board starts to skip it. A BASIC "
-                      "program saved over on the card comes back to the file chosen "
-                      "here at every sync. Needs Nano09 firmware newer than 20261027.02.",
         }
 
         def load_auto_widgets(self):
@@ -1712,7 +1705,7 @@ def gui():
                 exts = sdcore.AUTO_KIND
             else:
                 flt.set_name("Programs, scripts and BASIC")
-                exts = sdcore.NANO_AUTO
+                exts = sdcore.FILES_AUTO
             for ext in exts:
                 flt.add_pattern(f"*.{ext}")
                 flt.add_pattern(f"*.{ext.upper()}")
@@ -1764,7 +1757,7 @@ def gui():
                 what = {"cart": "the CoCo loads the cartridge, which starts itself",
                         "disk": f"the CoCo puts it in drive 0 and types <b>{esc(ap.typed)}</b>",
                         "tape": f"the CoCo puts it on the deck and types <b>{esc(ap.typed)}</b>",
-                        "file": "Nano09 runs it"}[ap.kind]
+                        "file": "the machine runs it"}[ap.kind]
                 text = (f"On the card as <b>/AUTO/{esc(ap.card_name)}</b>. At power-up "
                         f"{what}. "
                         + {"new": "It goes on at the next transfer.",

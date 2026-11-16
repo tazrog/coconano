@@ -9,7 +9,7 @@ appear in the pictures.
 
 The program is run as it is, headless: GTK's broadway backend (broadwayd, part
 of GTK 3) stands in for a display, and the program's own snapshot mode
-(COCO2SD_SNAPSHOT, in coco2_sdcard.py) renders the window to a PNG and quits.
+(COCO2SD_SNAPSHOT, in sdcard/nano_sdcard.py) renders the window to a PNG and quits.
 It runs with HOME set to a scratch folder holding a staged set of sample
 cartridges, disks and tapes and an empty "SD card" folder, so nothing of the
 user's own setup -- folders, cards, history -- shows, and nothing of it is
@@ -25,7 +25,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-APP = os.path.join(ROOT, "coco2_sdcard", "coco2_sdcard.py")
+APP = os.path.join(ROOT, "..", "sdcard", "nano_sdcard.py")
 OUT = os.path.join(ROOT, "docs", "img", "sdtool")
 TABS = ["card", "folders", "options", "autostart", "sync", "board"]
 

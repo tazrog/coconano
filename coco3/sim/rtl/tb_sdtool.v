@@ -1,7 +1,7 @@
 // Does the FPGA see the card the SD card tool just wrote?
 //
 // sd_store.v itself, against sd_card_model.v reading an image that
-// coco3_sdcard/tests/test_rtl.py has built with mkfs.vfat and filled by
+// sdcard/tests/test_rtl.py has built with mkfs.vfat and filled by
 // running the real transfer into it.  This does not check the card -- the
 // tool's own tests do that -- it DUMPS what the FPGA lists: the home menu,
 // then every folder it can open, one and two levels down, in the order the

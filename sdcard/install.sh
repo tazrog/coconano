@@ -31,15 +31,15 @@ if ((${#missing[@]})); then
     echo "On Ubuntu / Pop!_OS:  sudo apt install python3-gi gir1.2-gtk-3.0 python3-numpy udisks2 dosfstools"
 fi
 
-chmod +x "$HERE/coco2_sdcard.py" "$HERE/fatscan.py"
+chmod +x "$HERE/nano_sdcard.py" "$HERE/fatscan.py"
 mkdir -p "$APPS"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Nano SD Card
 GenericName=SD card builder
-Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2, CoCo 3 or Nano09
-Exec="$HERE/coco2_sdcard.py"
+Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2, CoCo 3 or Tang09
+Exec="$HERE/nano_sdcard.py"
 Path=$HERE
 Icon=$HERE/icon.png
 Terminal=false
@@ -50,4 +50,4 @@ EOF
 chmod +x "$DESKTOP"
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true
 echo "installed $DESKTOP"
-echo "Find \"Nano SD Card\" in the application menu, or run $HERE/coco2_sdcard.py"
+echo "Find \"Nano SD Card\" in the application menu, or run $HERE/nano_sdcard.py"

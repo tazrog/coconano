@@ -216,14 +216,14 @@ try:
     check(sdcore.read(zork).startswith(b"MORE"), "an older-dated copy here takes the card's")
     check(sdcore.read(rebuilt) == b"\x22" * 161280, "a newer one here is left as it is")
 
-    # --- switch to Nano09 -------------------------------------------------------
-    print("\nswitch the card to Nano09")
+    # --- switch to Tang09 -------------------------------------------------------
+    print("\nswitch the card to Tang09")
     put(os.path.join(card, "CARTS", "ONLYHERE.CCC"), b"\x77" * 4096)
     nfiles = os.path.join(tmp, "nano")
     put(os.path.join(nfiles, "hello.bin"), b"\x00\x00\x05\x0e\x00HELLO")
     put(os.path.join(nfiles, "Games", "pacman.bin"), b"\x01" * 3000)
     put(os.path.join(nfiles, "a very long name.bas"), b"10 PRINT 1\r")
-    nprof = sdcore.default_profile("nano09")
+    nprof = sdcore.default_profile("tang09")
     nprof["sources"]["file"] = nfiles
     res = sdcore.sync_card(card, "coco2", prof, switching=True, **quiet)
     check(("CARTS/ONLYHERE.CCC", "a cartridge on the card only") in res.leftovers,
@@ -233,27 +233,27 @@ try:
     check(left == ["CARTS/ONLYHERE.CCC"] and not sdcore.card_cfg_path(card, "coco2"),
           f"the CoCo 2's files and COCO2.CFG come off, the one left kept ({left})")
     check(os.path.isdir(os.path.join(card, "PRINTS")), "/PRINTS stays")
-    plan, problems = transfer(card, "nano09", nprof)
-    names = sorted(r for r, _ in sdcore.platform_files(card, "nano09"))
+    plan, problems = transfer(card, "tang09", nprof)
+    names = sorted(r for r, _ in sdcore.platform_files(card, "tang09"))
     check(problems == [] and names == ["AVERYLON.BAS", "GAMES/PACMAN.BIN", "HELLO.BIN"],
-          f"Nano09's files go on under 8.3 names, folders kept ({names})")
-    check(sdcore.read(os.path.join(card, "NANO09.CFG")) == sdcore.NANO_DEFAULT_CFG,
-          "with a NANO09.CFG as its OS writes one")
-    check(sdcore.card_platform(card) == ("nano09", "cfg"), "and the card says it is Nano09's")
+          f"Tang09's files go on under 8.3 names, folders kept ({names})")
+    check(sdcore.read(os.path.join(card, "TANG09.CFG")) == sdcore.FILES_DEFAULT_CFG,
+          "with a TANG09.CFG, the mark that says whose card it is")
+    check(sdcore.card_platform(card) == ("tang09", "cfg"), "and the card says it is Tang09's")
 
-    # Nano09 saves a program and changes its settings
+    # the Tang09 saves a program, and the mark is changed
     put(os.path.join(card, "MYPROG.BAS"), b"10 GOTO 10\r")
-    cfg09 = b"N091" + bytes([80, 30, 0x1F, 4, 1, 20]) + bytes(6)
-    put(os.path.join(card, "NANO09.CFG"), cfg09)
+    cfg09 = b"T09CFG01" + bytes([1, 2, 3, 4]) + bytes(4)
+    put(os.path.join(card, "TANG09.CFG"), cfg09)
 
     print("\nand back to the CoCo 2")
-    res = sdcore.sync_card(card, "nano09", nprof, switching=True, **quiet)
+    res = sdcore.sync_card(card, "tang09", nprof, switching=True, **quiet)
     check(sdcore.read(os.path.join(nfiles, "MYPROG.BAS")) == b"10 GOTO 10\r",
-          "the program Nano09 saved comes back into its profile")
+          "the program Tang09 saved comes back into its profile")
     check(bytes.fromhex(nprof["card_cfg"]) == cfg09, "and its settings with it")
-    sdcore.switch_clear(card, "nano09", res, **quiet)
-    check(sdcore.platform_files(card, "nano09") == [] and not
-          os.path.exists(os.path.join(card, "NANO09.CFG")), "Nano09's files come off")
+    sdcore.switch_clear(card, "tang09", res, **quiet)
+    check(sdcore.platform_files(card, "tang09") == [] and not
+          os.path.exists(os.path.join(card, "TANG09.CFG")), "Tang09's files come off")
     plan, problems = transfer(card, "coco2", prof)
     check(problems == [] and sdcore.card_platform(card) == ("coco2", "cfg"),
           "the CoCo 2's go back on")
@@ -264,10 +264,10 @@ try:
     c = sdcore.read(os.path.join(card, "COCO2.CFG"))
     check(c[:8] == b"CC2CFG01" and c[10:18] == bytes(8),
           "its COCO2.CFG comes back from the profile, the clusters in it cleared")
-    put(os.path.join(card, "NANO09.CFG"), cfg09)
+    put(os.path.join(card, "TANG09.CFG"), cfg09)
     check(sdcore.card_platform(card)[1] == "several", "two settings files are noticed")
-    os.remove(os.path.join(card, "NANO09.CFG"))
-    plan, problems = transfer(card, "nano09", nprof)       # (left as Nano09 below)
+    os.remove(os.path.join(card, "TANG09.CFG"))
+    plan, problems = transfer(card, "tang09", nprof)       # (left as Tang09 below)
 
     # --- ROM sets --------------------------------------------------------------
     print("\nROM sets: folders in /CUSTOM")
@@ -297,8 +297,8 @@ try:
     os.makedirs(fwd)
     fs = b"\x5a" * 4000
     uf2 = b"UF2\n" + bytes(508)
-    with zipfile.ZipFile(os.path.join(fwd, "nano09-20261008.01.zip"), "w") as z:
-        z.writestr("nano09.fs", fs)
+    with zipfile.ZipFile(os.path.join(fwd, "tang09-firmware-20261008.01.zip"), "w") as z:
+        z.writestr("tang09.fs", fs)
         z.writestr("flash.sh", "exit 0\n")
         z.writestr("nano09_kbd.uf2", uf2)
         z.writestr("manifest.json", json.dumps(
@@ -311,10 +311,10 @@ try:
                 {"format": 1, "name": "CoCo 3 Nano", "version": v,
                  "device": "GW2AR-18C", "bitstream": "coco3.fs", "size": len(fs),
                  "sha256": hashlib.sha256(fs).hexdigest()}))
-    fw = sdcore.read_firmware(os.path.join(fwd, "nano09-20261008.01.zip"))
-    check(fw.platform == "nano09" and fw.bitstream == "nano09.fs" and fw.uf2 == "nano09_kbd.uf2",
-          "Nano09's zip reads: its machine, bitstream and Pico firmware")
-    check(sdcore.pico_firmware("nano09", fw, project=os.path.join(tmp, "none")) is None,
+    fw = sdcore.read_firmware(os.path.join(fwd, "tang09-firmware-20261008.01.zip"))
+    check(fw.platform == "tang09" and fw.bitstream == "tang09.fs" and fw.uf2 == "nano09_kbd.uf2",
+          "a Tang09 zip with an old-style manifest reads: its machine, bitstream and Pico firmware")
+    check(sdcore.pico_firmware("tang09", fw, project=os.path.join(tmp, "none")) is None,
           "an old zip's own nano09_kbd.uf2 is a fork from before, never offered")
     with zipfile.ZipFile(os.path.join(fwd, "coco2nano-firmware-20261020.01b.zip"), "w") as z:
         z.writestr("coco2.fs", fs)

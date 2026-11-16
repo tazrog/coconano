@@ -692,8 +692,7 @@ src/sd/sd_spi.v          SPI for the card
 src/sd/sd_store.v        FAT32, catalogue, loader, disk server, tape, settings, files
 src/sound/coco_audio.v   the analogue sound path
 src/video/               menu overlay, volume bar, raster, pillarbox, HDMI
-coco3_sdcard/            the SD card program as it was when this core forked
-                         (the CoCo Nano's own now has a CoCo 3 profile)
+../sdcard/               the SD card program, shared: its CoCo 3 profile
 docs/                    joysticks, headphones, the CoCo 2 Nano's manual
 ../hardware/             the board and cases, shared with coco2/ and tang09/
 sim/                     RTL testbenches, the 6809 tests, test cartridge and tape

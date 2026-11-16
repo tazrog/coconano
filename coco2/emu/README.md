@@ -66,7 +66,7 @@ COCO2.CFG                 the settings, shared with a real card
   With no BASIC the menu opens on ROM SETS and says so: put one in `ROMS/`
   and press **F5**.
 - **Any card works**: a mounted microSD card, a folder the
-  [SD card program](../coco2_sdcard/README.md) staged with **Folder…**, or a
+  [SD card program](../../sdcard/README.md) staged with **Folder…**, or a
   folder of your own. Folder names are matched in any case, and the SD card
   program's source folders (`cart`, `disks`, `tape`, `roms`, `custom`) are
   taken as well, so a folder of sources works as a card.

@@ -27,9 +27,8 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
   * /PRINTS, where the virtual printer files every print job as PRINTnn.TXT
     (FPGA build 20261002.02b on).  The CoCo only prints to the card if the
     folder is there, so every transfer makes it.
-  * /AUTO, the one program the CoCo 2 or Nano09 starts by itself at power-up
-    unless SHIFT is held (CoCo 2 FPGA build 20261027.01b on; Nano09 firmware
-    after 20261027.02).  Its name says how: see auto_plan.
+  * /AUTO, the one program the CoCo 2 starts by itself at power-up unless
+    SHIFT is held (CoCo 2 FPGA build 20261027.01b on).  Its name says how: see auto_plan.
 
 One card serves three machines on the same board, each a PROFILE here with
 its own folders, settings and firmware (PLATFORMS below):
@@ -37,8 +36,9 @@ its own folders, settings and firmware (PLATFORMS below):
   * CoCo 2   the layout above, COCO2.CFG
   * CoCo 3   the same folders (coco3/src/sd/sd_store.v), 32 KB cartridges, the
              32 KB CoCo 3 ROM in /ROMS, COCO3.CFG
-  * Nano09   no folders of its own: programs and files anywhere on the card
-             under 8.3 names (nano09/os), NANO09.CFG
+  * Tang09   no folders of its own: programs and files anywhere on the card
+             under 8.3 names (tang09/os, TangOS), TANG09.CFG -- a mark this
+             program writes; TangOS has no settings file and ignores it
 
 The card says which machine it was last set up for by the .CFG file in its
 root.  Before anything is written to it, its disks and tapes are SYNCED back
@@ -147,10 +147,10 @@ PLATFORMS = {
                       "coco2nano-firmware-", "coco2.fs", "CoCo 2 Nano", 0x0001),
     "coco3": Platform("coco3", "CoCo 3", "COCO3.CFG", b"CC3CFG01", "coco", "coco3",
                       "coco3nano-firmware-", "coco3.fs", "CoCo 3 Nano", 0x0009),
-    "nano09": Platform("nano09", "Nano09", "NANO09.CFG", b"N091", "files", "nano09",
-                       "nano09-", "nano09.fs", "Nano09", 0),
+    "tang09": Platform("tang09", "Tang09", "TANG09.CFG", b"T09CFG01", "files", "tang09",
+                       "tang09-firmware-", "tang09.fs", "Tang09", 0),
 }
-PROFILE_ORDER = ("coco2", "coco3", "nano09")
+PROFILE_ORDER = ("coco2", "coco3", "tang09")
 
 # What differs between the two CoCos' cards.  The CoCo 3's ROM is one 32 KB
 # image with its RESET vector anywhere in $8000-$FFFF, and its cartridge
@@ -392,7 +392,7 @@ def sub_parts(sub):
 @dataclasses.dataclass
 class Item:
     kind: str                 # cart / disk / tape / rom / custom; "romset", a
-                              # file of a ROM set folder in /CUSTOM; "file", Nano09's
+                              # file of a ROM set folder in /CUSTOM; "file", Tang09's
     card_name: str            # 8.3 name on the card
     size: int
     src: str = ""             # source path, "" for generated content
@@ -405,7 +405,7 @@ class Item:
 
     @property
     def where(self):
-        """CARTS/ARCADE -- the card folder this goes in.  A Nano09 file's is
+        """CARTS/ARCADE -- the card folder this goes in.  A Tang09 file's is
         its folder from the card's root, "" in the root itself."""
         if self.kind == "file":
             return self.sub
@@ -535,7 +535,7 @@ def gather_sources(sources, left_out=None):
 
 def kind_rank(kind):
     """Where a kind sorts in the preview: the card's folders in menu order,
-    a ROM set's files after the custom ROMs, Nano09's files on their own."""
+    a ROM set's files after the custom ROMs, Tang09's files on their own."""
     return ORDER.index(kind) if kind in ORDER else {"romset": len(ORDER)}.get(kind, 0)
 
 
@@ -1173,7 +1173,7 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
     gen="card", so each can be unticked; "oncard" is one left as it is.
     """
     if PLATFORM.layout == "files":
-        plan = nano_plan(card, items, prune=prune, replace=replace,
+        plan = files_plan(card, items, prune=prune, replace=replace,
                          enabled=enabled, drop=drop, keep=keep)
         plan.auto = auto_plan(card if card and os.path.isdir(card) else "", auto)
         if plan.auto.status == "bad":
@@ -1528,14 +1528,14 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
 #
 # so a disk's card name is the name of the program on it that starts it.
 #
-# Nano09's OS runs /AUTO/AUTO.BIN, AUTO.BAT (a script) or AUTO.BAS (BASIC)
+# TangOS runs /AUTO/AUTO.BIN, AUTO.BAT (a script) or AUTO.BAS (BASIC)
 # at power-up, before the root's AUTOEXEC.BIN or AUTOEXEC.BAT; the program
 # goes on under that name, whatever it is called here.
 #
 # The profile keeps the program's own file here, and a sync brings the card's
 # copy back to it (_sync_auto).
-AUTO_PLATFORMS = ("coco2", "nano09")
-NANO_AUTO = {"bin": "a program", "bat": "a script", "bas": "a BASIC program"}
+AUTO_PLATFORMS = ("coco2",)
+FILES_AUTO = {"bin": "a program", "bat": "a script", "bas": "a BASIC program"}
 # what autostart.v can type: A-Z, 0-9 and -, eight at most
 TYPEABLE_RE = re.compile(r"^[A-Z0-9-]{1,8}$")
 AUTO_KIND = {"dsk": "disk", "jvc": "disk", "vdk": "disk",
@@ -1544,11 +1544,11 @@ AUTO_KIND = {"dsk": "disk", "jvc": "disk", "vdk": "disk",
 
 
 def auto_kind(path):
-    """cart / disk / tape for a file that can start the machine (Nano09:
-    "file"), else None."""
+    """cart / disk / tape for a file that can start the machine (a "files"
+    machine: "file"), else None."""
     ext = os.path.splitext(path)[1].lower().lstrip(".")
     if PLATFORM.layout == "files":
-        return "file" if ext in NANO_AUTO else None
+        return "file" if ext in FILES_AUTO else None
     return AUTO_KIND.get(ext)
 
 
@@ -1610,7 +1610,7 @@ def auto_choices(path):
     kind = auto_kind(path)
     if kind == "file":
         ext = os.path.splitext(path)[1].lower().lstrip(".")
-        return [{"how": "run", "program": "", "label": f"run it ({NANO_AUTO[ext]})"}]
+        return [{"how": "run", "program": "", "label": f"run it ({FILES_AUTO[ext]})"}]
     try:
         data = read(path)
     except OSError:
@@ -1770,7 +1770,7 @@ def _write(path, data):
 def execute(card, plan, log=print, progress=None, cancel=None):
     """Carry out a plan.  Returns a list of problems (empty on success)."""
     if PLATFORM.layout == "files":
-        return nano_execute(card, plan, log=log, progress=progress, cancel=cancel)
+        return files_execute(card, plan, log=log, progress=progress, cancel=cancel)
     problems = []
     progress = progress or (lambda frac, text: None)
     cancel = cancel or (lambda: False)
@@ -2111,28 +2111,28 @@ def card_cfg_path(card, key=None):
 
 
 # --------------------------------------------------------------------------
-# Nano09: files anywhere on the card
+# Tang09: files anywhere on the card
 # --------------------------------------------------------------------------
-# Nano09's OS (nano09/os) is a command line over FAT32: programs are .BIN,
-# .BAS and .BAT files run by name from the root or any folder, and SAVE,
-# EDIT and COPY write files of their own.  So its profile is ONE folder,
-# copied onto the card's root as it is, folders and all, under 8.3 names.
-# The CoCos' folders and settings files are not Nano09's.
+# TangOS (tang09/os) is a command line over FAT32 with folders: programs are
+# .BIN files run by name from the current folder or /BIN, and SAVE, COPY and
+# EDIT write files of their own.  So its profile is ONE folder, copied onto
+# the card's root as it is, folders and all, under 8.3 names.  The CoCos'
+# folders and settings files are not the Tang09's.
 COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} | set(PRINTS_ALIASES) \
     | {AUTO_FOLDER}
-NOT_NANO = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
-# NANO09.CFG as the OS writes it with nothing changed (menu.asm cfg_collect):
-# "N091", 40 columns, 28 rows, black on light green, border 0, HDMI 4:3, key
-# repeat after 28 frames.
-NANO_DEFAULT_CFG = (b"N091" + bytes([40, 28, 0xA0, 0, 0, 28])).ljust(16, b"\0")
+NOT_FILES = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
+# TANG09.CFG: TangOS keeps no settings on the card, so this is only the mark
+# that says the card is set up for the Tang09.  It costs a directory entry
+# and DIR lists it; nothing reads it but this program.
+FILES_DEFAULT_CFG = b"T09CFG01".ljust(16, b"\0")
 
 
-def nano_ext(ext):
+def files_ext(ext):
     return re.sub(r"[^A-Z0-9]", "", ext.upper())[:3]
 
 
 def scan_files(source):
-    """Items for a Nano09 profile's folder: every file in it and its folders,
+    """Items for a Tang09 profile's folder: every file in it and its folders,
     each with the 8.3 name and folder it gets on the card.  A file name and a
     folder name share one directory, as they do in FAT."""
     items = Items([])
@@ -2161,7 +2161,7 @@ def scan_files(source):
         dirs[:] = sorted((d for d in dirs if not _system(d)), key=str.lower)
         for d in dirs:
             name = folder_name(d, names)
-            if not here and name in NOT_NANO:
+            if not here and name in NOT_FILES:
                 card_dir[os.path.join(rel, d) if rel else d] = None
                 continue
             card_dir[os.path.join(rel, d) if rel else d] = join_sub(here, name)
@@ -2172,38 +2172,38 @@ def scan_files(source):
             if not os.path.isfile(p):
                 continue
             stem, ext = os.path.splitext(f)
-            base, ext = short_base(stem, "FILE"), nano_ext(ext[1:])
+            base, ext = short_base(stem, "FILE"), files_ext(ext[1:])
             if ext:
                 name = unique_name(base, ext, names)
             else:
                 name = folder_name(base, names)
             it = Item("file", name, os.path.getsize(p), p, sub=here)
-            if not here and name in NOT_NANO:
+            if not here and name in NOT_FILES:
                 it.ok, it.note = False, "a name the card keeps for a machine's own use"
             items.append(it)
     items.sort(key=lambda it: (it.sub, it.card_name))
     return items
 
 
-def nano_card_files(card):
-    """Nano09's files on the card: [CardFile] with `sub` the folder they are
+def files_card_files(card):
+    """Tang09's files on the card: [CardFile] with `sub` the folder they are
     in, as the card spells it."""
     out = []
-    for rel, path in platform_files(card, "nano09", auto=False):
+    for rel, path in platform_files(card, "tang09", auto=False):
         parts = rel.split("/")
         out.append(CardFile("file", "", parts[-1], path, os.path.getsize(path),
                             "/".join(parts[:-1])))
     return out
 
 
-def nano_plan(card, items, *, prune=False, replace=True, enabled=None,
+def files_plan(card, items, *, prune=False, replace=True, enabled=None,
               drop=(), keep=()):
-    """make_plan() for a Nano09 card: each file new, same, replaced or left,
+    """make_plan() for a Tang09 card: each file new, same, replaced or left,
     and the card's own files kept unless pruned or unticked."""
     items[:] = [it for it in items if it.gen != "card"]
     have_card = bool(card) and os.path.isdir(card)
     on = {}
-    for f in (nano_card_files(card) if have_card else []):
+    for f in (files_card_files(card) if have_card else []):
         on.setdefault((f.sub.upper(), f.upper), f)
     use = (enabled or {}).get("file", True)
     used = set()
@@ -2238,18 +2238,18 @@ def nano_plan(card, items, *, prune=False, replace=True, enabled=None,
         items.append(Item("file", f.upper, f.size, f.path, gen="card", status=st,
                           sub=f.sub, note=note))
     if any(not is_short_name(f.name) for f in on.values()):
-        warnings.append("Some files on the card have long names; Nano09 lists "
+        warnings.append("Some files on the card have long names; Tang09 lists "
                         "them by their ~1-style short names.")
     return Plan(items, False, prune, replace, False, Settings(), [], [], warnings, {})
 
 
-def nano_execute(card, plan, log=print, progress=None, cancel=None):
+def files_execute(card, plan, log=print, progress=None, cancel=None):
     problems = []
     progress = progress or (lambda frac, text: None)
     cancel = cancel or (lambda: False)
     work = [it for it in plan.items if it.status in ("new", "replace", "remove")]
     real = {}                       # UPPER card folder -> as the card spells it
-    for rel, _ in platform_files(card, "nano09", dirs=True, auto=False):
+    for rel, _ in platform_files(card, "tang09", dirs=True, auto=False):
         real.setdefault(rel.upper(), rel)
 
     def folder(sub):
@@ -2294,7 +2294,7 @@ def nano_execute(card, plan, log=print, progress=None, cancel=None):
     problems += write_auto(card, plan.auto, log=log)
     if card_cfg_path(card) is None and plan.cfg_fallback:
         _write(os.path.join(card, PLATFORM.cfg_name), plan.cfg_fallback)
-        log(f"write {PLATFORM.cfg_name}, so the card says it is set up for Nano09")
+        log(f"write {PLATFORM.cfg_name}, so the card says it is set up for {PLATFORM.name}")
     os.sync()
     progress(1.0, "done")
     return problems
@@ -2307,10 +2307,10 @@ def platform_files(card, key, dirs=False, auto=True):
     """[(path below the card, absolute path)] of every file that belongs to a
     machine's layout, in directory order: for a CoCo everything in its five
     folders (any alias, any depth) and its cartridges loose in the root; for
-    Nano09 everything else.  dirs=True lists the folders instead.  The card
+    the Tang09 everything else.  dirs=True lists the folders instead.  The card
     reader's own folders and the settings files are never in it.  /AUTO,
-    the auto-start program's, is in it for both (auto=False: for Nano09,
-    not, where its own files are meant)."""
+    the auto-start program's, is in it for a CoCo (auto=False: for
+    the Tang09, not, where its own files are meant)."""
     out = []
     coco = PLATFORMS[key].layout == "coco"
 
@@ -2339,8 +2339,8 @@ def platform_files(card, key, dirs=False, auto=True):
         if _system(e.name):
             continue
         if e.is_dir(follow_symlinks=False):
-            nano_auto = not coco and auto and up == AUTO_FOLDER and key in AUTO_PLATFORMS
-            if nano_auto or ((up in COCO_DIRS and up not in PRINTS_ALIASES) if coco
+            files_auto = not coco and auto and up == AUTO_FOLDER and key in AUTO_PLATFORMS
+            if files_auto or ((up in COCO_DIRS and up not in PRINTS_ALIASES) if coco
                              else up not in COCO_DIRS):
                 if dirs:
                     out.append((e.name, e.path))
@@ -2348,7 +2348,7 @@ def platform_files(card, key, dirs=False, auto=True):
         elif e.is_file(follow_symlinks=False) and not dirs:
             if coco and up.endswith(".CCC"):
                 out.append((e.name, e.path))
-            elif not coco and up not in NOT_NANO:
+            elif not coco and up not in NOT_FILES:
                 out.append((e.name, e.path))
     return out
 
@@ -2357,7 +2357,7 @@ def card_platform(card):
     """(key, how) for the machine a card is set up for.
 
     how is "cfg" when its settings file says so -- COCO2.CFG, COCO3.CFG or
-    NANO09.CFG in the root, each starting with its machine's own mark --
+    TANG09.CFG in the root, each starting with its machine's own mark --
     "guess" when there is none but its files look like one machine's (the
     CoCo 2 only writes COCO2.CFG once a setting is saved), "several" when
     more than one settings file is there, and (None, "empty") for a card
@@ -2374,12 +2374,12 @@ def card_platform(card):
             if head.startswith(PLATFORMS[k].cfg_magic):
                 found.append(k)
     coco_files = bool(platform_files(card, "coco2"))
-    nano_files = bool(platform_files(card, "nano09", auto=False))
+    files_files = bool(platform_files(card, "tang09", auto=False))
     if len(found) == 1:
         return found[0], "cfg"
     if len(found) > 1:
         cocos = [k for k in found if PLATFORMS[k].layout == "coco"]
-        if cocos and (coco_files or not nano_files):
+        if cocos and (coco_files or not files_files):
             return cocos[0], "several"
         return found[0], "several"
     if coco_files:
@@ -2389,8 +2389,8 @@ def card_platform(card):
             if any(rom_role(p) == "basic" for p in roms):
                 return "coco3", "guess"
         return "coco2", "guess"
-    if nano_files:
-        return "nano09", "guess"
+    if files_files:
+        return "tang09", "guess"
     return None, "empty"
 
 
@@ -2567,7 +2567,7 @@ def profile_cfg(prof, key):
     except ValueError:
         data = b""
     if p.layout == "files":
-        return data[:16] if data.startswith(p.cfg_magic) else NANO_DEFAULT_CFG
+        return data[:16] if data.startswith(p.cfg_magic) else FILES_DEFAULT_CFG
     if data.startswith(p.cfg_magic) and len(data) >= 18:
         return (data[:10] + bytes(8) + data[18:512]).ljust(512, b"\0")
     with platform(key):
@@ -2935,9 +2935,8 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
 def _sync_auto(rel, path, prof, srcs, rec, agree, res, log, all_disks, bases):
     """The auto-start program comes back to the file it was copied from,
     which the profile names: a disk the machine saved on is copied or merged
-    into it as any disk is, and so is a Nano09 program (a BASIC one can be
-    saved over).  With no such file any more, one it changed comes into the
-    disks (Nano09: files) folder; a cartridge or a tape never changes."""
+    into it as any disk is.  With no such file any more, one it changed comes
+    into the disks folder; a cartridge or a tape never changes."""
     kind = auto_card_kind(rel)
     size, c = os.path.getsize(path), _sha1_hex(path)
     src = (prof.get("autostart") or {}).get("src") or ""
@@ -3014,10 +3013,10 @@ def _sync_files(card, prof, srcs, rec, agree, res, log, progress, cancel):
         index[(it.sub.upper(), it.card_name)] = it
         if it.sub:
             sub_dirs.setdefault(it.sub.upper(), os.path.dirname(it.src))
-    for rel, path in platform_files(card, "nano09"):
+    for rel, path in platform_files(card, "tang09"):
         if rel.upper().startswith(AUTO_FOLDER + "/"):
             _sync_auto(rel, path, prof, srcs, rec, agree, res, log, False, None)
-    files = platform_files(card, "nano09", auto=False)
+    files = platform_files(card, "tang09", auto=False)
     for i, (rel, path) in enumerate(files):
         if cancel():
             raise Cancelled()
@@ -3231,6 +3230,8 @@ def default_sources():
     proj = fpga_project()
     bases = ([os.path.dirname(proj)] if proj else []) + [os.path.dirname(HERE)]
     bases += [os.path.join(b, "coco2nano") for b in list(bases)]
+    # and inside each machine's folder of the CoCo Nano tree (coco3/cart ...)
+    bases += [os.path.join(os.path.dirname(HERE), p.project) for p in PLATFORMS.values()]
     guess = {"cart": ("cart", "carts"), "disk": ("disks", "disk", "DISKS"),
              "tape": ("tape", "tapes"), "rom": ("roms", "rom"),
              "custom": ("custom", "customs")}
@@ -3303,7 +3304,7 @@ def save_config(cfg):
 # what their failure modes mean, so there is one place that can be wrong --
 # and a zip can be flashed on a computer that has no FPGA project at all.
 FPGA_GUESSES = (
-    os.path.dirname(HERE),                       # coco2/coco2_sdcard
+    os.path.dirname(HERE),                       # coco2/coco2_sdcard, as it was
     os.path.join(os.path.dirname(HERE), "coco2"),
     os.path.join(HERE, "..", "coco2"),
 )
@@ -3338,7 +3339,7 @@ class Firmware:
 
 def firmware_platform(manifest, bitstream):
     """Which machine a firmware zip builds: its manifest's name, else its
-    bitstream's file name (Nano09's manifest has neither format nor name)."""
+    bitstream's file name (a manifest with neither format nor name)."""
     for k, p in PLATFORMS.items():
         if manifest.get("name") == p.fw_name:
             return k
@@ -3353,9 +3354,9 @@ def read_firmware(path):
     sentence fit to show the user if it is not one, or is damaged.
 
     Two kinds of manifest are read: the CoCos' (tools/make_firmware.py:
-    format 1, device, bitstream, size, sha256) and Nano09's
-    (tools/make_release.py: only version and sha256, its bitstream the one
-    .fs in the zip), which is taken as format 0."""
+    format 1, device, bitstream, size, sha256) and the older kind with only
+    version and sha256, its bitstream the one .fs in the zip, which is taken
+    as format 0."""
     try:
         z = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as e:
@@ -3508,7 +3509,7 @@ def pico_firmware(key=None, fw=None, project=None):
     builds (tools/pico/build/coco_kbd.uf2), else the coco_kbd.uf2 in a
     firmware zip.  None if neither.  `key` is accepted for the callers that
     still say which machine they are setting up; every machine takes the
-    same firmware.  A zip's other .uf2 (Nano09's old nano09_kbd.uf2) is a
+    same firmware.  A zip's other .uf2 (the old nano09_kbd.uf2) is a
     fork from before, and is never offered."""
     project = project or fpga_project()
     if project:

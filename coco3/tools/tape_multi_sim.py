@@ -25,7 +25,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RTL = os.path.join(ROOT, "sim", "rtl")
-sys.path.insert(0, os.path.join(ROOT, "coco3_sdcard"))
+sys.path.insert(0, os.path.join(ROOT, "..", "sdcard"))
 import sdcore  # noqa: E402
 
 BLANK = 256 * 1024

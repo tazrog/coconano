@@ -201,46 +201,20 @@ try:
     sdcore.switch_clear(card, "coco2", res, log=lambda t: None)
     check(auto_dir(card) is None, "and goes with its other files")
 
-    print("\nNano09")
-    files = os.path.join(src, "nano")
-    star = put(os.path.join(files, "Games", "star.bas"), b'10 PRINT "STAR"\n')
+    print("\nTang09")
+    files = os.path.join(src, "tang")
+    put(os.path.join(files, "Games", "star.bin"), b"\x00\x00\x01\x30\x00\x39\xff\x00\x00\x30\x00")
     put(os.path.join(files, "hello.bin"), b"\x00\x00\x01\x30\x00\x39\xff\x00\x00\x30\x00")
-    nprof = {"sources": {"file": files}, "enabled": {"file": True}}
-    nspec = {"on": True, "src": star, "how": "run", "program": ""}
-
-    def ntransfer(card, spec, **kw):
-        with sdcore.platform("nano09"):
-            items = sdcore.scan_files(files)
-            plan = sdcore.make_plan(card, items, auto=spec, **kw)
-            problems = sdcore.execute(card, plan, log=lambda t: None)
-            sdcore.record_card(card, "nano09")
-        return plan, problems
-
-    with sdcore.platform("nano09"):
-        check([c["how"] for c in sdcore.auto_choices(star)] == ["run"],
-              "a .BAS can be started")
-        check(sdcore.auto_target(nspec)[:2] == ("AUTO.BAS", "file"),
-              "it goes on as /AUTO/AUTO.BAS")
-        check(sdcore.auto_choices(os.path.join(src, "disks", "Games", "apex1.dsk")) == [],
-              "a CoCo disk cannot")
+    check("tang09" not in sdcore.AUTO_PLATFORMS, "TangOS has no auto start, so its profile has none")
     ncard = os.path.join(tmp, "ncard")
     os.makedirs(ncard)
-    plan, problems = ntransfer(ncard, nspec)
-    check(problems == [] and auto_dir(ncard) == ["AUTO.BAS"]
-          and os.path.isfile(os.path.join(ncard, "GAMES", "STAR.BAS")),
-          f"/AUTO/AUTO.BAS beside the card's own GAMES/STAR.BAS ({problems})")
-    plan, _ = ntransfer(ncard, nspec, prune=True)
-    check(plan.auto.status == "same" and auto_dir(ncard) == ["AUTO.BAS"]
-          and not any(it.status == "remove" for it in plan.items),
-          "again, with remove-what-is-not-in-my-folder: /AUTO is not one of the files")
-    put(os.path.join(ncard, "AUTO", "AUTO.BAS"), b'10 PRINT "STAR"\n20 PRINT "MORE"\n')
-    res = sdcore.sync_card(ncard, "nano09", dict(nprof, autostart=nspec), log=lambda t: None)
-    check(("AUTO/AUTO.BAS", star) in res.copied and b"MORE" in sdcore.read(star),
-          f"a BASIC program saved over on the card comes back to Games/star.bas ({res.copied})")
-    check(not any("AUTO" in d for _, d in res.copied if d != star),
-          "and nowhere else")
-    plan, _ = ntransfer(ncard, dict(nspec, on=False))
-    check(auto_dir(ncard) is None, "turned off: /AUTO goes")
+    with sdcore.platform("tang09"):
+        items = sdcore.scan_files(files)
+        plan = sdcore.make_plan(ncard, items, auto=None)
+        problems = sdcore.execute(ncard, plan, log=lambda t: None)
+    check(problems == [] and auto_dir(ncard) is None
+          and os.path.isfile(os.path.join(ncard, "GAMES", "STAR.BIN")),
+          f"its files go on, and no /AUTO with them ({problems})")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

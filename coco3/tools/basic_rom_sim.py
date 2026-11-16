@@ -127,7 +127,7 @@ def make_card(img, files, boot=None):
                        capture_output=True)
 
 
-FATSCAN = os.path.join(ROOT, "coco3_sdcard", "fatscan.py")
+FATSCAN = os.path.join(ROOT, "..", "sdcard", "fatscan.py")
 
 
 def first_cluster(img, folder, name):

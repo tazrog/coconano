@@ -396,7 +396,7 @@ number to measure before printing. If yours differ, change it and run
 (`docs/img/case_3d_cover.png`, the top see-through, and
 `docs/img/case_3d_tall.png`, closed), and the closed tall case again
 for the SD card program's icon (`docs/img/case_icon.png`, which it copies to
-`coco2_sdcard/icon.png`; `./render_3d.sh icon` makes only that). It needs the
+`sdcard/icon.png`; `./render_3d.sh icon` makes only that). It needs the
 KiCad flatpak.
 
 Needs the manifold3d package (`pip install manifold3d`).

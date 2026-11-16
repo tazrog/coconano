@@ -7,7 +7,7 @@
 # ../coconanopcb/render.py manual; this script no longer writes them.
 #   docs/img/case_icon.png       the closed tall case, square, on nothing: the
 #                                SD card program's icon, copied to
-#                                coco2_sdcard/icon.png as well
+#                                sdcard/icon.png as well
 #
 #   ./render_3d.sh               all four
 #   ./render_3d.sh icon          the icon only
@@ -188,10 +188,10 @@ src.copy_area(x0, y0, x1 - x0, y1 - y0, sq, (side - (x1 - x0)) // 2, (side - (y1
 sq.scale_simple(256, 256, GdkPixbuf.InterpType.HYPER).savev(sys.argv[2], "png", [], [])
 print("wrote", sys.argv[2])
 EOF
-cp "$IMG/case_icon.png" ../../coco2/coco2_sdcard/icon.png
+cp "$IMG/case_icon.png" ../../sdcard/icon.png
 rm -rf "$R"
 if [ "$ONLY" = icon ]; then
-    echo "wrote case_icon.png, and copied it to coco2_sdcard/icon.png"
+    echo "wrote case_icon.png, and copied it to sdcard/icon.png"
 else
-    echo "wrote case_3d_tall.png and case_icon.png (copied to coco2_sdcard/icon.png)"
+    echo "wrote case_3d_tall.png and case_icon.png (copied to sdcard/icon.png)"
 fi

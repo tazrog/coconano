@@ -2,12 +2,12 @@
 
 A desktop program that sets up one microSD card, and the board, for any of the
 three machines the Tang Nano 20K runs: the **CoCo 2**, the **CoCo 3** and
-**Nano09**. Each is a **profile** with its own folders, settings and firmware.
+the **Tang09**. Each is a **profile** with its own folders, settings and firmware.
 For a CoCo it puts your cartridges, disks, tapes and ROMs on the card in the
 folders and file names its FPGA reads — **including the subfolders you keep
 them in**, which the CoCo's menu opens — writes its settings file, and adds
-ten blank tapes, `BLANK0`–`BLANK9`, for `CSAVE` in `/TAPES/BLANK`. For Nano09
-it copies one folder of programs and files onto the card's root. And it
+ten blank tapes, `BLANK0`–`BLANK9`, for `CSAVE` in `/TAPES/BLANK`. For the
+Tang09 it copies one folder of programs and files onto the card's root. And it
 **programs the profile's firmware zip onto the board**, and the keyboard
 Pico's firmware (one for all three machines) onto the Pico, the card and the
 board being two halves of the same job.
@@ -15,15 +15,15 @@ board being two halves of the same job.
 **What the machine saved comes back first.** Before anything is written to a
 card, its disks and tapes are **synced** into the profile of the machine the
 card is set up for: a game saved to a disk, a disk made with NEW BLANK DISK, a
-tape recorded with `CSAVE`. So one card can go from the CoCo 2 to Nano09 and
-back without losing anything (see [Sync](#sync) and
+tape recorded with `CSAVE`. So one card can go from the CoCo 2 to the Tang09
+and back without losing anything (see [Sync](#sync) and
 [Switching machines](#switching-machines)).
 
 | Profile | On the card | Its settings file | Firmware zips |
 |---|---|---|---|
 | CoCo 2 | `/CARTS` `/DISKS` `/TAPES` `/ROMS` `/CUSTOM` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
 | CoCo 3 | the same folders; 32 KB cartridges; the 32 KB `coco3.rom` as `/ROMS/COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip` |
-| Nano09 | one folder of yours, copied onto the root, folders and all, under 8.3 names | `NANO09.CFG` | `nano09/release/nano09-*.zip` |
+| Tang09 | one folder of yours, copied onto the root, folders and all, under 8.3 names; TangOS runs `.BIN` programs from any folder and `/BIN` | `TANG09.CFG`, a mark this program writes (TangOS has no settings file and ignores it) | `tang09/release/tang09-firmware-*.zip` (none made yet: flash with `make flash` in `tang09/`) |
 
 **The settings file says which machine a card is for.** The program reads it
 whenever a card is chosen and shows "The card is set up for the CoCo 2 (its
@@ -56,11 +56,12 @@ folder you kept it in. The preview shows where each file is going before
 anything is written. Keeping them apart is what stops an HDB-DOS being taken
 for part of the machine.
 
-It lives in the `coco2` project, as `coco2/coco2_sdcard`. It does not need
-the rest of the project to run — not even **Flash Nano…**, which programs a
+It lives at the top of the CoCo Nano repository, as `sdcard/`, beside the
+three machines' folders (`coco2/`, `coco3/`, `tang09/`). It does not need
+them to run — not even **Flash Nano…**, which programs a
 firmware zip from anywhere — except for `test_rtl.py`, which runs its
 `sd_store.v`. Your own
-cartridge, disk, tape and ROM folders are found beside the project
+cartridge, disk, tape and ROM folders are found at the top of the repository
 (`cart`, `disks`, `tape`, `roms`, `custom`) until you choose others.
 
 ## Install
@@ -71,7 +72,7 @@ cartridge, disk, tape and ROM folders are found beside the project
 
 That adds **Nano SD Card** to your application menu (for your user only;
 `./install.sh --remove` takes it out). You can also just run
-`./coco2_sdcard.py`.
+`./nano_sdcard.py`.
 
 It needs Python 3 with GTK 3 (`python3-gi`, `gir1.2-gtk-3.0`) and `udisks2`,
 which Ubuntu and Pop!_OS already have. `python3-numpy` is only needed to
@@ -82,11 +83,11 @@ convert WAV files, and `dosfstools` only for **Format FAT32**.
 The window has the machine and the card at the top, always in view, and the
 rest in tabs: **On the card** (what the transfer will do), **Folders**,
 **Options** (with the machine's settings and the printouts), **Auto start**
-(CoCo 2 and Nano09), **Sync**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
+(CoCo 2), **Sync**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
 the line between them to give either more room. The window remembers its
 size, the log's height and the tab it was on.
 
-1. **Machine** — the profile: CoCo 2, CoCo 3 or Nano09. Everything below
+1. **Machine** — the profile: CoCo 2, CoCo 3 or Tang09. Everything below
    is that profile's and is remembered with it. The line beside it says which
    machine the card is set up for now; if that is another one, the transfer
    **switches** the card (the button says so).
@@ -95,7 +96,7 @@ size, the log's height and the tab it was on.
    **Format FAT32…** (the **Board** tab) erases the card and formats it,
    after asking for your password. **Folder…** writes to any folder instead,
    for staging.
-3. **Folders** — the five folders to copy (Nano09: one). The CoCo 2's start
+3. **Folders** — the five folders to copy (Tang09: one). The CoCo 2's start
    out as `cart`, `disks`, `tape`, `roms` and `custom` next to the project or
    in `coco2nano/`; the CoCo 3 starts out sharing the CoCo 2's cartridges,
    disks and tapes, with its ROM from `coco3/roms`. Untick a row to leave that
@@ -195,8 +196,8 @@ your custom folder, and the printouts in `/PRINTS` are saved too (below). The
 card's settings file is kept in the profile, so switching back to that machine
 later puts the same settings back.
 
-Nano09's sync is the same for every file of its own on the card: a program it
-`SAVE`d comes back into the profile's folder.
+The Tang09's sync is the same for every file of its own on the card: a file
+TangOS wrote (`SAVE`, `COPY`, `EDIT`) comes back into the profile's folder.
 
 ### Switching machines
 
@@ -211,7 +212,7 @@ later. Either way:
    profile's folders (a cartridge put on the card by hand), lists it and asks
    whether to delete it or leave it on the card;
 3. takes that machine's files and settings file off the card: for a CoCo
-   its five folders and the cartridges in the root, for Nano09 everything
+   its five folders and the cartridges in the root, for the Tang09 everything
    else. `/PRINTS` and the card reader's own folders stay;
 4. copies every file of the new machine's profile on, and its settings file —
    its last one synced off a card (with the clusters in it cleared, since the
@@ -259,7 +260,7 @@ copies are left where they are; delete them on the card when you are done.
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
 | Remove card files that are not in my folders | Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders, **inside the card's folders as well as at the top**. You are shown the list, with the folder each file is in, and asked first. A folder left empty by this is removed too, so the menu has no empty page. Disks the CoCo made (`NEWnn.DSK`) and tapes it records into (`CSAVE.CAS`, `BLANK0-9.CAS`, and `TAPEnn.CAS` -- a blank the CoCo renamed after a save), and the blank disks `BLANK0-9.DSK`, are always kept. |
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
-| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. Nano09 keeps its settings in its own F12 menu, so its profile has no such option. |
+| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. The Tang09 keeps no settings on the card, so its profile has no such option. |
 
 **The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS` at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
@@ -277,7 +278,7 @@ by hand comes back into your custom folder at the next sync. Writing
 
 ### Auto start
 
-The **Auto start** tab (CoCo 2 and Nano09) chooses one program the CoCo starts by itself
+The **Auto start** tab (CoCo 2) chooses one program the CoCo starts by itself
 each time the board is switched on: a disk, a tape or a cartridge from
 anywhere on this computer. **Holding SHIFT while the board starts skips it**,
 and the CoCo stays at `OK` with nothing loaded. It needs CoCo 2 firmware
@@ -309,13 +310,8 @@ file on the card; the transfer after the sync gives it the saved files too.
 If the file chosen here is gone, a disk the CoCo changed comes into your disks
 folder instead, so nothing it saved is lost.
 
-**On Nano09** the program is a `.BIN`, a `.BAT` script or a `.BAS` BASIC
-program, and goes on as `/AUTO/AUTO.BIN` (`.BAT`, `.BAS`) whatever it is
-called here; Nano09's OS runs it at power-up before any `AUTOEXEC` in the
-root, after a second in which SHIFT skips it. `/AUTO` is not one of the files
-copied from your folder, so removing card files that are not in it never
-touches it. A BASIC program saved over on the card comes back to the file
-chosen here. It needs Nano09 firmware newer than 20261027.02.
+The Tang09 has no auto start (TangOS boots to its prompt), so its profile
+has no such tab.
 
 Unticking **Start** takes `/AUTO` off the card at the next transfer (after the
 sync has brought back what was saved). The CoCo needs one of its 128
@@ -336,7 +332,7 @@ The line beside the button names the newest release found for the profile.
 The file chooser opens on the profile's newest zip, in the folder you last
 used for it, else its project's `release/`. Choose the zip as it is — no
 unzipping. The program checks the manifest (a Tang Nano 20K's GW2AR-18C, a
-format it knows, and a bitstream whose SHA-256 and size match; Nano09's
+format it knows, and a bitstream whose SHA-256 and size match; an older,
 simpler manifest is read too) and refuses anything else, **including another
 machine's firmware**, then shows the version and build date and asks. It goes to the board's **SPI flash**, so
 it survives a power cycle and replaces what is on the board now. Power-cycle
@@ -365,7 +361,7 @@ Pico restarts on it. The `.uf2` is the one this project builds
 Unplug the board's own power first: the PC powers the board through the Pico
 while it is plugged in.
 
-From a terminal: `./coco2_sdcard.py --cli --flash ZIP` with no card, or
+From a terminal: `./nano_sdcard.py --cli --flash ZIP` with no card, or
 `--flash` alone for the profile's newest zip, and `--flash-sram` the same way
 to load it into the FPGA until the next power off; `--pico` copies the
 keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
@@ -429,29 +425,29 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 ## From a terminal
 
 ```bash
-./coco2_sdcard.py --cli /media/you/COCO2 --dry-run      # show the plan only
-./coco2_sdcard.py --cli /media/you/COCO2 --tidy --cfg --settings 0x0001
-./coco2_sdcard.py --cli /media/you/COCO2 --no-folders   # five flat folders
-./coco2_sdcard.py --cli /media/you/COCO2 --no-blank-tapes
-./coco2_sdcard.py --cli /media/you/COCO2 --sync      # bring the card's disks and tapes back
-./coco2_sdcard.py --cli /media/you/COCO2 --sync --no-merge   # a disk changed on both sides: the card's
-./coco2_sdcard.py --cli /media/you/COCO2 --profile nano09 --switch   # make it a Nano09 card
-./coco2_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
-./coco2_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk   # start APEX at power-up
-./coco2_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk --auto-program APEXGAME
-./coco2_sdcard.py --cli /media/you/COCO2 --auto ''     # no auto start
-./coco2_sdcard.py --cli --flash                        # program the profile's newest firmware zip
-./coco2_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
-./coco2_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
-./coco2_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
-./coco2_sdcard.py --cli --help
+./nano_sdcard.py --cli /media/you/COCO2 --dry-run      # show the plan only
+./nano_sdcard.py --cli /media/you/COCO2 --tidy --cfg --settings 0x0001
+./nano_sdcard.py --cli /media/you/COCO2 --no-folders   # five flat folders
+./nano_sdcard.py --cli /media/you/COCO2 --no-blank-tapes
+./nano_sdcard.py --cli /media/you/COCO2 --sync      # bring the card's disks and tapes back
+./nano_sdcard.py --cli /media/you/COCO2 --sync --no-merge   # a disk changed on both sides: the card's
+./nano_sdcard.py --cli /media/you/COCO2 --profile tang09 --switch   # make it a Tang09 card
+./nano_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
+./nano_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk   # start APEX at power-up
+./nano_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk --auto-program APEXGAME
+./nano_sdcard.py --cli /media/you/COCO2 --auto ''     # no auto start
+./nano_sdcard.py --cli --flash                        # program the profile's newest firmware zip
+./nano_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
+./nano_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
+./nano_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
+./nano_sdcard.py --cli --help
 ```
 
 `--dry-run` prints the plan, the home menu's entry count, and what opening
 each folder would come to, without syncing. A real transfer syncs first; a
 card set up for another machine is refused unless `--switch` is given, and
 `--drop-leftovers` lets the switch delete what the sync does not bring back.
-`--auto FILE` sets the CoCo 2's or Nano09's auto-start program in the profile (and `--auto ''`
+`--auto FILE` sets the CoCo 2's auto-start program in the profile (and `--auto ''`
 clears it); `--auto-program` picks the program on a disk, `--auto-how run` or
 `exec` the kind of a WAV tape.
 
@@ -481,7 +477,7 @@ recorded tape from `/TAPES/BLANK` to `/TAPES/SAVES`.
 `test_profiles.py` takes a card through what a user does: a CoCo 2 transfer,
 the machine saving to a disk, making one and recording a tape, a game rebuilt
 and one deleted here, then a sync and a transfer (each must go the right way);
-a switch to Nano09, Nano09 saving a program, and a switch back with
+a switch to the Tang09, the Tang09 saving a program, and a switch back with
 everything restored; ROM sets; the dates deciding when there is no record;
 and each machine's firmware zip, and that every machine gets the one Pico
 firmware.

@@ -113,7 +113,7 @@ Every build also writes **`release/coco2nano-firmware-<version>.zip`**
 (`tools/make_firmware.py`): the bitstream, a `manifest.json` with its version
 and SHA-256, `flash.sh`, the `ftdi_sio` fixes, a README and, when it has been
 built, the keyboard Pico's `coco_kbd.uf2`. Flash it from the
-[SD card program](coco2_sdcard/README.md) (**Flash Nano…**), or unzip it on
+[SD card program](../sdcard/README.md) (**Flash Nano…**), or unzip it on
 any Linux PC and run `bash flash.sh flash`. `flash.sh` uses Gowin's
 `programmer_cli` if it finds one and otherwise `openFPGALoader`
 (`sudo apt install openfpgaloader`); `PROGRAMMER=gowin` or
@@ -276,7 +276,7 @@ pin. See [`docs/headphones.md`](docs/headphones.md).
 ## The SD card
 
 The easy way is the desktop program in
-[`coco2_sdcard/`](coco2_sdcard/README.md). It puts your cartridges, disks,
+[`../sdcard/`](../sdcard/README.md). It puts your cartridges, disks,
 tapes and ROMs on the card in the names and folders the FPGA reads, sorts the
 ROMs into `/ROMS` and `/CUSTOM` by reading them, writes `COCO2.CFG`, adds
 blank tapes, brings back what the CoCo saved before writing anything, saves
@@ -830,7 +830,7 @@ ROM, 2 character set, 4 card.
   the printer, file creation, the cartridge store, the VDG, the menu, HDMI
   audio. `tools/menu_render.py` and `tools/vdg_render.py` draw the menu and a
   cartridge's frame without a build.
-- **`coco2_sdcard/tests/`** -- the SD card program, including a card it writes
+- **`../sdcard/tests/`** -- the SD card program, including a card it writes
   read back by the FPGA's own `sd_store.v`.
 - **`tools/pico/run_tests.sh`** -- the keyboard bridge's tables and parsers on
   the host.
@@ -865,7 +865,7 @@ src/video/hdmi_tx.v      TMDS, data islands, audio
 src/mem/coco_memory.v    64 KB RAM, BASIC ROM, character generator, cartridge store
 src/mem/xmem.v           the extended-memory port
 basic/                   COCO2 NANO BASIC and NANO DOS
-coco2_sdcard/            the SD card program
+../sdcard/               the SD card program (shared)
 emu/                     the CoCo Nano emulator for Linux
 hardware/coconanopcb/    the PCB
 hardware/case/           the printable cases
@@ -891,7 +891,7 @@ with GPLv3.
 | Component | Author | Licence |
 |---|---|---|
 | `src/cpu/mc6809i.v` (modified) -- the reference the project's own core is checked against; not in the firmware | Greg Miller | BSD 3-clause (`docs/LICENSE.mc6809.md`) |
-| MC6847T1 lower-case glyphs in `tools/gen_charrom.py`, and so in the character generator and `coco2_sdcard/printout.py` | XRoar, Ciaran Anscomb | GPL v3 or later |
+| MC6847T1 lower-case glyphs in `tools/gen_charrom.py`, and so in the character generator and `../sdcard/printout.py` | XRoar, Ciaran Anscomb | GPL v3 or later |
 | Audio gain and offset tables in `src/sound/coco_audio.v`, measured on real hardware | XRoar, Ciaran Anscomb | GPL v3 or later |
 | `src/mem/sdram.v`, the SDRAM controller behind the extended memory | nand2mario | none stated in the file |
 | `tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause |
