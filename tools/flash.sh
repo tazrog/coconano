@@ -54,6 +54,7 @@ find_gowin() {
     for c in ${GOWIN:+"$GOWIN/Programmer/bin/programmer_cli"} \
              "$(command -v programmer_cli || true)" \
              "$HOME"/Gowin*/Programmer/bin/programmer_cli \
+             "$HOME"/Programmer/bin/programmer_cli \
              /opt/[Gg]owin*/Programmer/bin/programmer_cli; do
         [[ -n "$c" && -x "$c" ]] && { echo "$c"; return 0; }
     done

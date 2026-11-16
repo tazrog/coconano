@@ -1,5 +1,7 @@
 # CoCo 2 on Tang Nano 20K
-GOWIN ?= /home/tazrog/Gowin_V1.9.11.03_Education_Linux
+# The Gowin install: a Gowin* folder in the home directory, or the archive
+# unpacked straight into it (~/IDE, ~/Programmer).  GOWIN=<folder> overrides.
+GOWIN ?= $(patsubst %/IDE/bin/gw_sh,%,$(firstword $(wildcard $(HOME)/Gowin*/IDE/bin/gw_sh $(HOME)/IDE/bin/gw_sh /opt/[Gg]owin*/IDE/bin/gw_sh)))
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
 # gw_sh still starts Qt; headless, it must not look for a display.  And on a
 # system whose fontconfig is newer than the FreeType bundled with Gowin,
