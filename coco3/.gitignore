@@ -1,0 +1,58 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+build/
+impl/
+# firmware zips (tools/make_firmware.py) -- build output, not source
+release/
+tools/pico/build/
+__pycache__/
+*.pyc
+
+# ---------------------------------------------------------------------------
+# ROM images, disks, cartridges and tapes are NEVER in this repository.
+#
+# This core ships with no BASIC in the bitstream: it reads the ROMs from
+# /ROMS on the SD card at run time, and without one it holds the CPU in
+# reset and says so on screen.  `make roms` generates the two .hex files the
+# build needs -- charrom.hex by tools/gen_charrom.py and palette.hex by
+# tools/gen_palette.py -- so a clean checkout builds without any ROM image
+# being present.
+# ---------------------------------------------------------------------------
+charrom.hex
+palette.hex
+
+*.rom
+*.ROM
+*.ccc
+*.CCC
+*.dsk
+*.DSK
+*.cas
+*.CAS
+*.wav
+*.WAV
+*.bin
+blank_disks/
+
+# Editor / OS noise
+*~
+.DS_Store
+
+# The manual's intermediate page -- tools/make_manual.sh deletes it
+docs/.manual_built.html
+
+# Fetched on demand by sim/coco_tb.py (GPL MC6809 package) -- never vendored
+sim/.deps/
+
+# Build logs
+/build.log
+
+# XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
+sim/cpu/ref6809
+Gowin_*.tar.gz
+
+# Cart, disk and tape collections (images and their download zips) -- never committed
+Coco2&3/
+COCO3Only/
+*.zip

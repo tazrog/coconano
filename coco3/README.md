@@ -1,0 +1,728 @@
+# CoCo 3 Nano
+
+A Tandy Color Computer 3 rebuilt in Verilog for the Sipeed Tang Nano 20K
+(Gowin GW2AR-18C), with HDMI video and sound, a USB keyboard, real or USB
+joysticks with two buttons, and a microSD card for cartridges, disks, tapes
+and ROMs. It runs on the same board as the
+[CoCo Nano](https://github.com/tazrog/coco2nano) (the CoCo 2 core) and keeps
+that machine's menu, card layout and keys; only the bitstream differs.
+
+**You supply the ROMs.** Nothing here contains the CoCo 3's ROM or Disk
+BASIC -- they are Microsoft's and Tandy's -- and the bitstream does not carry
+them either. The machine reads them from `/ROMS` on the card at power-up: the
+32 KB CoCo 3 ROM is the least it needs, and a disk ROM beside it gives drives.
+Nothing has to be chosen. See [ROMs](#roms).
+
+This file is the reference: what is in the machine, how to build and program
+it, how to use it, and how it is put together.
+
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Building](#building) and [programming](#programming)
+- [Hardware](#hardware)
+- [The SD card](#the-sd-card) and [ROMs](#roms)
+- [Using it](#using-it): power-up, auto start, keys, the menu, cartridges,
+  disks, tape, memory, joysticks, settings, if a display shows nothing
+- [How it is put together](#how-it-is-put-together)
+- [Testing](#testing)
+- [Repository layout](#repository-layout)
+- [Licence and third-party code](#licence)
+
+---
+
+## What it does
+
+| Block | |
+|---|---|
+| MC6809E CPU | the project's own core, `src/cpu/cpu6809e.v`: the data sheet's bus cycles, checked cycle for cycle against `mc6809i` and XRoar -- see [`sim/cpu/README.md`](sim/cpu/README.md) |
+| GIME (TCC1014) | the MMU and both task registers, the ROM map modes, the constant-RAM page, the interrupt registers and timer, the palette, and the SAM-compatibility bits -- `src/gime/` |
+| Video | the GIME's own text and graphics modes, and its COCO mode: every VDG mode, with the lower case of a real GIME, artifact colour and RGB or composite colours. **There is no MC6847** and no VDG setting: the GIME draws everything |
+| MC6821 PIA x2 | full register model, including the port A / port B read-back asymmetry |
+| RAM | **512K, or 2 MB** (SETTINGS > MEMORY), in the board's SDRAM |
+| Extended memory | the CoCo 2 Nano's **1 MB through a port at `$FF50-$FF53`**, so the Nano programs run here too |
+| ROM | **not in the bitstream**: the 32 KB ROM is loaded from `/ROMS` at every power-up, or from a ROM set |
+| HDMI | 720x480p59.94 or 720x576p50 with 48 kHz audio; or plain DVI 640x480 for a computer monitor |
+| Analogue audio | a 1-bit sigma-delta output on pin 86 for a headphone jack |
+| Keyboard | a USB keyboard through a Raspberry Pi Pico, PC layout (the symbol printed on the key); ALT and CTRL are the CoCo 3's own, and F5/F6 its F1/F2 |
+| Joysticks | real 6-pin DIN sticks through an MCP3008, or USB gamepads through the Pico; **two buttons each**, as a CoCo 3 reads them |
+| Cartridges | 8, 16 or 32 KB images, autostarting as on the real machine |
+| Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
+| Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
+| Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROM sets and settings |
+| Auto start | the one program in `/AUTO` is loaded and started at power-up |
+| Settings | saved to `/COCO3.CFG` on the card |
+
+Not in this core: the CoCo 2 Nano's **virtual printer** (`/PRINTS`). The part
+was full with it; it was taken out to make room for the features above. PB0,
+the printer's BUSY line, reads ready, so `LLIST` and `PRINT #-2` run through
+into nothing instead of waiting. `src/io/printer_rx.v` and `sd_store`'s
+`PRINTER` parameter are still there to bring it back.
+
+Resource use (build @@VERSION@@): **@@LOGIC@@ logic, @@REG@@ registers,
+@@CLS@@ CLS, @@BSRAM@@ block RAM**. `pclk` reaches @@FMAX@@ MHz against its
+27 MHz requirement. With the printer in, the same sources came to 10324/10368
+CLS.
+
+---
+
+## Building
+
+```bash
+make
+```
+
+That generates the character-generator and palette hex files and runs Gowin
+synthesis and place-and-route headlessly. The bitstream lands at
+`impl/pnr/coco3.fs`. The build must run from the project root: the Gowin Tcl
+shell resolves every path relative to its working directory.
+
+`GOWIN` in the `Makefile` is where the Gowin IDE is unpacked
+(`~/Gowin_V1.9.11.03_Education_Linux`). If `gw_sh` stops at once with
+`libfontconfig.so.1: undefined symbol: FT_Done_MM_Var`, the freetype Gowin
+ships is older than the system's fontconfig wants; the `Makefile` preloads the
+system's (`GW_PRELOAD`), and without `make` the same build is
+
+```bash
+python3 tools/check_states.py && python3 tools/version.py next
+LD_PRELOAD=/usr/lib/libfreetype.so.6 QT_QPA_PLATFORM=offscreen \
+    ~/Gowin_V1.9.11.03_Education_Linux/IDE/bin/gw_sh build.tcl
+python3 tools/version.py built && python3 tools/make_firmware.py
+```
+
+**Version number.** Every build is stamped `yyyymmdd.NNb` -- the date, that
+day's build count from `01`, and `b` for beta -- and the menu shows it at the
+right of its title bar. `tools/version.py` picks the number before synthesis
+(into `VERSION` and `src/video/version.vh`) and records it in
+`build/version_built` once a bitstream comes out, so a build that fails to
+route keeps its number for the retry.
+
+The build uses the **Gowin EDA Education** edition, which needs no licence file
+and "can only be used for education, research and other noncommercial
+purposes". Giving the firmware away is fine; selling boards or kits with it is
+not, unless it is rebuilt with Gowin's licensed edition.
+
+## Programming
+
+```bash
+make sram     # load the FPGA; gone at power off -- use this while iterating
+make flash    # write the board's SPI flash; survives power cycling
+make firmware # remake the firmware zip for the build that is there
+```
+
+Every build also writes **`release/coco3nano-firmware-<version>.zip`**
+(`tools/make_firmware.py`): the bitstream, a `manifest.json` with its version
+and SHA-256, `flash.sh`, the `ftdi_sio` fixes, a README and, when it has been
+built, the keyboard Pico's `coco_kbd.uf2`. Flash it from the CoCo Nano's SD
+card program (choose the **CoCo 3** profile, then **Flash Nano…**), or unzip
+it on any Linux PC and run `bash flash.sh flash`. `flash.sh` uses Gowin's
+`programmer_cli` if it finds one and otherwise `openFPGALoader`;
+`PROGRAMMER=gowin` or `PROGRAMMER=openfpgaloader` picks one.
+
+Once flashed, the board runs on its own from power-on. Going back to the
+CoCo 2 is flashing that core's zip: the card, the Pico and the board stay as
+they are.
+
+**If programming fails with `Cable failed to open via the channel`**:
+`ftdi_sio` has claimed the FT2232's JTAG interface, and the raw USB node is
+not writable by your user. For this session, `sudo ./tools/unbind-ftdi.sh`;
+for good, install `tools/99-gowin-fpga.rules` into `/etc/udev/rules.d/`,
+reload the rules, and replug the board.
+
+---
+
+## Hardware
+
+The board is the CoCo Nano's -- [`../hardware/coconanopcb/`](../hardware/coconanopcb/)
+in this repository, shared with the CoCo 2 core, whose build manual covers
+it, the case and the wiring. This core drives the same pins:
+
+| Signal | FPGA pin |
+|---|---|
+| 27 MHz clock | 4 (LVCMOS33: the embedded SDRAM holds bank 7 at 3.3 V) |
+| S1 / S2 buttons (on the Nano) | 88 / 87 |
+| Reset switch | 49 |
+| DISPLAY button (REV 6 board) | 29 |
+| HDMI clock ± / D0 / D1 / D2 ± | 33,34 / 35,36 / 37,38 / 39,40 |
+| microSD CS / MOSI / CLK / MISO (the Nano's own slot) | 81 / 82 / 83 / 84 |
+| second microSD socket CS / MOSI / CLK / MISO (REV 6 J5) | 27 / 28 / 25 / 26 |
+| Keyboard bridge serial in | 31 (from Pico GP0) |
+| Joystick ADC CS / CLK / DIN / DOUT | 73 / 74 / 75 / 77 |
+| Joystick fire right / left | 51 / 48 |
+| Joystick fire 2 right / left (DIN pin 6, REV 6 board) | 30 / 41 |
+| 1-bit audio | 86 |
+| LEDs | 15-20 |
+
+The build is for the **QN88** package (`build.tcl`): only there do the tools
+bind the in-package SDRAM to the top level's `O_sdram_*` ports.
+
+**Two card sockets.** At power-up the Nano's own slot is tried first; if no
+card comes up there, the board's socket is tried once, and the machine stays
+on whichever answered. The socket not in use gets no clock.
+
+**The reset switch** goes between pin 49 and ground. A **tap** is a warm
+reset; **held for a second** it is a cold start.
+
+**LEDs**, active low, pin 20 down to pin 15: PLL lock, CoCo running, menu
+open, keyboard bridge alive, S2 seen, S1 seen.
+
+**The keyboard bridge** is a Raspberry Pi Pico running
+[`tools/pico/`](tools/pico/README.md), the same `coco_kbd.uf2` the CoCo 2
+core uses: changing the board's machine never means reflashing the Pico.
+
+---
+
+## The SD card
+
+Format a microSD card as **FAT32** and run
+
+```bash
+./tools/mkcartsd.sh /path/to/mounted/card
+```
+
+which copies `roms/coco3.rom`, a disk ROM, and the cartridges and disks in
+`COCO3Only/` and `Coco2&3/` into this layout (or use the CoCo Nano's SD card
+program with its CoCo 3 profile):
+
+```
+/CARTS/*.CCC          cartridge images, up to 32 KB
+/DISKS/*.DSK          RS-DOS disk images
+/TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
+/ROMS/*.ROM *.BIN     the machine: the 32 KB CoCo 3 ROM and a disk ROM
+/CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
+/CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
+/AUTO/                the one program started at power-up (see Auto start)
+/COCO3.CFG            the settings, 512 bytes
+```
+
+- The FPGA reads FAT32 **short names**: eight characters and an extension.
+- **Folders** inside `/CARTS`, `/DISKS` and `/TAPES` open in the menu, two
+  levels deep. Folders are made on a PC.
+- **128 entries** a list. A folder is one entry, and has 128 of its own.
+- Cartridges left loose in the root are listed with `/CARTS`.
+- **One card serves both machines.** A CoCo 2 keeps its 16 KB BASIC and
+  `COCO2.CFG` beside these; this core never takes a file under 32 KB for its
+  ROM, and each machine reads only its own settings file.
+
+---
+
+## ROMs
+
+| File in `/ROMS` | Recognised by | Goes to |
+|---|---|---|
+| the CoCo 3 ROM, 32 KB | its size; `COCO3.ROM` wins over any other 32 KB file | the internal ROM, `$8000-$FFFF` |
+| a disk ROM | 8 KB or more and under 16 KB, and a name beginning `D` (`DISK11.ROM`, `DECB11.ROM`, `DISK21.BIN`) | the cartridge slot, on top |
+
+`.ROM` and `.BIN` are both read. The 32 KB file must be a ROM the 6809 can
+start on -- its RESET vector, the last word but one, points into `$8000-$FFFF`
+(`$8C1B` in Tandy's) -- or the CPU is not released.
+
+**Disk BASIC.** A CoCo 3 uses the CoCo 2's 8 KB `disk11.rom` and patches it
+into Disk BASIC 2.1 itself; a 16128-byte dump of the patched `$C000-$FEFF`
+(often passed round as `Disk21.bin`) works the same way, since its first 8 KB
+is that ROM.
+
+**Nothing is remembered unless a ROM set is picked.** Every power-up rebuilds
+the machine from `/ROMS`. A loose ROM picked from **ROM SETS** (an HDB-DOS,
+EDTASM) runs until the power goes off.
+
+### ROM sets
+
+A **folder in `/CUSTOM`** is a whole machine, read by the same rules as
+`/ROMS`:
+
+```
+/ROMS/COCO3.ROM                 the standard machine
+/ROMS/DISK11.ROM
+/CUSTOM/HDBDOS/COCO3.ROM        the same ROM with HDB-DOS on top
+/CUSTOM/HDBDOS/DHDB.ROM
+/CUSTOM/EDTASM.ROM              a loose file: one session only
+```
+
+**ROM SETS** on the menu lists **STANDARD** (the `/ROMS` machine), the sets
+and the loose files; the one in use is starred. **Enter on a set** rebuilds
+the machine from it at once, cold (the cartridge is dropped and every drive
+emptied), and saves the choice in `COCO3.CFG` bytes 10-13, so every power-up
+comes up on that set until STANDARD is picked. Give a set a whole machine: one
+with only a disk ROM leaves it with none. If a saved set's folder has gone
+from the card, the machine builds from `/ROMS` instead.
+
+### With no ROM at all
+
+The CPU is held in reset, and the menu opens itself on the ROM SETS list with
+`THERE IS NO BASIC ROM -- CUSTOM ROM` on its message row. The menu is drawn by
+the FPGA and needs no CPU: put a ROM on the card and reset, or pick one from
+that list, and the menu takes itself away. A machine that finds its ROM boots
+straight into it and never shows the menu.
+
+---
+
+## Using it
+
+### Power-up
+
+The board configures from its SPI flash in about 0.3 s, the card is read in a
+few hundred milliseconds, and the ROM and disk ROM are copied into the SDRAM.
+A CoCo 3 cold start then copies its ROMs into RAM and tests the memory before
+it prints anything; the machine runs that at **double speed** -- from reset
+until BASIC first reads the keyboard, or three seconds -- and at the normal
+rate for everything a program could time. In simulation the banner is up
+0.4 s after reset.
+
+The display is kept dark until the settings are read, so it sees exactly one
+video mode. Nothing opens the menu in the first two seconds, so keys meant for
+BASIC never land in it.
+
+### Auto start
+
+A card can carry one program the machine starts by itself: the only file in
+`/AUTO`. Once the two-second guard has ended **and** BASIC has read the
+keyboard for the first time, the program is loaded as the menu would load it,
+and the keys that start it are typed into the keyboard matrix, each held
+39 ms:
+
+| In `/AUTO` | What happens |
+|---|---|
+| `NAME.CCC` (or any other extension) | the cartridge is loaded, which resets the CoCo and starts it |
+| `NAME.DSK` | the disk goes in drive 0, then `RUN"NAME"` |
+| `NAME.DSM` | the disk goes in drive 0, then `LOADM"NAME":EXEC` |
+| `NAME.CAS` | the tape goes on the deck, then `CLOAD`, and `RUN` once the motor has stayed stopped for 0.3 s |
+| `NAME.CAM` | the tape goes on the deck, then `CLOADM:EXEC` |
+
+`NAME` is the file's own eight-character name, so the program on a disk must
+have the disk file's name. **SHIFT held at any time before then skips it.**
+Opening the menu first skips it too, and opening it while the keys are typed
+stops them.
+
+### Keys
+
+| Key | |
+|---|---|
+| **F12** | open the menu; inside it, back to the home page |
+| **F1** | CARTS |
+| **F2** or **Super** | DISKS |
+| **F3** | TAPES |
+| **F5, F6, Ctrl, Alt** | the CoCo 3's own F1, F2, CTRL and ALT -- F6 in the TAPES list rewinds the tape on the deck |
+| **F4** | SETTINGS |
+| **F8** | fast forward the tape past its last recording, at any time |
+| **Page Up / Page Down** (menu) | 16 rows at a time |
+| **F9 / F10 / F11** | mute / volume down / volume up |
+| **Home** | CLEAR |
+| **Escape** | BREAK; in the menu, back one level |
+
+F1, F2 and F3 are the folder shortcuts, as on the CoCo 2 Nano, so the CoCo
+3's own F1 and F2 keys are on F5 and F6. Tab is the right arrow, and `[` and `]` type as
+printed. (The COCO NATURAL layout, each key the CoCo key in its place, was
+dropped with the CoCo 2 Nano's on 2026-11-15; the keyboard is PC layout only.)
+
+**Volume** has ten steps of 3 dB and starts at full at every power-up. It
+applies to HDMI and the headphone jack together, and shows as a bar on screen.
+
+The **S1 and S2** buttons on the Nano: S2 opens the menu and activates, S1
+moves, each as the button is let go. Held for 1.5 s, **S2** steps to the next
+display mode -- HDMI 480p, HDMI 576p, PC MONITOR (DVI) 480p, PC MONITOR 576p,
+and round again -- and **S1** switches 480p NTSC / 576p PAL alone, each saved
+and named on screen: the way back from a display that shows nothing. On the
+REV 6 board the **DISPLAY** button does what the S2 hold does with one press.
+
+### The menu
+
+```
+ROM               drop the cartridge, back to the card's own machine
+CARTS      >      /CARTS
+DISKS      >      /DISKS
+TAPES      >      /TAPES
+ROM SETS / CUSTOM ROMS >  /CUSTOM: sets and single ROMs
+SETTINGS   >
+RESET             reset, keeping whatever is loaded
+HARD RESET        reboot: nothing loaded, every drive empty
+EXIT
+```
+
+Arrows move, **Enter** activates, **Escape** goes back. File lists are drawn
+as a tree, folders marked `>`; inside a folder the top row reads `< UP`.
+**Picking a tape or a cartridge closes the menu. Picking a disk leaves it
+open**: the drive's star moves to the disk and the bottom line says
+`DISK MOUNTED ON DRIVE n`, so another disk can go into another drive; Escape
+leaves. A mount does not reset the CoCo, so a program that is running can be
+given a disk while it runs.
+
+**DISKS** has three rows above its files:
+
+```
+DRIVE             0   GAMES          the drive the rows below act on, and its disk
+EJECT DISK        IN 0123 *...       empties that drive; which drives are full
+NEW BLANK DISK    NEW03 (ENTER)      makes NEWnn.DSK in the folder shown
+```
+
+In DISKS the arrows work the drives too: **Right** on a disk puts it in the
+first empty drive (drive 0 if all four are full), and on a disk that is
+already in drive *n* moves it to drive *n*+1, drive 3 going round to 0.
+**Left** takes it out of its drive.
+
+**Renaming.** On a file in CARTS, DISKS, TAPES or ROM SETS press **R**, or
+just start typing. Letters and digits type (eight at most), Backspace or Left
+deletes, **Enter** saves, **Escape** cancels. A name already used in that
+folder is refused. Folders are not renamed.
+
+**HARD RESET** clears the warm-start flag, forgets the cartridge, ejects every
+drive and takes the tape off, then reloads the card's disk ROM, as a power
+cycle would.
+
+### Cartridges
+
+Loading a cartridge resets the CoCo as the image lands. A CoCo 3 copies its
+ROM into RAM and only then arms PIA1's CB1, so the slot's CART line is held
+low until the ROM is listening and raised once: BASIC takes the FIRQ and
+starts the cartridge, as the real machine does.
+
+- **8, 16 and 32 KB.** A cartridge sees its address with A14 inverted, as on
+  the real slot: `$C000` shows the image's first 16 KB, and a program that
+  switches the GIME to its 32 KB-external map (`$FF90` bits 1,0 = 11) finds
+  the second 16 KB at `$8000`. RAMPAGE, RAD Warrior and GFL Championship
+  Football II are 32 KB. Smaller images are mirrored, as an EPROM's unwired
+  address lines mirror it.
+- **Cartridges that run on both machines** decide for themselves, and what
+  they test is the GIME: its registers at `$FF90-$FFBF`, the ROM map, the
+  MMU. On this core those are a CoCo 3's, so such a cartridge takes its
+  CoCo 3 side. See [Testing](#testing) for what Silpheed does.
+- **CoCo 2 cartridges** run in the GIME's COCO mode, which is what a CoCo 3
+  powers up in.
+- **Bank-switched 32 KB cartridges** -- two 16 KB banks, switched by writing
+  the bank number to `$FF40` -- work: Mind Roll is one. A 32 KB image counts
+  as one flat ROM until it writes a bank number there, so RAD Warrior,
+  Rampage, GFL Football II and Silpheed, which never do, run as before.
+- Bank-switched cartridges larger than 32 KB are not supported.
+
+### Disks
+
+The DISKS list mounts a `.DSK` on whichever of the **four drives** the DRIVE
+row points at. Reading it takes a disk operating system in the cartridge
+slot: Disk BASIC from `/ROMS`, or one from ROM SETS. Then, in BASIC:
+
+```
+DIR
+RUN"PROGRAM"
+LOADM"MALCOM":EXEC
+```
+
+- **Images are written back**: `SAVE`, `KILL`, `RENAME` and data files work as
+  on a real drive. Write protect is never raised.
+- **Images** up to 256 KB, headerless or with a JVC header: every single-sided
+  35- and 40-track RS-DOS disk.
+- **NEW BLANK DISK** makes a 161280-byte disk of `$FF` -- a blank RS-DOS disk
+  that needs no format -- in the folder shown.
+- **`DSKINI`** formats: the track data is accepted and discarded, and the
+  directory and FAT are written fresh.
+- While a sector is fetched the controller holds the CPU on HALT, as a real
+  Tandy controller does between bytes; OS-9 and NitrOS-9 depend on it.
+
+### Tape
+
+The TAPES list loads `.CAS` and `.WAV` images (told apart by content). Picking
+one puts it on the deck at its beginning; then type `CLOAD`, `CLOADM` or
+whatever the program uses. The motor line starts and stops the tape. **While
+the motor runs the machine drops to normal speed**, whatever SPEED POKE or a
+program has set: BASIC times tape bits with CPU loops.
+
+**A tape behaves like a cassette: it stays where it stopped.** A second
+`CLOAD` carries on from there, and a `CSAVE` records at that point, so one
+tape holds several programs. It goes back to its beginning when you press
+**F6** in the TAPES list, pick it again, power up, or reset. **F8**, at any
+time, fast-forwards it to just past its last recording. TAPES shows `*` for a
+tape at its start, `<<<` along it and `>>>` at the end of the last recording.
+
+**Recording** goes only onto tapes meant for it: `CSAVE.CAS`, `BLANK0`-`9`
+and `TAPEnn`. A game's tape is never written to. The tape last loaded is
+remembered in `COCO3.CFG` and put back on the deck at power-up.
+
+### Memory
+
+**512K** is what the machine has as Tandy's upgrade left it: sixty-four 8 KB
+blocks, `$00-$3F`, through the MMU registers at `$FFA0-$FFAF`. BASIC is the
+128K BASIC it always was; OS-9 Level II and programs that drive the MMU
+themselves use the rest.
+
+**SETTINGS > MEMORY: 2 MB** makes the bank registers eight bits wide, the way
+every memory board that took a CoCo 3 past 512K did: the top two bits of what
+is written to `$FFA0-$FFAF` choose one of four 512K banks, and the registers
+read back all eight bits. Blocks `$00-$FF` are then all different memory.
+
+- The GIME itself still sees six bits. Its video, its MMU-off map
+  (`$38-$3F`) and its ROM decode stay in the first 512K (blocks `$00-$3F`),
+  so everything written for a stock machine runs as before.
+- A program that writes block numbers with **stray top bits** (and relied on
+  a 512K machine ignoring them) lands in other memory at 2 MB. That is the
+  only incompatibility, and the reason 512K is the default.
+
+### Extended memory
+
+Beside the CoCo 3's own memory there is the CoCo 2 Nano's **extended
+memory**: 1 MB more of the SDRAM, reached through a port at `$FF50-$FF53`
+rather than through the MMU, exactly as on the CoCo 2 Nano:
+
+| Address | |
+|---|---|
+| `$FF50` | address bits 19-16 (bits 7-4 read 0) |
+| `$FF51` | address bits 15-8 |
+| `$FF52` | address bits 7-0; writing it fetches the byte there |
+| `$FF53` | the byte at the address: a read gives it, a write stores one; either way the address then steps on by one |
+
+So the programs written for the CoCo 2 Nano's extended memory -- NANO LEDGER,
+the Nano games (CHOMP, PLANET GUARD, TANK ZONE, SWARM, APEX, HOLLOW, SUNCROWN,
+NANO BROS.) and the diagnostics disk -- run here unchanged. The CoCo 3's BASIC
+is Color and Extended BASIC underneath, and with Disk BASIC from `/ROMS` their
+`.DSK` images go in `/DISKS` and start as usual (`RUN"LEDGER"`, `LOADM`...).
+Each one finds the port the way it does on a CoCo 2 Nano -- the address steps
+on when `$FF53` is read, which nothing on a real CoCo does -- so a program
+that says it needs a CoCo Nano finds one here.
+
+- The 1 MB is apart from the 512K or 2 MB of RAM: the MMU, the GIME's video and
+  OS-9 never see it, and the MEMORY setting does not change it.
+- It is not cleared at reset or power-up, as RAM is not.
+- `$FF50-$FF5F` is cartridge I/O, so a hardware cartridge decoding `$FF50`
+  would clash with it; the disk controller's `$FF40-$FF4B` does not.
+- The CPU never waits on it: a byte is fetched ahead, between the CPU's own
+  memory cycles.
+- The setting takes effect at once. Change it with nothing running: a
+  program that has already mapped blocks keeps the bits it wrote.
+
+### Joysticks
+
+Real Tandy sticks go into the DIN sockets and are read through the MCP3008;
+with no ADC fitted, a USB gamepad on the Pico drives the ports instead. See
+[`docs/joysticks.md`](docs/joysticks.md).
+
+A CoCo 3 stick has **two buttons**, read on PIA0 port A in parallel with the
+keyboard rows:
+
+| | button 1 | button 2 |
+|---|---|---|
+| right stick | PA0 | PA2 |
+| left stick | PA1 | PA3 |
+
+Button 2 comes from the socket's centre contact (DIN pin 6) on a REV 6 board,
+or from a gamepad's second button (B on most pads; every other pad button is
+button 1). Either one presses it. On a one-button stick, and on a board that
+leaves pin 6 unwired, it reads released. RAMPAGE jumps on button 2.
+
+### Settings
+
+A setting takes effect the moment it changes, and is saved to `/COCO3.CFG`
+once, when you leave SETTINGS, and only if something changed. The S1/S2 holds
+and the DISPLAY button save at once. A card with no `COCO3.CFG` gets one at
+the first save.
+
+| Setting | Values | |
+|---|---|---|
+| Artifact color | OFF / PHASE A / PHASE B | the false colour a TV makes of PMODE 4; the phase decides which pair is which colour |
+| Aspect ratio | 4:3 / 16:9 | on HDMI, sent in the AVI InfoFrame; on a PC monitor, 4:3 draws the picture pillarboxed |
+| Monitor | RGB / COMPOSITE / TV | which of the GIME's two palettes a colour number means, both from voltages measured on a real GIME |
+| Video standard | 480P NTSC 60HZ / 576P PAL 50HZ | PAL gives a 50 Hz field interrupt, as a PAL machine does |
+| Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR sends plain DVI at 640x480; no HDMI sound there, use the jack |
+| HDMI audio | ON / OFF | OFF sends silence to the display and leaves the jack playing |
+| Speed poke | OFF / POKE 65495,0 / POKE 65497,0 | runs as if the poke had been typed; back to normal while the cassette motor runs |
+| Memory | 512K / 2 MB | see [Memory](#memory) |
+
+### If a display shows nothing
+
+The Tang Nano 20K drives its HDMI socket from LVDS buffers, which swing about
+350 mV where HDMI expects about 1 V. Many displays lock to it and some do not.
+
+1. **Hold S2** for 1.5 s, or press **DISPLAY** on a REV 6 board: each is the
+   next of the four modes, saved. Wait a few seconds after each.
+2. **A powered HDMI splitter or repeater** re-drives the signal to proper
+   levels; after it, any display locks.
+3. **A short, good cable straight into the display.**
+4. **PC MONITOR** for computer monitors, which often refuse 720x480 and
+   720x576.
+
+---
+
+## How it is put together
+
+### One clock, and the SDRAM's
+
+The 27 MHz crystal feeds a PLL that makes the 135 MHz TMDS serial clock, and
+`CLKDIV` divides that back to the 27 MHz pixel clock. **The whole machine --
+CPU, GIME, PIAs, video -- runs on the pixel clock.** The 6809's E is
+27 MHz / 30, stretched to exactly 57 cycles a video line (0.897 MHz), or twice
+that at the GIME's double speed, so the picture is locked to the HDMI raster
+and a program that splits a scanline comes out right.
+
+The only other clock is the SDRAM's: 54 MHz from the part's second PLL
+(`src/mem/sdram_clk.v`), crossed with toggle handshakes in
+`src/mem/coco3_ram.v`. One request port serves the CPU and the card loader,
+and the video has its own; if a CPU access is not back by the end of its
+cycle, `gime_sam` holds E until it is.
+
+### Memory map
+
+Everything the CPU reads lives in the 8 MB SDRAM:
+
+```
+$000000-$07FFFF   the 512K, through the MMU (gime_mmu.v); the GIME's video
+$080000-$1FFFFF   the rest of 2 MB, with SETTINGS > MEMORY at 2 MB
+$200000-$207FFF   the 32 KB internal ROM, loaded off the card
+$208000-$20FFFF   the cartridge, up to 32 KB, loaded off the card
+```
+
+`gime_mmu.v` is transcribed from XRoar's `tcc1014.c` and keeps its four
+corners: with the MMU off the map is blocks `$38-$3F`; the `$FE00` page
+bypasses the MMU when MC3 is set; RAM wins over ROM where both decode; and
+`$FFE0-$FFFF` always reads the internal ROM. The two extra bank bits for 2 MB
+are sixteen two-bit registers beside it in `coco3_top.v`, written from D7 and
+D6 of the same `$FFA0-$FFAF` writes -- outside the GIME, as they were on a
+real memory board.
+
+### The GIME's interrupts
+
+`gime_regs.v` holds `$FF90-$FFBF`: the enable registers `$FF92/$FF93` with the
+rule that writing one drops pending bits whose enable is clear and that a
+source already asserted when its enable is set interrupts at once; the 12-bit
+timer on the line rate or 3.58 MHz; the border interrupts; EI0 (cartridge),
+EI1 (keyboard: any PIA0 port A row low, a key or a joystick button) and EI2.
+The PIAs' own interrupts reach the CPU beside them, as on a CoCo 2.
+
+### Video and sound
+
+`gime_video.v` draws the GIME's modes and COCO mode from the SDRAM into a line
+buffer, through a palette table in block RAM with both the RGB and the
+composite colours. COCO mode goes through the palette registers as on a real
+GIME (slots 0-7 the VDG colours, 8-11 the two-colour graphics, 12-15 text), so a
+CoCo 3 program that reprograms the palette in a CoCo-style mode gets its own
+colours (a slot still holding the boot ROM's value is drawn in the 6847's own,
+brighter colour, so CoCo 2 software looks as it always did), and its screen can sit anywhere in the 512K: the SAM's F0-F6 give
+address bits 15-9 and `$FF9D/$FF9E` the rest. Only PMODE 4's artifact colour
+is decoded from the pixels rather than looked up. The HDMI transmitter, the menu overlay, the volume bar,
+the PC MONITOR pillarbox and the sound path (`src/sound/coco_audio.v`) are the
+CoCo 2 core's, unchanged.
+
+### The SD card side
+
+`src/sd/sd_store.v` does everything on the card: SPI start-up on either
+socket, FAT32, the catalogue and its folders, image loading, the disk sector
+server, tape playback and recording, the settings file, ROM sets, the auto
+start's file, renames and file creation. It is the CoCo 2 core's with the ROM
+rules above in place of that machine's 8/16/24 KB ones, and with the printer
+compiled out.
+
+### Implementation notes
+
+- **Declare before use.** iverilog 13 and later refuse a name used above its
+  declaration; the sources are ordered for it.
+- **No clocks made from register outputs**; everything runs on `pclk` or the
+  SDRAM clock.
+- **Never let a signal that crosses clock domains reach a block RAM's ports
+  directly**: see `gime_video.v`'s staged write.
+- **Wide multiplexers and barrel shifters are expensive on a part this full.**
+  Check the CLS after every change.
+
+---
+
+## Testing
+
+Simulation needs `iverilog` (the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build)
+has it) and, for card images, `mkfs.vfat` and `udisksctl`. The simulators
+read your own ROMs from `roms/`; none is in this repository.
+
+- **`tools/coco3_sim.py`** boots the whole machine -- `coco3_top`, the real
+  SDRAM controller and the real card loader against a FAT32 image -- and
+  prints the text screen every `--step` ms. It can load a cartridge, mount a
+  disk or a tape, type keys, press either joystick button, write a settings
+  file (`--cfg 0089` is 2 MB) and save the HDMI picture as PPM frames.
+  iverilog takes about 3 s a simulated millisecond; `--fast` leaves out the
+  blocks no program can see and is a quarter quicker. `--verilator` (it needs
+  `g++`) takes 0.12 s, and 0.08 s with `--fast`.
+- **`tools/basic_rom_sim.py`** -- the ROM rules and ROM sets on the real
+  `sd_store`, with synthetic ROMs and your own.
+- **`tools/sdslot_sim.py`, `tape_multi_sim.py`, `subfolder_sim.py`,
+  `secfail_sim.py`, `rename_sim.py`, `autostart_sim.py`** -- the two card
+  sockets, tapes as cassettes, folders, a card that stops answering, renames,
+  the auto start.
+- **`sim/rtl/tb_menu_*.v`, `tb_buttons_hold.v`, `tb_settings_save.v`,
+  `tb_tape_keys.v`, `tb_tape_replay.v`, `tb_kbd_frames.v`** -- the menu, the
+  buttons, the tape keys and the Pico's frames, module by module.
+- **`sim/carts/mem2m.ccc`** -- a 60-byte cartridge that writes a letter to
+  blocks `$00`, `$40`, `$80`, `$C0` and `$01` and reads them back onto the
+  screen: `ABCDE` at 2 MB, `DDDDE` at 512K.
+- **[`sim/cpu/`](sim/cpu/README.md)** -- the 6809 core in lockstep with
+  `mc6809i`, and its undefined opcodes against XRoar.
+- **`tools/pico/run_tests.sh`** -- the keyboard bridge's tables and parsers on
+  the host.
+
+What the cartridges do there, loaded at 420 ms as the menu loads one
+(`--verilator --fast --cart FILE --cart-at 420 --frame 3000 --frames 500`).
+BASIC takes the FIRQ and enters each of them at about 1.3 s:
+
+| Cartridge | | On screen |
+|---|---|---|
+| RAMPAGE | 32 KB | "Welcome to Rampage! ... Do you have an RGB monitor?" by 4.0 s |
+| RAD Warrior | 32 KB | 320x200 in 16 colours at once, the palette still BASIC's green for the 3.5 s it unpacks itself; "SELECT MONITOR TYPE" by 5.0 s |
+| GFL Championship Football II | 32 KB | the title screen by 4.7 s |
+| Silpheed | 16 KB, both machines | finds a GIME, clears `$FF90` bit 7 and draws its title in a GIME mode by 2.7 s |
+
+None of them has been taken past its first screen in simulation.
+
+---
+
+## Repository layout
+
+```
+src/coco3_top.v          top level, clocking, bus, the 2 MB bank bits
+src/cpu/cpu6809e.v       the 6809 (mc6809i.v beside it is the tests' reference only)
+src/gime/gime_mmu.v      address decode and the MMU
+src/gime/gime_regs.v     $FF90-$FFBF: control, interrupts, timer, banks, palette
+src/gime/gime_sam.v      the E/Q clock and the SAM-compatibility bits
+src/gime/gime_video.v    the GIME's video, and COCO mode
+src/mem/coco3_ram.v      the SDRAM arbiter: CPU, loader and video
+src/sdram/sdram.v        the SDRAM controller
+src/io/pia6821.v         MC6821 PIA
+src/io/fdc1793.v         WD1793 disk controller
+src/io/menu.v            the menu: folders, settings, actions
+src/io/autostart.v       the /AUTO program at power-up, and the keys that start it
+src/io/kbd_bridge.v      the keyboard bridge's serial link
+src/io/coco_joystick.v   DAC and comparator joystick model
+src/io/joystick_adc.v    the MCP3008
+src/io/tape_player.v     cassette playback; tape_record.v, CSAVE
+src/io/printer_rx.v      the virtual printer (not built; see What it does)
+src/sd/sd_spi.v          SPI for the card
+src/sd/sd_store.v        FAT32, catalogue, loader, disk server, tape, settings, files
+src/sound/coco_audio.v   the analogue sound path
+src/video/               menu overlay, volume bar, raster, pillarbox, HDMI
+coco3_sdcard/            the SD card program as it was when this core forked
+                         (the CoCo Nano's own now has a CoCo 3 profile)
+docs/                    joysticks, headphones, the CoCo 2 Nano's manual
+../hardware/             the board and cases, shared with coco2/ and tang09/
+sim/                     RTL testbenches, the 6809 tests, test cartridge and tape
+tools/                   build, card, firmware and test tools
+tools/pico/              the keyboard bridge firmware
+roms/                    your ROMs (not in git)
+```
+
+---
+
+## Licence
+
+This project is released under the **GNU General Public License v3.0** -- see
+`LICENSE`. The third-party parts below keep their own licences, all compatible
+with GPLv3.
+
+### Third-party code
+
+| Component | Author | Licence |
+|---|---|---|
+| `src/cpu/mc6809i.v` (modified) -- the reference the project's own core is checked against; not in the firmware | Greg Miller | BSD 3-clause (`docs/LICENSE.mc6809.md`) |
+| `src/gime/gime_mmu.v`'s decode, transcribed from `tcc1014.c`; the GIME palette voltages; the MC6847T1 lower-case glyphs in `tools/gen_charrom.py`; the audio gain and offset tables in `src/sound/coco_audio.v` | XRoar, Ciaran Anscomb | GPL v3 or later |
+| `src/sdram/sdram.v`, the SDRAM controller | nand2mario | none stated in the file |
+| `tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause |
+
+The CoCo ROM images and the cartridges and disks in `COCO3Only/` and
+`Coco2&3/` are their owners' and are not redistributable. None is in this
+repository, its history or the bitstream.
+
+Tandy, TRS-80 and Color Computer are trademarks of their owners. This project
+is not affiliated with or endorsed by them, and uses the names only to say
+what it is compatible with.

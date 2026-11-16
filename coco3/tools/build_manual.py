@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Assemble docs/coco2_nano_manual.html into the page Chrome prints.
+
+The source is written with IDs rather than numbers, and this fills the numbers
+in.  That is the whole reason it exists: the manual has thirty sections and
+dozens of "see section N" references, and inserting one new part used to mean
+renumbering every one of them by hand.
+
+  * every <h2 class="part"> and <h3 class="sec"> is a numbered section, in
+    document order, and gets its number put in front of its title
+  * <a class="xref" href="#s-id"></a> becomes "section N", linked;
+    add data-cap for "Section N", data-bare for just "N"
+  * <figcaption> gets "Figure N.k" -- N its section, k its place in it
+  * <!--TOC--> becomes the contents, grouped by part
+  * <!--BB:STEPS:n--> becomes breadboard stage n's step list, and
+    <!--BB:COUNT:n:fm|mm|lead--> a jumper count, both straight out of
+    tools/gen_breadboard.py -- the same table that draws the pictures
+
+It also regenerates every picture first (breadboard, assembly), so a build of
+the manual can never pick up a stale drawing.
+
+    python3 tools/build_manual.py      # writes docs/.manual_built.html
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+DOCS = os.path.join(HERE, "..", "docs")
+SRC = os.path.join(DOCS, "coco2_nano_manual.html")
+OUT = os.path.join(DOCS, ".manual_built.html")
+
+import gen_assembly
+import gen_breadboard
+
+
+def main():
+    gen_breadboard.main()
+    gen_assembly.main()
+    src = open(SRC, encoding="utf-8").read()
+
+    # --- number the sections ------------------------------------------------
+    # class="part ..." or class="sec ..." -- extra classes allowed; a part
+    # marked "plain" (the contents page) is neither numbered nor listed.
+    heads = list(re.finditer(
+        r'<(h2) class="(part(?! plain)[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h2>'
+        r'|<(h3) class="(sec[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h3>', src, re.S))
+    num, parts, toc = {}, [], []
+    out, last = [], 0
+    for k, m in enumerate(heads, 1):
+        if m.group(1):
+            cls, pre, sid, post, title = m.group(2), m.group(3), m.group(4), m.group(5), m.group(6)
+            pm = re.search(r'data-part="([^"]+)"', pre + post)
+            parts.append(pm.group(1) if pm else "")
+            eyebrow = '<span class="eyebrow">%s</span>' % (pm.group(1) if pm else "")
+            new = ('<h2 class="%s"%sid="%s"%s>%s<span class="no">%d</span>'
+                   '<span class="t">%s</span></h2>' % (cls, pre, sid, post, eyebrow, k, title))
+            toc.append((parts[-1], k, sid, re.sub("<[^>]+>", "", title)))
+        else:
+            cls, pre, sid, post, title = m.group(8), m.group(9), m.group(10), m.group(11), m.group(12)
+            new = ('<h3 class="%s"%sid="%s"%s><span class="no">%d</span>'
+                   '<span class="t">%s</span></h3>' % (cls, pre, sid, post, k, title))
+            toc.append((parts[-1] if parts else "", k, sid, re.sub("<[^>]+>", "", title)))
+        num[sid] = k
+        out.append(src[last:m.start()])
+        out.append(new)
+        last = m.end()
+    out.append(src[last:])
+    src = "".join(out)
+
+    # --- cross-references ---------------------------------------------------
+    def xref(m):
+        attrs, sid = m.group(1) + m.group(3), m.group(2)
+        if sid not in num:
+            raise SystemExit("broken cross-reference to #%s" % sid)
+        n = num[sid]
+        word = "Section" if "data-cap" in attrs else "section"
+        text = str(n) if "data-bare" in attrs else "%s %d" % (word, n)
+        return '<a class="xref" href="#%s">%s</a>' % (sid, text)
+    src = re.sub(r'<a class="xref"([^>]*)href="#(s-[\w-]+)"([^>]*)></a>', xref, src)
+
+    # --- figure numbers: section.k ------------------------------------------
+    pieces = re.split(r'(<h[23] class="(?:part(?! plain)|sec)[^"]*"[^>]*id="s-[\w-]+")', src)
+    cur, figk, out = 0, 0, []
+    for p in pieces:
+        m = re.search(r'id="(s-[\w-]+)"', p) if p.startswith("<h") else None
+        if m:
+            cur, figk = num[m.group(1)], 0
+            out.append(p)
+            continue
+        def cap(m):
+            nonlocal figk
+            figk += 1
+            return '<figcaption><span class="fn">Figure %d.%d</span> ' % (cur, figk)
+        if cur:
+            p = re.sub(r"<figcaption>", cap, p)
+        out.append(p)
+    src = "".join(out)
+
+    # --- contents -----------------------------------------------------------
+    rows, seen = [], None
+    for part, n, sid, title in toc:
+        if part != seen:
+            if seen is not None:
+                rows.append("</ol></div>")
+            rows.append('<div class="tocpart"><div class="tp">%s</div><ol>' % part)
+            seen = part
+        rows.append('<li><a href="#%s"><span class="tn">%d</span>%s</a></li>' % (sid, n, title))
+    rows.append("</ol></div>")
+    src = src.replace("<!--TOC-->", "\n".join(rows))
+
+    # --- the breadboard's generated pieces ----------------------------------
+    counts = gen_breadboard.counts()
+    src = re.sub(r"<!--BB:STEPS:(\d)-->", lambda m: gen_breadboard.wire_list_html(int(m.group(1))), src)
+    src = re.sub(r"<!--BB:COUNT:(\d):(\w+)-->",
+                 lambda m: str(counts[int(m.group(1))][m.group(2)]), src)
+    src = src.replace("<!--BB:TOTAL:fm-->", str(sum(c["fm"] for c in counts.values())))
+    src = src.replace("<!--BB:TOTAL:mm-->", str(sum(c["mm"] for c in counts.values())))
+    src = src.replace("<!--BB:NSTEPS-->", str(len(gen_breadboard.STEPS)))
+    src = src.replace("<!--BB:MCPTABLE-->", gen_breadboard.mcp_table_html())
+    src = src.replace("<!--BB:DINTABLE-->", gen_breadboard.din_table_html())
+    src = src.replace("<!--ASM:HOLETABLE-->", gen_assembly.hole_table_html())
+
+    # BASIC listings, straight out of the table the ROM test runs
+    import html as _html
+    import basic_listings_check as blc
+    src = re.sub(r"<!--BASIC:(\w+)-->",
+                 lambda m: '<pre class="coco">%s</pre>' % _html.escape("\n".join(blc.LISTINGS[m.group(1)][0])),
+                 src)
+
+    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*)-->", src)
+    if left:
+        raise SystemExit("unfilled placeholders: %s" % left)
+    open(OUT, "w", encoding="utf-8").write(src)
+    print("built %s -- %d sections, %d parts" % (os.path.relpath(OUT), len(num), len(set(parts))))
+
+
+if __name__ == "__main__":
+    main()
