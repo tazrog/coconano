@@ -288,10 +288,10 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
 
 <figure>
   <img src="img/sdtool/card.png" alt="">
-  <figcaption>The window. At the top, always in view: the machine, the card,
-  and a line about the card. Below, six tabs — here <b>On the card</b>, listing
-  the six disks that will go on, with <code>GAMES</code> as a subfolder — and
-  <b>Transfer to card</b> at the bottom right.</figcaption>
+  <figcaption>The window. At the top, always in view: which machines the card
+  holds, and the card. Below, five tabs — here <b>On the card</b>, listing the
+  six disks that will go on, with <code>GAMES</code> as a subfolder — and
+  <b>Transfer all to card</b> at the bottom right.</figcaption>
 </figure>
 
 <table class="two">
@@ -301,7 +301,7 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
   <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many printouts are waiting in <code>/PRINTS</code> — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
   <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
   <tr><td>The log</td><td>Under the tabs: everything the program did, file by file. Drag the line between the tabs and the log to give either more room</td></tr>
-  <tr><td><b>Transfer to card</b></td><td>Does it: syncs the card first, shows every deletion and asks, then writes.</td></tr>
+  <tr><td><b>Transfer all to card</b></td><td>Does it, for every machine: syncs the card first, shows every deletion and asks, then writes</td></tr>
 </table>
 <p>The window remembers its size, the log's height and the tab it was on.</p>
 
@@ -539,12 +539,12 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
       disks and tapes in folders of their own. Subfolders are fine.</li>
   <li>Insert the card. If it is new and 64 GB or larger, use <b>Board → Format
       FAT32…</b> first.</li>
-  <li>Click the <b>CoCo 2</b> tab and choose the card at the top. On <b>Folders</b>, point each
-      row at your folder.</li>
+  <li>Choose the card at the top. On <b>Folders</b>, point each row at your
+      folder; leave the Tang09's unset if you have none.</li>
   <li>Look at <b>On the card</b>: check there is no warning about
       <code>/ROM2</code>, and that the menu entries are under 128.</li>
-  <li>Press <b>Transfer to card</b>, then <b>Eject</b>, and put the card in the
-      board before switching it on.</li>
+  <li>Press <b>Transfer all to card</b>, then <b>Eject</b>, and put the card in
+      the board before switching it on.</li>
 </ol>
 
 <h4>Adding a new game</h4>
@@ -569,8 +569,8 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
   <li>Download the new zip for the machine — <code>coco2nano-firmware-…zip</code>,
       <code>coco3nano-firmware-…zip</code> or <code>tang09-firmware-…zip</code> —
       or build it (<a class="xref" href="#s-fpga"></a>).</li>
-  <li>Click that machine's tab at the top of the window. Plug the board's USB-C into
-      the PC. <b>Board → Flash Nano…</b>, choose the zip, confirm.</li>
+  <li>Plug the board's USB-C into the PC. <b>Board → Flash Nano…</b>, choose
+      the zip, confirm.</li>
   <li>When the log says it is done, unplug and replug the board. On a CoCo,
       open the menu: the new build number is in the title bar.</li>
 </ol>
@@ -578,7 +578,7 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
 <h4>Changing the board to another machine</h4>
 <ol>
   <li>If the card does not hold that machine's part yet, put it in the PC,
-      click the machine's tab at the top and press <b>Transfer</b>
+      set its folder on <b>Folders</b> and press <b>Transfer all to card</b>
       (<a class="xref" href="#s-sd-switch"></a>). A card that holds all three
       needs nothing.</li>
   <li>Plug the board's USB-C into the PC and <b>Board → Flash Nano…</b> with
@@ -2184,6 +2184,7 @@ part lists.</p>
   <tr><td><b>Keys</b></td><td>The CoCo&nbsp;3 has F1, F2, CTRL and ALT keys of its own; F1–F3 stay the menu's shortcuts, so the CoCo&nbsp;3's F1 and F2 are on <kbd>F5</kbd> and <kbd>F6</kbd> (<a class="xref" href="#s-c3-keys"></a>)</td></tr>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
+  <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
   <tr><td><b>No printer</b></td><td>The CoCo&nbsp;2's virtual printer and <code>/PRINTS</code> are not in this firmware: the chip was full. <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>

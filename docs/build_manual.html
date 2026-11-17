@@ -103,8 +103,9 @@ case in two halves closes round it.</p>
 
 <p>Nothing in this project contains Color BASIC, Extended Color BASIC or Disk
 BASIC. Those belong to Microsoft and Tandy. The firmware is built with the
-BASIC window <i>empty</i>, and the machine reads whatever is in the card's
-<code>/ROMS</code> folder at every power-up.</p>
+BASIC window <i>empty</i>, and the machine reads whatever is in its ROM
+folder on the card — <code>/ROM2</code> for the CoCo&nbsp;2, <code>/ROM3</code>
+for the CoCo&nbsp;3 — at every power-up.</p>
 
 <p><b>The least it needs is Color BASIC, 8 KB.</b> Put the Extended half beside
 it and you get the full machine; add a disk ROM and you get one with drives.
@@ -712,9 +713,8 @@ read as <code>coco3</code> or <code>tang09</code>:</p>
   <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09 (<a class="xref" href="#s-pico"></a>)</td></tr>
 </table>
 <p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
-button: choose the machine at the top of its window, then the zip as it is,
-without unzipping it. The program checks that the zip is that machine's
-firmware for this board, and the bitstream against the manifest, before
+button: choose the zip as it is, without unzipping it. The program checks
+that the zip is firmware for one of the three machines and for this board, and the bitstream against the manifest, before
 anything is written. From a terminal it is
 <code>./nano_sdcard.py --cli --profile coco3 --flash</code> (or
 <code>coco2</code>, <code>tang09</code>) followed by the zip's path, or
@@ -772,8 +772,8 @@ the top half: take out the five screws underneath and lift the top half off firs
 <div class="box tip">
   <span class="h">Next: the microSD card</span>
   <p>With both modules programmed, the machine needs a card: FAT32, with the
-  ROMs in <code>/ROMS</code> and your cartridges, disks and tapes in their
-  folders. Preparing it, and the SD card program that does it for you — and can
+  ROMs in <code>/ROM2</code> and <code>/ROM3</code>, your cartridges, disks
+  and tapes in their folders, and the Tang09's files in <code>/TANG09</code>. Preparing it, and the SD card program that does it for you — and can
   also flash the FPGA and the Pico from a firmware zip — are in
   <a class="xref" href="#s-card"></a> and <a class="xref" href="#s-sdtool"></a>.
   Then switch on: <a class="xref" href="#s-first"></a>.</p>
