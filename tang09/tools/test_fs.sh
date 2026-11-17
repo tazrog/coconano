@@ -71,6 +71,17 @@ open('$T/exp','w').write('\n'.join(lines)+'\n')"
 	printf 'abc\ndef' > "$T/exp"
 	same "$T/c/NEW.TXT" "$T/exp" "EDIT a new file, save on quit"
 	fsck_ok "EDIT"
+
+	# A card shared with the CoCos: /TANG09 is the root, and nothing goes outside it
+	rm -rf "$T/c" && mkdir -p "$T/c/TANG09" "$T/c/ROM2" "$T/c/ROM3"
+	cp -r build/card/* "$T/c/TANG09/"
+	run 'MKDIR NEW\nCD NEW\nCD ..\nCD ..\nPWD\nCOPY /HELLO.BIN /NEW/H2.BIN\nCOPY HELLO.BIN /X.BIN\n' 1500
+	says "Root is the card's /TANG09" "/TANG09 taken as the root"
+	same "$T/c/TANG09/NEW/H2.BIN" build/HELLO.BIN "MKDIR and COPY inside /TANG09"
+	same "$T/c/TANG09/X.BIN" build/HELLO.BIN "/ is /TANG09"
+	if [ -z "$(find "$T/c/ROM2" "$T/c/ROM3" -mindepth 1)" ] && [ ! -e "$T/c/X.BIN" ]; then ok "nothing written outside /TANG09"
+	else bad "nothing written outside /TANG09"; fi
+	fsck_ok "/TANG09 as the root (its folders' .. entries)"
 done
 [ $fail = 0 ] && echo "all passed" || echo "SOME FAILED"
 exit $fail

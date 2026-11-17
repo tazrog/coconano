@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "..", "sdcard", "nano_sdcard.py")
 OUT = os.path.join(ROOT, "..", "docs", "img", "sdtool")
-TABS = ["card", "folders", "options", "autostart", "sync", "board"]
+TABS = ["card", "folders", "options", "sync", "board"]
 
 
 def disk(path, files):
@@ -93,7 +93,6 @@ p["sources"] = {{"cart": "CoCo/cartridges", "disk": "CoCo/disks", "tape": "CoCo/
                  "rom": "CoCo/roms", "custom": "CoCo/custom"}}
 p["enabled"] = {{k: True for k in p["sources"]}}
 p["write_cfg"] = True; p["prints_dir"] = "CoCo2 prints"
-p["autostart"] = {{"on": True, "src": "CoCo/disks/adventure.dsk", "how": "run", "program": "ADVENTUR"}}
 cfg["last_folder"] = "SD card"; cfg["window"] = {{"w": 1000, "h": 820, "tab": 0}}
 sdcore.save_config(cfg)
 """

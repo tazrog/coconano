@@ -17,7 +17,6 @@ add_file -type verilog ./src/io/joystick_adc.v
 add_file -type verilog ./src/io/tape_record.v
 add_file -type verilog ./src/io/tape_player.v
 add_file -type verilog ./src/io/buttons.v
-add_file -type verilog ./src/io/autostart.v
 add_file -type verilog ./src/io/menu.v
 add_file -type verilog ./src/sd/sd_spi.v
 add_file -type verilog ./src/sd/sd_store.v

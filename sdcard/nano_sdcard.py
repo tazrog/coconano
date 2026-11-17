@@ -39,7 +39,7 @@ def cli(argv):
         ap.add_argument(f"--{kind}s", dest=kind, metavar="DIR",
                         help=f"{label} folder ('' to leave that folder alone)")
     ap.add_argument("--files", dest="file", metavar="DIR",
-                    help="Tang09: the folder copied onto the card's root")
+                    help="Tang09: the folder copied into the card's /TANG09")
     ap.add_argument("--no-blank-tapes", action="store_true",
                     help="do not add the ten blank tapes in /TAPES/BLANK")
     ap.add_argument("--no-folders", action="store_true",
@@ -57,32 +57,21 @@ def cli(argv):
                     help="write the settings file (COCO2.CFG or COCO3.CFG)")
     ap.add_argument("--settings", type=lambda s: int(s, 0), default=None,
                     help="settings word for it (default: the profile's settings)")
-    ap.add_argument("--auto", metavar="FILE",
-                    help="CoCo 2: the program the machine starts by itself at power-up "
-                         "(a disk, tape or cartridge), kept in the profile; '' for none")
-    ap.add_argument("--auto-program", metavar="NAME",
-                    help="with --auto and a disk: the program on it to start "
-                         "(default: its first BASIC program)")
-    ap.add_argument("--auto-how", choices=("run", "exec"),
-                    help="with --auto and a WAV tape: CLOAD then RUN (run) or "
-                         "CLOADM:EXEC (exec)")
     ap.add_argument("--dry-run", action="store_true",
                     help="show what would happen; nothing is synced or written")
     ap.add_argument("--sync", action="store_true",
-                    help="bring the card's disks and tapes back into the profile "
-                         "of the machine it is set up for, and do nothing else")
+                    help="bring the card's disks and tapes back into the profile's "
+                         "machine's profile (if the card holds it), and do nothing else")
     ap.add_argument("--all-disks", action="store_true",
                     help="with --sync: every disk on the card that differs comes back, "
                          "not only those the machine changed")
     ap.add_argument("--no-merge", action="store_true",
                     help="a disk changed both on the card and here comes back whole "
                          "(the card's), instead of merged file by file")
-    ap.add_argument("--switch", action="store_true",
-                    help="allow a card set up for another machine to be switched "
-                         "to this profile's (synced first, then its files removed)")
-    ap.add_argument("--drop-leftovers", action="store_true",
-                    help="when switching, also delete the files the sync does not "
-                         "bring back (cartridges and ROMs only on the card)")
+    # A card holds all three machines now, so there is nothing to switch;
+    # both are still taken, and do nothing, so old scripts keep running.
+    ap.add_argument("--switch", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--drop-leftovers", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--prints", metavar="DIR",
                     help="save the CoCo's printouts from the card's /PRINTS into "
                          "DIR, each as .TXT and as a PDF, and do nothing else")
@@ -108,7 +97,7 @@ def cli(argv):
         if not zp:
             found = []
             for folder in (prof.get("firmware_dir"), sdcore.firmware_folder(key=key)):
-                found = sdcore.find_firmware(folder or "", key)
+                found = sdcore.find_firmware(folder or "", key, prof.get("firmware_edition"))
                 if found:
                     break
             if not found:
@@ -125,7 +114,7 @@ def cli(argv):
             print(f"{zp} is {sdcore.PLATFORMS[fw.platform].name} firmware, not "
                   f"{name}'s (use --profile {fw.platform})", file=sys.stderr)
             return 2
-        print(f"{name} firmware {fw.version} ({fw.size} bytes) from {fw.path}")
+        print(f"{fw.label() if fw.platform else name} firmware {fw.version} ({fw.size} bytes) from {fw.path}")
         return sdcore.flash_firmware(zp, "sram" if a.flash is None else "flash")
 
     if a.pico is not None:
@@ -161,7 +150,12 @@ def cli(argv):
         print(f"{len(done)} new printout(s) saved to {a.prints}")
         return 0
 
-    on, how = sdcore.card_platform(a.card)
+    # One card holds all three machines, each in its own part: a transfer
+    # syncs and writes the profile's machine's, and leaves the others' alone.
+    holds = sdcore.card_holds(a.card)
+    on = key if key in holds else None
+    if holds:
+        print("the card holds: " + ", ".join(sdcore.PLATFORMS[k].name for k in holds))
 
     def show_sync(res):
         for rel, dest in res.copied:
@@ -180,7 +174,7 @@ def cli(argv):
 
     if a.sync:
         if not on:
-            print("the card holds nothing of any machine's: nothing to sync")
+            print(f"the card holds nothing of the {name}'s: nothing to sync")
             return 0
         if a.dry_run:
             print(f"would sync the card into the {sdcore.PLATFORMS[on].name} profile")
@@ -191,13 +185,6 @@ def cli(argv):
         sdcore.save_config(conf)
         print(f"synced {len(res.copied)} file(s) into the {sdcore.PLATFORMS[on].name} profile")
         return 1 if res.problems else 0
-
-    switching = bool(on) and on != key
-    if switching and not a.switch:
-        print(f"the card is set up for the {sdcore.PLATFORMS[on].name} "
-              f"({'its ' + sdcore.PLATFORMS[on].cfg_name if how == 'cfg' else 'by its files'}); "
-              f"--switch sets it up for the {name} instead", file=sys.stderr)
-        return 2
 
     sources = dict(prof.get("sources") or {})
     for kind in list(sdcore.FOLDERS) + ["file"]:
@@ -224,31 +211,17 @@ def cli(argv):
         if res.problems:
             print("the sync had problems, so nothing is written to the card", file=sys.stderr)
             return 1
-        if switching:
-            for rel, why in res.leftovers:
-                print(f"{'delete' if a.drop_leftovers else 'leave '}   {rel}: {why}")
-            for p in sdcore.switch_clear(a.card, on, res, a.drop_leftovers, log=print):
-                print("problem:", p)
         if sdcore.PLATFORMS[key].layout == "files":
             items = sdcore.scan_files(sources.get("file"))
         else:
             items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
                                         folders=not a.no_folders)
-    plan_card = "" if (switching and a.dry_run) else a.card
-    if a.auto is not None:
-        spec = {"on": bool(a.auto), "src": os.path.abspath(a.auto) if a.auto else "",
-                "how": a.auto_how or "", "program": (a.auto_program or "").upper()}
-        if a.auto and not spec["program"] and not spec["how"]:
-            c = sdcore.auto_choices(spec["src"])
-            if c:
-                spec["how"], spec["program"] = c[0]["how"], c[0]["program"]
-        prof["autostart"] = spec
-        if not a.dry_run:
-            sdcore.save_config(conf)
-    auto = prof.get("autostart") if key in sdcore.AUTO_PLATFORMS else None
+    plan_card = a.card
     plan = sdcore.make_plan(plan_card, items, tidy=a.tidy, prune=a.prune,
                             replace=not a.no_replace, write_cfg=a.cfg,
-                            settings=settings, enabled=enabled, auto=auto)
+                            settings=settings, enabled=enabled,
+                            shared_keep=sdcore.coco_shared_names(conf, key) if a.prune
+                            else frozenset())
     plan.cfg_fallback = sdcore.profile_cfg(prof, key)
     for it in items:
         print(f"{it.status:<8} {it.where + '/':<16} {it.card_name:<13} "
@@ -257,16 +230,12 @@ def cli(argv):
         print(f"\nmenu entries: {len(plan.catalogue)} / {sdcore.MAX_ENTRIES}")
         for place, n in sorted(plan.views.items()):
             print(f"  opening /{place}: {n} / {sdcore.MAX_ENTRIES}")
-    if plan.auto is not None and plan.auto.card_name:
-        print(f"auto     {sdcore.AUTO_FOLDER + '/':<16} {plan.auto.card_name:<13} "
-              f"{plan.auto.status:<8} {os.path.basename(plan.auto.src)}"
-              + (f"  types {plan.auto.typed}" if plan.auto.typed else ""))
     for w in plan.warnings:
         print("warning:", w)
     if a.dry_run:
         if on:
             print(f"(a real run first syncs the card into the {sdcore.PLATFORMS[on].name} "
-                  "profile" + (", then takes its files off" if switching else "") + ")")
+                  "profile)")
         return 0
 
     problems = sdcore.execute(a.card, plan)
@@ -282,8 +251,56 @@ def cli(argv):
 def gui():
     import gi
     gi.require_version("Gtk", "3.0")
-    from gi.repository import Gtk, GLib, Pango, Gdk, Gio
+    from gi.repository import Gtk, GLib, Pango, Gdk, Gio, GObject
 
+    # The tabs: the two CoCos are one screen (their folders shared, each its
+    # own ROM folder and settings), the Tang09 another.  A tab's id is the
+    # profile the window works on: the CoCo 2's for the CoCo screen.
+    MACHINE_TABS = (("coco2", "CoCo 2 / 3"), ("tang09", "Tang09"))
+
+    def tab_of(key):
+        return "coco2" if key in ("coco2", "coco3") else key
+
+    class MachineTabs(Gtk.Box):
+        """The machines as a row of tabs -- one pressed, a click on another
+        changes machine.  It answers as the dropdown it replaced did
+        (get_active_id, set_active_id, "changed"), so nothing else changes."""
+        __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+
+        def __init__(self, active):
+            super().__init__(spacing=0)
+            self.get_style_context().add_class("linked")
+            self.buttons = {}
+            active = tab_of(active)
+            self._active = active
+            group = None
+            for k, title in MACHINE_TABS:
+                b = Gtk.RadioButton.new_with_label_from_widget(group, title)
+                group = group or b
+                b.set_mode(False)                 # a button, not a round radio
+                b.set_size_request(104, -1)
+                self.buttons[k] = b
+                self.pack_start(b, False, False, 0)
+            self.buttons[active].set_active(True)
+            for k, b in self.buttons.items():
+                b.connect("toggled", self._toggled, k)
+
+        def _toggled(self, button, key):
+            if button.get_active() and key != self._active:
+                self._active = key
+                self.emit("changed")
+
+        def get_active_id(self):
+            return self._active
+
+        def set_active_id(self, key):
+            # set first, so the toggle this makes is not taken as a change
+            key = tab_of(key)
+            self._active = key
+            self.buttons[key].set_active(True)
+
+    OFFSET3 = 1 << 20          # list rows past this are the CoCo 3's ROMs,
+    OFFSETT = 2 << 20          # and past this the Tang09's files
     STATUS_TEXT = {
         "new": "copy", "replace": "replace", "same": "already on card",
         "keep": "keep card's copy", "skip": "cannot use", "off": "not copied",
@@ -333,12 +350,12 @@ def gui():
             note = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
             note.set_markup(
                 "<small>There is no boot ROM to set: the CoCo 3 starts on the "
-                "32 KB ROM in /ROMS at every power-up, with a disk ROM named "
+                "32 KB ROM in /ROM3 at every power-up, with a disk ROM named "
                 "DECB11 or DISK11 on top. LOAD CUSTOM ROM on the CoCo loads "
                 "anything in /CUSTOM, for that session.</small>"
                 if sdcore.PLATFORM.key == "coco3" else
                 "<small>There is no boot ROM to set: the CoCo builds its machine "
-                "from what is in /ROMS at every power-up -- Color BASIC, the "
+                "from what is in /ROM2 at every power-up -- Color BASIC, the "
                 "Extended half if the card has it, and a disk ROM named DECB11 "
                 "or DISK11 on top. ROM SETS / CUSTOM ROMS on the CoCo loads "
                 "anything else, for that session, or switches to a ROM set (a "
@@ -371,10 +388,21 @@ def gui():
                 pass
             self.set_default_size(w, h)
             self.conf = sdcore.load_config()
-            self.key = self.conf["profile"]
+            # One screen for all three machines: the window works on the
+            # CoCo 2's profile (the CoCo 3's and the Tang09's beside it), and
+            # every transfer copies all of them.
+            self.key = "coco2"
+            self.conf["profile"] = self.key
+            sdcore.mirror_coco(self.conf)
             sdcore.use_platform(self.key)
+            # the CoCo 3's half of the CoCo screen: its ROM row's ticks, its
+            # settings, and the plan of its ROM folder (replan)
+            self.include3 = {}
+            self.plan3 = None
             self.prof = self.conf["profiles"][self.key]
             self.settings = sdcore.Settings.from_dict(self.prof.get("settings") or {})
+            self.settings3 = sdcore.Settings.from_dict(
+                self.conf["profiles"]["coco3"].get("settings") or {})
             self.cards = []
             self.items = []
             self.plan = None
@@ -405,17 +433,16 @@ def gui():
                 row.pack_start(lab, False, False, 0)
                 outer.pack_start(row, False, False, 0)
                 return row
-            row = headed("Machine")
-            self.profile_combo = Gtk.ComboBoxText()
-            for k in sdcore.PROFILE_ORDER:
-                self.profile_combo.append(k, sdcore.PLATFORMS[k].name)
-            self.profile_combo.set_active_id(self.key)
+            row = headed("Machines")
+            # (the tabs are gone: one transfer copies every machine.  The
+            # object stays, unshown, for the code that still asks it.)
+            self.profile_combo = MachineTabs(self.key)
             self.profile_combo.set_tooltip_text(
-                "The machine this card and the board are set up for. Each has "
-                "its own folders, settings and firmware; one card can be "
-                "switched between them.")
+                "The machines to set the card up for. The CoCo 2 and CoCo 3 are one "
+                "screen: they share their cartridges, disks, tapes and custom ROMs, "
+                "and each has its own ROM folder and settings. One card holds all "
+                "three machines; a transfer writes only the chosen tab's part.")
             self.profile_combo.connect("changed", lambda *_: self.profile_changed())
-            row.pack_start(self.profile_combo, False, False, 0)
             self.machine_label = Gtk.Label(xalign=0)
             self.machine_label.set_line_wrap(True)
             row.pack_start(self.machine_label, True, True, 0)
@@ -496,18 +523,31 @@ def gui():
             box.pack_start(self.heading("Copy from"), False, False, 0)
             grid = Gtk.Grid(column_spacing=10, row_spacing=6)
             self.src_check, self.src_btn = {}, {}
-            for r, kind in enumerate(list(sdcore.ORDER) + ["file"]):
+            rows = [k for k in sdcore.ORDER]
+            rows.insert(rows.index("rom") + 1, "rom3")
+            for r, kind in enumerate(rows + ["file"]):
                 if kind == "file":
-                    text = "Files  →  the card's root"
+                    text = f"Tang09 files  →  /{sdcore.TANG09_DIR}  (optional)"
+                elif kind == "rom":
+                    text = f"CoCo 2 ROMs  →  /{sdcore.ROM_DIRS['coco2']}"
+                elif kind == "rom3":
+                    text = f"CoCo 3 ROMs  →  /{sdcore.ROM_DIRS['coco3']}"
                 else:
                     text = f"{sdcore.KIND_LABEL[kind]}  →  /{sdcore.FOLDERS[kind][0]}"
                 chk = Gtk.CheckButton(label=text)
-                chk.connect("toggled", lambda *_: self.rescan())
                 fc = Gtk.FileChooserButton(
-                    title=f"{sdcore.KIND_LABEL.get(kind, 'Files')} folder",
+                    title=("CoCo 3 ROMs" if kind == "rom3" else
+                           sdcore.KIND_LABEL.get(kind, 'Files')) + " folder",
                     action=Gtk.FileChooserAction.SELECT_FOLDER)
                 fc.set_hexpand(True)
-                fc.connect("file-set", lambda *_: self.rescan())
+                if kind in ("rom3", "file"):
+                    # the CoCo 3's ROMs and the Tang09's files: saved into
+                    # their own profiles, then the plan again
+                    chk.connect("toggled", lambda *_: (self.save_conf(), self.rescan()))
+                    fc.connect("file-set", lambda *_: (self.save_conf(), self.rescan()))
+                else:
+                    chk.connect("toggled", lambda *_: self.rescan())
+                    fc.connect("file-set", lambda *_: self.rescan())
                 grid.attach(chk, 0, r, 1, 1)
                 grid.attach(fc, 1, r, 1, 1)
                 self.src_check[kind], self.src_btn[kind] = chk, fc
@@ -532,7 +572,7 @@ def gui():
                 "disks/Games/zork.dsk goes to /DISKS/GAMES/ZORK.DSK, and the CoCo "
                 "menu opens the folder. Two levels deep, and not for ROMs, which is "
                 "all the FPGA lists; a folder in the custom ROMs folder is a ROM set. "
-                "Off: every file goes straight into /CARTS, /DISKS, /TAPES and /ROMS, "
+                "Off: every file goes straight into /CARTS, /DISKS, /TAPES and the ROM folder, "
                 "which is what builds before 260919.01a need.")
             self.opt_replace = Gtk.CheckButton(label="Replace card files that differ")
             self.opt_tidy = Gtk.CheckButton(
@@ -556,7 +596,7 @@ def gui():
                 w_.connect("toggled", lambda *_: self.rescan())
                 opts.add(w_)
             box.pack_start(opts, False, False, 0)
-            self.settings_heading = self.heading("The machine's settings")
+            self.settings_heading = self.heading("The machines' settings")
             box.pack_start(self.settings_heading, False, False, 0)
             sbox = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
                                max_children_per_line=1)
@@ -565,14 +605,29 @@ def gui():
             self.opt_cfg.connect("toggled", lambda *_: self.rescan())
             self.cfgbox.pack_start(self.opt_cfg, False, False, 0)
             b = Gtk.Button(label="Settings…")
-            b.connect("clicked", lambda *_: self.edit_settings())
+            b.connect("clicked", lambda *_: self.edit_settings("coco2"))
             self.cfgbox.pack_start(b, False, False, 0)
             self.read_cfg_btn = Gtk.Button(label="Read from card")
-            self.read_cfg_btn.connect("clicked", lambda *_: self.read_card_cfg())
+            self.read_cfg_btn.connect("clicked", lambda *_: self.read_card_cfg("coco2"))
             self.cfgbox.pack_start(self.read_cfg_btn, False, False, 0)
             self.cfg_label = Gtk.Label(xalign=0)
             self.cfgbox.pack_start(self.cfg_label, False, False, 6)
             sbox.add(self.cfgbox)
+            # ... and the CoCo 3's, on the CoCo screen
+            self.cfgbox3 = Gtk.Box(spacing=6)
+            self.opt_cfg3 = Gtk.CheckButton(label="Write COCO3.CFG")
+            self.opt_cfg3.connect("toggled", lambda *_: (self.save_conf(), self.rescan()))
+            self.cfgbox3.pack_start(self.opt_cfg3, False, False, 0)
+            b = Gtk.Button(label="Settings…")
+            b.connect("clicked", lambda *_: self.edit_settings("coco3"))
+            self.cfgbox3.pack_start(b, False, False, 0)
+            self.read_cfg_btn3 = Gtk.Button(label="Read from card")
+            self.read_cfg_btn3.set_tooltip_text("Load the settings already in the card's COCO3.CFG")
+            self.read_cfg_btn3.connect("clicked", lambda *_: self.read_card_cfg("coco3"))
+            self.cfgbox3.pack_start(self.read_cfg_btn3, False, False, 0)
+            self.cfg_label3 = Gtk.Label(xalign=0)
+            self.cfgbox3.pack_start(self.cfg_label3, False, False, 6)
+            sbox.add(self.cfgbox3)
             box.pack_start(sbox, False, False, 0)
 
             # What the CoCo printed: /PRINTS on the card, to a folder here
@@ -600,46 +655,14 @@ def gui():
             self.prow.pack_start(prow, False, False, 0)
             box.pack_start(self.prow, False, False, 0)
 
-            # --- tab: the program the CoCo starts by itself ---------------------
-            box = page("Auto start", "One program the machine starts by itself at power-up")
-            self.auto_tab = self.tabs.get_nth_page(self.tabs.get_n_pages() - 1)
-            box.pack_start(self.heading("Start a program at power-up"), False, False, 0)
-            self.auto_note = Gtk.Label(xalign=0, wrap=True)
-            box.pack_start(self.auto_note, False, False, 0)
-            row = Gtk.Box(spacing=8)
-            self.opt_auto = Gtk.CheckButton(label="Start")
-            self.opt_auto.connect("toggled", lambda *_: self.auto_changed())
-            row.pack_start(self.opt_auto, False, False, 0)
-            self.auto_btn = Gtk.FileChooserButton(
-                title="The program the CoCo starts at power-up",
-                action=Gtk.FileChooserAction.OPEN)
-            self.auto_btn.set_hexpand(True)
-            self.auto_btn.connect("file-set", lambda *_: self.auto_file_set())
-            self.auto_src = ""
-            row.pack_start(self.auto_btn, True, True, 0)
-            box.pack_start(row, False, False, 0)
-            row = Gtk.Box(spacing=8)
-            self.auto_by = Gtk.Label(label="by typing")
-            row.pack_start(self.auto_by, False, False, 0)
-            self.auto_how = Gtk.ComboBoxText()
-            self.auto_how.set_tooltip_text(
-                "How it is started. On the CoCo 2, what it types once it is at OK: "
-                "a disk's choices are the BASIC programs (RUN) and machine code "
-                "(LOADM) on it.")
-            self.auto_how.connect("changed", lambda *_: self.auto_changed())
-            row.pack_start(self.auto_how, False, False, 0)
-            box.pack_start(row, False, False, 0)
-            self.auto_label = Gtk.Label(xalign=0, wrap=True, selectable=True)
-            box.pack_start(self.auto_label, False, False, 0)
-
             # --- tab: sync ------------------------------------------------------
             box = page("Sync", "What the machine saved on the card, back into its profile")
             row = Gtk.Box(spacing=8)
             self.sync_btn = Gtk.Button(label="Sync now")
             self.sync_btn.set_tooltip_text(
-                "Copy the disks the machine changed back into the profile of the "
-                "machine the card is set up for (yours kept as NAME~), and the "
-                "tapes it recorded and its settings. Every transfer does this first.")
+                "Copy the disks this machine changed back into its profile (yours "
+                "kept as NAME~), and the tapes it recorded and its settings. "
+                "Every transfer does this first.")
             self.sync_btn.connect("clicked", lambda *_: self.sync_now())
             row.pack_start(self.sync_btn, False, False, 0)
             self.opt_syncall = Gtk.CheckButton(label="all disks that differ")
@@ -771,9 +794,9 @@ def gui():
         # --- helpers -------------------------------------------------------
         # The On the card tab's own tabs: the kinds of file each one shows
         GROUPS = [("disk", "Disks"), ("tape", "Tapes"), ("rom", "ROMs"),
-                  ("cart", "Carts"), ("all", "All")]
+                  ("cart", "Carts"), ("file", "Tang09"), ("all", "All")]
         GROUP_OF = {"disk": "disk", "tape": "tape", "cart": "cart",
-                    "rom": "rom", "custom": "rom", "romset": "rom"}
+                    "rom": "rom", "custom": "rom", "romset": "rom", "file": "file"}
 
         def file_list(self, model):
             """A list of the files going on the card, showing `model`."""
@@ -856,6 +879,14 @@ def gui():
         def coco(self):
             return sdcore.PLATFORMS[self.key].layout == "coco"
 
+        def machine_name(self):
+            """What the window sets up: all three machines."""
+            return "CoCo 2, CoCo 3 and Tang09" if self.coco() else sdcore.PLATFORMS[self.key].name
+
+        def cocos_held(self):
+            """The CoCos the card holds, in order (the CoCo screen's part)."""
+            return [k for k in ("coco2", "coco3") if k in getattr(self, "card_holds", [])]
+
         def kinds(self):
             return sdcore.ORDER if self.coco() else ("file",)
 
@@ -898,9 +929,26 @@ def gui():
                 self.opt_cfg.set_label(f"Write {cfg}")
                 self.read_cfg_btn.set_tooltip_text(f"Load the settings already in the card's {cfg}")
                 self.update_cfg_label()
-            if self.key in sdcore.AUTO_PLATFORMS:
-                self.load_auto_widgets()
-            self.header.set_subtitle(f"Tang Nano 20K — {sdcore.PLATFORM.name}")
+                # the CoCo 3's ROM folder and settings, from its own profile
+                c3 = self.conf["profiles"]["coco3"]
+                path = (c3.get("sources") or {}).get("rom") or ""
+                if path and os.path.isdir(path):
+                    self.src_btn["rom3"].set_filename(path)
+                else:
+                    self.src_btn["rom3"].unselect_all()
+                self.src_check["rom3"].set_active((c3.get("enabled") or {}).get("rom", True))
+                self.opt_cfg3.set_active(c3.get("write_cfg", False))
+                # the Tang09's folder, from its profile
+                t9 = self.conf["profiles"]["tang09"]
+                path = (t9.get("sources") or {}).get("file") or ""
+                if path and os.path.isdir(path):
+                    self.src_btn["file"].set_filename(path)
+                else:
+                    self.src_btn["file"].unselect_all()
+                self.src_check["file"].set_active((t9.get("enabled") or {}).get("file", True))
+                self.settings3 = sdcore.Settings.from_dict(c3.get("settings") or {})
+                self.update_cfg_label("coco3")
+            self.header.set_subtitle("Tang Nano 20K — " + self.machine_name())
             self.update_fw_label()
 
         def show_for_profile(self):
@@ -912,10 +960,11 @@ def gui():
                 w.set_visible(on)
                 if on:
                     w.show_all()
-            for kind in list(sdcore.ORDER) + ["file"]:
-                on = (kind == "file") != coco
+            for kind in list(sdcore.ORDER) + ["rom3", "file"]:
+                on = True if coco else kind == "file"
                 vis(self.src_check[kind], on)
                 vis(self.src_btn[kind], on)
+            vis(self.cfgbox3.get_parent(), coco)
             for w in (self.opt_blank, self.opt_folders, self.opt_tidy):
                 vis(w.get_parent(), coco)
             vis(self.cfgbox.get_parent(), coco)
@@ -923,7 +972,6 @@ def gui():
             vis(self.prow, coco)
             vis(self.count_label, coco)
             vis(self.opt_merge, coco)
-            vis(self.auto_tab, self.key in sdcore.AUTO_PLATFORMS)
             self.kind_tabs.set_show_tabs(coco)
             if not coco:
                 self.kind_tabs.set_current_page(len(self.GROUPS) - 1)
@@ -948,18 +996,9 @@ def gui():
             self.show_for_profile()
             self.save_conf()
             self.card_changed()
-            # Changing the machine is changing the card: offer to do it now --
-            # sync the card into the profile of the machine it holds, clear
-            # it, and copy everything of the new profile's on.
-            GLib.idle_add(self.offer_switch)
-
-        def offer_switch(self):
-            if self.busy or not getattr(self, "card_ok", False) or not self.card_path():
-                return False
-            if self.card_key == self.key:
-                return False                 # it is this machine's card already
-            self.transfer(from_profile=True)
-            return False
+            # A card holds all three machines, each in its own part, so
+            # choosing another machine changes nothing on the card: its
+            # Transfer adds or updates that machine's part when pressed.
 
         def ask(self, text, detail, yes):
             """A question with a "Not now" and a button saying what yes does."""
@@ -974,12 +1013,20 @@ def gui():
             return r == Gtk.ResponseType.OK
 
         def update_fw_label(self):
-            folder = self.prof.get("firmware_dir") or sdcore.firmware_folder(key=self.key)
-            zips = sdcore.find_firmware(folder or "", self.key)
+            keys = sdcore.PROFILE_ORDER if self.coco() else (self.key,)
+            found = []
+            for k in keys:
+                pk = self.conf["profiles"][k]
+                folder = (pk.get("firmware_dir") if k == self.key else "") or \
+                    sdcore.firmware_folder(key=k)
+                zips = sdcore.find_firmware(folder or "", k, pk.get("firmware_edition"))
+                if zips:
+                    found.append(f"{sdcore.PLATFORMS[k].name}: {os.path.basename(zips[0])}")
+            zips = found
             if zips:
-                text = f"{sdcore.PLATFORM.name} release: {os.path.basename(zips[0])}"
+                text = "Releases — " + "   ".join(found)
             else:
-                text = (f"<span foreground='#c64600'>No {sdcore.PLATFORM.name} "
+                text = (f"<span foreground='#c64600'>No {self.machine_name()} "
                         "firmware zip found yet — Flash Nano… lets you pick one.</span>")
                 self.fw_label.set_markup(f"<small>{text}</small>")
                 return
@@ -1005,8 +1052,20 @@ def gui():
                     "merge_disks": self.opt_merge.get_active(),
                     "prints_dir": self.prints_btn.get_filename() or p.get("prints_dir", ""),
                     "settings": dataclasses.asdict(self.settings)})
-            if self.key in sdcore.AUTO_PLATFORMS:
-                p["autostart"] = self.auto_spec()
+                # the CoCo 3's half, and the shared folders copied to it
+                c3 = self.conf["profiles"]["coco3"]
+                c3["sources"] = dict(c3.get("sources") or {},
+                                     rom=self.src_btn["rom3"].get_filename() or "")
+                c3["enabled"] = dict(c3.get("enabled") or {},
+                                     rom=self.src_check["rom3"].get_active())
+                c3["write_cfg"] = self.opt_cfg3.get_active()
+                c3["settings"] = dataclasses.asdict(self.settings3)
+                sdcore.mirror_coco(self.conf)
+                t9 = self.conf["profiles"]["tang09"]
+                t9["sources"] = dict(t9.get("sources") or {},
+                                     file=self.src_btn["file"].get_filename() or "")
+                t9["enabled"] = dict(t9.get("enabled") or {},
+                                     file=self.src_check["file"].get_active())
             self.conf["profile"] = self.key
             if hasattr(self, "opt_syncall"):
                 self.conf["sync_all"] = self.opt_syncall.get_active()
@@ -1023,21 +1082,15 @@ def gui():
                       self.flash_btn, self.pico_btn, self.profile_combo, self.opt_syncall,
                       self.opt_blank, self.opt_folders,
                       self.opt_replace, self.opt_tidy, self.opt_prune,
-                      self.opt_cfg, self.read_cfg_btn, *self.src_check.values(),
+                      self.opt_cfg, self.read_cfg_btn, self.opt_cfg3, self.read_cfg_btn3,
+                      *self.src_check.values(),
                       self.opt_prints, self.prints_btn, self.prints_now_btn, self.opt_merge,
-                      self.opt_auto, self.auto_btn, self.auto_how,
                       *self.src_btn.values()):
                 w.set_sensitive(not busy)
             self.go_btn.set_label("Cancel" if busy else self.go_label())
 
-        def switching(self):
-            """The card is set up for another machine than the profile's."""
-            return bool(self.card_key) and self.card_key != self.key
-
         def go_label(self):
-            if self.switching():
-                return f"Switch card to {sdcore.PLATFORMS[self.key].name}"
-            return "Transfer to card"
+            return "Transfer all to card"
 
         # --- cards ---------------------------------------------------------
         def refresh_cards(self, select=None):
@@ -1121,36 +1174,35 @@ def gui():
             path = self.card_path()
             self.card_key, self.card_how = None, "empty"
             if ok and path and os.path.isdir(path):
-                self.card_key, self.card_how = sdcore.card_platform(path)
+                self.card_holds = sdcore.card_holds(path)
+                self.card_key = self.key if self.key in self.card_holds else None
+                self.card_how = "holds"
                 n = len(sdcore.card_prints(path))
                 if n:
                     text += f"  {n} printout{'s' if n != 1 else ''} on it in /PRINTS."
             self.card_status.set_markup(text)
             self.card_ok = ok
             self.update_machine_label()
-            self.sync_btn.set_sensitive(bool(self.card_key) and not self.busy)
+            self.sync_btn.set_sensitive((bool(self.card_key) or bool(getattr(self, "card_holds", [])))
+                                        and not self.busy)
             self.go_btn.set_label("Cancel" if self.busy else self.go_label())
             self.rescan()
 
         def update_machine_label(self):
-            name = sdcore.PLATFORMS[self.key].name
+            name = self.machine_name()
             if not getattr(self, "card_ok", False) or not self.card_path():
                 text = f"Set the card and the board up for the {name}."
-            elif not self.card_key:
-                text = (f"The card holds nothing of any machine's yet: the transfer "
-                        f"sets it up for the {name}.")
             else:
-                on = sdcore.PLATFORMS[self.card_key]
-                why = {"cfg": f"its {on.cfg_name} says so",
-                       "guess": f"by its files; it has no {on.cfg_name} yet",
-                       "several": "it has more than one machine's settings file"
-                       }.get(self.card_how, "")
-                text = f"The card is set up for the <b>{on.name}</b> ({why})."
-                if self.switching():
-                    text += (f" <span foreground='#c64600'>Switching it to the {name}: "
-                             f"its {on.name} disks and tapes are synced into the "
-                             f"{on.name} profile first, then its {on.name} files are "
-                             f"taken off and the {name}'s put on.</span>")
+                holds = getattr(self, "card_holds", [])
+                if not holds:
+                    text = ("The card holds nothing of any machine's yet: Transfer copies "
+                            "every machine's files onto it.")
+                else:
+                    names = ", ".join(f"<b>{sdcore.PLATFORMS[k].name}</b>" for k in holds)
+                    have = bool(self.cocos_held()) if self.coco() else self.key in holds
+                    part = "parts" if self.coco() else "part"
+                    text = (f"The card holds: {names}. Transfer copies every machine's "
+                            "files from the Folders tab.")
                 self.machine_label.set_markup(text)
                 return
             self.machine_label.set_markup(GLib.markup_escape_text(text))
@@ -1170,8 +1222,9 @@ def gui():
                 Gtk.MessageType.WARNING,
                 f"Erase {os.path.basename(c.path)} and format it FAT32?",
                 f"{c.title()}\n\nEVERYTHING on it will be lost, including tapes you "
-                "recorded and disks you made on the CoCo. You will be asked for your "
-                "password.", Gtk.ButtonsType.OK_CANCEL)
+                "recorded and disks you made on the CoCo, and every machine's files. "
+                "Your password is asked for only if the system will not let you "
+                "format it without.", Gtk.ButtonsType.OK_CANCEL)
             if r != Gtk.ResponseType.OK:
                 return
             self.set_busy(True)
@@ -1179,7 +1232,7 @@ def gui():
 
             def work():
                 try:
-                    mp = sdcore.format_fat32(c, label=sdcore.PLATFORM.key.upper())
+                    mp = sdcore.format_fat32(c, label="COCONANO")
                     GLib.idle_add(self.after_format, None, mp)
                 except Exception as e:     # noqa: BLE001
                     GLib.idle_add(self.after_format, str(e), "")
@@ -1203,16 +1256,23 @@ def gui():
             except Exception as e:         # noqa: BLE001
                 self.message(Gtk.MessageType.ERROR, "Could not mount the card", str(e))
                 return
-            key = self.card_key
-            if not card or not key:
+            keys = ([k for k in sdcore.PROFILE_ORDER if k in getattr(self, "card_holds", [])]
+                    if self.coco() else [k for k in [self.card_key] if k])
+            if not card or not keys:
                 self.message(Gtk.MessageType.INFO, "Nothing to sync.",
-                             "The card holds nothing of any machine's yet.")
+                             f"The card holds nothing of the {self.machine_name()}'s yet.")
                 return
             self.save_conf()
             self.reveal_log()
-            self.log(f"--- sync of {card} into the {sdcore.PLATFORMS[key].name} profile")
-            self.run_sync(card, key, lambda res: self.after_sync(res),
-                          all_disks=self.opt_syncall.get_active())
+
+            def next_one(res=None):
+                if res is not None:
+                    self.after_sync(res)
+                if keys:
+                    key = keys.pop(0)
+                    self.log(f"--- sync of {card} into the {sdcore.PLATFORMS[key].name} profile")
+                    self.run_sync(card, key, next_one, all_disks=self.opt_syncall.get_active())
+            next_one()
 
         def run_sync(self, card, key, then, all_disks=False):
             """Sync in a thread, then call then(result) here; result is None
@@ -1344,7 +1404,8 @@ def gui():
                            sdcore.firmware_folder(key=self.key),
                            os.path.expanduser("~/Downloads")):
                 if folder and os.path.isdir(folder):
-                    newest = sdcore.find_firmware(folder, self.key)
+                    newest = sdcore.find_firmware(folder, self.key,
+                                                  self.prof.get("firmware_edition"))
                     if newest:
                         d.set_filename(newest[0])
                     else:
@@ -1364,17 +1425,24 @@ def gui():
                 self.message(Gtk.MessageType.ERROR, "That zip cannot be flashed.",
                              str(e))
                 return
-            name = sdcore.PLATFORM.name
-            if fw.platform and fw.platform != self.key:
+            name = self.machine_name()
+            mine = sdcore.PROFILE_ORDER if self.coco() else (self.key,)
+            if fw.platform and fw.platform not in mine:
                 self.message(Gtk.MessageType.ERROR,
                              f"That is {sdcore.PLATFORMS[fw.platform].name} firmware.",
-                             f"The profile is the {name}'s. Pick a {name} release, "
-                             "or choose the other machine at the top first.")
+                             f"This tab is the {name}'s. Pick a {name} release, "
+                             "or click the other machine's tab first.")
                 return
+            if fw.platform:
+                name = sdcore.PLATFORMS[fw.platform].name
             try:
                 when = datetime.datetime.fromisoformat(fw.built).strftime("%-d %b %Y %H:%M")
             except ValueError:
                 when = "?"
+            self.conf["profiles"][fw.platform or self.key]["firmware_edition"] = fw.edition
+            self.save_conf()
+            if fw.edition:
+                name = fw.label()
             detail = (f"{name} firmware {fw.version}, built {when}, "
                       f"{fw.size / 1024 / 1024:.1f} MB, from\n"
                       f"{os.path.basename(fw.path)}.\n\n"
@@ -1512,32 +1580,41 @@ def gui():
             self.refresh_cards()
 
         # --- settings ------------------------------------------------------
-        def update_cfg_label(self):
-            s = self.settings
+        def update_cfg_label(self, which="coco2"):
+            three = which == "coco3"
+            s = self.settings3 if three else self.settings
             parts = [["ART OFF", "ART A", "ART B"][s.artifact],
                      "PAL" if s.pal else "NTSC", "MONITOR" if s.dvi else "TV"]
-            self.cfg_label.set_markup(
+            (self.cfg_label3 if three else self.cfg_label).set_markup(
                 f"<small>${s.word():04X}: {GLib.markup_escape_text(', '.join(parts))}</small>")
 
-        def edit_settings(self):
-            d = SettingsDialog(self, self.settings)
-            while True:
-                r = d.run()
-                if r == 1:
-                    d.load(sdcore.Settings.default())
-                    continue
-                if r == Gtk.ResponseType.OK:
-                    self.settings = d.result()
-                    self.opt_cfg.set_active(True)
-                break
-            d.destroy()
-            self.update_cfg_label()
+        def edit_settings(self, which="coco2"):
+            """The settings dialog for one of the CoCos, by its own rules."""
+            three = which == "coco3"
+            with sdcore.platform(which):
+                d = SettingsDialog(self, self.settings3 if three else self.settings)
+                while True:
+                    r = d.run()
+                    if r == 1:
+                        d.load(sdcore.Settings.default())
+                        continue
+                    if r == Gtk.ResponseType.OK:
+                        if three:
+                            self.settings3 = d.result()
+                            self.opt_cfg3.set_active(True)
+                        else:
+                            self.settings = d.result()
+                            self.opt_cfg.set_active(True)
+                    break
+                d.destroy()
+            self.update_cfg_label(which)
+            self.save_conf()
             self.rescan()
 
-        def read_card_cfg(self):
+        def read_card_cfg(self, which="coco2"):
             card = self.card_path()
-            cfg = sdcore.PLATFORM.cfg_name
-            p = sdcore.card_cfg_path(card) if card and os.path.isdir(card) else None
+            cfg = sdcore.PLATFORMS[which].cfg_name
+            p = sdcore.card_cfg_path(card, which) if card and os.path.isdir(card) else None
             if not p:
                 self.message(Gtk.MessageType.INFO, f"This card has no {cfg} yet.")
                 return
@@ -1546,8 +1623,12 @@ def gui():
                 self.message(Gtk.MessageType.WARNING, f"{cfg} on the card is not valid.")
                 return
             s, boot = got
-            self.settings = s
-            self.update_cfg_label()
+            if which == "coco3":
+                self.settings3 = s
+            else:
+                self.settings = s
+            self.update_cfg_label(which)
+            self.save_conf()
             self.log(f"read {cfg}: settings ${s.word():04X}")
 
         # --- preview -------------------------------------------------------
@@ -1573,17 +1654,26 @@ def gui():
 
         def replan(self):
             card = self.card_path() if getattr(self, "card_ok", False) else ""
-            if self.switching():
-                card = ""            # it is cleared first: everything goes on afresh
             self.plan = sdcore.make_plan(
                 card, self.items, tidy=self.opt_tidy.get_active(),
                 prune=self.opt_prune.get_active(),
                 replace=self.opt_replace.get_active(),
                 write_cfg=self.opt_cfg.get_active(), settings=self.settings,
                 enabled=self.enabled(), drop=self.drop, keep=self.keep,
-                auto=self.auto_spec() if self.key in sdcore.AUTO_PLATFORMS else None)
+                shared_keep=sdcore.coco_shared_names(self.conf, self.key)
+                if self.opt_prune.get_active() else frozenset())
             self.plan.cfg_fallback = sdcore.profile_cfg(self.prof, self.key)
-            self.show_auto_plan()
+            # the CoCo screen: the CoCo 3's ROM folder and settings file too
+            self.plan3 = sdcore.coco3_rom_plan(card, self.conf, self.include3) \
+                if self.coco() else None
+            items3 = [it for it in self.plan3.items if it.kind == "rom"] if self.plan3 else []
+            # ... and the Tang09's, as the transfer will copy them (adding and
+            # updating; see write_card)
+            self.plant = sdcore.profile_plan(card, self.conf, "tang09", prune=False) \
+                if self.coco() else None
+            itemst = list(self.plant.items) if self.plant else []
+            for it in itemst:
+                it.folder = sdcore.TANG09_DIR
             cut = {n for k, n in self.plan.hidden if k != "root"}
 
             def past_end(it):
@@ -1597,15 +1687,18 @@ def gui():
             shown = sorted(range(len(self.items)), key=lambda i: (
                 sdcore.kind_rank(self.items[i].kind), self.items[i].sub,
                 self.items[i].gen.startswith("blank"), self.items[i].card_name))
-            for idx in shown:
-                it = self.items[idx]
+            # the CoCo 3's rows after the CoCo 2's, numbered past them
+            rows = [(idx, self.items[idx]) for idx in shown] + \
+                   [(OFFSET3 + j, it) for j, it in enumerate(items3)] + \
+                   [(OFFSETT + j, it) for j, it in enumerate(itemst)]
+            for idx, it in rows:
                 colour = ""
                 if it.status == "skip":
                     colour = "#c01c28"
                 elif it.status in ("off", "same", "keep"):
                     colour = "#77767b"
                 note = it.note
-                if past_end(it) and it.status not in ("skip", "off"):
+                if idx < OFFSET3 and past_end(it) and it.status not in ("skip", "off"):
                     note = f"past entry {sdcore.MAX_ENTRIES}: will not show in the menu. " + note
                     colour = "#c64600"
                 if it.status == "remove":
@@ -1624,6 +1717,8 @@ def gui():
                     can = not it.note.startswith("duplicate of")
                 else:
                     ticked, can = it.include and it.ok, it.ok
+                if idx >= OFFSETT:             # the Tang09's: its folder decides
+                    can = False
                 self.store.append([
                     ticked, it.where or "/", it.card_name,
                     f"{it.size / 1024:.1f} K", origin,
@@ -1638,10 +1733,10 @@ def gui():
             self.count_label.set_markup(
                 f"menu entries <span foreground='{colour}'><b>{n}</b></span> / {sdcore.MAX_ENTRIES}")
             warn = list(self.plan.warnings)
-            if self.switching():
-                warn.insert(0, f"The card is set up for the {sdcore.PLATFORMS[self.card_key].name}: "
-                               "this list is what goes on once its files are synced and "
-                               "taken off.")
+            if self.plan3:
+                warn += [f"CoCo 3: {w}" for w in self.plan3.warnings if w not in warn]
+            if self.plant:
+                warn += [f"Tang09: {w}" for w in self.plant.warnings]
             self.warn_label.set_markup("\n".join(
                 f"<span foreground='#c64600'>⚠ {GLib.markup_escape_text(w)}</span>" for w in warn))
             self.go_btn.set_sensitive(self.busy or (getattr(self, "card_ok", False)
@@ -1650,6 +1745,15 @@ def gui():
 
         def on_toggle(self, cell, path, model):
             idx = model[path][8]
+            if idx >= OFFSETT:                  # the Tang09's: not ticked here
+                return
+            if idx >= OFFSET3:                  # one of the CoCo 3's ROMs
+                rom3 = [i for i in self.plan3.items if i.kind == "rom"] if self.plan3 else []
+                j = idx - OFFSET3
+                if j < len(rom3) and rom3[j].src and rom3[j].gen != "card":
+                    self.include3[rom3[j].src] = not rom3[j].include
+                    self.replan()
+                return
             it = self.items[idx]
             if it.gen == "card":
                 p = it.src
@@ -1677,100 +1781,12 @@ def gui():
                             self.drop.discard(q)
             self.replan()
 
-        # --- auto start ----------------------------------------------------
-        def auto_spec(self):
-            """The auto start setting as the window shows it."""
-            how, _, prog = (self.auto_how.get_active_id() or "").partition("|")
-            return {"on": self.opt_auto.get_active(), "src": self.auto_src,
-                    "how": how, "program": prog}
-
-        AUTO_NOTE = {
-            "coco2": "The CoCo starts this one program by itself each time the board "
-                     "is switched on. It goes on the card in a folder of its own, "
-                     "/AUTO, beside the menus' copies. Hold <b>SHIFT</b> while the "
-                     "board starts to skip it: the CoCo stays at OK with nothing "
-                     "loaded. A disk's saved files and high scores come back to the "
-                     "file chosen here at every sync. Needs CoCo 2 firmware "
-                     "20261027.01b or later.",
-        }
-
-        def load_auto_widgets(self):
-            self.auto_note.set_markup(f"<small>{self.AUTO_NOTE[self.key]}</small>")
-            self.auto_by.set_text("by typing" if self.coco() else "as")
-            for f in self.auto_btn.list_filters():
-                self.auto_btn.remove_filter(f)
-            flt = Gtk.FileFilter()
-            if self.coco():
-                flt.set_name("Disks, tapes and cartridges")
-                exts = sdcore.AUTO_KIND
-            else:
-                flt.set_name("Programs, scripts and BASIC")
-                exts = sdcore.FILES_AUTO
-            for ext in exts:
-                flt.add_pattern(f"*.{ext}")
-                flt.add_pattern(f"*.{ext.upper()}")
-            self.auto_btn.add_filter(flt)
-            spec = self.prof.get("autostart") or {}
-            # Held here, not read back from the button: a FileChooserButton
-            # answers get_filename() with None until the main loop has run.
-            src = self.auto_src = spec.get("src") or ""
-            if src and os.path.isfile(src):
-                self.auto_btn.set_filename(src)
-            else:
-                self.auto_btn.unselect_all()
-            self.fill_auto_how(src, f"{spec.get('how', '')}|{spec.get('program', '')}")
-            self.opt_auto.set_active(bool(spec.get("on")) and bool(src))
-
-        def fill_auto_how(self, src, want=""):
-            self.auto_how.remove_all()
-            for c in (sdcore.auto_choices(src) if src else []):
-                self.auto_how.append(f"{c['how']}|{c['program']}", c["label"])
-            if not (want and self.auto_how.set_active_id(want)):
-                self.auto_how.set_active(0)
-
-        def auto_file_set(self):
-            loading, self.loading = getattr(self, "loading", False), True
-            self.auto_src = self.auto_btn.get_filename() or ""
-            self.fill_auto_how(self.auto_src)
-            self.opt_auto.set_active(True)
-            self.loading = loading
-            self.auto_changed()
-
-        def auto_changed(self):
-            if getattr(self, "loading", False):
-                return
-            self.save_conf()
-            self.replan()
-
-        def show_auto_plan(self):
-            ap = self.plan.auto if self.plan else None
-            if ap is None or self.key not in sdcore.AUTO_PLATFORMS:
-                return
-            esc = GLib.markup_escape_text
-            if ap.status == "bad":
-                text = f"<span foreground='#c01c28'>{esc(ap.problem)} /AUTO is left as it is.</span>"
-            elif not ap.card_name:
-                text = "No auto start: the machine starts at its prompt."
-                if ap.remove:
-                    text += f" The transfer takes /AUTO/{esc(ap.remove[0])} off the card."
-            else:
-                what = {"cart": "the CoCo loads the cartridge, which starts itself",
-                        "disk": f"the CoCo puts it in drive 0 and types <b>{esc(ap.typed)}</b>",
-                        "tape": f"the CoCo puts it on the deck and types <b>{esc(ap.typed)}</b>",
-                        "file": "the machine runs it"}[ap.kind]
-                text = (f"On the card as <b>/AUTO/{esc(ap.card_name)}</b>. At power-up "
-                        f"{what}. "
-                        + {"new": "It goes on at the next transfer.",
-                           "replace": "The next transfer puts this copy on in place "
-                                      "of the card's.",
-                           "same": "It is on the card already."}.get(ap.status, ""))
-            self.auto_label.set_markup(text)
-
         # --- transfer ------------------------------------------------------
         def transfer(self, from_profile=False):
-            """Sync first, then write: the card's machine's disks and tapes come
-            back into its profile before anything on the card changes.  If
-            the card is another machine's, its files are then taken off."""
+            """Sync first, then write: if the card holds this machine's part,
+            its disks and tapes come back into the profile before anything on
+            the card changes.  Only this machine's part is written; the other
+            machines' parts of the card are left as they are."""
             if self.busy:
                 self.cancel_flag = True
                 self.progress.set_text("cancelling…")
@@ -1783,29 +1799,8 @@ def gui():
             if not card or not os.path.isdir(card):
                 self.message(Gtk.MessageType.ERROR, "No card to write to.")
                 return
-            self.card_key, self.card_how = sdcore.card_platform(card)
-            new = sdcore.PLATFORMS[self.key].name
-            if self.switching():
-                old = sdcore.PLATFORMS[self.card_key].name
-                if not self.ask(
-                        f"Switch this card from the {old} to the {new}?",
-                        f"1. The card's {old} disks and tapes, the tapes it recorded and "
-                        f"its settings are synced into the {old} profile here, and each "
-                        "copy is read back.\n"
-                        f"2. Then the {old}'s files are taken off the card.\n"
-                        f"3. Then every file of the {new} profile is copied on.\n\n"
-                        f"Switching back later brings the {old}'s files back the same "
-                        f"way. Remember to flash the board with the {new} firmware too."
-                        + ("\n\nNot now leaves the card as it is; Transfer does this "
-                           "later." if from_profile else ""),
-                        "Sync and switch the card"):
-                    return
-            elif from_profile:
-                if not self.ask(f"Set this card up for the {new} now?",
-                                "It holds nothing of any machine's yet. Every file of "
-                                f"the {new} profile is copied on.",
-                                "Copy everything to the card"):
-                    return
+            self.card_holds = sdcore.card_holds(card)
+            self.card_key = self.key if self.key in self.card_holds else None
             self.save_conf()
             self.reveal_log()
             self.log(f"--- transfer to {card}")
@@ -1817,52 +1812,10 @@ def gui():
                 self.write_card(card)
 
         def synced_for_transfer(self, card, res):
-            if not self.switching():
-                self.card_changed()          # the plan again, after what the sync moved
-                self.write_card(card)
-                return
-            drop = False
-            if res.leftovers:
-                listing = "\n".join(f"  {rel}  ({why})" for rel, why in res.leftovers[:25])
-                if len(res.leftovers) > 25:
-                    listing += f"\n  ... and {len(res.leftovers) - 25} more"
-                d = Gtk.MessageDialog(
-                    transient_for=self, modal=True, message_type=Gtk.MessageType.WARNING,
-                    buttons=Gtk.ButtonsType.NONE,
-                    text=f"{len(res.leftovers)} file(s) are only on the card, and a "
-                         "sync does not bring them back")
-                d.format_secondary_text(
-                    "They are cartridges, ROMs or other files that were never in "
-                    "your folders here:\n" + listing)
-                d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                              "Leave them on the card", 1, "Delete them", 2)
-                r = d.run()
-                d.destroy()
-                if r not in (1, 2):
-                    self.log("switch cancelled after the sync: the card is unchanged "
-                             "apart from what the sync moved")
-                    self.card_changed()
-                    return
-                drop = r == 2
-            old = self.card_key
-            try:
-                problems = sdcore.switch_clear(card, old, res, drop_leftovers=drop,
-                                               log=self.log)
-            except (OSError, ValueError) as e:
-                problems = [str(e)]
-            if problems:
-                self.message(Gtk.MessageType.ERROR,
-                             f"Not every {sdcore.PLATFORMS[old].name} file came off the card.",
-                             "\n".join(problems[:20]))
-                self.card_changed()
-                return
-            self.switched_from = old
-            self.card_changed()
-            self.card_key = None                 # it is the new machine's now
+            self.card_changed()              # the plan again, after what the sync moved
             self.write_card(card)
 
         def write_card(self, card):
-            self.card_key = None if self.switching() else self.card_key
             self.replan()
             plan = self.plan
             if plan.hidden:
@@ -1872,7 +1825,9 @@ def gui():
                                  Gtk.ButtonsType.OK_CANCEL)
                 if r != Gtk.ResponseType.OK:
                     return
-            gone = [it for it in plan.items if it.status == "remove"]
+            plan3 = self.plan3 if self.coco() else None
+            gone = [it for it in plan.items if it.status == "remove"] + \
+                   ([it for it in plan3.items if it.status == "remove"] if plan3 else [])
             if gone:
                 listing = "\n".join(f"  {it.where}/{it.card_name}  ({it.note})"
                                      for it in gone[:25])
@@ -1893,12 +1848,69 @@ def gui():
             def progress(frac, text):
                 GLib.idle_add(self.set_progress, frac, text)
 
+            holds3 = "coco3" in sdcore.card_holds(card)
+            conf, include3 = self.conf, dict(self.include3)
+            others = ["tang09"] if self.coco() else ["coco"]
+
+            def run(key, make):
+                """Sync one machine (if the card holds it), plan it afresh,
+                and write it, unless there is nothing of it to put on."""
+                name = sdcore.PLATFORMS[key].name
+                plan_ = make()
+                held = key in sdcore.card_holds(card)
+                if not held and not sdcore.plan_has_work(plan_):
+                    log(f"--- nothing of the {name}'s to put on the card (its folders "
+                        "are empty or not set): left off")
+                    return []
+                out = []
+                log(f"--- the {name}'s part")
+                if held:
+                    res = sdcore.sync_card(card, key, conf["profiles"][key], log=log)
+                    out += [f"{name} sync: {p}" for p in res.problems]
+                    plan_ = make()                     # again, after the sync
+                with sdcore.platform(key):
+                    out += sdcore.execute(card, plan_, log=log, progress=progress,
+                                          cancel=lambda: self.cancel_flag)
+                    sdcore.record_card(card, key)
+                return [f"{name}: {p}" for p in out]
+
+            def other_part(part):
+                if part == "tang09":
+                    return run("tang09", lambda: sdcore.profile_plan(card, conf, "tang09",
+                                                                     prune=False))
+                out = run("coco2", lambda: sdcore.profile_plan(card, conf, "coco2", prune=False))
+                return out + run("coco3", lambda: sdcore.coco3_rom_plan(card, conf, prune=False))
+
             def work():
                 try:
                     problems = sdcore.execute(
                         card, plan, log=log, progress=progress,
                         cancel=lambda: self.cancel_flag)
                     sdcore.record_card(card, key)
+                    if plan3 is not None and not self.cancel_flag:
+                        # The CoCo 3's part: what it saved comes back first,
+                        # then its ROM folder and settings file.  The shared
+                        # folders were the CoCo 2's part, from the same folders.
+                        log("--- the CoCo 3's part")
+                        if holds3:
+                            res = sdcore.sync_card(card, "coco3", conf["profiles"]["coco3"],
+                                                   log=log)
+                            problems += [f"CoCo 3 sync: {p}" for p in res.problems]
+                        p3 = sdcore.coco3_rom_plan(card, conf, include3)
+                        with sdcore.platform("coco3"):
+                            problems += sdcore.execute(
+                                card, p3, log=log, progress=progress,
+                                cancel=lambda: self.cancel_flag)
+                            sdcore.record_card(card, "coco3")
+                    # ... and then every other machine's part, so one transfer
+                    # copies everything: the Tang09's from the CoCo tab, the
+                    # CoCos' from the Tang09 tab.  Each is synced first, and
+                    # only adds and updates -- removing is asked about, and
+                    # only for the tab's own part.
+                    for part in others:
+                        if self.cancel_flag:
+                            break
+                        problems += other_part(part)
                     GLib.idle_add(self.after_transfer, problems, None)
                 except sdcore.Cancelled:
                     try:
@@ -1960,15 +1972,16 @@ def gui():
             self.log("--- done" + ("" if not problems else f", {len(problems)} problem(s)"))
             msg = "The card is ready." if not problems else "Finished, with problems:"
             detail = "\n".join(problems) if problems else "Press Eject before removing it."
-            was = getattr(self, "switched_from", None)
-            self.switched_from = None
-            if was and not problems:
-                name = sdcore.PLATFORMS[self.key].name
-                msg = f"The card is set up for the {name}."
-                detail = (f"The board still runs the {sdcore.PLATFORMS[was].name} until it "
-                          f"is flashed: press Flash Nano… for the {name} firmware, and "
-                          "let it put the keyboard Pico's on too. Press Eject before "
-                          "removing the card.")
+            if not problems:
+                name = self.machine_name()
+                msg = "The card is ready for every machine."
+                card = self.card_path()
+                held = sdcore.card_holds(card) if card and os.path.isdir(card) else []
+                names = [sdcore.PLATFORMS[k].name for k in held]
+                detail = ((f"It holds the {', the '.join(names)}. " if names else "")
+                          + "The board runs whichever machine's firmware is on it: "
+                          "Flash Nano… on the Board tab changes it. "
+                          "Press Eject before removing the card.")
             self.message(Gtk.MessageType.INFO if not problems else Gtk.MessageType.WARNING,
                          msg, detail)
 

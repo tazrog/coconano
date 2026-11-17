@@ -90,3 +90,56 @@ gcc -O2 -w -I$X -I$X/src -I$X/portalib -o sim/cpu/ref6809 \
 ```
 
 XRoar is GPL v3 or later, like this project; its source is not copied here.
+
+## The 6309: `cpu6309e` and how it is checked
+
+`src/cpu/cpu6309e.v` is an HD6309E for the CoCo 3's 6309 edition (`make
+6309`).  It is `cpu6809e.v` extended, not rewritten: the same state per bus
+cycle, the same interrupt pipeline, the same dummy-cycle addresses.  So in
+emulation mode -- where every 6309 starts -- it runs every documented 6809
+instruction exactly as `cpu6809e` does.  What it adds is listed in its header:
+E, F, W, Q, V and MD; native mode's cycle counts, and E and F stacked; the new
+instructions, the indexed modes on W and the E/F/W offsets, TFR/EXG by the
+6309's rules, and the traps through $FFF0.  It has no LIC: `FETCH` marks the
+opcode fetches, which is what `coco3_top`'s boot turbo used LIC for.
+
+The reference is XRoar's `hd6309.c`, which follows Hitachi's data sheet,
+hoglet67's measurements and Tim Lindner's fuzzing.
+
+| | |
+|---|---|
+| `ref6309.c` + `build_ref6309.sh` | XRoar's HD6309 as a bus-cycle oracle, with every register printed at each instruction start |
+| `tb6309.v` | `cpu6309e` on a flat RAM, printing the same trace |
+| `lockstep6309.py` | random 64 KB images on both, every bus cycle and every register at every instruction compared, half the seeds started in native mode; LDMD in the random code switches modes as it goes |
+| `lockstep6309.py --emu` + `tb_lock6309.v` | `cpu6309e` in emulation mode against `cpu6809e`, with IRQ, FIRQ, NMI and HALT toggling, on the documented 6809 opcodes |
+| `test6309.py` | the 6309's own part of an interrupt, by result: E and F stacked and pulled in native mode and not in emulation, FIRQ with FM, all four TFMs broken into by an IRQ and finished, the traps and BITMD, SWI/SWI2/SWI3 |
+
+```bash
+sim/cpu/build_ref6309.sh                       # once
+python3 sim/cpu/lockstep6309.py --seeds 1024 --cycles 50000
+python3 sim/cpu/lockstep6309.py --emu --seeds 128 --cycles 50000
+python3 sim/cpu/test6309.py
+```
+
+Where `cpu6309e` does not follow XRoar, on purpose:
+
+| | XRoar | `cpu6309e` |
+|---|---|---|
+| inherent TST (TSTA, TSTE ...) | one cycle more | the data sheet's (`cpu6809e`'s), and one fewer in native mode |
+| CWAI | two dead cycles before the stacking (in its 6809 too) | one, as `cpu6809e` |
+| dummy cycles | some at $FFFF | the data sheet's addresses, as `cpu6809e` |
+| when an interrupt is taken | its own sampling | `cpu6809e`'s, calibrated on mc6809i and Greg Miller's measurements: a cycle or so apart, and a pending one is taken at a trap or SWI handler's first fetch |
+| NMI armed | by the instructions that load S | by any change to S, as `cpu6809e` |
+| ADDR & co. with DP as a 16-bit source | DP:M, M an internal register hoglet67 found | DP:00 (M is not kept) |
+| MULD's Z | sets N instead (a typo; `build_ref6309.sh` patches it to Z) | Z from the top 16 bits |
+
+`lockstep6309.py` turns the opcodes 4D, 5D and 3C into NOP in its images so
+runs get past the first two.  The interrupt ones are why interrupts are
+checked against `cpu6809e` (`--emu`) and by `test6309.py`'s results, not
+against XRoar cycle by cycle.
+
+Results on 2026-11-16: against XRoar with the lines idle, every seed the
+same but the self-modified CWAIs (random code writing a $3C and running it);
+against `cpu6809e` with interrupts toggling, every difference one of the
+6809's undefined forms the 6309 defines (indexed postbytes on W, E and F,
+the register codes 6, 7 and C-F in TFR/EXG); `test6309.py` 22 of 22.

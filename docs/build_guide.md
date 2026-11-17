@@ -1,6 +1,7 @@
-# Building a CoCo 2 on a Tang Nano 20K
+# Building the CoCo Nano on a Tang Nano 20K
 
-A start-to-finish build of the machine on the project's own PCB: order the
+A start-to-finish build of the board on the project's own PCB — one board
+that runs the CoCo 2, the CoCo 3 or the Tang09: order the
 board, buy the parts, solder it, program the two modules, write a card, and
 switch it on.
 
@@ -251,14 +252,21 @@ be two regulators fighting. Everything else on the board runs from the Nano's
 
 ## Programming the FPGA
 
-From the project root, with the Nano's USB-C plugged into your PC:
+The board runs three machines, each its own FPGA project and its own
+firmware zip. **You do not need to build one:** pick the machine in the
+SD card program (`sdcard/nano_sdcard.py`), press **Flash Nano…** on its Board
+tab and choose the zip as it is — or `--cli --profile <machine> --flash`.
 
-```bash
-make
-```
+| Machine | Folder | Build | Firmware zip |
+|---|---|---|---|
+| CoCo 2 | `coco2/` | `make` | `release/coco2nano-firmware-<version>.zip` |
+| CoCo 3 | `coco3/` | `make` | `release/coco3nano-firmware-<version>.zip` |
+| Tang09 | `tang09/` | `make bitstream` | `release/tang09-firmware-<version>.zip` |
 
-That runs Gowin synthesis and place-and-route headlessly; the bitstream lands
-at `impl/pnr/coco2.fs`. Then:
+To build one yourself, from its folder, with the Nano's USB-C plugged into
+your PC, run the build above. It runs Gowin synthesis and place-and-route
+headlessly, leaves the bitstream in `impl/pnr/`, and packs it into the
+firmware zip. Then:
 
 ```bash
 make flash
@@ -266,16 +274,14 @@ make flash
 
 `make flash` writes the external SPI flash and survives power cycling; `make
 sram` is the volatile version, gone at power off, and is what to use while
-iterating. Once flashed the board runs standalone — unplug it from the PC and
-it comes up on its own.
-
-You can also do this from the SD card program's `Flash FPGA…` button, or
-`--cli --flash`, which runs the same `tools/flash.sh`.
+iterating. `make firmware` remakes the zip without building. Once flashed the
+board runs standalone — unplug it from the PC and it comes up on its own, as
+whichever machine was flashed last.
 
 **If this fails with `Cable failed to open via the channel`**, two independent
 things cause it and fixing one is not enough: `ftdi_sio` has claimed the JTAG
 interface, and the raw USB node is not writable by your user. Both are
-released by `sudo ./tools/unbind-ftdi.sh`, and the permanent fix is the udev
+released by `sudo ./tools/unbind-ftdi.sh` (in `coco2/` or `coco3/`), and the permanent fix is the udev
 rule — see [Programming](../README.md#programming) in the main README, which
 also explains why the rule that originally shipped never worked.
 

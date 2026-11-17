@@ -1139,6 +1139,12 @@ module sd_store #(
                      ((name8 == "DISKS   ") || (name8 == "DISK    "));
     wire hit_tapes = ent_live && ent_dir &&
                      ((name8 == "TAPES   ") || (name8 == "TAPE    "));
+    // /ROM3 is this machine's own on a card shared by the CoCo 2, the CoCo 3
+    // and the Tang09 (each CoCo its ROM folder, the rest shared); it wins over
+    // /ROMS wherever either comes in the directory.  /ROMS for a card that
+    // is this machine's alone.
+    wire hit_rom3  = ent_live && ent_dir && (name8 == "ROM3    ");
+    reg  rom_pref;                     // /ROM3 found: /ROMS is not wanted
     wire hit_roms  = ent_live && ent_dir &&
                      ((name8 == "ROMS    ") || (name8 == "ROM     ") ||
                       (name8 == "COCO    "));
@@ -1154,7 +1160,9 @@ module sd_store #(
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO3   ");
     // The auto-start program's folder
-    wire hit_auto  = ent_live && ent_dir && (name8 == "AUTO    ");
+    // No auto start any more (2026-11-16): /AUTO is passed by like any
+    // folder of no meaning here, so its program is never found or loaded.
+    wire hit_auto  = 1'b0;
     // ... and the disk ROM, which is what a card holding one should come up
     // on without being told.  8 KB and a name beginning D covers DECB and
     // DISK, which is what these files are called; anything else is a custom
@@ -1314,7 +1322,7 @@ module sd_store #(
             acmd_tries<= 16'd0;
             cmd_byte  <= 3'd0;
             stage     <= 3'd0;
-            sub_have  <= 7'd0;
+            sub_have  <= 7'd0; rom_pref <= 1'b0;
             au_done   <= 1'b0; au_found <= 1'b0; au_ready <= 1'b0;
             found     <= 8'd0;
             phase     <= PH_NONE;
@@ -1450,15 +1458,19 @@ module sd_store #(
                 mk_cfg     <= 1'b0;
                 mk_stat    <= 2'd1;
             end
+`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
             if (ren_req && !gren_busy) begin
                 gren_pending <= 1'b1;
                 gren_idx     <= act_idx;
             end
+`endif
             if (wbuf_we || sec_req || secw_req) fdc_quiet <= 24'd0;
             else if (!fdc_idle)                 fdc_quiet <= fdc_quiet + 24'd1;
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             if (tape_req)  begin
                 tapem_pending <= 1'b1; tapem_idx <= act_idx; tape_auto <= au_go;
             end
+`endif
             // The category is latched with the request: the menu's level can
             // have moved on by the time it is served.  cd_busy goes up at
             // once, so the menu takes no Enter on a list about to change.
@@ -1471,6 +1483,7 @@ module sd_store #(
             // window is going, and taking the player's position on this clock
             // could move a save that was already walking to its sector.  The
             // fetch picks the position up when it is dispatched.
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             if (tape_need) taper_pending <= 1'b1;
             if (tape_moved) rec_follow <= 1'b1;
             // a reset winds the tape back to the start, as a power cycle does
@@ -1482,6 +1495,7 @@ module sd_store #(
                 tend_want <= 1'b1;
                 tend_q    <= 1'b0;
             end
+`endif
             tape_seek <= 1'b0;
             if (set_save)  save_pending <= 1'b1;
             // The track and sector have to be latched here exactly as the
@@ -1493,6 +1507,7 @@ module sd_store #(
             // showing no files at all.
             // CSAVE bytes.  dbuf is free while recording: the player is not
             // playing and the drive is not reading.
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             if (rec_stb && rec_armed) begin
                 rec_any   <= 1'b1;
                 rec_live  <= 1'b1;
@@ -1546,6 +1561,7 @@ module sd_store #(
                     && tape_dir >= 28'd2)
                     ren_want <= 1'b1;
             end
+`endif
 
             // --- the virtual printer: bytes in --------------------------------
             // Taken only while there is somewhere for them to go: a job open,
@@ -1612,6 +1628,7 @@ module sd_store #(
             // back gets put back by the reload below, not left over from here.
             // A ROM set picked: a whole new machine, so it starts as empty as
             // HARD RESET leaves one, and is built from the set at the end.
+`ifndef NO_RSETS   // the 6309 edition has no ROM sets
             if (rset_req) begin
                 rset_pending <= 1'b1;
                 rset_stdq    <= rset_std;
@@ -1621,6 +1638,7 @@ module sd_store #(
                 tape_mounted <= 1'b0;
                 decb_loaded  <= 1'b0;
             end
+`endif
             // "STANDARD", the COCO ROMS list's row for /ROMS, into name slot
             // 2 once after reset: the overlay draws it as it draws a name,
             // which costs no label literal
@@ -1779,7 +1797,9 @@ module sd_store #(
                     sub_clust[1] <= dclust; sub_have[1] <= 1'b1;
                 end else if (stage == 3'd0 && hit_tapes) begin
                     sub_clust[2] <= dclust; sub_have[2] <= 1'b1;
-                end else if (stage == 3'd0 && hit_roms) begin
+                end else if (stage == 3'd0 && hit_rom3) begin
+                    sub_clust[3] <= dclust; sub_have[3] <= 1'b1; rom_pref <= 1'b1;
+                end else if (stage == 3'd0 && hit_roms && !rom_pref) begin
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
                 end else if (stage == 3'd0 && hit_cust) begin
                     sub_clust[4] <= dclust; sub_have[4] <= 1'b1;
@@ -2373,11 +2393,13 @@ module sd_store #(
                         end
                         rs_new <= 1'b0;
                         // and the last tape back on the deck
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
                         if (tboot_found) begin
                             tapem_pending <= 1'b1;
                             tapem_idx     <= tboot_idx;
                             tape_auto     <= 1'b1;
                         end
+`endif
                         st <= H_IDLE;
                     end
                 end else if ((stage == 3'd4) && rs_walk && rs_bad) begin
@@ -2408,7 +2430,9 @@ module sd_store #(
                     set_loaded <= cfg_val;
                     set_valid  <= 1'b1;
                     tape_clust <= cfg_tape;
+`ifndef NO_RSETS   // without ROM sets the card's /ROMS, whatever COCO3.CFG says
                     rs_clust   <= cfg_rs;
+`endif
                 end
                 phase <= PH_NONE;
                 st    <= H_STAGE;      // carry on into the subdirectories
@@ -2480,6 +2504,7 @@ module sd_store #(
                     tape_mounted  <= 1'b0;
                     status        <= ST_MNT;
                     st            <= H_MNTW;
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
                 end else if (tapem_pending && n_total != 8'd0) begin
                     tapem_pending <= 1'b0;
                     meta_raddr    <= tapem_idx;
@@ -2531,6 +2556,7 @@ module sd_store #(
                     sec_in_clust <= 8'd0;
                     bytes_done   <= 32'd0;
                     st           <= T_SEEK;
+`endif
                 // The virtual printer.  Opening a job hunts the FAT for its run
                 // and writes nothing; see "the virtual printer" above.
                 end else if (prn_want && !prn_open && !prn_op && prn_slot_have
@@ -2603,6 +2629,7 @@ module sd_store #(
                         cdn_c    <= 4'd0;
                         st       <= H_CDN;
                     end
+`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
                 end else if (gren_pending && n_total != 8'd0 && fdc_idle && !prn_open
                              && !rec_live && !rec_pending && !rec_write) begin
                     gren_pending <= 1'b0;
@@ -2610,6 +2637,7 @@ module sd_store #(
                     gren_root    <= 1'b0;
                     meta_raddr   <= gren_idx;
                     st           <= G_WAIT;
+`endif
                 // Entering and leaving a folder both end in a re-scan.  Not
                 // while a recording owns the buffer, and not while either
                 // rename is waiting: the menu's entry number belongs to this
@@ -2646,11 +2674,13 @@ module sd_store #(
                     secw_pending <= 1'b0;
                     dl_raddr     <= tbl_index;
                     st           <= H_SECWGO;
+`ifndef NO_RSETS   // the 6309 edition has no ROM sets
                 end else if (rset_pending && n_total != 8'd0) begin
                     // the picked folder's first cluster, a clock from now
                     rset_pending <= 1'b0;
                     meta_raddr   <= rset_ix;
                     st           <= H_RSETW;
+`endif
                 end else if (hard_pending) begin
                     hard_pending <= 1'b0;
                     // A power cycle puts the card's disk ROM back, so a
@@ -2793,11 +2823,13 @@ module sd_store #(
                 ret        <= W_GAP;
                 st         <= S_CMD;
             end
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             T_RECDONE: begin
                 wr_disk   <= 1'b0;
                 rec_write <= 1'b0;
                 st        <= H_IDLE;
             end
+`endif
             H_SECWDONE: begin
                 wr_disk  <= 1'b0;
                 secw_ack <= 1'b1;
@@ -3027,6 +3059,7 @@ module sd_store #(
             end
 
             // ================= tape ========================================
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             T_MNTW: st <= T_MNT;
             T_MNT: begin
                 tape_first   <= mc_q;
@@ -3073,11 +3106,13 @@ module sd_store #(
                 end
             end
 
+`endif
 
             // ================= renaming from the menu =======================
             // The whole folder is walked before anything is written, because
             // a name already in use may come after the entry being renamed,
             // and two identical 8.3 names in one directory is a damaged card.
+`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
             G_WAIT: st <= G_START;          // the catalogue read is registered
             G_START: begin
                 gren_clust   <= mc_q;
@@ -3180,6 +3215,8 @@ module sd_store #(
             end
 
             // ================= renaming a used blank tape ===================
+`endif
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             R_START: begin
                 cur_cluster  <= {4'd0, tape_dir};      // the tape's folder
                 sec_in_clust <= 8'd0;
@@ -3276,6 +3313,7 @@ module sd_store #(
                 tseek_want   <= 1'b1;
                 st           <= H_IDLE;
             end
+`endif
 
             // Push the folder's first cluster, copy its name out for the
             // title bar, and re-scan.
@@ -3320,7 +3358,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 7'd0;
+                sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 tboot_found   <= 1'b0;
@@ -3347,6 +3385,7 @@ module sd_store #(
 
             // Skip forward to the 512-byte sector holding tape_want, following
             // the cluster chain, then read the half the player asked for.
+`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
             T_SEEK: if ((bytes_done + 32'd512) > tape_want) begin
                 lba <= clust_lba;
                 if (rec_write) begin
@@ -3419,6 +3458,7 @@ module sd_store #(
                 st         <= H_IDLE;
               end
             end
+`endif
 
             // ================= saving COCO3.CFG ============================
             // CMD24 rewrites the file's first sector where it already lies, so
@@ -3724,6 +3764,7 @@ module sd_store #(
             // A ROM set picked: remember it, save it, then build the machine
             // again from it -- the power-up scan, with its ending (the BASIC
             // loaded, the CPU reset) and not a re-scan's.
+`ifndef NO_RSETS   // the 6309 edition has no ROM sets
             H_RSETW: st <= H_RSET2;
             H_RSET2: begin
                 rs_clust     <= rset_stdq ? 28'd0 : mc_q[27:0];
@@ -3746,6 +3787,7 @@ module sd_store #(
                 busy       <= 1'b1;
                 st         <= H_MKRESCAN;
             end
+`endif
             H_MKRESCAN: begin
                 wr_meta       <= 1'b0;
                 wmode         <= WM_CFG;
@@ -3753,7 +3795,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 7'd0;
+                sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 tboot_found   <= 1'b0;

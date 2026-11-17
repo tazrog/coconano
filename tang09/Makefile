@@ -11,8 +11,11 @@
 #   make bitstream  impl/pnr/tang09.fs (Gowin EDA, headless)
 #   make flash      write the bitstream to the board's SPI flash
 #   make sram       load it into the FPGA only (lost at power off)
+#   make firmware   the firmware zip for the SD card program (release/)
 
-GOWIN ?= $(HOME)/Gowin_V1.9.11.03_Education_Linux
+# The Gowin install: a Gowin* folder in the home directory, or the archive
+# unpacked straight into it (~/IDE, ~/Programmer), as coco2/ and coco3/ find it.
+GOWIN ?= $(patsubst %/IDE/bin/gw_sh,%,$(firstword $(wildcard $(HOME)/Gowin*/IDE/bin/gw_sh $(HOME)/IDE/bin/gw_sh /opt/[Gg]owin*/IDE/bin/gw_sh)))
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
 # Gowin bundles an old libfreetype that a current system libfontconfig cannot
 # use ("undefined symbol: FT_Done_MM_Var"); the system's own is preloaded.
@@ -22,7 +25,7 @@ AS     = python3 tools/as09.py
 EXAMPLES = HELLO GFXDEMO SPRITES BEEP EDIT
 RTL := $(shell sed -n 's|^add_file -type verilog \./||p' build.tcl)
 
-.PHONY: all rom examples card emu run test ledger ledger-test bitstream flash sram clean report
+.PHONY: all rom examples card emu run test ledger ledger-test bitstream firmware flash sram clean report
 
 all: rom examples emu bitstream
 
@@ -95,6 +98,13 @@ impl/pnr/tang09.fs: $(RTL) constraints/tang09.cst constraints/tang09.sdc \
 	cp build/rom.hex rom.hex
 	cp rtl/font.hex rtl/palette_r.hex rtl/palette_g.hex rtl/palette_b.hex .
 	$(GW_ENV) $(GW_SH) build.tcl
+	python3 tools/make_firmware.py
+
+# The portable firmware zip of the bitstream there now: release/
+# tang09-firmware-<version>.zip, what the SD card program's Flash Nano... takes.
+# Every bitstream build makes one; this makes one without building.
+firmware: impl/pnr/tang09.fs
+	python3 tools/make_firmware.py
 
 flash: impl/pnr/tang09.fs
 	tools/flash.sh flash

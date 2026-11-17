@@ -1191,6 +1191,12 @@ module sd_store #(
                      ((name8 == "DISKS   ") || (name8 == "DISK    "));
     wire hit_tapes = ent_live && ent_dir &&
                      ((name8 == "TAPES   ") || (name8 == "TAPE    "));
+    // /ROM2 is this machine's own on a card shared by the CoCo 2, the CoCo 3
+    // and the Tang09 (each CoCo its ROM folder, the rest shared); it wins over
+    // /ROMS wherever either comes in the directory.  /ROMS for a card that
+    // is this machine's alone.
+    wire hit_rom2  = ent_live && ent_dir && (name8 == "ROM2    ");
+    reg  rom_pref;                     // /ROM2 found: /ROMS is not wanted
     wire hit_roms  = ent_live && ent_dir &&
                      ((name8 == "ROMS    ") || (name8 == "ROM     ") ||
                       (name8 == "COCO    "));
@@ -1206,7 +1212,9 @@ module sd_store #(
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO2   ");
     // The auto-start program's folder
-    wire hit_auto  = ent_live && ent_dir && (name8 == "AUTO    ");
+    // No auto start any more (2026-11-16): /AUTO is passed by like any
+    // folder of no meaning here, so its program is never found or loaded.
+    wire hit_auto  = 1'b0;
     // The Extended half, by the only mark a directory entry carries.
     // What is actually loaded is still checked for "EX" before it counts.
     wire hit_ext = ent_live && !ent_dir && (dsize >= 32'h2000)
@@ -1383,7 +1391,7 @@ module sd_store #(
             acmd_tries<= 16'd0;
             cmd_byte  <= 3'd0;
             stage     <= 3'd0;
-            sub_have  <= 7'd0;
+            sub_have  <= 7'd0; rom_pref <= 1'b0;
             au_done   <= 1'b0; au_found <= 1'b0; au_ready <= 1'b0;
             found     <= 8'd0;
             phase     <= PH_NONE;
@@ -1856,7 +1864,9 @@ module sd_store #(
                     sub_clust[1] <= dclust; sub_have[1] <= 1'b1;
                 end else if (stage == 3'd0 && hit_tapes) begin
                     sub_clust[2] <= dclust; sub_have[2] <= 1'b1;
-                end else if (stage == 3'd0 && hit_roms) begin
+                end else if (stage == 3'd0 && hit_rom2) begin
+                    sub_clust[3] <= dclust; sub_have[3] <= 1'b1; rom_pref <= 1'b1;
+                end else if (stage == 3'd0 && hit_roms && !rom_pref) begin
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
                 end else if (stage == 3'd0 && hit_cust) begin
                     sub_clust[4] <= dclust; sub_have[4] <= 1'b1;
@@ -3525,7 +3535,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 7'd0;
+                sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
@@ -3962,7 +3972,7 @@ module sd_store #(
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
-                sub_have      <= 7'd0;
+                sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;

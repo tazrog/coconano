@@ -95,7 +95,8 @@ spcsh           RMB     1               ; log2(spc)
 partlba         RMB     4
 fatlba          RMB     4
 datalba         RMB     4
-rootclus        RMB     4
+rootclus        RMB     4               ; the root TangOS shows: /TANG09 if the card has one
+volroot         RMB     4               ; the volume's own root (FAT32's)
 cwdclus         RMB     4
 seclba          RMB     4
 secok           RMB     1
@@ -1648,7 +1649,34 @@ mount           CLR     <fsok
                 ADCB    #0
                 ADCA    #0
                 STD     maxclus
-                LDU     #cwdclus
+* A card shared with the CoCo 2 and CoCo 3 keeps the Tang09's files in a
+* folder /TANG09: if there is one, it is the root -- "/" is TANG09, and ".."
+* stops there -- and the CoCos' folders beside it are never seen.
+                LDU     #volroot
+                LDX     #rootclus
+                JSR     mov32
+                CLR     <kidx           ; 0: the card's root
+                LDX     #rootclus
+                JSR     diropen
+@tg             JSR     dirnext
+                BCS     @tgd
+                LDY     #s_tang09
+                LDB     #11
+@tc             LDA     ,X+
+                CMPA    ,Y+
+                BNE     @tg
+                DECB
+                BNE     @tc
+                LEAX    -11,X
+                JSR     entinfo
+                LDA     <rattr          ; a folder, not a file of that name
+                BITA    #$10
+                BEQ     @tg
+                LDU     #rootclus
+                LDX     #rclus
+                JSR     mov32
+                INC     <kidx
+@tgd            LDU     #cwdclus
                 LDX     #rootclus
                 JSR     mov32
                 LDD     #$2F00          ; "/"
@@ -1673,7 +1701,12 @@ mount           CLR     <fsok
                 CLRA
                 JSR     prdec
                 LDX     #s_clus
+                JSR     puts
+                TST     <kidx
+                BEQ     @tr
+                LDX     #s_tgroot
                 JMP     puts
+@tr             RTS
 @nofat          LDX     #s_nofat
                 JMP     puts
 @bad            LDX     #s_cardbad
@@ -1684,6 +1717,8 @@ s_card          FCN     "SD card in slot "
 s_sdhc          FCN     ": SDHC, FAT32, clusters of "
 s_sdsc          FCN     ": SD, FAT32, clusters of "
 s_clus          FCN     " sectors\r"
+s_tgroot        FCN     "Root is the card's /TANG09\r"
+s_tang09        FCC     "TANG09     "
 s_nofat         FCN     "SD card: no FAT32 volume on it\r"
 s_cardbad       FCN     "SD card: cannot read it\r"
 
@@ -2560,8 +2595,8 @@ mkdir           BSR     fclosew
                 LDU     #s_dot2
                 LDY     #pclus
                 PSHS    X,U
-                LDU     #pclus          ; ".." of a folder in the root is 0
-                LDX     #rootclus
+                LDU     #pclus          ; ".." of a folder in the volume's root is 0
+                LDX     #volroot
                 JSR     cmp32
                 PULS    X,U
                 BNE     @p

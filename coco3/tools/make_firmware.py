@@ -41,15 +41,15 @@ UF2 = os.path.join(ROOT, "tools", "pico", "build", "coco_kbd.uf2")
 FORMAT = 1          # bump if the manifest changes in a way readers must know
 
 README = """\
-CoCo 3 Nano firmware {version}
+CoCo 3 Nano{ed_title} firmware {version}
 {rule}
 
-The FPGA bitstream for the CoCo 3 Nano: a Sipeed Tang Nano 20K
+The FPGA bitstream for the CoCo 3 Nano{ed_title}: a Sipeed Tang Nano 20K
 ({device}).  Built {built}.
-
+{ed_text}
 Flash it with the SD card program
 ---------------------------------
-Choose the CoCo 2 profile, press "Flash Nano..." and choose this zip as it
+Choose the CoCo 3 profile, press "Flash Nano..." and choose this zip as it
 is -- no need to unzip it.  The program checks the bitstream against
 manifest.json before it writes.
 
@@ -57,7 +57,7 @@ The keyboard's Pico
 -------------------
 coco_kbd.uf2 is the firmware for the Pico that reads the USB keyboard.  It
 is the same for every machine the board runs -- the CoCo 2, the CoCo 3 and
-Nano09 -- so it only needs flashing when it is updated, not when the board
+the Tang09 -- so it only needs flashing when it is updated, not when the board
 changes machine.  Take the keyboard off the Pico, hold its BOOTSEL button
 while plugging it into a computer, and copy coco_kbd.uf2 onto the RPI-RP2
 drive that appears (or use the SD card program's Flash keyboard Pico...).
@@ -120,15 +120,38 @@ def read(rel):
         return ""
 
 
+# The 6309 edition (make 6309): the same machine with an HD6309 in place of
+# the 6809 and no cassette.  Its zip is coco3nano-6309-firmware-<version>.zip,
+# its bitstream impl/pnr/coco3_6309.fs, packed as coco3.fs so the zip's
+# flash.sh programs it as it is; the manifest says "edition": "6309".
+ED6309_TEXT = """
+The 6309 edition
+----------------
+An HD6309 in place of the 6809.  It starts in emulation mode, where it runs
+everything a 6809 does in the same number of cycles, so BASIC, cartridges
+and disks work as on the standard firmware; a program that wants the 6309
+-- NitrOS-9 for the 6309, or anything that switches on native mode with
+LDMD -- gets it all: the new registers and instructions, native mode's
+speed, the traps.  The menu's title bar reads COCO 3 6309.
+
+The room for it came from the cassette: this edition has no tape player and
+no CSAVE.  Use the standard CoCo 3 firmware for tapes.
+"""
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default=os.path.join(ROOT, "release"),
                     help="folder for the zip (default: release/)")
+    ap.add_argument("--edition", choices=("standard", "6309"), default="standard",
+                    help="6309: the 6309 edition's bitstream, impl/pnr/coco3_6309.fs")
     a = ap.parse_args(argv)
+    ed = a.edition == "6309"
+    FS = os.path.join(ROOT, "impl", "pnr", "coco3_6309.fs" if ed else "coco3.fs")
 
     version, built = read("VERSION"), read(os.path.join("build", "version_built"))
     if not os.path.isfile(FS):
-        sys.exit("no bitstream at impl/pnr/coco3.fs -- run 'make' first")
+        sys.exit(f"no bitstream at {os.path.relpath(FS, ROOT)} -- run 'make{' 6309' if ed else ''}' first")
     # build/version_built is written only after a build makes a .fs, so the
     # two differing means the sources moved on and this .fs is an older build
     # than VERSION says: the zip would carry the wrong number.
@@ -149,12 +172,16 @@ def main(argv=None):
         "sha256": sha256(FS),
         "built": when.isoformat(timespec="seconds"),
     }
-    title = f"CoCo 3 Nano firmware {version}"
+    if ed:
+        manifest["edition"] = "6309"
+    ed_title = " 6309 edition" if ed else ""
+    title = f"CoCo 3 Nano{ed_title} firmware {version}"
     readme = README.format(version=version, rule="=" * len(title), built=when.strftime("%-d %B %Y %H:%M"),
-                           device=manifest["device"])
+                           device=manifest["device"], ed_title=ed_title,
+                           ed_text=ED6309_TEXT if ed else "")
 
     os.makedirs(a.out, exist_ok=True)
-    out = os.path.join(a.out, f"coco3nano-firmware-{version}.zip")
+    out = os.path.join(a.out, f"coco3nano-{'6309-' if ed else ''}firmware-{version}.zip")
     part = out + ".partial"
     stamp = when.timetuple()[:6]
 

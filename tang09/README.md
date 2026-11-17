@@ -166,6 +166,11 @@ What has been checked, and how:
   1- and 8-sector clusters, files of many clusters, folders that grow past one cluster,
   overwriting, and nested folders. After each test `fsck.fat` finds the volume clean.
   **Try it on a card you have a copy of first.** FAT16/exFAT cards are not supported.
+  **A card shared with the CoCos** keeps the Tang09's files in `/TANG09`: MOUNT
+  takes it as the root if it is there ("Root is the card's /TANG09"), so `/` is
+  `/TANG09`, `CD ..` stops there and nothing outside it is seen or written
+  (`tools/test_fs.sh` checks it, `fsck.fat` included). Without one, the card's
+  own root, as before.
   Format the card FAT32; cards up to 32 GB come FAT32. Copying runs at about 14 KB/s at
   4 MHz.
 

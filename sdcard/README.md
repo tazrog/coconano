@@ -7,50 +7,50 @@ For a CoCo it puts your cartridges, disks, tapes and ROMs on the card in the
 folders and file names its FPGA reads — **including the subfolders you keep
 them in**, which the CoCo's menu opens — writes its settings file, and adds
 ten blank tapes, `BLANK0`–`BLANK9`, for `CSAVE` in `/TAPES/BLANK`. For the
-Tang09 it copies one folder of programs and files onto the card's root. And it
+Tang09 it copies one folder of programs and files into the card's `/TANG09`.
+**One card holds all three machines at once**, each in its own part. And it
 **programs the profile's firmware zip onto the board**, and the keyboard
 Pico's firmware (one for all three machines) onto the Pico, the card and the
 board being two halves of the same job.
 
 **What the machine saved comes back first.** Before anything is written to a
-card, its disks and tapes are **synced** into the profile of the machine the
-card is set up for: a game saved to a disk, a disk made with NEW BLANK DISK, a
-tape recorded with `CSAVE`. So one card can go from the CoCo 2 to the Tang09
-and back without losing anything (see [Sync](#sync) and
-[Switching machines](#switching-machines)).
+card, its disks and tapes are **synced** into the profile of the machine
+being transferred: a game saved to a disk, a disk made with NEW BLANK DISK, a
+tape recorded with `CSAVE` (see [Sync](#sync) and
+[One card, three machines](#one-card-three-machines)).
 
 | Profile | On the card | Its settings file | Firmware zips |
 |---|---|---|---|
-| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` `/ROMS` `/CUSTOM` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
-| CoCo 3 | the same folders; 32 KB cartridges; the 32 KB `coco3.rom` as `/ROMS/COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip` |
-| Tang09 | one folder of yours, copied onto the root, folders and all, under 8.3 names; TangOS runs `.BIN` programs from any folder and `/BIN` | `TANG09.CFG`, a mark this program writes (TangOS has no settings file and ignores it) | `tang09/release/tang09-firmware-*.zip` (none made yet: flash with `make flash` in `tang09/`) |
+| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` `/CUSTOM` (shared with the CoCo 3); its own `/ROM2` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
+| CoCo 3 | the same shared folders; 32 KB cartridges; its own `/ROM3`, the 32 KB `coco3.rom` in it as `COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip`, or the 6309 edition's `coco3nano-6309-firmware-*.zip` (same card; the program remembers which edition was flashed last and offers it first) |
+| Tang09 | one folder of yours, copied into `/TANG09`, folders and all, under 8.3 names (TangOS takes `/TANG09` as its root); TangOS runs `.BIN` programs from any folder and `/BIN` | `TANG09.CFG`, a mark this program writes (TangOS has no settings file and ignores it) | `tang09/release/tang09-firmware-*.zip` (`make firmware` in `tang09/`) |
 
-**The settings file says which machine a card is for.** The program reads it
-whenever a card is chosen and shows "The card is set up for the CoCo 2 (its
-COCO2.CFG says so)". A card with none yet is judged by its files, and every
-transfer writes one if the card has none: the profile's last one synced off
-a card, or the machine's own defaults.
+**The card says which machines it holds**: a CoCo by its settings file or its
+ROM folder, the Tang09 by `/TANG09` or `TANG09.CFG`. The program shows "The
+card holds: CoCo 2, Tang09" whenever a card is chosen, and every transfer
+writes the machine's settings file if the card has none: the profile's last
+one synced off a card, or the machine's own defaults.
 
 **The card carries the machine's operating system.** The bitstream has no
 BASIC in it — Color BASIC and Extended Color BASIC are Microsoft's and
-Tandy's — so a card needs a BASIC in `/ROMS` or the CoCo will not start at
+Tandy's — so a card needs a BASIC in `/ROM2` or the CoCo will not start at
 all. The least it takes is **Color BASIC, 8 KB**: give
-this program your own `bas13.rom` and it writes `/ROMS/COCOBAS.ROM`. Add
+this program your own `bas13.rom` and it writes `/ROM2/COCOBAS.ROM`. Add
 `extbas11.rom` beside it and the two are joined into the full 16 KB image, with
 Extended BASIC as well. It warns you before the transfer if a card would end up
 with nothing that can start, and it tells the two apart by reading them, not by
 their names.
 
-Add your `disk11.rom` and it is written as `/ROMS/DECB11.ROM`, which **the CoCo
+Add your `disk11.rom` and it is written as `/ROM2/DECB11.ROM`, which **the CoCo
 loads on top of BASIC at every power-up without being asked** — so a card with
 those three files comes up as a CoCo with drives, the first time, with nothing
-chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROMS`
+chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROM2`
 every time it is switched on.
 
-**`/ROMS` is the machine; `/CUSTOM` is everything else.** The two are separate
+**`/ROM2` is the machine; `/CUSTOM` is everything else.** The two are separate
 folders, and only `/CUSTOM` is listed by the
 CoCo's `ROM SETS / CUSTOM ROMS` row. This program sorts them for you — a Color BASIC,
-the Extended half and an 8 KB disk ROM named `DECB11`/`DISK11` go to `/ROMS`;
+the Extended half and an 8 KB disk ROM named `DECB11`/`DISK11` go to `/ROM2`;
 an HDB-DOS, an EDTASM, anything else goes to `/CUSTOM`, whichever source
 folder you kept it in. The preview shows where each file is going before
 anything is written. Keeping them apart is what stops an HDB-DOS being taken
@@ -80,23 +80,36 @@ convert WAV files, and `dosfstools` only for **Format FAT32**.
 
 ## Using it
 
+**A folder that is far too big is left out.** A profile folder that is your
+home folder, or holds more than 4000 files, is almost certainly a wrong pick
+in the folder chooser: it is not scanned or copied, and the preview says so
+first, until another folder is chosen on the **Folders** tab
+(`sdcore.folder_problem`).
+
 The window has the machine and the card at the top, always in view, and the
 rest in tabs: **On the card** (what the transfer will do), **Folders**,
-**Options** (with the machine's settings and the printouts), **Auto start**
+**Options** (with the machine's settings and the printouts),
 (CoCo 2), **Sync**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
 the line between them to give either more room. The window remembers its
 size, the log's height and the tab it was on.
 
-1. **Machine** — the profile: CoCo 2, CoCo 3 or Tang09. Everything below
-   is that profile's and is remembered with it. The line beside it says which
-   machine the card is set up for now; if that is another one, the transfer
-   **switches** the card (the button says so).
+1. **Machines** — one screen for all three; nothing to choose. The line
+   says which machines the card holds, and **Transfer all to card** copies
+   every one's files: the CoCos' shared folders, **CoCo 2 ROMs → /ROM2** and
+   **CoCo 3 ROMs → /ROM3**, both settings files (**Write COCO2.CFG**, **Write
+   COCO3.CFG**), and **Tang09 files → /TANG09**, which is optional (unset or
+   unticked, the Tang09 is left off). **Sync now** syncs every machine the
+   card holds. Underneath they are still three profiles: the shared folders
+   and options are copied from the CoCo 2's to the CoCo 3's (`mirror_coco`),
+   the CoCo 3's part is `coco3_rom_plan`, the Tang09's `profile_plan`.
 2. **SD card** — insert the card; it appears in the list (press refresh if
    not). It must be **FAT32**. Cards of 64 GB and more usually come as exFAT:
-   **Format FAT32…** (the **Board** tab) erases the card and formats it,
-   after asking for your password. **Folder…** writes to any folder instead,
+   **Format FAT32…** (the **Board** tab) erases the card and formats it
+   FAT32, labelled `COCONANO`, through UDisks (no password for a removable
+   card at the desk), falling back to `pkexec mkfs.vfat`, which asks. **Folder…** writes to any folder instead,
    for staging.
-3. **Folders** — the five folders to copy (Tang09: one). The CoCo 2's start
+3. **Folders** — the folders to copy: on the CoCo screen the four shared ones
+   and a ROM folder for each CoCo (Tang09: one). The CoCo 2's start
    out as `cart`, `disks`, `tape`, `roms` and `custom` next to the project or
    in `coco2nano/`; the CoCo 3 starts out sharing the CoCo 2's cartridges,
    disks and tapes, with its ROM from `coco3/roms`. Untick a row to leave that
@@ -107,7 +120,7 @@ size, the log's height and the tab it was on.
 4. **Options** — see below.
 5. **On the card** — every file, what will happen to it, and how
    many menu entries the card will have, in tabs of their own: **Disks**,
-   **Tapes**, **ROMs** (`/ROMS` and `/CUSTOM`, ROM sets too), **Carts**, and
+   **Tapes**, **ROMs** (`/ROM2`/`/ROM3` and `/CUSTOM`, ROM sets too), **Carts**, and
    **All**, each with how many files it holds. **A tick means "on the card after
    the transfer"**, and every row can be unticked:
    - a file from your folders is not copied — and if the card already has it,
@@ -193,35 +206,44 @@ the card is deleted by a sync; the one thing it changes there is moving a
 recorded tape to `/TAPES/SAVES`. Cartridges and ROMs never come back: the
 machine cannot write them. ROM set folders in `/CUSTOM` do, into folders of
 your custom folder, and the printouts in `/PRINTS` are saved too (below). The
-card's settings file is kept in the profile, so switching back to that machine
-later puts the same settings back.
+card's settings file is kept in the profile, so a card that has lost it gets
+the same settings back.
 
 The Tang09's sync is the same for every file of its own on the card: a file
 TangOS wrote (`SAVE`, `COPY`, `EDIT`) comes back into the profile's folder.
 
-### Switching machines
+### One card, three machines
 
-**Choose another machine at the top and the program offers to switch the card
-there and then** ("Sync and switch the card", or "Not now"; a card with
-nothing on it is offered "Copy everything to the card"). Not now leaves the
-card alone, and **Transfer**, which now says **Switch card to …**, does it
-later. Either way:
+One card holds the CoCo 2, the CoCo 3 and the Tang09 together, and the board
+changes machine by **Flash Nano…** alone, the card staying in:
 
-1. **syncs** the card into the profile of the machine it is set up for now;
-2. if anything on the card is neither brought back by the sync nor in that
-   profile's folders (a cartridge put on the card by hand), lists it and asks
-   whether to delete it or leave it on the card;
-3. takes that machine's files and settings file off the card: for a CoCo
-   its five folders and the cartridges in the root, for the Tang09 everything
-   else. `/PRINTS` and the card reader's own folders stay;
-4. copies every file of the new machine's profile on, and its settings file —
-   its last one synced off a card (with the clusters in it cleared, since the
-   folders are new), or its defaults.
+| On the card | Whose |
+|---|---|
+| `/CARTS` `/DISKS` `/TAPES` `/CUSTOM` | both CoCos': a disk saved on one is there on the other |
+| `/ROM2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
+| `/ROM3`, `COCO3.CFG` | the CoCo 3's |
+| `/TANG09`, `TANG09.CFG` | the Tang09's; TangOS takes `/TANG09` as its root |
 
-The preview shows what goes on once the card is cleared. Afterwards it reminds
-you to **Flash Nano…** with the new machine's firmware. The keyboard Pico
-needs nothing: its firmware is the same for every machine.
-If the sync has any problem, nothing is deleted or written.
+**Transfer all to card** copies everything: the CoCos' part -- the shared folders, `/ROM2`, `/ROM3` and both settings files --
+and the Tang09's `/TANG09`, each machine synced first. The CoCos' part is done
+first, with the usual question before anything is removed; the Tang09's part
+only adds and updates (`profile_plan(..., prune=False)`). A machine with
+nothing to put on and nothing on the card yet is left off, so an empty
+`/TANG09` never becomes TangOS's root. It never takes another machine's
+files off.
+**Remove files not in your folders** keeps whatever the other CoCo's profile
+puts in the shared folders (`coco_shared_names`).
+
+**There is no auto start any more** (taken out of the CoCos and of this
+program on 2026-11-16): a card's `/AUTO` from before is read by no machine,
+and nothing here touches it.
+
+**A card from before** still works: each CoCo's FPGA reads `/ROMS` when there
+is no `/ROM2` or `/ROM3`, and TangOS uses the card's root when there is no
+`/TANG09`. The next transfer writes the new folders: for the Tang09 its files
+are **moved** from the root into `/TANG09` (after the sync; a rename, so
+nothing is copied or lost), and a CoCo's old `/ROMS` is left alone, unused once
+the new folder is there.
 
 ### The CoCo's printouts
 
@@ -254,7 +276,7 @@ copies are left where they are; delete them on the card when you are done.
 
 | Option | What it does |
 |---|---|
-| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROMS` and `/CUSTOM`. |
+| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROM2` (`/ROM3` on the CoCo 3) and `/CUSTOM`. |
 | Add blank tapes BLANK0–BLANK9 | Ten empty 256 KB tapes in `/TAPES/BLANK`, a folder of their own so they cost the menu **one** entry instead of ten. Mount one on the CoCo and `CSAVE` records into it; after the save the CoCo renames it `TAPEnn`, in the same folder. A blank tape already on the card is **never** overwritten, because it may hold a recording. One thing a tape in a folder does not do: the CoCo puts the tape it remembers back on the deck at power-up only from the top of `/TAPES`. |
 | Replace card files that differ | A card file with the same name but different contents is replaced. Off: the card's copy stays. Identical files are always skipped. |
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
@@ -262,7 +284,7 @@ copies are left where they are; delete them on the card when you are done.
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
 | Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. The Tang09 keeps no settings on the card, so its profile has no such option. |
 
-**The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS` at
+**The ROMs are not a setting.** The CoCo builds its machine out of `/ROM2` (`/ROM3` on the CoCo 3) at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
 disk ROM named `DECB11.ROM` or `DISK11.ROM` on top. Anything else — an
 HDB-DOS, a second BASIC — is loaded from **ROM SETS / CUSTOM ROMS** on the
@@ -275,49 +297,6 @@ removed and made again, because the CoCo remembers the set by where its
 folder is on the card; nothing in one is ever deleted. A set made on the card
 by hand comes back into your custom folder at the next sync. Writing
 `COCO2.CFG` never asks for your password.
-
-### Auto start
-
-The **Auto start** tab (CoCo 2) chooses one program the CoCo starts by itself
-each time the board is switched on: a disk, a tape or a cartridge from
-anywhere on this computer. **Holding SHIFT while the board starts skips it**,
-and the CoCo stays at `OK` with nothing loaded. It needs CoCo 2 firmware
-20261027.01b or later.
-
-The program goes on the card in a folder of its own, `/AUTO`, which no menu
-lists, and is the only file in it. Its name there tells the CoCo what to do:
-
-| Chosen here | On the card | At power-up the CoCo |
-|---|---|---|
-| a disk, a BASIC program on it (`APEX.BAS`) | `/AUTO/APEX.DSK` | puts it in drive 0 and types `RUN"APEX"` |
-| a disk, machine code on it (`APEXGAME.BIN`) | `/AUTO/APEXGAME.DSM` | puts it in drive 0 and types `LOADM"APEXGAME":EXEC` |
-| a BASIC tape | `/AUTO/NAME.CAS` | puts it on the deck, types `CLOAD`, and `RUN` once it has loaded |
-| a machine-code tape | `/AUTO/NAME.CAM` | puts it on the deck and types `CLOADM:EXEC` |
-| a cartridge (`.ccc`, `.rom`, `.bin`) | `/AUTO/NAME.CCC` | loads it, and it starts itself |
-
-**by typing** lists what the file can be started with: a disk's BASIC
-programs (`.BAS`) and machine code (`.BIN`), its BASIC ones first; a tape's
-kind is read from its name block (a WAV's cannot be, so both are offered). A
-program whose name has anything but letters, digits and `-` cannot be typed
-and is not offered. The line under it says what the transfer will put on
-the card and what the CoCo will type.
-
-**The sync brings the auto-start program back to the file chosen here**, not
-to a copy in a disk folder: a high score the game saved on the card comes back
-into that file like any disk's, merged file by file if the file here changed
-too (see Sync). The menus' own copy of the same disk in `/DISKS` is a separate
-file on the card; the transfer after the sync gives it the saved files too.
-If the file chosen here is gone, a disk the CoCo changed comes into your disks
-folder instead, so nothing it saved is lost.
-
-The Tang09 has no auto start (TangOS boots to its prompt), so its profile
-has no such tab.
-
-Unticking **Start** takes `/AUTO` off the card at the next transfer (after the
-sync has brought back what was saved). The CoCo needs one of its 128
-catalogue entries free to find the program; the preview warns if the menus
-take them all. Switching the card to another machine takes `/AUTO` off with
-the CoCo 2's other files.
 
 ### Flash Nano… and Flash keyboard Pico…
 
@@ -373,7 +352,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 | `/CARTS` | `.ccc` `.rom` `.bin` → `.CCC` | at most 16 KB |
 | `/DISKS` | `.dsk` `.jvc` `.vdk` → `.DSK` | at most 256 KB (35/40-track single-sided); bigger disks are refused because the FPGA cannot mount them |
 | `/TAPES` | `.cas` `.wav` | WAV must be 8-bit mono PCM at 8000/11025/22050/44100/48000 Hz — anything else is **converted** on the way |
-| `/ROMS` | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
+| `/ROM2` (`/ROM3` on the CoCo 3) | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
 | `/CUSTOM` | `.rom` `.ccc` | **Every other ROM** — HDB-DOS, EDTASM, a replacement BASIC. This is the folder the CoCo's `ROM SETS / CUSTOM ROMS` row lists, and nothing in it is ever taken for part of the machine. A ROM goes here whichever source folder you kept it in, decided by reading the image, so you do not have to sort them yourself. |
 
 - **Subfolders are searched too**, however deep, and **each folder supplies
@@ -394,7 +373,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
   - **Two levels**, because that is as deep as the menu can open. Anything
     deeper is put in the second-level folder, and the preview's Note column
     says where it came from.
-  - **No folders for ROMs.** The menu lists none in `/ROMS`, so ROMs are
+  - **No folders for ROMs.** The menu lists none in `/ROM2` (`/ROM3` on the CoCo 3), so ROMs are
     always copied flat, whatever folder they were in.
 
   Untick **Keep my subfolders** for five flat folders.
@@ -411,7 +390,7 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
   off. Nothing is deleted without the list and the question first.
 - **The 128-entry limit, and one menu per folder.** The FPGA keeps one list of
   128 entries, filled in the order: cartridges loose in the root, `/CARTS`,
-  `/DISKS`, `/TAPES`, `/ROMS`. **A folder is one entry**, however much is in
+  `/DISKS`, `/TAPES`, `/ROM2` (`/ROM3` on the CoCo 3). **A folder is one entry**, however much is in
   it, which is what makes folders worth using on a full card. Opening a folder
   puts its contents in place of that whole card folder's own list, so each
   folder is really a menu of its own with its own 128 — the preview counts the
@@ -431,11 +410,8 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 ./nano_sdcard.py --cli /media/you/COCO2 --no-blank-tapes
 ./nano_sdcard.py --cli /media/you/COCO2 --sync      # bring the card's disks and tapes back
 ./nano_sdcard.py --cli /media/you/COCO2 --sync --no-merge   # a disk changed on both sides: the card's
-./nano_sdcard.py --cli /media/you/COCO2 --profile tang09 --switch   # make it a Tang09 card
+./nano_sdcard.py --cli /media/you/COCO2 --profile tang09   # add or update the Tang09's part
 ./nano_sdcard.py --cli /media/you/COCO2 --prints ~/prints    # the CoCo's printouts, .TXT + .pdf
-./nano_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk   # start APEX at power-up
-./nano_sdcard.py --cli /media/you/COCO2 --auto ~/disks/apex1.dsk --auto-program APEXGAME
-./nano_sdcard.py --cli /media/you/COCO2 --auto ''     # no auto start
 ./nano_sdcard.py --cli --flash                        # program the profile's newest firmware zip
 ./nano_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
 ./nano_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
@@ -445,19 +421,15 @@ keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
 
 `--dry-run` prints the plan, the home menu's entry count, and what opening
 each folder would come to, without syncing. A real transfer syncs first; a
-card set up for another machine is refused unless `--switch` is given, and
-`--drop-leftovers` lets the switch delete what the sync does not bring back.
-`--auto FILE` sets the CoCo 2's auto-start program in the profile (and `--auto ''`
-clears it); `--auto-program` picks the program on a disk, `--auto-how run` or
-`exec` the kind of a WAV tape.
-
+transfer only ever writes its own machine's part of the card (`--switch` and
+`--drop-leftovers`, from when a card held one machine, are still taken and do
+nothing).
 ## Tests
 
 ```bash
 python3 tests/test_units.py     # settings word, names, folders, WAV conversion, printouts
-python3 tests/test_profiles.py  # the three machines, sync, switching, their firmware zips
+python3 tests/test_profiles.py  # the three machines on one card, sync, their firmware zips
 python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync that merges
-python3 tests/test_autostart.py # the auto-start program: its name in /AUTO, and its sync
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
 ```
@@ -477,8 +449,10 @@ recorded tape from `/TAPES/BLANK` to `/TAPES/SAVES`.
 `test_profiles.py` takes a card through what a user does: a CoCo 2 transfer,
 the machine saving to a disk, making one and recording a tape, a game rebuilt
 and one deleted here, then a sync and a transfer (each must go the right way);
-a switch to the Tang09, the Tang09 saving a program, and a switch back with
-everything restored; ROM sets; the dates deciding when there is no record;
+the Tang09 and then the CoCo 3 added to the same card, each leaving the
+others' parts alone, a pruning CoCo 2 transfer keeping the CoCo 3's
+cartridge, and a card from before having its Tang09 files moved into
+`/TANG09`; ROM sets; the dates deciding when there is no record;
 and each machine's firmware zip, and that every machine gets the one Pico
 firmware.
 
@@ -487,7 +461,7 @@ in each folder, its folders first and then its files, with the blank tapes
 last. FAT puts a new file in the first free directory slot, which may be a hole
 left by a file deleted earlier, so a file can only be put in its place by
 rewriting its folder. So each category -- `/CARTS`, `/DISKS`, `/TAPES`,
-`/ROMS`, `/CUSTOM` -- is planned plainly first, and rewritten in order if the
+`/ROM2` (`/ROM3` on the CoCo 3), `/CUSTOM` -- is planned plainly first, and rewritten in order if the
 transfer adds or removes anything in it, or if it is out of order on the card
 already. Every file is kept; the preview says which categories are rewritten,
 because those transfers take longer. A category with nothing to change is not
@@ -501,21 +475,14 @@ machine, files changed on both sides, no record at all, a merge too big for a
 disk, and disks that must be refused. Then a sync on a folder card merges
 one, keeps `NAME~`, and the transfer after puts the merged disk on.
 
-`test_autostart.py` offers a disk's programs and a tape's kind, names each
-kind of program in `/AUTO`, refuses what cannot go on, writes, replaces and
-removes it on a folder card, and syncs: a high score saved on the card's copy
-comes back to the file chosen here, a disk changed on both sides is merged,
-and with that file gone the disk still comes back.
-
 `test_rtl.py` settles that last question -- whether the FPGA agrees. It writes
 a card with subfolders and blank tapes, then runs **the FPGA's own
 `sd_store.v`** over the image (Icarus Verilog, with the SD card model from the
 `coco2` project) and has it build its menu: the home page, and every folder it
 can open. Every entry, its order and where each category ends must match
 what this program predicted, and fsck.vfat must find nothing wrong with the
-card afterwards. The card carries an auto-start disk too: the FPGA must find
-it in `/AUTO` past every list, as a disk to `RUN` under its own name, and put
-it in drive 0 when asked. It needs `iverilog`
+card afterwards. A disk left in `/AUTO` must be ignored: there is no auto
+start. It needs `iverilog`
 and the `coco2` project around it, and says so and stops if either is
 missing; nothing else here depends on them.
 
@@ -524,7 +491,7 @@ missing; nothing else here depends on them.
 | | |
 |---|---|
 | `coco2_sdcard.py` | the window, and the `--cli` front end |
-| `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync and switching, firmware |
+| `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for three machines, firmware |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |

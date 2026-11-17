@@ -24,7 +24,7 @@ it, how to use it, and how it is put together.
 - [Building](#building) and [programming](#programming)
 - [Hardware](#hardware)
 - [The SD card](#the-sd-card) and [ROMs](#roms)
-- [Using it](#using-it): power-up, auto start, keys, the menu, cartridges,
+- [Using it](#using-it): power-up, keys, the menu, cartridges,
   disks, tape, memory, joysticks, settings, if a display shows nothing
 - [How it is put together](#how-it-is-put-together)
 - [Testing](#testing)
@@ -52,7 +52,6 @@ it, how to use it, and how it is put together.
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
 | Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
 | Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROM sets and settings |
-| Auto start | the one program in `/AUTO` is loaded and started at power-up |
 | Settings | saved to `/COCO3.CFG` on the card |
 
 Not in this core: the CoCo 2 Nano's **virtual printer** (`/PRINTS`). The part
@@ -91,6 +90,38 @@ LD_PRELOAD=/usr/lib/libfreetype.so.6 QT_QPA_PLATFORM=offscreen \
     ~/Gowin_V1.9.11.03_Education_Linux/IDE/bin/gw_sh build.tcl
 python3 tools/version.py built && python3 tools/make_firmware.py
 ```
+
+### The 6309 edition
+
+```bash
+make 6309          # impl/pnr/coco3_6309.fs, release/coco3nano-6309-firmware-<version>.zip
+make flash-6309    # or sram-6309, firmware-6309, report-6309
+```
+
+The same machine with a **Hitachi HD6309** (`src/cpu/cpu6309e.v`) in place of
+the 6809. It starts in emulation mode, where it runs every 6809 instruction in
+the same cycles as `cpu6809e`, so BASIC, cartridges and disks behave as on the
+standard build; a program that switches on native mode (`LDMD #1`) -- NitrOS-9
+for the 6309 -- gets the whole 6309: E, F, W, Q, V and MD, every new
+instruction (TFM, DIVD/DIVQ/MULD, the register-to-register ops, the bit
+ops ...), native mode's shorter cycles with E and F stacked, the indexed
+modes on W, and the traps through $FFF0. How it is checked is in
+`sim/cpu/README.md`. The menu's title bar reads **COCO 3 6309**.
+
+The core is twice the 6809's size, and the part was full, so this edition
+leaves out, to make room (`src/edition_6309.v` defines what goes):
+
+| Left out | Define |
+|---|---|
+| the cassette: playing tapes and `CSAVE` (tapes are still listed) | `NO_TAPE` |
+| the CoCo 2 Nano's extended memory port at $FF50 | `NO_XMEM` |
+| renaming files from the menu (the SD card program still renames) | `NO_RENAME` |
+| ROM sets: the card's `/ROMS` is always the machine | `NO_RSETS` |
+
+`build_6309.tcl` is made from `build.tcl` by the `Makefile` every time, so the
+two editions are always the same sources but for those. Build 20261116.04b:
+19707/20736 logic (96%), 10262/10368 CLS (99%), `pclk` 27.8 MHz against 27.
+`python3 tools/coco3_sim.py --tcl build_6309.tcl` boots it in simulation.
 
 **Version number.** Every build is stamped `yyyymmdd.NNb` -- the date, that
 day's build count from `01`, and `b` for beta -- and the menu shows it at the
@@ -176,6 +207,13 @@ core uses: changing the board's machine never means reflashing the Pico.
 
 ## The SD card
 
+**One card serves all three machines.** This machine's ROMs go in **`/ROM3`**,
+which it reads in preference to `/ROMS` (still read on a card that has no
+`/ROM3`); `/CARTS`, `/DISKS`, `/TAPES`, and `/CUSTOM` are shared with
+the other CoCo, and the Tang09 keeps to `/TANG09`. Below, `/ROMS` means
+whichever of the two the card has. The SD card program (`sdcard/`) writes this
+layout.
+
 Format a microSD card as **FAT32** and run
 
 ```bash
@@ -193,7 +231,6 @@ program with its CoCo 3 profile):
 /ROMS/*.ROM *.BIN     the machine: the 32 KB CoCo 3 ROM and a disk ROM
 /CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
 /CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
-/AUTO/                the one program started at power-up (see Auto start)
 /COCO3.CFG            the settings, 512 bytes
 ```
 
@@ -274,27 +311,6 @@ rate for everything a program could time. In simulation the banner is up
 The display is kept dark until the settings are read, so it sees exactly one
 video mode. Nothing opens the menu in the first two seconds, so keys meant for
 BASIC never land in it.
-
-### Auto start
-
-A card can carry one program the machine starts by itself: the only file in
-`/AUTO`. Once the two-second guard has ended **and** BASIC has read the
-keyboard for the first time, the program is loaded as the menu would load it,
-and the keys that start it are typed into the keyboard matrix, each held
-39 ms:
-
-| In `/AUTO` | What happens |
-|---|---|
-| `NAME.CCC` (or any other extension) | the cartridge is loaded, which resets the CoCo and starts it |
-| `NAME.DSK` | the disk goes in drive 0, then `RUN"NAME"` |
-| `NAME.DSM` | the disk goes in drive 0, then `LOADM"NAME":EXEC` |
-| `NAME.CAS` | the tape goes on the deck, then `CLOAD`, and `RUN` once the motor has stayed stopped for 0.3 s |
-| `NAME.CAM` | the tape goes on the deck, then `CLOADM:EXEC` |
-
-`NAME` is the file's own eight-character name, so the program on a disk must
-have the disk file's name. **SHIFT held at any time before then skips it.**
-Opening the menu first skips it too, and opening it while the keys are typed
-stops them.
 
 ### Keys
 
@@ -639,9 +655,8 @@ read your own ROMs from `roms/`; none is in this repository.
 - **`tools/basic_rom_sim.py`** -- the ROM rules and ROM sets on the real
   `sd_store`, with synthetic ROMs and your own.
 - **`tools/sdslot_sim.py`, `tape_multi_sim.py`, `subfolder_sim.py`,
-  `secfail_sim.py`, `rename_sim.py`, `autostart_sim.py`** -- the two card
-  sockets, tapes as cassettes, folders, a card that stops answering, renames,
-  the auto start.
+  `secfail_sim.py`, `rename_sim.py`** -- the two card sockets, tapes as
+  cassettes, folders, a card that stops answering, renames.
 - **`sim/rtl/tb_menu_*.v`, `tb_buttons_hold.v`, `tb_settings_save.v`,
   `tb_tape_keys.v`, `tb_tape_replay.v`, `tb_kbd_frames.v`** -- the menu, the
   buttons, the tape keys and the Pico's frames, module by module.
@@ -682,7 +697,6 @@ src/sdram/sdram.v        the SDRAM controller
 src/io/pia6821.v         MC6821 PIA
 src/io/fdc1793.v         WD1793 disk controller
 src/io/menu.v            the menu: folders, settings, actions
-src/io/autostart.v       the /AUTO program at power-up, and the keys that start it
 src/io/kbd_bridge.v      the keyboard bridge's serial link
 src/io/coco_joystick.v   DAC and comparator joystick model
 src/io/joystick_adc.v    the MCP3008

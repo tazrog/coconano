@@ -455,6 +455,21 @@ module coco3_top (
     wire        irq_n, firq_n;
     wire        cpu_lic;
 
+`ifdef CPU6309
+    // The 6309 edition: an HD6309 (src/cpu/cpu6309e.v), which starts in
+    // emulation mode and runs everything the 6809 does the same, cycle for
+    // cycle, until a program switches it to native mode.  It has no LIC; its
+    // FETCH, high for each opcode fetch, is what the boot turbo wants.
+    wire cpu_fetch;
+    cpu6309e cpu (
+        .clk(pclk), .e_fall(e_falling), .q_fall(q_falling),
+        .D(cpu_din), .DOut(cpu_dout), .ADDR(cpu_addr), .RnW(cpu_rnw),
+        .nIRQ(irq_n), .nFIRQ(firq_n), .nNMI(~fdc_nmi),
+        .nHALT(~fdc_halt), .nRESET(coco_rst_n),
+        .FETCH(cpu_fetch)
+    );
+    assign cpu_lic = 1'b0;
+`else
     cpu6809e cpu (
         .clk(pclk), .e_fall(e_falling), .q_fall(q_falling),
         .D(cpu_din), .DOut(cpu_dout), .ADDR(cpu_addr), .RnW(cpu_rnw),
@@ -464,6 +479,7 @@ module coco3_top (
         .nHALT(~fdc_halt), .nRESET(coco_rst_n),
         .LIC(cpu_lic)
     );
+`endif
 
     // -----------------------------------------------------------------------
     // GIME -- address decode, MMU, and the CPU clock
@@ -537,7 +553,11 @@ module coco3_top (
             if (bt_cnt == 27'd81_000_000) bt_on <= 1'b0;          // 3 s at 27 MHz
             if (e_falling) begin
                 bt_lic_d <= cpu_lic;
+`ifdef CPU6309
+                if (cpu_fetch) bt_pg <= cpu_addr[15:13];
+`else
                 if (bt_lic_d) bt_pg <= cpu_addr[15:13];
+`endif
                 if (sel_pia0 && cpu_rnw && (cpu_addr[1:0] == 2'b00)
                     && (bt_pg != 3'b010))
                     bt_on <= 1'b0;
@@ -723,6 +743,12 @@ module coco3_top (
     reg  [7:0]  xmem_q;                    // the byte a fetch brought back
     reg         rq_xm;                     // the one outstanding is the port's
 
+`ifdef NO_XMEM
+    // The 6309 edition leaves the port out for room: $FF50-$FF53 read 0 and
+    // nothing ever asks the SDRAM for a turn.
+    assign xmem_dout = 8'd0; assign xmem_wdata = 8'd0; assign xmem_addr = 20'd0;
+    assign xmem_we = 1'b0;   assign xmem_req = 1'b0;
+`else
     xmem_port xport (
         .clk(pclk), .rst_n(rst_n),
         .sel(sel_xmem), .a(cpu_addr[1:0]), .rnw(cpu_rnw), .din(cpu_dout),
@@ -730,6 +756,7 @@ module coco3_top (
         .ram_addr(xmem_addr), .ram_din(xmem_wdata), .ram_we(xmem_we),
         .req_tgl(xmem_req), .ack_tgl(xmem_ack), .ram_dout(xmem_q)
     );
+`endif
 
     reg         cyc_start;                 // the clock after E falls
     reg         cpu_pend;                  // the CPU's access wants the port
@@ -1263,7 +1290,7 @@ module coco3_top (
         .pal_index(pal_index), .pal_colour(pal_colour), .cmp(settings[3]),
         .artifact(art_mode), .e_falling(e_falling), .line_cyc(line_cyc),
         .ag(pia1_pb_out[7]), .gm(pia1_pb_out[6:4]), .css(pia1_pb_out[3]),
-        .vdg_base(vdg_base),
+        .vdg_base(vdg_base), .sam_v(sam_v),
         .vid_addr(vid_addr), .vid_req_tgl(vid_req_tgl),
         .vid_ack_tgl(vid_ack_tgl), .vid_dout(vid_dout),
         .cg_addr(vdg_cg_addr), .cg_data(vdg_cg_data),
@@ -1336,13 +1363,9 @@ module coco3_top (
     wire [6:0]  au_idx;
     wire [1:0]  au_kind;
     wire [47:0] au_name;
-    autostart auto_start (
-        .clk(pclk), .rst_n(rst_n),
-        .ready(au_ready), .kind(au_kind), .ml(au_ml), .name(au_name),
-        .guard(boot_guard || bt_on), .shift(br_matrix[55]), .menu_open(menu_open),
-        .motor(pia1_cra[5] && pia1_ca2),
-        .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
-    );
+    // No auto start: the program in /AUTO is not started at power-up (taken
+    // out of every build on 2026-11-16).  autostart.v is no longer built.
+    assign au_go = 1'b0; assign au_inj = 1'b0; assign au_inj_pos = 6'd0; assign au_inj_sh = 1'b0;
 
     // One SPI master, two sockets.  The idle socket is held deselected with
     // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
@@ -1426,6 +1449,16 @@ module coco3_top (
     // -----------------------------------------------------------------------
     wire        tape_end;
 
+`ifdef NO_TAPE
+    // The 6309 edition has no cassette: the room went to the 6309.  The deck
+    // is idle -- no input, nothing recorded, the head never moves -- so a
+    // tape can still be chosen in the menu but nothing plays it.
+    assign cas_in = 1'b0;   assign tape_end = 1'b0;
+    assign tape_need = 1'b0; assign tape_pos = 32'd0;
+    assign tape_head = 32'd0; assign tape_moved = 1'b0; assign tape_home = 1'b1;
+    assign tape_addr = 8'd0;
+    assign rec_byte = 8'd0; assign rec_stb = 1'b0; assign rec_idle = 1'b1;
+`else
     // What CSAVE is putting on the cassette output, decoded back into bytes
     // for sd_store to write to the tape file.
     tape_record #(.CLK_HZ(27_000_000)) recorder (
@@ -1456,6 +1489,7 @@ module coco3_top (
         .seek(tape_seek), .seek_pos(tape_seek_pos),
         .head_up(tape_head), .moved(tape_moved), .home(tape_home)
     );
+`endif
 
     // No printer.  The CoCo 2 Nano files what BASIC prints as
     // /PRINTS/PRINTnn.TXT; this core was full with it, and the room went to

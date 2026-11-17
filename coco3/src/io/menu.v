@@ -530,7 +530,12 @@ module menu (
                 // Two ways into the editor: R, which opens it empty, or
                 // typing the first character of the new name, which goes
                 // straight in.
+`ifdef NO_RENAME
+                // the 6309 edition has no rename: the editor never opens
+                if (1'b0) begin
+`else
                 if ((ren_key || ren_ch) && can_ren) begin
+`endif
                     ren_edit <= 1'b1;
                     act_idx  <= file_ix[6:0];
                     ren_buf  <= ren_key ? 48'd0 : {42'd0, key_pos};
@@ -679,11 +684,13 @@ module menu (
                                  (level == L_DISK) ? R_DISK :
                                  (level == L_TAPE) ? R_TAPE : R_ROM;
                         level <= L_ROOT;
+`ifndef NO_RSETS   // the 6309 edition has no ROM sets: nothing to pick
                     end else if ((level == L_ROM) && (sel == 8'd1)) begin
                         // STANDARD: the machine the card's /ROMS describes
                         act_rset  <= 1'b1;
                         act_rstd  <= 1'b1;
                         menu_open <= 1'b0;
+`endif
                     end else if ((level == L_DISK) && (sel == D_DRIVE)) begin
                         // Which drive the next mount goes into, and which one
                         // EJECT empties.  Not persisted: a machine that came
@@ -707,12 +714,14 @@ module menu (
                     end else if (!on_file || folder_files == 8'd0) begin
                         msg       <= MSG_EMPTY;
                         msg_timer <= 27'd40_000_000;
+`ifndef NO_RSETS
                     end else if ((level == L_ROM) && any_dir) begin
                         // a ROM set: the machine is built again from it
                         act_idx   <= file_ix[6:0];
                         act_rset  <= 1'b1;
                         act_rstd  <= 1'b0;
                         menu_open <= 1'b0;
+`endif
                     end else if (sel_dir) begin
                         // A folder: read it in place of its category's own,
                         // cursor at the top of what comes back.

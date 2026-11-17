@@ -19,7 +19,7 @@ if OFL="$(command -v openFPGALoader)"; then
     esac
 fi
 CLI=""
-for c in ${GOWIN:+"$GOWIN/Programmer/bin/programmer_cli"} "$HOME"/Gowin*/Programmer/bin/programmer_cli; do
+for c in ${GOWIN:+"$GOWIN/Programmer/bin/programmer_cli"} "$HOME"/Gowin*/Programmer/bin/programmer_cli "$HOME"/Programmer/bin/programmer_cli; do
     [[ -x "$c" ]] && { CLI="$c"; break; }
 done
 [[ -n "$CLI" ]] || { echo "need openFPGALoader or Gowin's programmer_cli" >&2; exit 1; }

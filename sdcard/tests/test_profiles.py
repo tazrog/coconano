@@ -81,7 +81,7 @@ try:
         its = sdcore.scan_sources({"rom": os.path.join(src, "roms")})
         r = [i for i in its if i.kind == "rom"]
         check(len(r) == 1 and r[0].card_name == "COCO3.ROM" and r[0].ok,
-              "the CoCo 3 ROM goes to /ROMS as COCO3.ROM")
+              "the CoCo 3 ROM goes to /ROM3 as COCO3.ROM")
         check(sdcore.cfg_bytes(sdcore.Settings.default())[:10] == b"CC3CFG01\x09\x00",
               "COCO3.CFG starts CC3CFG01 and the CoCo 3's own defaults ($0009)")
     check(sdcore.PLATFORM.key == "coco2", "and the CoCo 2's rules are back after")
@@ -216,58 +216,106 @@ try:
     check(sdcore.read(zork).startswith(b"MORE"), "an older-dated copy here takes the card's")
     check(sdcore.read(rebuilt) == b"\x22" * 161280, "a newer one here is left as it is")
 
-    # --- switch to Tang09 -------------------------------------------------------
-    print("\nswitch the card to Tang09")
+    # --- one card, all three machines -------------------------------------------
+    print("\nthe Tang09 goes on beside the CoCo 2, in /TANG09")
     put(os.path.join(card, "CARTS", "ONLYHERE.CCC"), b"\x77" * 4096)
+    coco_before = sorted(r for r, _ in sdcore.platform_files(card, "coco2"))
     nfiles = os.path.join(tmp, "nano")
     put(os.path.join(nfiles, "hello.bin"), b"\x00\x00\x05\x0e\x00HELLO")
     put(os.path.join(nfiles, "Games", "pacman.bin"), b"\x01" * 3000)
     put(os.path.join(nfiles, "a very long name.bas"), b"10 PRINT 1\r")
     nprof = sdcore.default_profile("tang09")
     nprof["sources"]["file"] = nfiles
-    res = sdcore.sync_card(card, "coco2", prof, switching=True, **quiet)
-    check(("CARTS/ONLYHERE.CCC", "a cartridge on the card only") in res.leftovers,
-          "a cartridge only on the card is listed, not copied back")
-    sdcore.switch_clear(card, "coco2", res, drop_leftovers=False, **quiet)
-    left = sorted(r for r, _ in sdcore.platform_files(card, "coco2"))
-    check(left == ["CARTS/ONLYHERE.CCC"] and not sdcore.card_cfg_path(card, "coco2"),
-          f"the CoCo 2's files and COCO2.CFG come off, the one left kept ({left})")
-    check(os.path.isdir(os.path.join(card, "PRINTS")), "/PRINTS stays")
     plan, problems = transfer(card, "tang09", nprof)
     names = sorted(r for r, _ in sdcore.platform_files(card, "tang09"))
-    check(problems == [] and names == ["AVERYLON.BAS", "GAMES/PACMAN.BIN", "HELLO.BIN"],
-          f"Tang09's files go on under 8.3 names, folders kept ({names})")
+    check(problems == [] and names == ["AVERYLON.BAS", "GAMES/PACMAN.BIN", "HELLO.BIN"]
+          and os.path.isfile(os.path.join(card, "TANG09", "GAMES", "PACMAN.BIN")),
+          f"Tang09's files go into /TANG09 under 8.3 names, folders kept ({names})")
+    check(sorted(r for r, _ in sdcore.platform_files(card, "coco2")) == coco_before
+          and sdcore.card_cfg_path(card, "coco2"),
+          "the CoCo 2's files and COCO2.CFG stay as they were")
     check(sdcore.read(os.path.join(card, "TANG09.CFG")) == sdcore.FILES_DEFAULT_CFG,
-          "with a TANG09.CFG, the mark that says whose card it is")
-    check(sdcore.card_platform(card) == ("tang09", "cfg"), "and the card says it is Tang09's")
+          "TANG09.CFG in the root marks the Tang09's part")
+    check(sdcore.card_holds(card) == ["coco2", "tang09"], "the card holds both")
 
-    # the Tang09 saves a program, and the mark is changed
-    put(os.path.join(card, "MYPROG.BAS"), b"10 GOTO 10\r")
-    cfg09 = b"T09CFG01" + bytes([1, 2, 3, 4]) + bytes(4)
-    put(os.path.join(card, "TANG09.CFG"), cfg09)
-
-    print("\nand back to the CoCo 2")
-    res = sdcore.sync_card(card, "tang09", nprof, switching=True, **quiet)
+    # the Tang09 saves a program, which comes back
+    put(os.path.join(card, "TANG09", "MYPROG.BAS"), b"10 GOTO 10\r")
+    res = sdcore.sync_card(card, "tang09", nprof, **quiet)
     check(sdcore.read(os.path.join(nfiles, "MYPROG.BAS")) == b"10 GOTO 10\r",
-          "the program Tang09 saved comes back into its profile")
-    check(bytes.fromhex(nprof["card_cfg"]) == cfg09, "and its settings with it")
-    sdcore.switch_clear(card, "tang09", res, **quiet)
-    check(sdcore.platform_files(card, "tang09") == [] and not
-          os.path.exists(os.path.join(card, "TANG09.CFG")), "Tang09's files come off")
-    plan, problems = transfer(card, "coco2", prof)
-    check(problems == [] and sdcore.card_platform(card) == ("coco2", "cfg"),
-          "the CoCo 2's go back on")
-    check(sdcore.read(os.path.join(card, "DISKS", "GAMES", "ZORKI.DSK")).startswith(b"MORE")
-          and os.path.isfile(os.path.join(card, "TAPES", "SAVES", "TAPE04.CAS"))
-          and os.path.isfile(os.path.join(card, "DISKS", "NEW01.DSK")),
-          "with everything the CoCo 2 had saved")
-    c = sdcore.read(os.path.join(card, "COCO2.CFG"))
-    check(c[:8] == b"CC2CFG01" and c[10:18] == bytes(8),
-          "its COCO2.CFG comes back from the profile, the clusters in it cleared")
-    put(os.path.join(card, "TANG09.CFG"), cfg09)
-    check(sdcore.card_platform(card)[1] == "several", "two settings files are noticed")
-    os.remove(os.path.join(card, "TANG09.CFG"))
-    plan, problems = transfer(card, "tang09", nprof)       # (left as Tang09 below)
+          "a program the Tang09 saved comes back into its profile")
+    res = sdcore.sync_card(card, "coco2", prof, **quiet)
+    check(res.problems == [] and not any("TANG09" in r.upper() for r, _ in res.copied),
+          "a CoCo 2 sync leaves /TANG09 alone")
+
+    print("\nthe CoCo 3 goes on too, sharing the CoCo 2's folders")
+    rom3 = os.path.join(tmp, "rom3")
+    put(os.path.join(rom3, "coco3.rom"), bytes(32766) + b"\x8c\x1b")
+    c3 = sdcore.default_profile("coco3")
+    c3["sources"] = dict(prof["sources"], rom=rom3, custom="")
+    c3cart = os.path.join(tmp, "c3carts")
+    put(os.path.join(c3cart, "rampage.ccc"), b"\x33" * 32768)
+    c3["sources"]["cart"] = c3cart
+    rom2_before = sorted(os.listdir(os.path.join(card, "ROM2")))
+    plan, problems = transfer(card, "coco3", c3)
+    check(problems == [] and os.path.isfile(os.path.join(card, "ROM3", "COCO3.ROM")),
+          "its ROM goes to /ROM3")
+    check(sorted(os.listdir(os.path.join(card, "ROM2"))) == rom2_before,
+          "and the CoCo 2's /ROM2 is left as it was")
+    check(os.path.isfile(os.path.join(card, "CARTS", "RAMPAGE.CCC")),
+          "its cartridge goes in the shared /CARTS")
+    check(sdcore.card_holds(card) == ["coco2", "coco3", "tang09"], "the card holds all three")
+    check(names == sorted(r for r, _ in sdcore.platform_files(card, "tang09"))
+          or "MYPROG.BAS" in [r for r, _ in sdcore.platform_files(card, "tang09")],
+          "and the Tang09's part is untouched")
+
+    print("\na pruning CoCo 2 transfer keeps what the CoCo 3's profile puts there")
+    conf = {"profiles": {"coco2": prof, "coco3": c3, "tang09": nprof}}
+    plan, problems = transfer(card, "coco2", prof, prune=True,
+                              shared_keep=sdcore.coco_shared_names(conf, "coco2"))
+    check(os.path.isfile(os.path.join(card, "CARTS", "RAMPAGE.CCC")),
+          "the CoCo 3's cartridge stays")
+    check(not os.path.exists(os.path.join(card, "CARTS", "ONLYHERE.CCC")),
+          "one neither profile has goes")
+    check(os.path.isfile(os.path.join(card, "ROM3", "COCO3.ROM"))
+          and os.path.isdir(os.path.join(card, "TANG09")),
+          "and the other machines' own parts are never looked at")
+
+    print("\nthe CoCo screen: shared folders set once, each CoCo its own ROMs")
+    conf2 = {"profiles": {"coco2": dict(prof, sources=dict(prof["sources"]),
+                                        enabled=dict(prof.get("enabled") or {}), tidy=True),
+                          "coco3": dict(c3, sources=dict(c3["sources"], cart="/elsewhere"),
+                                        enabled={})}}
+    sdcore.mirror_coco(conf2)
+    m3 = conf2["profiles"]["coco3"]
+    check(all(m3["sources"].get(k) == prof["sources"].get(k) for k in ("cart", "disk", "tape", "custom"))
+          and m3["sources"]["rom"] == rom3 and m3["tidy"] is True,
+          "mirror_coco copies the shared folders and options to the CoCo 3, its ROMs kept")
+    p3 = sdcore.coco3_rom_plan(card, conf2)
+    roms3 = [it for it in p3.items if it.kind == "rom"]
+    check(roms3 and all(it.where == "ROM3" for it in roms3)
+          and not any(it.status in ("new", "replace", "remove") for it in p3.items
+                      if it.kind != "rom"),
+          "the CoCo 3's part of a CoCo transfer is its /ROM3 only")
+    put(os.path.join(card, "AUTO", "APEX.DSK"), b"\x01" * 161280)
+    res = sdcore.sync_card(card, "coco3", c3, **quiet)
+    check(not any(r.upper().startswith("AUTO/") for r, _ in res.copied),
+          "a CoCo 3 sync leaves /AUTO, the CoCo 2's auto start, alone")
+    os.remove(os.path.join(card, "AUTO", "APEX.DSK"))
+
+    print("\na card from before: the Tang09's files in its root")
+    old = os.path.join(tmp, "oldcard")
+    put(os.path.join(old, "TANG09.CFG"), sdcore.FILES_DEFAULT_CFG)
+    put(os.path.join(old, "HELLO.BIN"), b"\x00\x00\x05\x0e\x00HELLO")
+    put(os.path.join(old, "GAMES", "PACMAN.BIN"), b"\x01" * 3000)
+    put(os.path.join(old, "MINE.TXT"), b"only on the card")
+    check(sorted(r for r, _ in sdcore.platform_files(old, "tang09"))
+          == ["GAMES/PACMAN.BIN", "HELLO.BIN", "MINE.TXT"],
+          "its files are still found in the root")
+    plan, problems = transfer(old, "tang09", nprof)
+    check(problems == [] and sorted(os.listdir(old)) == ["TANG09", "TANG09.CFG"],
+          f"the transfer moves them into /TANG09 ({sorted(os.listdir(old))})")
+    check(sdcore.read(os.path.join(old, "TANG09", "MINE.TXT")) == b"only on the card",
+          "nothing is lost on the way")
 
     # --- ROM sets --------------------------------------------------------------
     print("\nROM sets: folders in /CUSTOM")

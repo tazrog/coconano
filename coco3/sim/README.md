@@ -77,7 +77,6 @@ vvp -n /tmp/m.vvp
 | `tb_menu_drives.v` | `src/io/menu.v` | DISKS: Right into a drive and on round them, Left ejects, R renames |
 | `tb_buttons_hold.v` | `src/io/menu.v src/io/buttons.v` | S1/S2 taps and holds, the DISPLAY button |
 | `tb_tape_replay.v` | `src/io/tape_player.v` | a motor restart never replays a byte |
-| `tb_autostart.v` | `src/io/autostart.v` | what the auto start types (`tools/autostart_sim.py`) |
 | `tb_kbd_frames.v` | `src/io/kbd_bridge.v` | the Pico's frames, the CoCo 3's keys in byte 2 |
 | `tb_video.v`, `tb_sdram.v` | `src/gime/`, `src/mem/` | the GIME's video fetch and the SDRAM arbiter |
 | `tb_hdmi_de.v`, `tb_hdmi_audio.v`, `tb_pillarbox.v`, `tb_menu_colours.v` | `src/video/` | HDMI and the overlay |

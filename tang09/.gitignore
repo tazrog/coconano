@@ -1,6 +1,7 @@
 # Build output -- `make` regenerates all of it
 build/
 impl/
+release/
 emu/build/
 games/*/build/
 apps/*/build/

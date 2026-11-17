@@ -54,3 +54,10 @@ Gowin_*.tar.gz
 Coco2&3/
 COCO3Only/
 *.zip
+
+# made from build.tcl by the Makefile (make 6309)
+build_6309.tcl
+
+# the reference CPUs, built from an XRoar tree (sim/cpu/README.md)
+sim/cpu/ref6809
+sim/cpu/ref6309

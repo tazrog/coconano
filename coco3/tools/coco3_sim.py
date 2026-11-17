@@ -94,6 +94,9 @@ def main():
                     help="leave out the HDMI transmitter, sound and menu drawing "
                          "(sim/rtl/sim_fast_stubs.v): a program runs the same, about "
                          "a quarter faster")
+    ap.add_argument("--tcl", default="build.tcl",
+                    help="the build script whose file list to simulate (build_6309.tcl: "
+                         "the 6309 edition)")
     ap.add_argument("--verilator", action="store_true",
                     help="compile with Verilator (~/opt/verilator) instead of iverilog")
     ap.add_argument("--limit", type=int, default=1800,
@@ -130,7 +133,8 @@ def main():
                     os.path.join(out, "charrom.hex")], check=True, capture_output=True)
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_palette.py"),
                     os.path.join(out, "palette.hex")], check=True, capture_output=True)
-    rtl = [l.split("./", 1)[1].strip() for l in open(os.path.join(ROOT, "build.tcl"))
+    # --tcl build_6309.tcl: the 6309 edition (make build_6309.tcl first)
+    rtl = [l.split("./", 1)[1].strip() for l in open(os.path.join(ROOT, a.tcl))
            if l.startswith("add_file -type verilog")]
     if a.fast:
         left_out = ("hdmi_tx.v", "coco_audio.v", "vol_osd.v", "menu_overlay.v", "pillarbox.v")

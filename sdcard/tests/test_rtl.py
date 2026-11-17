@@ -125,14 +125,12 @@ def main():
         settings = sdcore.Settings()
         items = sdcore.scan_sources(sources)
         plan = sdcore.make_plan(card, items, tidy=True, write_cfg=True,
-                                settings=settings,
-                                auto={"on": True, "src": autodisk,
-                                      "how": "run", "program": "GAME"})
-        check(plan.auto.card_name == "GAME.DSK" and plan.auto.typed == 'RUN"GAME"',
-              f"the auto start goes on as /AUTO/GAME.DSK, RUN\"GAME\" "
-              f"({plan.auto.card_name}, {plan.auto.typed})")
+                                settings=settings)
         problems = sdcore.execute(card, plan, log=lambda t: None)
         check(problems == [], f"the transfer ran ({problems})")
+        # a disk left in /AUTO from before auto start was taken out
+        os.makedirs(os.path.join(card, "AUTO"), exist_ok=True)
+        shutil.copy(autodisk, os.path.join(card, "AUTO", "GAME.DSK"))
         os.sync()
     finally:
         subprocess.run(["udisksctl", "unmount", "-b", loop, "--no-user-interaction"],
@@ -198,13 +196,10 @@ def main():
     check(seen == everywhere,
           f"the FPGA opened every folder the tool made ({sorted(everywhere - seen)})")
 
-    print("\nthe auto-start program")
+    print("\nno auto start")
     auto = next((l.split() for l in sim.stdout.splitlines() if l.startswith("AUTO ")), [])
-    check(auto[1:6] == ["1", str(len(plan.catalogue)), "1", "0", "GAME"],
-          f"the FPGA finds /AUTO/GAME.DSK past every list, a disk, RUN, named GAME "
-          f"({' '.join(auto[1:])})")
-    go = next((l.split() for l in sim.stdout.splitlines() if l.startswith("AUTOGO ")), [])
-    check(go[1:3] == ["1", "1"], f"asked for, it goes into drive 0 ({' '.join(go[1:])})")
+    check(not auto or auto[1] == "0",
+          f"a disk left in /AUTO is not taken for an auto start ({' '.join(auto[1:])})")
 
     fsck = subprocess.run(["fsck.vfat", "-n", img], capture_output=True, text=True)
     check(fsck.returncode == 0, "fsck.vfat finds nothing wrong with the card")

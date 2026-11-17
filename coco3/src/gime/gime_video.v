@@ -125,6 +125,7 @@ module gime_video (
     input  wire [2:0]  gm,
     input  wire        css,
     input  wire [15:0] vdg_base,
+    input  wire [2:0]  sam_v,       // the SAM's V2-V0: rows' bytes and lines
 
     // --- video port on the 512K --------------------------------------------
     output reg  [18:0] vid_addr,
@@ -215,25 +216,31 @@ module gime_video (
         endcase
     end
 
-    // The MC6847's graphics geometry.  All six fill 192 scanlines; the 64- and
-    // 96-row modes get there by repeating each row three or two times.  GM0
-    // picks 1 bpp over 2 bpp in all of them, which is what makes the RG and CG
-    // modes alternate.
-    reg [7:0] vdg_bpr;
-    reg [3:0] vdg_lines;
-    reg [2:0] vdg_hshift;
+    // The CoCo 2 graphics modes.  As on a CoCo 2, two chips decide the
+    // picture: the VDG's mode (PIA1 port B, `gm`) how a byte becomes pixels --
+    // GM0 picks 1 bpp over 2 bpp -- and the SAM's V bits how many bytes make a
+    // row and how many scanlines each row is shown for.  The GIME does the
+    // same (XRoar's tcc1014: BPR 16 for an odd V, else 32; lines per row from
+    // SAM_V_rowmask), so a program that sets the two differently on purpose
+    // -- Megabug and Popcorn put the VDG in RG6 and the SAM in V=100, a
+    // 256x96 picture with each line shown twice -- gets what it drew.  Until
+    // 2026-11-16 both came from the VDG's mode alone: such a picture filled
+    // only the top half, and the bottom half showed the memory after it.
+    // BASIC's PMODEs set the two to match, and look as they always did.
+    wire [7:0] vdg_bpr = sam_v[0] ? 8'd16 : 8'd32;
+    reg  [3:0] vdg_lines;
     always @(*) begin
-        case (gm)
-            3'd0: begin vdg_bpr=8'd16; vdg_lines=4'd3; vdg_hshift=3'd3; end // CG1 64x64x4
-            3'd1: begin vdg_bpr=8'd16; vdg_lines=4'd3; vdg_hshift=3'd2; end // RG1 128x64x2
-            3'd2: begin vdg_bpr=8'd32; vdg_lines=4'd3; vdg_hshift=3'd2; end // CG2 128x64x4
-            3'd3: begin vdg_bpr=8'd16; vdg_lines=4'd2; vdg_hshift=3'd2; end // RG2 128x96x2
-            3'd4: begin vdg_bpr=8'd32; vdg_lines=4'd2; vdg_hshift=3'd2; end // CG3 128x96x4
-            3'd5: begin vdg_bpr=8'd16; vdg_lines=4'd1; vdg_hshift=3'd2; end // RG3 128x192x2
-            3'd6: begin vdg_bpr=8'd32; vdg_lines=4'd1; vdg_hshift=3'd2; end // CG6 128x192x4
-            default: begin vdg_bpr=8'd32; vdg_lines=4'd1; vdg_hshift=3'd1; end // RG6 256x192x2
+        case (sam_v)
+            3'd0, 3'd1, 3'd2: vdg_lines = 4'd3;
+            3'd3, 3'd4:       vdg_lines = 4'd2;
+            default:          vdg_lines = 4'd1;
         endcase
     end
+    // 512 HDMI pixels across: 16 bytes a row is 32 a byte (cell_log 5), 32
+    // bytes is 16 (4); the pixel's width is what is left after GM0's
+    // pixels per byte
+    wire [2:0] vdg_cell   = sam_v[0] ? 3'd5 : 3'd4;
+    wire [2:0] vdg_hshift = vdg_cell - (gm[0] ? 3'd3 : 3'd2);
 
     // hshift = 5 - HRES[2:1] - ppbl for every non-COCO mode, which is why
     // cell_log is simply 5 - HRES[2:1]: the two shifts cancel.  It goes
@@ -277,7 +284,7 @@ module gime_video (
             bpr      = vdg_bpr;
             ppbl     = gm[0] ? 3'd3 : 3'd2;
             hshift   = vdg_hshift;
-            cell_log = vdg_hshift + (gm[0] ? 3'd3 : 3'd2);
+            cell_log = vdg_cell;
             lines    = vdg_lines;
             wide     = 1'b0;
         end

@@ -10,7 +10,8 @@ GW_SH  = $(GOWIN)/IDE/bin/gw_sh
 GW_PRELOAD ?= $(wildcard /usr/lib/libfreetype.so.6 /usr/lib/x86_64-linux-gnu/libfreetype.so.6)
 GW_ENV  = QT_QPA_PLATFORM=offscreen $(if $(GW_PRELOAD),LD_PRELOAD=$(firstword $(GW_PRELOAD)))
 
-.PHONY: all roms clean flash sram firmware report sim check
+.PHONY: all roms clean flash sram firmware report sim check \
+        6309 flash-6309 sram-6309 firmware-6309 report-6309
 
 all: impl/pnr/coco3.fs
 
@@ -41,6 +42,60 @@ impl/pnr/coco3.fs: $(RTL) \
 	test impl/pnr/coco3.fs -nt VERSION
 	python3 tools/version.py built
 	python3 tools/make_firmware.py
+
+# The 6309 edition: the same machine with an HD6309 (src/cpu/cpu6309e.v) in
+# place of the 6809, and no cassette -- that is where the room came from.
+# impl/pnr/coco3_6309.fs and release/coco3nano-6309-firmware-<version>.zip.
+# build_6309.tcl is made from build.tcl every time, so the two editions are
+# always the same sources but for these: src/edition_6309.v first (it
+# defines CPU6309 and NO_TAPE for every file after it), cpu6309e.v for
+# cpu6809e.v, and no tape_player.v or tape_record.v.  Each build takes the
+# next version number, like the standard one.
+6309: impl/pnr/coco3_6309.fs
+
+# The 6309 edition fills 99% of the CLS, where routing is a matter of where
+# the placer put things: PLACE_OPT picks Gowin's placement algorithm (0 is
+# its default; 1 and 2 the others).
+PLACE_OPT ?= 1
+# build_6309.tcl is remade whenever PLACE_OPT changes (build/place_opt)
+build/place_opt: FORCE
+	@mkdir -p build; echo $(PLACE_OPT) | cmp -s - $@ || echo $(PLACE_OPT) > $@
+FORCE:
+.PHONY: FORCE
+build_6309.tcl: build.tcl Makefile build/place_opt
+	sed -e 's|^add_file -type verilog \./src/cpu/cpu6809e\.v$$|add_file -type verilog ./src/edition_6309.v\nadd_file -type verilog ./src/cpu/cpu6309e.v|' \
+	    -e '/tape_record\.v$$/d' -e '/tape_player\.v$$/d' -e '/xmem_port\.v$$/d' \
+	    -e 's|^set_option -output_base_name coco3$$|set_option -output_base_name coco3_6309|' \
+	    -e '1s|$$| -- 6309 EDITION (made from build.tcl by the Makefile: do not edit)|' \
+	    -e 's|^run all$$|# 99% of the CLS: the placer\x27s other algorithm (PLACE_OPT) routes it\nset_option -place_option $(PLACE_OPT)\nrun all|' \
+	    build.tcl > $@
+	grep -q cpu6309e $@ && grep -q edition_6309 $@ && grep -q coco3_6309 $@
+
+RTL_6309 = $(filter-out src/cpu/cpu6809e.v src/io/tape_record.v src/io/tape_player.v src/mem/xmem_port.v,$(RTL)) \
+           src/edition_6309.v src/cpu/cpu6309e.v
+
+impl/pnr/coco3_6309.fs: $(RTL_6309) build_6309.tcl \
+                   constraints/coco3.cst constraints/coco3.sdc \
+                   charrom.hex palette.hex
+	python3 tools/check_states.py
+	python3 tools/version.py next
+	$(GW_ENV) $(GW_SH) build_6309.tcl
+	test impl/pnr/coco3_6309.fs -nt VERSION
+	python3 tools/version.py built
+	python3 tools/make_firmware.py --edition 6309
+
+firmware-6309: 6309
+	python3 tools/make_firmware.py --edition 6309
+
+sram-6309: 6309
+	FS=impl/pnr/coco3_6309.fs ./tools/flash.sh sram
+
+flash-6309: 6309
+	FS=impl/pnr/coco3_6309.fs ./tools/flash.sh flash
+
+report-6309:
+	@python3 -c "s=open('impl/pnr/coco3_6309.rpt.txt').read();\
+	print(s[s.find('Resource Usage Summary'):][:1200])"
 
 # There is no ROM in the bitstream.  The CoCo 3's BASIC is Microsoft's and
 # Tandy's, so the machine loads the 32 KB image off the SD card at power-up,

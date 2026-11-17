@@ -96,7 +96,7 @@ design exists to put a picture up. Most of the wait after that is the display
 deciding it has a signal, which a monitor or television takes its own time
 over.</p>
 
-<p>Then the machine comes up as whatever <code>/ROMS</code> on the card
+<p>Then the machine comes up as whatever <code>/ROM2</code> on the card
 describes — with Extended Color BASIC, the familiar copyright lines and
 <code>OK</code>, or Disk BASIC's if the card has a disk ROM. <b>The menu stays
 closed</b>: press <kbd>F12</kbd> when you want it (<a class="xref" href="#s-menu"></a>).
@@ -133,22 +133,22 @@ mode its USB socket belongs to the keyboard and it never appears on a PC:</p>
 <p>The board is the same for all three — the Tang Nano 20K, HDMI, the Pico
 keyboard bridge, the joystick sockets, the headphone jack and the microSD
 slots — and <b>what it is depends only on the firmware in its flash</b>. Each
-machine keeps its own files and settings on the card, and one card can be
-switched between them without losing anything (<a class="xref" href="#s-sd-switch"></a>).</p>
+machine keeps its own part of the card, so <b>one card holds all three at
+once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 
 <table class="keep three">
   <caption>The three machines</caption>
   <tr><th>Machine</th><th>What it is</th><th>On the card</th></tr>
-  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/ROMS</code> <code>/CUSTOM</code>, <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
-  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same folders, the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>/ROMS/COCO3.ROM</code>, <code>COCO3.CFG</code></td></tr>
-  <tr><td><b>Tang09</b></td><td>A new 6809 computer, not a CoCo: 8&nbsp;MB, 1280&times;720, sprites, a blitter, four-voice sound, and <b>TangOS</b>, a command line with folders. No BASIC and no menu. <a class="xref" href="#s-tang09"></a></td><td>Your files, anywhere, in folders; programs are <code>.BIN</code> files, usually in <code>/BIN</code></td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code>, shared with the CoCo&nbsp;3; its own <code>/ROM2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROM3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
+  <tr><td><b>Tang09</b></td><td>A new 6809 computer, not a CoCo: 8&nbsp;MB, 1280&times;720, sprites, a blitter, four-voice sound, and <b>TangOS</b>, a command line with folders. No BASIC and no menu. <a class="xref" href="#s-tang09"></a></td><td>Your files, in folders, all inside <code>/TANG09</code>, which TangOS takes as its root; programs are <code>.BIN</code> files, usually in <code>/BIN</code></td></tr>
 </table>
 
-<p><b>To change machine</b>, set the card up for it and flash its firmware —
-both from the SD card program: choose the machine at the top of its window,
-let it switch the card, and program the board from its <b>Board</b> tab
-(<a class="xref" href="#s-sd-board"></a>). The keyboard Pico runs the same
-firmware for all three and never needs changing to switch. To see which CoCo
+<p><b>To change machine</b>, flash its firmware from the SD card program's
+<b>Board</b> tab (<a class="xref" href="#s-sd-board"></a>). A card that holds
+all three needs nothing done to it; a card that does not yet hold that
+machine's part gets it from one <b>Transfer</b> with that machine chosen. The
+keyboard Pico runs the same firmware for all three and never needs changing. To see which CoCo
 firmware is on the board, open the menu: the build number is at the right of
 its title bar. The Tang09 says what it is on its first line.</p>
 
@@ -173,16 +173,16 @@ empty</b> and use the one on the side.</p>
 <pre>/CARTS/*.CCC          cartridge images
 /DISKS/*.DSK          RS-DOS floppy images
 /TAPES/*.CAS *.WAV    tapes
-/ROMS/*.ROM  *.CCC    the machine itself — see below
+/ROM2/*.ROM  *.CCC    the machine itself — see below
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
 /CUSTOM/&lt;SET&gt;/      a ROM set: another whole machine, picked in the menu
 /PRINTS/PRINTnn.TXT   what the CoCo printed, one file a print job
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
 
-<h4>/ROMS is the operating system, not an extra</h4>
+<h4>/ROM2 is the operating system, not an extra</h4>
 <table class="keep two">
-  <caption>What the card's /ROMS folder makes the machine into</caption>
-  <tr><th>In /ROMS</th><th>You get</th></tr>
+  <caption>What the card's /ROM2 folder makes the machine into</caption>
+  <tr><th>In /ROM2</th><th>You get</th></tr>
   <tr><td>Color BASIC, 8 KB</td><td>Color BASIC. The minimum</td></tr>
   <tr><td>+ Extended Color BASIC</td><td>Extended Color BASIC</td></tr>
   <tr><td>+ a disk ROM</td><td>Disk Extended Color BASIC, with drives</td></tr>
@@ -190,31 +190,31 @@ empty</b> and use the one on the side.</p>
   <tr><td>Nothing usable</td><td>The CPU is held in reset and the menu says so</td></tr>
 </table>
 
-<p><b>Nothing has to be chosen.</b> The machine reads <code>/ROMS</code> at
+<p><b>Nothing has to be chosen.</b> The machine reads <code>/ROM2</code> at
 every power-up and rebuilds itself, so it comes up the same way every time,
 unless you pick a ROM set.</p>
 
 <p><code>/CUSTOM</code> is for everything else — an HDB-DOS, a second BASIC,
 EDTASM. A loose file there loads for <b>the current session only</b>; the next
 power cycle goes back to what the card describes. Keeping them out of
-<code>/ROMS</code> is what stops them being mistaken for part of the
+<code>/ROM2</code> is what stops them being mistaken for part of the
 machine.</p>
 
 <h4>ROM sets</h4>
 <p>A <b>folder in <code>/CUSTOM</code></b> is a ROM set: a whole machine of its
-own, read exactly as <code>/ROMS</code> is. Give it a Color BASIC and an
+own, read exactly as <code>/ROM2</code> is. Give it a Color BASIC and an
 Extended half (or one 16 KB <code>COCOBAS.ROM</code>), and a disk ROM whose name
 begins <code>D</code> if you want drives:</p>
-<pre>/ROMS/COCOBAS.ROM             the standard machine
-/ROMS/DISK11.ROM
+<pre>/ROM2/COCOBAS.ROM             the standard machine
+/ROM2/DISK11.ROM
 /CUSTOM/NANO/COCOBAS.ROM      a second machine: NANO BASIC
 /CUSTOM/NANO/DOS.ROM          and its disk ROM
 /CUSTOM/EDTASM.ROM            a loose ROM: this session only</pre>
 <p>Pick it from <b>ROM SETS / CUSTOM ROMS</b> on the menu's home page. The
 machine switches to it at once, cold, and <b>remembers it</b>: every power-up
 comes up on that set until you pick <b>STANDARD</b>, the first row of that list,
-which goes back to <code>/ROMS</code>. The set in use is marked <code>*</code>.
-If the set's folder is deleted, the machine comes up on <code>/ROMS</code>
+which goes back to <code>/ROM2</code>. The set in use is marked <code>*</code>.
+If the set's folder is deleted, the machine comes up on <code>/ROM2</code>
 instead. The SD card program makes a set from a folder in your Custom ROMs
 folder (<a class="xref" href="#s-sd-folders"></a>), and a set made on the card
 by hand comes back to your PC at the next sync.</p>
@@ -253,18 +253,17 @@ to arrange the card by hand.</p>
 <table class="keep two">
   <tr><td><b>Fill the card</b></td><td>Copies your files on, sorted into the right folders under names the machine can show, with your subfolders kept as menu folders — <a class="xref" href="#s-sd-card"></a> to <a class="xref" href="#s-sd-options"></a></td></tr>
   <tr><td><b>Bring back what the machine saved</b></td><td>A game saved to a disk, a disk made with NEW BLANK DISK, a tape recorded with <code>CSAVE</code>, and every printout — back into your folders on the PC, before anything is written to the card — <a class="xref" href="#s-sd-sync"></a></td></tr>
-  <tr><td><b>Start a program at power-up</b></td><td>Puts the one program the machine starts by itself in <code>/AUTO</code> — <a class="xref" href="#s-sd-auto"></a></td></tr>
   <tr><td><b>Program the board</b></td><td>Flashes a firmware zip onto the FPGA and the keyboard firmware onto the Pico, and formats cards — <a class="xref" href="#s-sd-board"></a></td></tr>
 </table>
 
 <p>The board runs three machines, each from its own firmware, so the program
-keeps a <b>profile</b> for each — its folders, settings and firmware — and one
-card can be switched between them without losing anything
+keeps a <b>profile</b> for each — its folders, settings and firmware — and
+<b>one card holds all three</b>, each in its own part
 (<a class="xref" href="#s-sd-switch"></a>):</p>
 <table class="keep two">
-  <tr><td><b>CoCo&nbsp;2</b></td><td>The five folders, <code>COCO2.CFG</code>, the auto-start program. This part describes this profile</td></tr>
-  <tr><td><b>CoCo&nbsp;3</b></td><td>The same five folders, starting out sharing the CoCo&nbsp;2's cartridges, disks and tapes; its own ROM folder for the 32&nbsp;KB <code>coco3.rom</code>; cartridges up to 32&nbsp;KB; <code>COCO3.CFG</code> with the CoCo&nbsp;3's settings</td></tr>
-  <tr><td><b>Tang09</b></td><td><b>One</b> folder of yours, copied onto the card's root as it is, folders and all, under 8.3 names — put programs in its <code>BIN</code> folder. A small <code>TANG09.CFG</code> marks the card as the Tang09's; TangOS ignores it. Whatever TangOS saved (<code>SAVE</code>, <code>COPY</code>, <code>EDIT</code>) comes back into that folder at every sync. No auto start and no settings</td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code> (shared with the CoCo&nbsp;3), its own <code>/ROM2</code>, <code>COCO2.CFG</code>. This part describes this profile</td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td>The same shared folders, starting out with the CoCo&nbsp;2's cartridges, disks and tapes; its own <code>/ROM3</code> for the 32&nbsp;KB <code>coco3.rom</code>; cartridges up to 32&nbsp;KB; <code>COCO3.CFG</code> with the CoCo&nbsp;3's settings</td></tr>
+  <tr><td><b>Tang09</b></td><td><b>One</b> folder of yours, copied into the card's <code>/TANG09</code> as it is, folders and all, under 8.3 names — put programs in its <code>BIN</code> folder. A small <code>TANG09.CFG</code> in the root marks that the card holds the Tang09's part; TangOS ignores it. Whatever TangOS saved (<code>SAVE</code>, <code>COPY</code>, <code>EDIT</code>) comes back into that folder at every sync. No settings</td></tr>
 </table>
 
 <h3 class="sec" id="s-sd-install">Installing and starting it</h3>
@@ -297,12 +296,12 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
 
 <table class="two">
   <tr><th>Part of the window</th><th>What it is for</th></tr>
-  <tr><td><b>Machine</b></td><td>The profile: <b>CoCo 2</b>, <b>CoCo 3</b> or <b>Tang09</b>. Everything below is that machine's, and remembered with it. The line beside it says which machine the card in the reader is set up for now — read from the settings file in its root, <code>COCO2.CFG</code> — or that it holds nothing of any machine yet</td></tr>
+  <tr><td><b>Machines</b></td><td>One screen for all three machines: no machine to choose. The line says which machines the card holds — by their settings files and folders, <code>/ROM2</code>, <code>/ROM3</code>, <code>/TANG09</code> — and <b>Transfer all to card</b> copies every machine's files from the <b>Folders</b> tab</td></tr>
   <tr><td><b>SD card</b></td><td>Insert the card and pick it from the list; press the refresh button if it does not appear. <b>Folder…</b> uses any folder instead — a card you mounted yourself, or a staging folder to copy onto a card later. <b>Eject</b> unmounts the card so it can come out safely</td></tr>
   <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many printouts are waiting in <code>/PRINTS</code> — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
-  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Auto start</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
+  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
   <tr><td>The log</td><td>Under the tabs: everything the program did, file by file. Drag the line between the tabs and the log to give either more room</td></tr>
-  <tr><td><b>Transfer to card</b></td><td>Does it: syncs the card first, shows every deletion and asks, then writes. It reads <b>Switch card to…</b> when the card belongs to another machine</td></tr>
+  <tr><td><b>Transfer to card</b></td><td>Does it: syncs the card first, shows every deletion and asks, then writes.</td></tr>
 </table>
 <p>The window remembers its size, the log's height and the tab it was on.</p>
 
@@ -335,7 +334,7 @@ with its own 128. The count turns red, and the rows that would not appear are
 marked, if a card is too full — move some files into subfolders.</p>
 
 <p>Warnings appear in orange under the list: a card with no BASIC in
-<code>/ROMS</code> (the machine could not start), a file that cannot be used,
+<code>/ROM2</code> (the machine could not start), a file that cannot be used,
 or, as in the picture, that the program will rewrite the card's folders so that
 <b>the machine's menus come out in A–Z order</b> — every file kept, but the
 transfer takes a little longer.</p>
@@ -344,8 +343,9 @@ transfer takes a little longer.</p>
 
 <figure>
   <img src="img/sdtool/folders.png" alt="">
-  <figcaption>The five source folders, each with the card folder it fills.
-  Untick one to leave that part of the card alone.</figcaption>
+  <figcaption>The source folders, each with the card folder it fills: the
+  CoCos' shared ones once, a ROM folder for each CoCo, and the Tang09's
+  files. Untick one to leave that part of the card alone.</figcaption>
 </figure>
 
 <table class="three">
@@ -353,7 +353,9 @@ transfer takes a little longer.</p>
   <tr><td><b>Cartridges</b></td><td><code>.ccc</code> <code>.bin</code> <code>.rom</code></td><td><code>/CARTS</code>, as <code>.CCC</code>, 16 KB at most</td></tr>
   <tr><td><b>Disks</b></td><td><code>.dsk</code> <code>.jvc</code> <code>.vdk</code></td><td><code>/DISKS</code>, as <code>.DSK</code>; 35- and 40-track single-sided disks, which is what the drives take</td></tr>
   <tr><td><b>Tapes</b></td><td><code>.cas</code> <code>.wav</code></td><td><code>/TAPES</code>. A WAV that is not 8-bit mono at a rate the machine plays is converted on the way</td></tr>
-  <tr><td><b>System ROMs</b></td><td><code>.rom</code></td><td><code>/ROMS</code>: the machine itself (below)</td></tr>
+  <tr><td><b>CoCo 2 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM2</code>: the CoCo&nbsp;2 itself (below)</td></tr>
+  <tr><td><b>CoCo 3 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM3</code>: the CoCo&nbsp;3 itself, its 32&nbsp;KB <code>coco3.rom</code> as <code>COCO3.ROM</code></td></tr>
+  <tr><td><b>Tang09 files</b> (optional)</td><td>any file, in folders</td><td><code>/TANG09</code>, under 8.3 names: TangOS's root. Leave it unset or unticked and the Tang09 is left off the card</td></tr>
   <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CUSTOM</code>: every other ROM, and ROM sets</td></tr>
 </table>
 
@@ -378,14 +380,14 @@ once.</p>
 each ROM to see what it is, and sorts it:</p>
 <table class="keep two">
   <tr><th>Your file</th><th>On the card</th></tr>
-  <tr><td><code>bas13.rom</code> (Color BASIC, 8 KB)</td><td><code>/ROMS/COCOBAS.ROM</code> — the least the machine needs to start</td></tr>
+  <tr><td><code>bas13.rom</code> (Color BASIC, 8 KB)</td><td><code>/ROM2/COCOBAS.ROM</code> — the least the machine needs to start</td></tr>
   <tr><td>… and <code>extbas11.rom</code> beside it</td><td>Joined with it into one 16 KB <code>COCOBAS.ROM</code>: Extended Color BASIC</td></tr>
-  <tr><td><code>disk11.rom</code></td><td><code>/ROMS/DECB11.ROM</code>, which the machine loads on top of BASIC at every power-up, so it comes up with drives — and also <code>/CARTS/DISKBAS.CCC</code></td></tr>
+  <tr><td><code>disk11.rom</code></td><td><code>/ROM2/DECB11.ROM</code>, which the machine loads on top of BASIC at every power-up, so it comes up with drives — and also <code>/CARTS/DISKBAS.CCC</code></td></tr>
   <tr><td>Anything else — HDB-DOS, EDTASM+, another BASIC</td><td><code>/CUSTOM</code>, listed by the machine's ROM SETS / CUSTOM ROMS page, whichever folder you kept it in</td></tr>
   <tr><td>A folder in your Custom ROMs folder</td><td>A <b>ROM set</b>: <code>custom/My Set/bas13.rom</code> becomes <code>/CUSTOM/MYSET/BAS13.ROM</code></td></tr>
 </table>
 <p>The program warns before the transfer if the card would end up with nothing
-in <code>/ROMS</code> that can start the machine.</p>
+in <code>/ROM2</code> that can start the machine.</p>
 
 <h3 class="sec" id="s-sd-options">Options</h3>
 
@@ -402,36 +404,9 @@ in <code>/ROMS</code> that can start the machine.</p>
   <tr><td>Replace card files that differ</td><td>A card file with the same name but different contents is replaced by yours. Identical files are always skipped</td></tr>
   <tr><td>Tidy every folder</td><td>Also rewrites the folders that did not change, gives long names proper 8.3 names, and merges a hand-made <code>/cart</code> into <code>/CARTS</code>. Every file is kept</td></tr>
   <tr><td>Remove card files that are not in my folders</td><td>Off unless you tick it. Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders — after showing you the list and asking. Disks the machine made (<code>NEWnn.DSK</code>) and tapes it records into are always kept</td></tr>
-  <tr><td>Write COCO2.CFG, <b>Settings…</b></td><td>Writes the machine's settings onto the card. <b>Settings…</b> has the same eight rows, with the same names and values, as the machine's own SETTINGS page (<a class="xref" href="#s-settings"></a>); the line beside it sums them up — <code>$0001: ART A, NTSC, TV</code>. <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one with the machine's defaults, so the card says what it is for</td></tr>
+  <tr><td>Write COCO2.CFG, Write COCO3.CFG, <b>Settings…</b></td><td>One row for each CoCo: each writes that machine's settings file onto the card, from its own <b>Settings…</b>. <b>Settings…</b> has the same eight rows, with the same names and values, as the machine's own SETTINGS page (<a class="xref" href="#s-settings"></a>); the line beside it sums them up — <code>$0001: ART A, NTSC, TV</code>. <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one with the machine's defaults, so the card says what it is for</td></tr>
   <tr><td>Save the CoCo's printouts, as text and PDF, to</td><td>Every sync copies the print jobs from the card's <code>/PRINTS</code> into this folder — <code>CoCo2 prints</code> in your home folder unless you choose another — each as its <code>.TXT</code> and as a PDF on green-bar paper in the CoCo's own lettering (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. Nothing already saved is overwritten</td></tr>
 </table>
-
-<h3 class="sec" id="s-sd-auto">Auto start</h3>
-
-<figure>
-  <img src="img/sdtool/autostart.png" alt="">
-  <figcaption>A disk chosen to start at power-up. The program has read the disk
-  and offers the BASIC program on it; the line underneath says exactly what the
-  machine will type.</figcaption>
-</figure>
-
-<p>Choose one program — a disk, a tape or a cartridge, from anywhere on the PC —
-and tick <b>Start</b>. At the next transfer it goes onto the card in a folder of
-its own, <code>/AUTO</code>, which no menu lists, under a name that tells the
-machine what to do (<a class="xref" href="#s-autostart"></a>):</p>
-<table class="keep three">
-  <tr><th>Chosen</th><th>On the card</th><th>At power-up the machine</th></tr>
-  <tr><td>A disk with a BASIC program</td><td><code>/AUTO/ADVENTUR.DSK</code></td><td>Puts it in drive 0, types <code>RUN"ADVENTUR"</code></td></tr>
-  <tr><td>A disk with machine code</td><td><code>/AUTO/GAME.DSM</code></td><td>Puts it in drive 0, types <code>LOADM"GAME":EXEC</code></td></tr>
-  <tr><td>A BASIC tape</td><td><code>/AUTO/NAME.CAS</code></td><td>Puts it on the deck, types <code>CLOAD</code>, then <code>RUN</code></td></tr>
-  <tr><td>A machine-code tape</td><td><code>/AUTO/NAME.CAM</code></td><td>Puts it on the deck, types <code>CLOADM:EXEC</code></td></tr>
-  <tr><td>A cartridge</td><td><code>/AUTO/NAME.CCC</code></td><td>Loads it; it starts itself</td></tr>
-</table>
-<p><b>by typing</b> lists what the file can be started with — the BASIC
-programs and machine code on a disk, BASIC first. Untick <b>Start</b> and the
-next transfer takes <code>/AUTO</code> off the card. <b>Holding Shift</b> while
-the board starts skips the program. A game that saves high scores to its disk
-gets them back into the file chosen here at every sync.</p>
 
 <h3 class="sec" id="s-sd-sync">Sync: what the machine saved comes back</h3>
 
@@ -484,15 +459,24 @@ Cartridges and ROMs never come back, because the machine cannot write them.</p>
 </figure>
 
 <h4>Flash Nano… — new firmware for the FPGA</h4>
-<p>Firmware comes as a zip: <code>coco2nano-firmware-&lt;version&gt;.zip</code>,
-from the project's <code>release/</code> folder or the project's GitHub
-releases page. <b>Choose the zip as it is — do not unzip it.</b> The program
-checks it is CoCo 2 firmware for this board, and that the firmware inside is
-intact, shows its version and asks; then writes it to the board's flash memory
+<p>Each machine's firmware comes as a zip of its own, in its folder's
+<code>release/</code> folder or on the project's GitHub releases page:</p>
+<table class="keep two">
+  <tr><td><b>CoCo&nbsp;2</b></td><td><code>coco2/release/coco2nano-firmware-&lt;version&gt;.zip</code></td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td><code>coco3/release/coco3nano-firmware-&lt;version&gt;.zip</code></td></tr>
+  <tr><td><b>Tang09</b></td><td><code>tang09/release/tang09-firmware-&lt;version&gt;.zip</code></td></tr>
+</table>
+<p><b>Flash Nano…</b> flashes the machine chosen at the top of the window, and
+starts in that machine's <code>release/</code> folder.
+<b>Choose the zip as it is — do not unzip it.</b> The program checks it is
+that machine's firmware for this board — another machine's zip is refused,
+with its name — and that the firmware inside is intact, shows its version and
+asks; then writes it to the board's flash memory
 over the Nano's USB-C. It takes about a minute, and cannot be cancelled once
 writing has begun, because a half-written flash leaves the board unable to
 start. <b>Unplug and replug the board's power afterwards</b> to start the new
-firmware; the build number in the menu's title bar shows it took.</p>
+firmware. On a CoCo the build number in the menu's title bar shows it took; the
+Tang09 comes up in TangOS.</p>
 <p>If it fails, the log says why. The usual three: the board is not plugged in;
 no programming tool is installed (<code>openFPGALoader</code>, from your
 distribution's packages); or Linux's serial driver has claimed the board's
@@ -510,20 +494,41 @@ drive, copies the firmware on, and the Pico restarts by itself.</p>
 <h4>Format FAT32… — preparing a new card</h4>
 <p>The machine reads FAT32 only. Most cards of 32 GB and less come that way; most
 of 64 GB and more come as exFAT and need formatting. <b>Format FAT32…</b> erases
-the card and formats it, after asking for your password. Everything on the card
-is lost.</p>
+the card and formats it as FAT32, labelled <code>COCONANO</code>. It asks
+the system's disk service, which formats a removable card for you without a
+password; only if that is refused does it ask for your password. Everything
+on the card is lost.</p>
 
-<h3 class="sec" id="s-sd-switch">Switching the card to another machine</h3>
-<p>Pick another machine at the top, and the program offers to switch the card
-there and then — <b>Sync and switch the card</b>, or <b>Not now</b>, after which
-<b>Transfer</b> says <b>Switch card to…</b> and does it later. It syncs the card
-into the profile of the machine it is set up for first, takes that machine's
-files and settings file off the card (a CoCo's five folders and its
-<code>.CFG</code>; the Tang09's files and <code>TANG09.CFG</code>), and copies
-the other machine's files on. <code>/PRINTS</code> stays.
-Anything the sync would not bring back — a cartridge copied onto the card by
-hand — is listed, and you are asked first. Switching back puts everything back,
-settings included. Then flash the board with that machine's firmware.</p>
+<h3 class="sec" id="s-sd-switch">One card, three machines</h3>
+<p>One card holds the CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09 at once.
+Each machine reads only its own part, so the board becomes another machine by
+flashing its firmware alone — the card stays in.</p>
+<table class="keep two">
+  <tr><th>On the card</th><th>Whose</th></tr>
+  <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
+  <tr><td><code>/ROM2</code>, <code>COCO2.CFG</code>, <code>/PRINTS</code></td><td>The CoCo&nbsp;2's</td></tr>
+  <tr><td><code>/ROM3</code>, <code>COCO3.CFG</code></td><td>The CoCo&nbsp;3's</td></tr>
+  <tr><td><code>/TANG09</code>, <code>TANG09.CFG</code></td><td>The Tang09's. TangOS takes <code>/TANG09</code> as its root (<code>/</code>), so it sees nothing else, and MOUNT says <i>Root is the card's /TANG09</i></td></tr>
+</table>
+<p>The line at the top of the window says which machines the card holds.
+<b>Transfer all to card</b> copies <b>everything</b>: the CoCos' part — the shared folders, <code>/ROM2</code>,
+<code>/ROM3</code> and both settings files — and the Tang09's
+<code>/TANG09</code>, each machine synced first. The CoCos' part comes
+first, with the usual question before anything is removed; the Tang09's
+part only adds and updates files, never removes them. A machine whose
+folders are empty or not set is left off the card. It never takes another
+machine's files off. <b>Remove files not in your folders</b> on a
+CoCo keeps whatever the other CoCo's profile puts in the shared folders.
+There is no auto start any more: a card's <code>/AUTO</code> folder from
+before is not read by any machine, and nothing here touches it — delete it
+when you like.</p>
+<p><b>A card from before</b> still works: a CoCo uses <code>/ROMS</code> when
+the card has no <code>/ROM2</code> or <code>/ROM3</code>, and TangOS the card's
+root when it has no <code>/TANG09</code>. The next transfer writes the new
+folders. For the Tang09 that means moving its files from the root into
+<code>/TANG09</code> — moved, not copied, after the usual sync, so nothing
+is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
+<code>/ROM2</code> or <code>/ROM3</code> is there; delete it when you like.</p>
 
 <h3 class="sec" id="s-sd-examples">Worked examples</h3>
 
@@ -534,10 +539,10 @@ settings included. Then flash the board with that machine's firmware.</p>
       disks and tapes in folders of their own. Subfolders are fine.</li>
   <li>Insert the card. If it is new and 64 GB or larger, use <b>Board → Format
       FAT32…</b> first.</li>
-  <li>Choose <b>CoCo 2</b> and the card at the top. On <b>Folders</b>, point each
+  <li>Click the <b>CoCo 2</b> tab and choose the card at the top. On <b>Folders</b>, point each
       row at your folder.</li>
   <li>Look at <b>On the card</b>: check there is no warning about
-      <code>/ROMS</code>, and that the menu entries are under 128.</li>
+      <code>/ROM2</code>, and that the menu entries are under 128.</li>
   <li>Press <b>Transfer to card</b>, then <b>Eject</b>, and put the card in the
       board before switching it on.</li>
 </ol>
@@ -561,11 +566,25 @@ settings included. Then flash the board with that machine's firmware.</p>
 
 <h4>Updating the firmware</h4>
 <ol>
-  <li>Download the new <code>coco2nano-firmware-…zip</code>.</li>
-  <li>Plug the board's USB-C into the PC. <b>Board → Flash Nano…</b>, choose the
-      zip, confirm.</li>
-  <li>When the log says it is done, unplug and replug the board. Open the menu:
-      the new build number is in the title bar.</li>
+  <li>Download the new zip for the machine — <code>coco2nano-firmware-…zip</code>,
+      <code>coco3nano-firmware-…zip</code> or <code>tang09-firmware-…zip</code> —
+      or build it (<a class="xref" href="#s-fpga"></a>).</li>
+  <li>Click that machine's tab at the top of the window. Plug the board's USB-C into
+      the PC. <b>Board → Flash Nano…</b>, choose the zip, confirm.</li>
+  <li>When the log says it is done, unplug and replug the board. On a CoCo,
+      open the menu: the new build number is in the title bar.</li>
+</ol>
+
+<h4>Changing the board to another machine</h4>
+<ol>
+  <li>If the card does not hold that machine's part yet, put it in the PC,
+      click the machine's tab at the top and press <b>Transfer</b>
+      (<a class="xref" href="#s-sd-switch"></a>). A card that holds all three
+      needs nothing.</li>
+  <li>Plug the board's USB-C into the PC and <b>Board → Flash Nano…</b> with
+      that machine's zip.</li>
+  <li>Power the board off and on. The keyboard Pico needs nothing: its
+      firmware is the same for all three.</li>
 </ol>
 
 <h4>From a terminal</h4>
@@ -575,8 +594,11 @@ settings included. Then flash the board with that machine's firmware.</p>
 ./nano_sdcard.py --cli /media/$USER/COCO2 --cfg        # ... and write COCO2.CFG
 ./nano_sdcard.py --cli /media/$USER/COCO2 --sync       # bring saved disks and tapes back
 ./nano_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints     # the printouts
-./nano_sdcard.py --cli /media/$USER/COCO2 --auto ~/disks/apex.dsk   # auto start
-./nano_sdcard.py --cli --flash                         # the newest firmware zip
+./nano_sdcard.py --cli /media/$USER/COCO2 --profile coco3     # add or update the CoCo 3's part
+./nano_sdcard.py --cli /media/$USER/COCO2 --profile tang09 --files ~/tang09   # ... the Tang09's
+./nano_sdcard.py --cli --flash                         # the newest firmware zip, last machine chosen
+./nano_sdcard.py --cli --profile coco3 --flash         # ... the CoCo 3's
+./nano_sdcard.py --cli --profile tang09 --flash        # ... the Tang09's
 ./nano_sdcard.py --cli --pico                          # the keyboard Pico's firmware
 ./nano_sdcard.py --cli --help                          # everything else</code></pre>
 
@@ -674,7 +696,7 @@ value is green beside its name.</p>
 
 <table class="three">
   <tr><th>Row</th><th>Shortcut</th><th>What it does</th></tr>
-  <tr><td><b>ROM</b></td><td>—</td><td>Takes out the cartridge and puts the machine the card describes back — its BASIC and its disk ROM, if <code>/ROMS</code> has one — and starts it cold, the way a power cycle would. Every drive is emptied too. Use it to get back to BASIC after a cartridge game</td></tr>
+  <tr><td><b>ROM</b></td><td>—</td><td>Takes out the cartridge and puts the machine the card describes back — its BASIC and its disk ROM, if <code>/ROM2</code> has one — and starts it cold, the way a power cycle would. Every drive is emptied too. Use it to get back to BASIC after a cartridge game</td></tr>
   <tr><td><b>CARTS</b> &gt;</td><td><kbd>F1</kbd></td><td>The cartridges in <code>/CARTS</code> (<a class="xref" href="#s-menu-carts"></a>)</td></tr>
   <tr><td><b>DISKS</b> &gt;</td><td><kbd>F2</kbd>, <kbd>Super</kbd></td><td>The disks in <code>/DISKS</code>, the four drives, and making a blank disk (<a class="xref" href="#s-menu-disks"></a>)</td></tr>
   <tr><td><b>TAPES</b> &gt;</td><td><kbd>F3</kbd></td><td>The tapes in <code>/TAPES</code> (<a class="xref" href="#s-menu-tapes"></a>)</td></tr>
@@ -781,7 +803,7 @@ two drives at once.</p>
 
 <div class="box warn"><span class="h">Reading a disk needs a disk ROM</span>
   <p>The menu puts any disk in a drive, but only a disk operating system in the
-  cartridge window can read it. If <code>/ROMS</code> has a disk ROM the machine
+  cartridge window can read it. If <code>/ROM2</code> has a disk ROM the machine
   boots with drives; otherwise load one from CARTS or ROM SETS. Without one,
   <code>DIR</code> answers <code>?SN ERROR</code>.</p>
 </div>
@@ -918,7 +940,7 @@ RUN</pre>
 </figure>
 <figure class="screen">
   <img src="img/menu/romsets_std.png" alt="">
-  <figcaption>The star on STANDARD: the machine is the one <code>/ROMS</code>
+  <figcaption>The star on STANDARD: the machine is the one <code>/ROM2</code>
   describes.</figcaption>
 </figure>
 </div>
@@ -927,8 +949,8 @@ RUN</pre>
 thing:</p>
 <table class="two">
   <tr><th>Row</th><th>What it does</th></tr>
-  <tr><td><b>STANDARD</b></td><td>The machine <code>/ROMS</code> describes — the usual one. Choosing it switches back to it, resets, and is remembered</td></tr>
-  <tr><td>A <b>ROM set</b> — a folder, ending in <code>&gt;</code></td><td>A whole machine of its own: a folder in <code>/CUSTOM</code> holding a BASIC, perhaps an Extended BASIC and a disk ROM, arranged as <code>/ROMS</code> is. Choosing it builds the machine from that folder, starts it cold, and <b>remembers the choice</b> across power cycles — the machine comes up as that set from then on, until you choose another or STANDARD</td></tr>
+  <tr><td><b>STANDARD</b></td><td>The machine <code>/ROM2</code> describes — the usual one. Choosing it switches back to it, resets, and is remembered</td></tr>
+  <tr><td>A <b>ROM set</b> — a folder, ending in <code>&gt;</code></td><td>A whole machine of its own: a folder in <code>/CUSTOM</code> holding a BASIC, perhaps an Extended BASIC and a disk ROM, arranged as <code>/ROM2</code> is. Choosing it builds the machine from that folder, starts it cold, and <b>remembers the choice</b> across power cycles — the machine comes up as that set from then on, until you choose another or STANDARD</td></tr>
   <tr><td>A single <b>ROM file</b></td><td>Loaded into the cartridge window for this session only, like a cartridge — HDB-DOS, EDTASM+, a disk ROM of your own. It is gone at the next power-up</td></tr>
 </table>
 <p>The star marks the set in use. Folders inside a set are not listed: a set is
@@ -938,7 +960,7 @@ a machine, chosen whole.</p>
 <ol>
   <li>On the card, make <code>/CUSTOM/COCO1</code> and put the Color BASIC 1.0
       and Extended BASIC 1.0 ROM files in it. Leave your usual ROMs in
-      <code>/ROMS</code>.</li>
+      <code>/ROM2</code>.</li>
   <li>From the menu, ROM SETS → <code>COCO1</code>: the machine restarts as a
       CoCo 1, and stays one at every power-up.</li>
   <li>ROM SETS → <b>STANDARD</b> brings the usual machine back.</li>
@@ -1099,14 +1121,14 @@ seconds. These are all of them:</p>
 <figure class="screen detail">
   <img src="img/menu/no_basic.png" alt="">
   <figcaption>No BASIC on the card: the menu opens itself in the ROM list, which
-  now shows every ROM on the card, <code>/ROMS</code> included.</figcaption>
+  now shows every ROM on the card, <code>/ROM2</code> included.</figcaption>
 </figure>
-<p>The firmware contains no BASIC: it reads Color BASIC from <code>/ROMS</code>
+<p>The firmware contains no BASIC: it reads Color BASIC from <code>/ROM2</code>
 on the card at power-up. If it finds none, the CPU is held still and the menu
 opens <b>by itself</b>, in the ROM list, with this message in orange. The list
 then shows every ROM on the card, so a BASIC the card scan did not recognise can
 be chosen by hand. Choose one and the machine starts, and the menu gets out of
-the way. The lasting cure is a card with the ROMs in <code>/ROMS</code>
+the way. The lasting cure is a card with the ROMs in <code>/ROM2</code>
 (<a class="xref" href="#s-card"></a>).</p>
 
 <h3 class="sec" id="s-menu-buttons">The buttons on the board</h3>
@@ -1187,7 +1209,7 @@ card tools rather than half-loaded.</p>
 <h3 class="sec" id="s-disks">Disks</h3>
 
 <p><b>Reading a disk takes a disk operating system in the cartridge
-window.</b> Put a disk ROM in <code>/ROMS</code> so the machine boots with
+window.</b> Put a disk ROM in <code>/ROM2</code> so the machine boots with
 drives, or load one from CARTS or ROM SETS / CUSTOM ROMS. Any disk ROM works,
 your own included: the menu mounts the disk whatever is loaded, and with no
 disk ROM <code>DIR</code> answers <code>?SN ERROR</code>.</p>
@@ -1449,38 +1471,6 @@ itself: choose 16:9. If it looks stretched wide, choose 4:3.</p>
   the enlarging.</p>
 </div>
 
-<h3 class="sec" id="s-autostart">Starting a program by itself</h3>
-
-<p>A card can carry <b>one program the machine starts by itself</b> at every
-power-up: the only file in the card's <code>/AUTO</code> folder. Once BASIC has
-been at <code>OK</code> for about a second, the program is loaded just as the
-menu would load it, and the keys that start it are typed for you:</p>
-
-<table class="keep two">
-  <tr><th>In <code>/AUTO</code></th><th>What happens</th></tr>
-  <tr><td><code>NAME.CCC</code> (or any other extension)</td><td>The cartridge is loaded, which resets the CoCo and starts it</td></tr>
-  <tr><td><code>NAME.DSK</code></td><td>The disk goes in drive 0, then <code>RUN"NAME"</code> is typed</td></tr>
-  <tr><td><code>NAME.DSM</code></td><td>The disk goes in drive 0, then <code>LOADM"NAME":EXEC</code></td></tr>
-  <tr><td><code>NAME.CAS</code></td><td>The tape goes on the deck, then <code>CLOAD</code>, and <code>RUN</code> once the tape has stopped</td></tr>
-  <tr><td><code>NAME.CAM</code></td><td>The tape goes on the deck, then <code>CLOADM:EXEC</code></td></tr>
-</table>
-
-<p><code>NAME</code> is the file's own name, so for a disk the program on it must
-have the same name as the disk file. For example, <code>/AUTO/ADVENTUR.DSK</code>
-holding a program called <code>ADVENTUR</code> starts the game every time the
-machine is switched on.</p>
-
-<ul>
-  <li><b>Hold <kbd>Shift</kbd> to skip it.</b> Held at any time before the
-      program starts, nothing is loaded and nothing typed — you get plain BASIC.</li>
-  <li>Opening the menu first skips it too, and opening it while the keys are
-      being typed stops them.</li>
-  <li>The SD card program puts a program in <code>/AUTO</code> for you, names it,
-      and copies a disk the game saved on back to the file it came from
-      (<a class="xref" href="#s-sdtool"></a>).</li>
-</ul>
-
-<div class="avoid">
 <h3 class="sec" id="s-reset">Resetting</h3>
 
 <p>The <b>RESET</b> button on the front of the case:</p>
@@ -1532,7 +1522,7 @@ machine does the switching for you.</p>
   <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
   <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge, no disks, no tape</td></tr>
   <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>ROM SETS / CUSTOM ROMS</b> — a loose file in <code>/CUSTOM</code>, for this session only</td></tr>
-  <tr><td>Switch to another machine and keep it</td><td><b>ROM SETS / CUSTOM ROMS</b> — a folder in <code>/CUSTOM</code>. <b>STANDARD</b> goes back to <code>/ROMS</code></td></tr>
+  <tr><td>Switch to another machine and keep it</td><td><b>ROM SETS / CUSTOM ROMS</b> — a folder in <code>/CUSTOM</code>. <b>STANDARD</b> goes back to <code>/ROM2</code></td></tr>
 </table>
 
 <div class="box">
@@ -1548,7 +1538,7 @@ BASIC, HDB-DOS — loads the same way and gives the machine drives.</p>
 
 <h3 class="sec newpage" id="s-diskcmd">Disk commands</h3>
 
-<p>These need a disk ROM in <code>/ROMS</code> or loaded as a cartridge
+<p>These need a disk ROM in <code>/ROM2</code> or loaded as a cartridge
 (<a class="xref" href="#s-disks"></a>), and a <code>.DSK</code> mounted from the DISKS
 folder. There are four drives, <b>0 to 3</b>; drive 0 is used unless you say
 otherwise. A file name is up to eight letters, with a three-letter extension
@@ -1739,7 +1729,7 @@ stick's. <code>PEEK(65280) AND 1</code> is 0 while the right button is held.</p>
 
 <h4>10 · High-resolution graphics</h4>
 <p><i>From here on the programs need <b>Extended</b> Color BASIC in
-<code>/ROMS</code>.</i> <code>PMODE</code> picks a graphics mode,
+<code>/ROM2</code>.</i> <code>PMODE</code> picks a graphics mode,
 <code>PCLS</code> clears it and <code>SCREEN 1</code> shows it.</p>
 <!--BASIC:lines-->
 <table class="keep three">
@@ -2189,19 +2179,18 @@ part lists.</p>
 
 <h3 class="sec" id="s-c3-diff">What is different</h3>
 <table class="keep two">
-  <tr><td><b>The ROM</b></td><td>One 32&nbsp;KB CoCo&nbsp;3 ROM, <code>/ROMS/COCO3.ROM</code>, in place of the CoCo&nbsp;2's two BASIC halves. Disk BASIC is the CoCo&nbsp;2's 8&nbsp;KB <code>DISK11.ROM</code> beside it, which the CoCo&nbsp;3 patches into Disk BASIC 2.1 itself (<a class="xref" href="#s-c3-roms"></a>)</td></tr>
+  <tr><td><b>The ROM</b></td><td>One 32&nbsp;KB CoCo&nbsp;3 ROM, <code>/ROM3/COCO3.ROM</code>, in place of the CoCo&nbsp;2's two BASIC halves. Disk BASIC is the CoCo&nbsp;2's 8&nbsp;KB <code>DISK11.ROM</code> beside it, which the CoCo&nbsp;3 patches into Disk BASIC 2.1 itself (<a class="xref" href="#s-c3-roms"></a>)</td></tr>
   <tr><td><b>Settings</b></td><td>Kept in <code>COCO3.CFG</code>. <b>MONITOR</b> (RGB or composite colours) takes the place of the VDG setting, and <b>MEMORY</b> (512K or 2&nbsp;MB) is new (<a class="xref" href="#s-c3-settings"></a>)</td></tr>
   <tr><td><b>Keys</b></td><td>The CoCo&nbsp;3 has F1, F2, CTRL and ALT keys of its own; F1–F3 stay the menu's shortcuts, so the CoCo&nbsp;3's F1 and F2 are on <kbd>F5</kbd> and <kbd>F6</kbd> (<a class="xref" href="#s-c3-keys"></a>)</td></tr>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>No printer</b></td><td>The CoCo&nbsp;2's virtual printer and <code>/PRINTS</code> are not in this firmware: the chip was full. <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
-  <tr><td><b>Auto start</b></td><td>The machine starts the program in <code>/AUTO</code> exactly as the CoCo&nbsp;2 does (<a class="xref" href="#s-autostart"></a>); the SD card program's <b>Auto start</b> tab is the CoCo&nbsp;2 profile's, so for the CoCo&nbsp;3 put the one file in <code>/AUTO</code> by hand</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
 <h3 class="sec" id="s-c3-roms">ROMs and ROM sets</h3>
 <table class="keep two">
-  <tr><th>File in <code>/ROMS</code></th><th>What it is</th></tr>
+  <tr><th>File in <code>/ROM3</code></th><th>What it is</th></tr>
   <tr><td>the CoCo&nbsp;3 ROM, 32&nbsp;KB</td><td>Recognised by its size; <code>COCO3.ROM</code> wins over any other 32&nbsp;KB file. It must be a ROM the 6809 can start on — Tandy's starts at <code>$8C1B</code></td></tr>
   <tr><td>a disk ROM</td><td>8&nbsp;KB or more and under 16&nbsp;KB, with a name beginning <code>D</code>: <code>DISK11.ROM</code>, <code>DECB11.ROM</code>, or a 16128-byte <code>DISK21.BIN</code> dump. It goes in the cartridge slot</td></tr>
 </table>
@@ -2268,6 +2257,31 @@ socket's centre contact on a REV&nbsp;6 board, or from a USB gamepad's second
 button (B on most pads; every other pad button is button&nbsp;1). On a
 one-button stick it reads released. RAMPAGE jumps on button&nbsp;2.</p>
 
+<h3 class="sec" id="s-c3-6309">The 6309 edition</h3>
+<p>There is a second CoCo&nbsp;3 firmware, the <b>6309 edition</b>:
+<code>coco3nano-6309-firmware-&lt;version&gt;.zip</code>. It is the same
+machine with a <b>Hitachi 6309</b> in place of the 6809, the chip CoCo
+owners have long fitted to make the machine faster. The menu's title bar
+reads <b>COCO&nbsp;3&nbsp;6309</b>.</p>
+<p>The 6309 starts up behaving exactly like a 6809, so BASIC, cartridges and
+disks work as on the standard firmware. Software written for the 6309,
+NitrOS-9 for the 6309 above all, switches it into its <b>native mode</b> and
+gets its extra registers, its new instructions and its speed.</p>
+<p>The room for it came from features this edition leaves out:</p>
+<ul>
+  <li><b>No cassette.</b> Tapes are listed but cannot be played, and
+      <code>CSAVE</code> records nothing.</li>
+  <li><b>No renaming from the menu.</b> Rename on the PC with the SD card
+      program.</li>
+  <li><b>No ROM sets.</b> The card's <code>/ROM3</code> is always the
+      machine.</li>
+  <li>No CoCo&nbsp;2 Nano extended memory port.</li>
+</ul>
+<p>To use it, choose the CoCo&nbsp;3 profile in the SD card program and
+<b>Flash Nano…</b> with the 6309 zip; the same card works with either
+firmware. The program remembers which edition you flashed last and offers
+that one first. To go back, flash the standard CoCo&nbsp;3 zip.</p>
+
 <!-- ============================ PART EIGHT ============================ -->
 <h2 class="part" data-hue="green" data-part="Part eight · The Tang09" id="s-tang09">The Tang09</h2>
 
@@ -2281,6 +2295,7 @@ are written in 6809 assembly and run from <code>.BIN</code> files on the card.</
 <pre class="screen">Tang09  6809 Computer   TangOS 1.0
 MC6809 at 4.0 MHz    RAM 8 MB    Display 1280x720
 SD card in slot 1: SDHC, FAT32, clusters of 8 sectors
+Root is the card's /TANG09
 /&gt; DIR
 BIN                &lt;DIR&gt;
 GAMES              &lt;DIR&gt;
@@ -2293,10 +2308,16 @@ HELLO.BIN             80
 <p>A FAT32 card, from either slot — the Nano's own first, then the board's.
 Files go anywhere, in folders, under 8.3 names. <b>Put programs in
 <code>/BIN</code></b>: a program's name typed at the prompt is looked for in
-the current folder and then in <code>/BIN</code>. With the SD card program, the
-Tang09 profile is one folder of yours, copied onto the card as it is
-(<a class="xref" href="#s-sdtool"></a>); anything TangOS saves comes back into
-that folder at the next sync. FAT16 and exFAT cards are not read.</p>
+the current folder and then in <code>/BIN</code>.</p>
+<p><b>A card shared with the CoCos keeps the Tang09's files in
+<code>/TANG09</code></b>, and TangOS takes that folder as its root: there
+<code>/</code> is <code>/TANG09</code>, <code>CD ..</code> stops at it, and the
+CoCos' folders beside it are never seen. MOUNT says so (<i>Root is the card's
+/TANG09</i>). A card without that folder is used from its own root, as
+before (<a class="xref" href="#s-sd-switch"></a>). With the SD card program,
+the Tang09 profile is one folder of yours, copied into <code>/TANG09</code> as
+it is (<a class="xref" href="#s-sdtool"></a>); anything TangOS saves comes back
+into that folder at the next sync. FAT16 and exFAT cards are not read.</p>
 <div class="box warn"><span class="h">Writing files</span>
   <p>SAVE, COPY, DEL, REN, MKDIR and EDIT have been tested in the emulator and
   checked with <code>fsck</code>, not yet on the board. Try them on a card you
@@ -2380,7 +2401,7 @@ menu with <b>X</b>:</p>
   <tr><td><b>4 · Sound</b></td><td>A scale on <code>PLAY</code>, <code>SOUND</code> low to high, a 440 Hz tone on the 6-bit DAC at four levels, each twice the one before, and the same tone on the single-bit sound</td></tr>
 </table>
 <p>It is Disk Extended Color BASIC, with a little machine code for the memory
-test and the tones, so it needs Microsoft's ROMs in <code>/ROMS</code>. On a real
+test and the tones, so it needs Microsoft's ROMs in <code>/ROM2</code>. On a real
 CoCo 1 or 2 everything but the memory test runs too, which makes it a fair
 comparison: a fault on the Nano that a real CoCo does not show is the
 Nano's.</p>
@@ -2436,9 +2457,9 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Keyboard does nothing, Pico LED blinking fast</b></td><td>Almost always the 5 V supply to the keyboard. The Pico must <i>supply</i> VBUS through pin 40 — check that joint, or on a breadboard the orange jumper. A USB-C Pico clone does this every time: it cannot power the keyboard, so fit a genuine Pico. See <a class="xref" href="#s-power"></a></td></tr>
   <tr><td><b>Keyboard does nothing, Pico LED dark</b></td><td>Firmware not flashed, or no power reaching the Pico</td></tr>
   <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
-  <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
+  <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROM2</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
   <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
-  <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROMS</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROM2</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>A socket fitted wrongly, or a bad joint on it. Buzz it out — <a class="xref" href="#s-before"></a></td></tr>

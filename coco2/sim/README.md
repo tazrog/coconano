@@ -55,7 +55,6 @@ model instead when the IDE is installed.
 | `tb_sdfold.v` | the real `sd_store.v` against `sd_card_model.v` and a FAT32 image: folders, loads, disks across folder changes, NEW BLANK DISK, renames, CSAVE into a folder | `tools/subfolder_sim.py` |
 | `tb_sdtool.v` | `sd_store.v` reading a card written by the SD card program, its `/AUTO` program included | `sdcard/tests/test_rtl.py` |
 | `tb_basic.v` | how `/ROMS` and ROM sets become the machine | `tools/basic_rom_sim.py` |
-| `tb_autostart.v` | `autostart.v` at its real timing: what it types for a disk, a tape and a cartridge, SHIFT and the menu skipping it; the keys are replayed into the real ROMs | `tools/autostart_sim.py` |
 | `tb_tape.v` | tape playback and recording, several programs on one tape | `tools/tape_multi_sim.py` |
 | `tb_printer.v` | print jobs filed on a FAT32 card, catalogued in /PRINTS, and read back through the menu's viewer page by page | `tools/printer_sim.py` |
 | `tb_cartstore.v` | the cartridge store in the RAM's ninth bits, under an all-RAM fill | `tools/cartstore_sim.py` |

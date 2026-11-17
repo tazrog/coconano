@@ -69,6 +69,7 @@ module tb_video;
     reg [2:0]  gm = 3'd0;
     reg        css = 0;
     reg [15:0] vdg_base = 16'h0400;
+    reg [2:0]  sam_v = 3'd0;
     reg [1:0]  artifact = 2'b00;
 
     // --- the palette --------------------------------------------------------
@@ -119,7 +120,7 @@ module tb_video;
         .brdr(brdr), .vsc(vsc), .voff(voff), .hven(hven), .hoff(hoff),
         .pal_index(pal_index), .pal_colour(pal_colour), .cmp(1'b0),
         .artifact(artifact), .e_falling(1'b0), .line_cyc(6'd0),
-        .ag(ag), .gm(gm), .css(css), .vdg_base(vdg_base),
+        .ag(ag), .gm(gm), .css(css), .vdg_base(vdg_base), .sam_v(sam_v),
         .vid_addr(vid_addr), .vid_req_tgl(vid_req_tgl),
         .vid_ack_tgl(vid_ack_tgl), .vid_dout(vid_dout),
         .cg_addr(cg_addr), .cg_data(cg_data),
@@ -176,6 +177,7 @@ module tb_video;
 
     integer i, r, fails = 0;
     integer lit, dark;
+    reg [18:0] rowa [0:7];
 
     task check(input cond, input [1023:0] name);
         begin
@@ -221,7 +223,7 @@ module tb_video;
             @(negedge clk);
             $display("  h=%0d act=%b run=%b cpos=%0d sub=%0d cur_data=%02X cur_glyph=%02X faddr=%0d pixel=%06X",
                      hcount, dut.active, dut.run, dut.cpos, dut.sub,
-                     dut.cur_data, dut.cur_glyph, dut.faddr, dut.coco_px);
+                     dut.cur_data, dut.cur_glyph, dut.faddr, rgb);
         end
         check(line[103] === 24'h000000, "coco-alpha border is black");
         // Row 3 of 'A' is "#...#" -- cell columns 0 and 4, doubled, so the
@@ -440,6 +442,53 @@ module tb_video;
               "coco-artifact phase 2 is a colour too");
         release dut.css_line;
         artifact = 2'b00; ag = 0; gm = 3'b000;
+
+        // ===================================================================
+        // 9. The SAM's V bits set the rows, the VDG's mode the pixels
+        // ===================================================================
+        // Megabug and Popcorn put the VDG in RG6 (256 across) and the SAM in
+        // V=100: 32 bytes a row, each row on two scanlines -- a 256x96 picture.
+        // So the address each scanline fetches must step by 32 every SECOND
+        // line, and with V=110 (BASIC's PMODE 4) every line.  (Pixels cannot
+        // show it here: this bench has no E clock to set the colour set by.)
+        // Until 2026-11-16 the rows came from the VDG's mode alone, and V=100
+        // drew the 96 rows in the top half and the memory after them below.
+        coco_mode = 1; ag = 1; gm = 3'b111; vdg_base = 16'h0400; sam_v = 3'd4;
+        #(33_400_000);
+        $display("CASE sam-rows  (RG6, SAM V=100)");
+        for (r = 0; r < 6; r = r + 1) begin
+            @(negedge clk); wait (vcount == {9'd24 + r[8:0], 1'b0} && hcount == 10'd8);
+            rowa[r] = dut.line_addr;
+        end
+        $display("  row addresses: %05X %05X %05X %05X %05X %05X",
+                 rowa[0], rowa[1], rowa[2], rowa[3], rowa[4], rowa[5]);
+        // (the address is the NEXT line's, so the pairs may start on either)
+        check((rowa[1] - rowa[0] == 0 && rowa[2] - rowa[1] == 32 && rowa[3] - rowa[2] == 0
+               && rowa[4] - rowa[3] == 32 && rowa[5] - rowa[4] == 0)
+              || (rowa[1] - rowa[0] == 32 && rowa[2] - rowa[1] == 0 && rowa[3] - rowa[2] == 32
+               && rowa[4] - rowa[3] == 0 && rowa[5] - rowa[4] == 32),
+              "sam-rows V=100: 32 bytes a row, each row on two scanlines");
+        @(negedge clk); wait (vcount == {9'd24 + 9'd191, 1'b0} && hcount == 10'd8);
+        rowa[6] = dut.line_addr;
+        check(rowa[6] - rowa[0] == 95 * 32 || rowa[6] - rowa[0] == 96 * 32,
+              "sam-rows V=100: the last line is the 96th row, not memory past it");
+        sam_v = 3'd6;
+        #(33_400_000);
+        for (r = 0; r < 3; r = r + 1) begin
+            @(negedge clk); wait (vcount == {9'd24 + r[8:0], 1'b0} && hcount == 10'd8);
+            rowa[r] = dut.line_addr;
+        end
+        $display("  V=110 row addresses: %05X %05X %05X", rowa[0], rowa[1], rowa[2]);
+        check(rowa[1] - rowa[0] == 32 && rowa[2] - rowa[1] == 32,
+              "sam-rows V=110: PMODE 4, one scanline a row, as before");
+        sam_v = 3'd5;
+        #(33_400_000);
+        for (r = 0; r < 2; r = r + 1) begin
+            @(negedge clk); wait (vcount == {9'd24 + r[8:0], 1'b0} && hcount == 10'd8);
+            rowa[r] = dut.line_addr;
+        end
+        check(rowa[1] - rowa[0] == 16, "sam-rows V=101: 16 bytes a row");
+        ag = 0; gm = 3'b000; sam_v = 3'd0;
 
         $display("FAILS %0d", fails);
         $finish;

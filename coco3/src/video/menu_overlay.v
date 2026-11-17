@@ -450,12 +450,22 @@ module menu_overlay (
     reg [8*24-1:0] title;
     always @(*) begin
         case (level)
+`ifdef CPU6309
+            // the 6309 edition says so
+            L_CART: title = "COCO 3 6309 > CARTS     ";
+            L_DISK: title = "COCO 3 6309 > DISKS     ";
+            L_TAPE: title = "COCO 3 6309 > TAPES     ";
+            L_ROM:  title = "COCO 3 6309 > ROM SETS  ";
+            L_SET:  title = "COCO 3 6309 > SETTINGS  ";
+            default: title = "COCO 3 6309             ";
+`else
             L_CART: title = "COCO 3  >  CARTS        ";
             L_DISK: title = "COCO 3  >  DISKS        ";
             L_TAPE: title = "COCO 3  >  TAPES        ";
             L_ROM:  title = "COCO 3  >  ROM SETS     ";
             L_SET:  title = "COCO 3  >  SETTINGS     ";
             default: title = "COCO 3                  ";
+`endif
         endcase
     end
 

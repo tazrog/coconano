@@ -50,7 +50,8 @@
 
 <p class="lede">This manual builds the machine. Parts one to four build it on its
 own circuit board, REV 6, and close it in its printed case; part five programs
-its two modules. <b>Part six builds the
+its two modules with any of the three machines the board runs — the
+CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09. <b>Part six builds the
 same machine on a breadboard instead</b>, in three stages, each tested before the
 next. Part seven is the pin reference. Once it runs, the companion
 <b>Operator's Manual</b> takes over: the SD card, the menu, and everything the
@@ -68,6 +69,19 @@ machine does.</p>
 gum. It is not an emulator. The 6809 CPU, the SAM, both PIAs and the 6847 video
 chip are all logic, clocked together, and software cannot tell the difference
 that matters.</p>
+
+<p><b>The same board runs three machines</b>, each a firmware of its own, and
+changing machine is a matter of flashing another firmware and switching the
+card — no soldering, nothing to move:</p>
+<table class="keep two">
+  <tr><td><b>CoCo&nbsp;2</b></td><td>The Color Computer 2, described in this part. Firmware <code>coco2nano-firmware-&lt;version&gt;.zip</code>, from <code>coco2/</code></td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td>The Color Computer 3: the GIME, 512&nbsp;KB or 2&nbsp;MB, 32&nbsp;KB cartridges. Firmware <code>coco3nano-firmware-&lt;version&gt;.zip</code>, from <code>coco3/</code></td></tr>
+  <tr><td><b>Tang09</b></td><td>A modern 6809 computer of the project's own, with TangOS built in and no Tandy ROM needed. Firmware <code>tang09-firmware-&lt;version&gt;.zip</code>, from <code>tang09/</code></td></tr>
+</table>
+<p>The hardware this manual builds is the same for all three. The
+<b>Nano SD Card</b> program on the PC sets up a card for whichever machine
+you choose and flashes the board with its firmware
+(<a class="xref" href="#s-fpga"></a>; <a class="xref" href="#s-sdtool"></a>).</p>
 
 <p>The board in this manual is <b>REV 6</b>, 100 mm square. It carries the
 FPGA module, a Raspberry Pi Pico that turns a USB keyboard into a CoCo key
@@ -111,6 +125,11 @@ ROM at all.</p>
 </ul>
 
 <h3 class="sec" id="s-spec">Specifications</h3>
+
+<p>These are the CoCo&nbsp;2's. The CoCo&nbsp;3 and the Tang09 run on the same
+board, with the same video out, sound, storage, keyboard, joysticks, buttons
+and power; what is different about each is in
+<a class="xref" href="#s-coco3"></a> and <a class="xref" href="#s-tang09"></a>.</p>
 
 <table class="two">
   <tr><td>CPU</td><td>MC6809E, the project's own cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
@@ -644,12 +663,24 @@ redraws the case to match.</p>
 <p class="lede">Both modules program on their own, before they go anywhere —
 so this part is the same whether you build the board or the breadboard.</p>
 
-<p>From the project root, with the Nano's USB-C plugged into your PC:</p>
-<pre><code>make</code></pre>
-<p>That runs synthesis and place-and-route headlessly and takes fifteen to
-twenty minutes. The bitstream lands at <code>impl/pnr/coco2.fs</code>, and
-the same build is packed into a firmware zip,
-<code>release/coco2nano-firmware-&lt;version&gt;.zip</code> (see below). Then:</p>
+<p><b>You do not need to build anything.</b> Each machine's firmware comes
+ready-made as a zip, and the SD card program flashes it
+(the firmware zip, below). Build it yourself only if you
+are changing the design.</p>
+
+<p>Each machine is its own FPGA project, in its own folder of the
+repository. From that folder, with the Nano's USB-C plugged into your PC:</p>
+<table class="keep">
+  <tr><th>Machine</th><th>Folder</th><th>Build</th><th>Bitstream</th><th>Firmware zip, in <code>release/</code></th></tr>
+  <tr><td>CoCo&nbsp;2</td><td><code>coco2/</code></td><td><code>make</code></td><td><code>impl/pnr/coco2.fs</code></td><td><code>coco2nano-firmware-&lt;version&gt;.zip</code></td></tr>
+  <tr><td>CoCo&nbsp;3</td><td><code>coco3/</code></td><td><code>make</code></td><td><code>impl/pnr/coco3.fs</code></td><td><code>coco3nano-firmware-&lt;version&gt;.zip</code></td></tr>
+  <tr><td>Tang09</td><td><code>tang09/</code></td><td><code>make bitstream</code></td><td><code>impl/pnr/tang09.fs</code></td><td><code>tang09-firmware-&lt;version&gt;.zip</code></td></tr>
+</table>
+<p>The build runs synthesis and place-and-route headlessly and takes fifteen
+to twenty minutes. Every build that makes a bitstream packs the same build
+into a firmware zip, and its version — <code>yyyymmdd.NNb</code>, the day and
+that day's count — is in the zip's name; the CoCos show it in the menu's
+title bar too. Then, in the same folder:</p>
 <pre><code>make flash</code></pre>
 
 <table class="keep two">
@@ -658,40 +689,46 @@ the same build is packed into a firmware zip,
 </table>
 
 <p>Once flashed, the board runs standalone: unplug it from the PC and it comes
-up on its own at power-on.</p>
+up on its own at power-on, as whichever machine was flashed last.</p>
 
 <h3 id="s-firmware-zip">The firmware zip</h3>
 <p>The zip is the build in a form that travels: copy it to any Linux PC, or
 give it to someone else, and it can be flashed there with no project, no
 Gowin IDE and no <code>make</code>. It holds no ROM image, because there is
 none in the bitstream.</p>
-<p>You do not have to build one: every released build is on the project's
+<p>You do not have to build one: released builds are on the project's
 GitHub releases page, at
 <a href="https://github.com/tazrog/coco2nano/releases">github.com/tazrog/coco2nano/releases</a>.
 Download the zip from a release's <b>Assets</b> list and flash it as below.
 The newest is the one marked <b>Latest</b>.</p>
-<p>Inside it:</p>
+<p>The three machines' zips are alike. Inside each, with <code>coco2</code>
+read as <code>coco3</code> or <code>tang09</code>:</p>
 <table class="keep two">
   <tr><td><code>coco2.fs</code></td><td>The bitstream</td></tr>
-  <tr><td><code>manifest.json</code></td><td>Its version, the board and FPGA it is for, its size and SHA-256 checksum</td></tr>
-  <tr><td><code>flash.sh</code></td><td>The project's own flashing script. It programs the <code>coco2.fs</code> beside it</td></tr>
-  <tr><td><code>unbind-ftdi.sh</code>, <code>99-gowin-fpga.rules</code></td><td>The fixes for "Cable failed to open via the channel", below</td></tr>
-  <tr><td><code>README.txt</code></td><td>How to flash it</td></tr>
-  <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo 2, the CoCo 3 and Nano09 (<a class="xref" href="#s-sdtool"></a>)</td></tr>
+  <tr><td><code>manifest.json</code></td><td>Which machine it is, its version, the board and FPGA it is for, its size and SHA-256 checksum</td></tr>
+  <tr><td><code>flash.sh</code></td><td>The machine's own flashing script. It programs the bitstream beside it</td></tr>
+  <tr><td><code>unbind-ftdi.sh</code>, <code>99-gowin-fpga.rules</code></td><td>The fixes for "Cable failed to open via the channel", below (the CoCos' zips)</td></tr>
+  <tr><td><code>README.txt</code>, <code>LICENSE.txt</code></td><td>How to flash it, and its licence</td></tr>
+  <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09 (<a class="xref" href="#s-pico"></a>)</td></tr>
 </table>
 <p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
-button: choose the zip as it is, without unzipping it. The program checks the
-bitstream against the manifest before anything is written. From a terminal it
-is <code>./nano_sdcard.py --cli --flash</code> followed by the zip's path, or
-nothing for the newest zip in <code>release/</code>. Without the SD card
-program, unzip it and run <code>bash flash.sh flash</code>.</p>
-<p>The script uses Gowin's <code>programmer_cli</code> if it can find it, in
-the Gowin folder in your home folder or wherever <code>GOWIN</code> points;
-otherwise it uses the open-source <code>openFPGALoader</code>, which most
-distributions package:</p>
+button: choose the machine at the top of its window, then the zip as it is,
+without unzipping it. The program checks that the zip is that machine's
+firmware for this board, and the bitstream against the manifest, before
+anything is written. From a terminal it is
+<code>./nano_sdcard.py --cli --profile coco3 --flash</code> (or
+<code>coco2</code>, <code>tang09</code>) followed by the zip's path, or
+nothing for the newest zip in that machine's <code>release/</code> folder.
+Without the SD card program, unzip it and run <code>bash flash.sh flash</code>
+(the Tang09's: <code>FS=tang09.fs bash flash.sh flash</code>).</p>
+<p>The CoCos' script uses Gowin's <code>programmer_cli</code> if it can find
+it, in the Gowin folder in your home folder or wherever <code>GOWIN</code>
+points, otherwise the open-source <code>openFPGALoader</code>; the Tang09's
+tries them the other way round. Most distributions package
+<code>openFPGALoader</code>:</p>
 <pre><code>sudo apt install openfpgaloader</code></pre>
-<p><code>make firmware</code> remakes the zip for the build that is there,
-without building.</p>
+<p><code>make firmware</code>, in the machine's folder, remakes the zip for
+the build that is there, without building.</p>
 
 <div class="box">
   <span class="h">If flashing fails with "Cable failed to open via the channel"</span>

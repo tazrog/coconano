@@ -1114,13 +1114,9 @@ module coco2_top (
     wire [6:0]  au_idx;
     wire [1:0]  au_kind;
     wire [47:0] au_name;
-    autostart auto_start (
-        .clk(pclk), .rst_n(rst_n),
-        .ready(au_ready), .kind(au_kind), .ml(au_ml), .name(au_name),
-        .guard(boot_guard), .shift(br_matrix[55]), .menu_open(menu_open),
-        .motor(pia1_cra[5] && pia1_ca2),
-        .go(au_go), .inj_on(au_inj), .inj_pos(au_inj_pos), .inj_sh(au_inj_sh)
-    );
+    // No auto start: the program in /AUTO is not started at power-up (taken
+    // out on 2026-11-16).  autostart.v is no longer built.
+    assign au_go = 1'b0; assign au_inj = 1'b0; assign au_inj_pos = 6'd0; assign au_inj_sh = 1'b0;
 
     // One SPI master, two sockets.  The idle socket is held deselected with
     // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
