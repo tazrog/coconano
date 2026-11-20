@@ -341,7 +341,12 @@ module coco3_top (
     wire [2:0]  menu_msg;
     wire [10:0] menu_name_addr;
     wire [7:0]  menu_name_char;
-    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_cust;
+    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_cust, b_prn;
+    // the menu's print viewer (menu.v, sd_store.v, menu_overlay.v)
+    wire        view_on, view_req, view_ready, view_more;
+    wire [7:0]  view_page;
+    wire [8:0]  view_start;
+    wire [9:0]  view_len, view_end;
     // Subfolders: which entries are folders, the open path, and the actions.
     wire [127:0] cat_dir_bits;
     wire [1:0]  fold_cat, fold_depth, act_cat;
@@ -1097,7 +1102,7 @@ module coco3_top (
         .din(cpu_dout), .dout(pia1_dout), .e_falling(e_falling),
         .pa_in({7'd0, cas_in}), .pa_out(pia1_pa_out), .pa_ddr(pia1_pa_ddr),
         .ca1_in(1'b1), .ca2_out(pia1_ca2),
-        .pb_in({5'b00000, 1'b1, 1'b0, 1'b0}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
+        .pb_in({5'b00000, 1'b1, 1'b0, prn_busy}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
         // CB1 is the cartridge slot's CART line -- see the autostart block
         // above for why this is a single edge rather than the Q clock.
         // Not for a disk ROM.  A real disk controller cartridge does not drive
@@ -1324,6 +1329,8 @@ module coco3_top (
         .msg(menu_msg), .no_basic(menu_nobas),
         .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
+        .view_on(view_on), .view_ready(view_ready), .view_start(view_start),
+        .view_len(view_len), .view_end(view_end),
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_home(tape_home),
         .tape_atend(tape_atend),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
@@ -1387,13 +1394,23 @@ module coco3_top (
     wire        tape_rew = act_reset || act_basic || act_hard || panel_reset || panel_hard
                         || act_trew;
 
-    sd_store store (
+    // The virtual printer is in the standard edition only: the 6309 one
+    // (NO_PRINTER, src/edition_6309.v) is full without it.
+    sd_store #(
+`ifdef NO_PRINTER
+        .PRINTER(0)
+`else
+        .PRINTER(1)
+`endif
+    ) store (
         .dk_sig(dk_sig),
         .clk(pclk), .rst_n(rst_n),
         .sd_clk(spi_clk), .sd_mosi(spi_mosi), .sd_miso(spi_miso), .sd_cs(spi_cs),
         .slot(sd_slot),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
+        .b_cust(b_cust), .b_prn(b_prn),
+        .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
+        .view_len(view_len), .view_more(view_more),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .load_req(act_load || (au_go && (au_kind == 2'd0))),
         .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
@@ -1491,15 +1508,24 @@ module coco3_top (
     );
 `endif
 
-    // No printer.  The CoCo 2 Nano files what BASIC prints as
-    // /PRINTS/PRINTnn.TXT; this core was full with it, and the room went to
-    // the CoCo 3's own features (ROM sets, auto start, the 2 MB option).  PB0,
-    // the printer's BUSY line, reads ready, so LLIST and PRINT #-2 run
-    // through into nothing, as on a CoCo with no printer cable -- but
-    // without waiting.  To bring it back: instantiate printer_rx as coco2_top
-    // does, and set sd_store's PRINTER parameter.
+    // The virtual printer, as on the CoCo 2 Nano.  What BASIC sends to the
+    // serial printer comes back here as bytes, and sd_store files each job
+    // on the card as /PRINTS/PRINTnn.TXT -- see printer_rx.v and sd_store.v.
+    // Not in the 6309 edition (NO_PRINTER): the part is full there, so PB0,
+    // the printer's BUSY line, reads ready and LLIST and PRINT #-2 run
+    // through into nothing, as on a CoCo with no printer cable.
+`ifdef NO_PRINTER
     assign prn_stb  = 1'b0;
     assign prn_byte = 8'd0;
+`else
+    printer_rx printer (
+        .clk(pclk), .rst_n(coco_rst_n),
+        .pa_wr(e_falling && !cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b00 && pia1_cra[2]),
+        .pa1(cpu_dout[1]),
+        .pb_rd(e_falling &&  cpu_rnw && sel_pia1 && cpu_addr[1:0] == 2'b10 && pia1_crb[2]),
+        .byte_out(prn_byte), .byte_stb(prn_stb)
+    );
+`endif
 
     wire f6_tape = menu_open && (menu_level == 3'd3);       // menu.v's L_TAPE
 
@@ -1536,7 +1562,10 @@ module coco3_top (
         .act_ren(act_ren), .ren_keys(ren_keys), .ren_edit(ren_edit),
         .ren_pos(ren_pos), .ren_fail(ren_fail),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
+        .b_cust(b_cust), .b_prn(b_prn),
+        .view_ready(view_ready), .view_len(view_len), .view_more(view_more),
+        .view_end(view_end), .view_on(view_on), .view_req(view_req),
+        .view_page(view_page), .view_start(view_start),
         .drv_have(drv_have), .drv_idxs(drv_idxs), .drv_listed(drv_listed),
         .set_loaded(set_loaded), .set_valid(set_valid),
         .menu_open(menu_open), .level(menu_level), .sel(menu_sel),

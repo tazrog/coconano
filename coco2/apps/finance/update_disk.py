@@ -14,7 +14,9 @@ PATH is a .DSK image, or a folder (the SD card, or a folder on it): every
     if it holds the program too;
   - a disk without the program (a new blank disk, another program's disk)
     is never written;
-  - in an updated image only LEDGER.BAS, LEDGER.BIN and LEDGERH.BIN change;
+  - in an updated image only the program's files change -- LEDGER.BAS,
+    LEDGER.BIN and LEDGERH.BIN, and the CoCo 3 edition's LEDGER3.BAS,
+    LEDGER3.BIN and LEDG3A.BIN.. (put on older disks that lack them);
     every other file in it is checked byte for byte before it is written;
   - each updated image is first copied to NAME.DSK.YYYYMMDD-HHMMSS.bak, a
     new name each time, so no earlier .bak is overwritten;
@@ -34,8 +36,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 import dsk
 
-PROGRAM = [('LEDGER', 'BAS', 0, True), ('LEDGERH', 'BIN', 2, False), ('LEDGER', 'BIN', 2, False)]
-PROG = {(n, e) for n, e, t, a in PROGRAM}
+# the program's files: every file on build/ledger.dsk (set by main), and
+# any LEDG3x.BIN an older build had that this one does not
+PROGRAM = []
+PROG = set()
+
+
+def is_prog(n, e):
+    return (n, e) in PROG or (e == 'BIN' and n.startswith('LEDG3'))
+
+
+def program_of(new):
+    global PROGRAM, PROG
+    PROGRAM = [(n, e, t, e == 'BAS') for n, e, t, sz in dsk.files(new)]
+    PROG = {(n, e) for n, e, t, a in PROGRAM}
 
 
 def fingerprint(root):
@@ -69,18 +83,24 @@ def classify(path):
 def update(path, new, bak=True, dry=False):
     d = bytearray(open(path, 'rb').read())
     before = {(n, e): dsk.read(d, n, e) for n, e, t, sz in dsk.files(d)}
-    for n, e, t, a in PROGRAM:
-        if (n, e) in before:
+    for n, e in before:
+        if is_prog(n, e):
             dsk.delete(d, n, e)
-    for n, e, t, a in PROGRAM:
-        dsk.put(d, n, e, dsk.read(new, n, e), t, a)
+    try:
+        for n, e, t, a in PROGRAM:
+            dsk.put(d, n, e, dsk.read(new, n, e), t, a)
+    except OSError as err:                      # (nothing has been written)
+        print('%s: %s -- no room for the new program (both editions, about '
+              '70K); left as it is: copy your FIN*.DAT files to a new disk '
+              'made from LEDGER.DSK' % (path, err))
+        return None
     after = {(n, e): dsk.read(d, n, e) for n, e, t, sz in dsk.files(d)}
     for k, v in before.items():
-        if k not in PROG:
+        if not is_prog(*k):
             assert after.get(k) == v, '%s: %s.%s would change: not written' % ((path,) + k)
     for n, e, t, a in PROGRAM:
         assert after[(n, e)] == dsk.read(new, n, e)
-    kept = sorted('%s.%s' % k for k in before if k not in PROG)
+    kept = sorted('%s.%s' % k for k in before if not is_prog(*k))
     what = ', '.join(kept) if kept else 'nothing else (no ledger saved on it)'
     if dry:
         print('%s: would update the program; keeps %s' % (path, what))
@@ -112,6 +132,7 @@ def main():
         print(__doc__)
         sys.exit(1)
     new = open(os.path.join(HERE, 'build', 'ledger.dsk'), 'rb').read()
+    program_of(new)
     bad = False
     for p in args:
         if os.path.isdir(p):

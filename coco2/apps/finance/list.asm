@@ -70,18 +70,18 @@ bl0     lda     #XB_LIST        ; the list's writing place: $80000
         jsr     recad
 bl1     cmpy    nrec
         bhs     bl8
-        lda     XMD             ; the next one, straight through the port
-        ldb     XMD
+        XRDA                    ; the next one, straight through the port
+        XRDB       
         std     REC+R_DATE
-        lda     XMD
+        XRDA       
         sta     REC+R_CAT
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         std     REC+R_AMT
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         std     REC+R_AMT+2     ; (and the payee's high byte)
-        lda     XMD
+        XRDA       
         sta     REC+R_PAY+1
         ldd     REC+R_DATE
         cmpd    fl_to
@@ -171,9 +171,9 @@ blflush pshs    d,x,y
         ldx     #SCRATCH
         ldb     bl_n
 blf1    lda     ,x+
-        sta     XMD
+        XWRA       
         lda     ,x+
-        sta     XMD
+        XWRA       
         decb
         bne     blf1
         ldx     #lstp
@@ -296,8 +296,8 @@ lstget  pshs    x
         bcc     lg1
         inca
 lg1     jsr     xset
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         puls    x,pc
 
 ; dispn: D the transaction shown at place D of the list (the order turned
@@ -450,18 +450,18 @@ rsi4    ldx     #crank          ; the category's place
         sta     rs_key+2
 rsi5    lda     #XB_SRTA        ; item i at $B0000 + 5i (rs_at, 5 on each time)
         adda    rs_at
-        sta     XM0
+        XS0A       
         ldd     rs_at+1
-        sta     XM1
-        stb     XM2
+        XS1A       
+        XS2B       
         ldd     rs_key
-        sta     XMD
-        stb     XMD
+        XWRA       
+        XWRB       
         lda     rs_key+2
-        sta     XMD
+        XWRA       
         ldd     rs_idx
-        sta     XMD
-        stb     XMD
+        XWRA       
+        XWRB       
         ldx     #rs_c3          ; counted: byte 2 in the first table, 1, 0
         ldb     rs_key+2
         jsr     rscnt1
@@ -586,10 +586,10 @@ rd1     ldd     rs_i
         bhs     rd9
         lda     rs_from         ; read up to 51 items into SCRATCH
         adda    rs_at
-        sta     XM0
+        XS0A       
         ldd     rs_at+1
-        sta     XM1
-        stb     XM2
+        XS1A       
+        XS2B       
         ldd     nres
         subd    rs_i
         cmpd    #51
@@ -604,10 +604,14 @@ rd2     stb     rs_chunk
         tfr     d,y
         pshs    d
         ldx     #SCRATCH
-rd3     lda     XMD
+ ifdef COCO3
+        jsr     xrdn
+ else
+rd3     XRDA       
         sta     ,x+
         leay    -1,y
         bne     rd3
+ endc
         puls    d               ; (the reading place moves on)
         addd    rs_at+1
         std     rs_at+1
@@ -622,22 +626,22 @@ rd4     ldb     rs_byte
         leax    d,x
         lda     rs_to
         adda    ,x
-        sta     XM0
+        XS0A       
         ldd     1,x
-        sta     XM1
-        stb     XM2
+        XS1A       
+        XS2B       
         addd    #5              ; (and on 5 for the next)
         std     1,x
         bcc     rd4b
         inc     ,x
 rd4b        ldd     ,u
-        sta     XMD
-        stb     XMD
+        XWRA       
+        XWRB       
         ldd     2,u
-        sta     XMD
-        stb     XMD
+        XWRA       
+        XWRB       
         lda     4,u
-        sta     XMD
+        XWRA       
         leau    5,u
         dec     rs_chunk
         bne     rd4
@@ -659,10 +663,10 @@ rb1     ldd     rs_i
         bhs     rb9
         lda     rs_from
         adda    rs_at
-        sta     XM0
+        XS0A       
         ldd     rs_at+1
-        sta     XM1
-        stb     XM2
+        XS1A       
+        XS2B       
         ldd     nres
         subd    rs_i
         cmpd    #51
@@ -677,10 +681,14 @@ rb2     stb     rs_chunk
         pshs    d
         tfr     d,y
         ldx     #SCRATCH
-rb3     lda     XMD
+ ifdef COCO3
+        jsr     xrdn
+ else
+rb3     XRDA       
         sta     ,x+
         leay    -1,y
         bne     rb3
+ endc
         puls    d
         addd    rs_at+1
         std     rs_at+1
@@ -691,9 +699,9 @@ rb4     ldx     #lstp
         ldu     #SCRATCH+3
         ldb     rs_chunk
 rb5     lda     ,u
-        sta     XMD
+        XWRA       
         lda     1,u
-        sta     XMD
+        XWRA       
         leau    5,u
         decb
         bne     rb5

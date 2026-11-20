@@ -178,19 +178,19 @@ catuses pshs    d,x,y
         jsr     recad
 cu1     cmpy    nrec
         bhs     cu9_c
-        lda     XMD
-        lda     XMD
-        lda     XMD             ; the category
+        XRDA       
+        XRDA       
+        XRDA                    ; the category
         cmpa    cs_c
         bne     cu2
         ldd     cs_uses
         addd    #1
         std     cs_uses
-cu2     lda     XMD
-        lda     XMD
-        lda     XMD
-        lda     XMD
-        lda     XMD
+cu2     XRDA       
+        XRDA       
+        XRDA       
+        XRDA       
+        XRDA       
         leay    1,y
         bra     cu1
 cu9_c     puls    d,x,y,pc
@@ -991,11 +991,11 @@ payuses pshs    d,x,y
 pu1     cmpy    nrec
         bhs     pu9
         ldb     #6
-pu2     lda     XMD
+pu2     XRDA       
         decb
         bne     pu2
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         cmpd    ps_p
         bne     pu3
         ldd     cs_uses

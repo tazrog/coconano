@@ -85,6 +85,9 @@ module sd_store #(
     output reg  [7:0]  b_disk,         // first .DSK entry
     output reg  [7:0]  b_tape,         // first tape entry
     output reg  [7:0]  b_rom,          // first /ROMS entry
+    output reg  [7:0]  b_prn,          // first /PRINTS entry: the PRINTS list
+                                       // is b_prn up to n_total (none in the
+                                       // 6309 edition, which has no printer)
     output reg  [7:0]  b_cust,         // first /CUSTOM entry: where the menu
                                        // starts listing, /ROMS being the
                                        // machine's own and not a choice
@@ -252,6 +255,19 @@ module sd_store #(
     input  wire        prn_stb,
     input  wire [7:0]  prn_byte,
     output wire        prn_busy,
+
+    // The menu's print viewer.  view_req asks for 512-byte page `view_page`
+    // of catalogue entry act_idx, which lands in names[1536-2047] -- the
+    // printer's own buffer, free whenever no job is open -- where the overlay
+    // reads it through name_addr.  view_len is how many of those bytes are
+    // the file's, view_more whether a page follows.  view_ready drops at a
+    // request, and again if a print job opens (it writes into the same
+    // buffer), and rises when the page is in.  (The CoCo 2 core's.)
+    input  wire        view_req,
+    input  wire [7:0]  view_page,      // 0-255: 128 KB, a print job's most
+    output reg         view_ready,
+    output reg  [9:0]  view_len,
+    output reg         view_more,
 
     // --- card state --------------------------------------------------------
     // --- auto start -----------------------------------------------------------
@@ -440,7 +456,9 @@ module sd_store #(
                // sector in so a few bytes of it can be changed
                PH_FSCAN=4'd10, PH_RMW=4'd11,
                // walking /TAPES for the entry of a tape to rename
-               PH_REN=4'd12;
+               PH_REN=4'd12,
+               // a page of a print file, into names[1536 + byte]
+               PH_VIEW=4'd13;
 
     // --- directory entry under construction ---------------------------------
     reg [7:0]  dname [0:10];
@@ -556,6 +574,10 @@ module sd_store #(
     // Requests are latched rather than acted on directly: they can arrive at
     // any time, and the FSM is usually in the middle of something.
     reg        load_pending, mount_pending, save_pending, secr_pending;
+    reg        view_pending;           // a print page asked for
+    reg [6:0]  view_idx;
+    reg [17:0] view_last;              // the file's last byte: page, offset
+    reg [7:0]  view_pg;
     // CSAVE recording.  Bytes land in the shared sector buffer 256 at a time
     // and each full block is written into the mounted scratch file, which is
     // recognised by name so a real tape can never be overwritten.
@@ -892,7 +914,9 @@ module sd_store #(
       // the virtual printer: a job's run found, a sector of it written
       P_OPEN2=118, P_WDONE=119,
       // a ROM set picked
-      H_RSETW=120, H_RSET2=121, H_RSCAN=122;
+      H_RSETW=120, H_RSET2=121, H_RSCAN=122,
+      // the menu's print viewer: one page of a /PRINTS file into names[]
+      V_W=123, V_GO=124, V_GO2=125, V_DONE=126;
 
     reg [6:0]  st, ret, sec_ret, w_ret;
     // The catalogue's write port is otherwise only used by the scan and by
@@ -1120,7 +1144,11 @@ module sd_store #(
          (stage == 3'd3) ? (is_cas || is_wav) :
          (stage == 3'd4) ? (is_rom || is_ccc) :
          (stage == 3'd5) ? (is_rom || is_ccc) :
+`ifdef NO_PRINTER
          (stage[0] && !dattr[1]));        // /AUTO: any file not hidden
+`else
+         !dattr[1]);                      // /PRINTS and /AUTO: any file not hidden
+`endif
 
     // PRINTnn.TXT, a finished print job, so the next one gets a new number
     wire is_printnn = (dname[0]=="P") && (dname[1]=="R") && (dname[2]=="I")
@@ -1309,6 +1337,14 @@ module sd_store #(
             b_tape    <= 8'd0;
             b_rom     <= 8'd0;
             b_cust    <= 8'd0;
+            b_prn     <= 8'd0;
+            view_pending  <= 1'b0;
+            view_idx      <= 7'd0;
+            view_pg       <= 8'd0;
+            view_last     <= 18'd0;
+            view_ready    <= 1'b0;
+            view_len      <= 10'd0;
+            view_more     <= 1'b0;
             status    <= ST_INIT;
             err       <= E_NONE;
             retries   <= 3'd0;
@@ -1448,6 +1484,16 @@ module sd_store #(
 
             // --- latch incoming requests -----------------------------------
             if (load_req)  begin load_pending  <= 1'b1; pending_idx <= act_idx; end
+`ifndef NO_PRINTER
+            if (view_req) begin
+                view_pending <= 1'b1;
+                view_idx     <= act_idx;
+                view_pg      <= view_page;
+                view_ready   <= 1'b0;
+            end
+            // A print job writes into the page's buffer.
+            if (prn_open) view_ready <= 1'b0;
+`endif
             if (mount_req) begin
                 mount_pending <= 1'b1;
                 mount_idx     <= act_idx;
@@ -2150,6 +2196,13 @@ module sd_store #(
                         && dclust != gren_clust)
                         gren_dup <= 1'b1;
                 end
+`ifndef NO_PRINTER
+                PH_VIEW: begin
+                    nm_we    <= 1'b1;
+                    nm_waddr <= {2'b11, didx};
+                    nm_wdata <= rx_data;
+                end
+`endif
                 PH_RMW: begin
                     if (didx[8]) begin
                         ob_we    <= 1'b1;
@@ -2331,6 +2384,9 @@ module sd_store #(
                 if (stage == 3'd2) b_tape <= found;
                 if (stage == 3'd3) b_rom  <= found;
                 if (stage == 3'd4) b_cust <= found;
+`ifndef NO_PRINTER
+                if (stage == 3'd5) b_prn  <= found;
+`endif
 
                 // Settings are read between the root scan and the
                 // subdirectories, not after everything.  The saved boot ROM is
@@ -2347,8 +2403,9 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                // /PRINTS is walked after /CUSTOM, and adds nothing to the
-                // catalogue: `found` is where /CUSTOM left it.  Then /AUTO,
+                // /PRINTS is walked after /CUSTOM: its files are the menu's
+                // PRINTS list, b_prn up to n_total (in the 6309 edition, with
+                // no printer, it adds nothing to the catalogue).  Then /AUTO,
                 // at power-up only, whose file goes in past n_total.
                 end else if ((stage[2:1] == 2'b11) && (stage[0] || !sub_have[6])) begin
                     if (!stage[0]) n_total <= found;
@@ -2713,6 +2770,17 @@ module sd_store #(
                 end else if (rs_rebuild && !save_pending && !mk_pending && !mk_busy) begin
                     rs_rebuild <= 1'b0;
                     st         <= H_RSCAN;
+`ifndef NO_PRINTER
+                // A page for the print viewer, while no print job holds the
+                // buffer it goes into.  A job opens only from here, so none
+                // can start while the page is being read.
+                end else if (view_pending && !prn_open && !prn_want && !prn_op
+                             && n_total != 8'd0) begin
+                    view_pending <= 1'b0;
+                    view_ready   <= 1'b0;
+                    meta_raddr   <= view_idx;
+                    st           <= V_W;
+`endif
                 end else if (mk_pending && !prn_open) begin
                     mk_pending <= 1'b0;
                     mk_busy    <= 1'b1;
@@ -3060,6 +3128,52 @@ module sd_store #(
 
             // ================= tape ========================================
 `ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
+`ifndef NO_PRINTER
+            // ---- the print viewer: page view_pg of entry view_idx -------
+            // Printer files are written into one contiguous run of
+            // clusters, so page n is n sectors on from the first: no FAT
+            // walk.  (A file copied on from a PC is almost always laid out
+            // the same way; one that is not shows the wrong text from its
+            // second cluster on.)
+            V_W: st <= V_GO;
+            // Sizes in 18 bits: a page number is 8, so nothing past 128 KB
+            // is reachable anyway, and anything longer reads as that long.
+            // The page goes in as sec_in_clust, which clust_lba already adds.
+            V_GO: begin
+                cur_cluster  <= mc_q;
+                sec_in_clust <= view_pg;
+                view_last    <= ((ms_q[29:18] != 12'd0) ? 18'h3FFFF : ms_q[17:0]) - 18'd1;
+                if (mc_q[31:1] == 31'd0 || ms_q[29:0] == 30'd0) begin
+                    view_len   <= 10'd0;
+                    view_more  <= 1'b0;
+                    view_ready <= !view_pending;
+                    st         <= H_IDLE;
+                end else
+                    st <= V_GO2;
+            end
+            V_GO2: if ({1'b0, view_pg} > view_last[17:9]) begin
+                // past the end of the file
+                view_len   <= 10'd0;
+                view_more  <= 1'b0;
+                view_ready <= !view_pending;
+                st         <= H_IDLE;
+            end else begin                     // clust_lba follows cur_cluster
+                lba     <= clust_lba;
+                phase   <= PH_VIEW;
+                sec_ret <= V_DONE;
+                st      <= S_SEC;
+            end
+            V_DONE: begin
+                view_len   <= ({1'b0, view_pg} == view_last[17:9])
+                              ? ({1'b0, view_last[8:0]} + 10'd1) : 10'd512;
+                view_more  <= ({1'b0, view_pg} < view_last[17:9]) && (view_pg != 8'd255);
+                // another page asked for meanwhile: that one, not this
+                view_ready <= !view_pending;
+                phase      <= PH_NONE;
+                st         <= H_IDLE;
+            end
+`endif
+
             T_MNTW: st <= T_MNT;
             T_MNT: begin
                 tape_first   <= mc_q;

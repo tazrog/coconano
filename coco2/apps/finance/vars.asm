@@ -409,4 +409,36 @@ bt_bud  rmb     4
 bt_mon  rmb     4
 bt_ytd  rmb     4
 
+ ifdef COCO3
+; --- the CoCo 3 edition ------------------------------------------------------------
+srbuf   rmb     8               ; an entry, for sumrange
+xa0     rmb     1               ; the extended memory's address (xmem3.asm)
+xa1     rmb     1
+xa2     rmb     1
+xvb     rmb     1               ;   its virtual block
+xpb     rmb     1               ;   the physical block that holds it
+xp      rmb     2               ;   the place in the window
+gcol    rmb     1               ; the colours (video3.asm)
+gcol2   rmb     1
+tfg     rmb     1
+gtkey   rmb     1
+gtb     rmb     1
+gtf     rmb     1
+gtv     rmb     1
+gp2     rmb     4
+flpat   rmb     2
+flpv    rmb     4
+flk     rmb     1
+dk_spun rmb     1               ; real drives (disk.asm)
+dk_spt  rmb     2
+dk_offat rmb    2
+dk_wason rmb    1
+dk_e    rmb     1
+dk_lt   rmb     1
+dk_ld   rmb     1
+dk_tt   rmb     4
+        rmb     (256-(*&255))&255     ; (to a page: gtab is found by its high byte)
+gtab    rmb     256             ; the text's lines in the colours (gtsure)
+ endc
+
 VARSEND equ     *

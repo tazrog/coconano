@@ -6,6 +6,12 @@ extended memory and a disk drive) from a script, and read its screen.
 The screen is read from SHADOW ($0400): the 51x24 characters as drawn.
 Keys go in through the CoCo's matrix, each held a few fields.  shot()
 saves the picture itself as a PNG.
+
+With coco3 (or LEDGER_COCO3=1 in the environment, for the whole of
+test_ledger.py) it is the CoCo 3 edition instead, RUN"LEDGER3" in cocomini
+-3 (the GIME's 512K and MMU, the 16-colour screen); -Y then gives the
+extended memory as the program sees it, put together from the 512K by the
+program's own XMAP, so the tests read it the same.
 """
 import os
 import struct
@@ -16,6 +22,7 @@ import time
 import zlib
 
 COLS = 51                     # the text columns (defs.asm)
+COCO3 = os.environ.get('LEDGER_COCO3') == '1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 B = os.path.join(ROOT, 'basic')
@@ -65,19 +72,24 @@ CAPS = '\x0e'
 
 
 class Ledger:
-    def __init__(self, dsk, drives=(), nanodos=False, extra=()):
+    def __init__(self, dsk, drives=(), nanodos=False, extra=(), coco3=None):
         """dsk: the disk in drive 0 (written back when it closes); drives:
         more disks for 1, 2 ...; nanodos: COCO2 NANO BASIC and NANO DOS
-        instead of Microsoft's"""
+        instead of Microsoft's; coco3: the CoCo 3 edition"""
+        self.coco3 = COCO3 if coco3 is None else coco3
+        extra = list(extra)
+        self.yfile = None
+        if self.coco3 and '-Y' in extra:
+            self.yfile = extra[extra.index('-Y') + 1]
         args = [os.path.join(B, 'tools', 'cocomini'), '-G', os.path.join(ROOT, 'src', 'video', 'charrom.hex'),
-                '-u', '-X']
+                '-u'] + (['-3'] if self.coco3 else ['-X'])
         if nanodos:
             args += ['-c', os.path.join(B, 'build', 'disknano.rom')]
         else:
             args += ['-c', os.path.join(B, 'build', 'disk11.rom')]
         for d in (dsk,) + tuple(drives):
             args += ['-D', d]
-        args += ['-k', 'RUN"LEDGER"\\r'] + list(extra)
+        args += ['-k', 'RUN"LEDGER3"\\r' if self.coco3 else 'RUN"LEDGER"\\r'] + extra
         args.append(os.path.join(B, 'build', 'nanobasic.rom' if nanodos else 'ref16k.rom'))
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   bufsize=0)
@@ -177,11 +189,27 @@ class Ledger:
             self.p.wait(timeout=20)
         except Exception:
             self.p.kill()
+        if self.yfile and os.path.exists(self.yfile):
+            phys = open(self.yfile, 'rb').read()
+            xmap = xmap3()
+            virt = b''.join(phys[xmap[v] * 8192:(xmap[v] + 1) * 8192] for v in range(128))
+            open(self.yfile, 'wb').write(virt)
 
 
-def syms():
+def xmap3():
+    """the CoCo 3 edition's XMAP (xmem3.asm): each virtual block's physical one"""
+    import build
+    segs, start = build.decb_segments(open(os.path.join(HERE, 'build', 'ledger3.bin'), 'rb').read())
+    a = syms('ledger3.sym')['XMAP']
+    for s, d in segs:
+        if s <= a and a + 128 <= s + len(d):
+            return d[a - s:a - s + 128]
+    raise ValueError('XMAP not found')
+
+
+def syms(name=None):
     out = {}
-    for l in open(os.path.join(HERE, 'build', 'ledger.sym')):
+    for l in open(os.path.join(HERE, 'build', name or ('ledger3.sym' if COCO3 else 'ledger.sym'))):
         p = l.split()
         if len(p) == 3 and p[1] == 'EQU':
             out[p[0]] = int(p[2].lstrip('$'), 16)

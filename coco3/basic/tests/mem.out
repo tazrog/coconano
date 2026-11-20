@@ -1,0 +1,16 @@
+| 22819                          |
+|OK                              |
+|A$="X":B=1:DIM C(10):PRINT MEM  |
+| 22743                          |
+|OK                              |
+|CLEAR 500:PRINT MEM             |
+| 22519                          |
+|OK                              |
+|PRINT PEEK(25);PEEK(26);PEEK(39)|
+|;PEEK(40)                       |
+| 38  1  127  255                |
+|OK                              |
+|POKE 1500,65:PRINT PEEK(1500A   |
+| 65                             |
+|OK                              |
+|                                |

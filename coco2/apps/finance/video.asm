@@ -9,6 +9,7 @@
 ; the characters, so a test can read the screen as text.
 ; ===========================================================================
 
+ ifndef COCO3
 ; vinit: PMODE 4 from SCREEN ($0E00 = 7 x 512), black and buff, cleared
 vinit   jsr     cls
         sta     $FFC0           ; SAM V0=0 V1=1 V2=1: 6K graphics
@@ -46,6 +47,7 @@ cls2    std     ,x++
         clr     inv
         puls    d,x,pc
 
+ endc
 ; clrrows: rows A to B (inclusive) blank
 clrrows pshs    d,x,y
         sta     ,-s
@@ -59,6 +61,7 @@ crs1    lda     1,s
 crs9    leas    2,s
         puls    d,x,y,pc
 
+ ifndef COCO3
 ; clrrow: row A blank (the cursor to its start)
 clrrow  pshs    d,x,y
         sta     currow
@@ -84,6 +87,7 @@ clr2    sta     ,x+
         bne     clr2
         puls    d,x,y,pc
 
+ endc
 ; at: the cursor to row A, column B
 at      sta     currow
         stb     curcol
@@ -166,6 +170,7 @@ pcx3    lda     pcx
         sta     pcx
         puls    d,x,y,pc
 
+ ifndef COCO3
 ; pcedge: dot 255 of row currow's 8 lines lit if inv is set, else dark
 pcedge  lda     currow
         adda    #SCREEN/256
@@ -241,6 +246,7 @@ pc5     std     pcbits
         bne     pc3
         rts
 
+ endc
 ; dotx: A the first dot of column A (5 x A).  B kept.
 dotx    pshs    b
         ldb     #5
@@ -259,6 +265,7 @@ d5a     cmpa    #5
 d5b     tfr     b,a
         puls    b,pc
 
+ ifndef COCO3
 ; by the dot (0-7) a cell starts at in its byte: the multiplier (2^(8-n),
 ; 0 for none) and the masks of what is kept of that byte and the next
 pcshift fcb     0,$07,$FF
@@ -270,6 +277,7 @@ pcshift fcb     0,$07,$FF
         fcb     4,$FC,$1F
         fcb     2,$FE,$0F
 
+ endc
 ; puts: the 0-ended string at X; X left past its end
 puts    pshs    a
 ps1     lda     ,x+
@@ -343,6 +351,7 @@ pstr    puls    x
         pshs    x
         rts
 
+ ifndef COCO3
 ; invcells: invert B cells of row A from column curcol (the highlight bar);
 ; one that reaches the last column goes on to the screen's right edge
 invcells pshs   d,x,y
@@ -417,6 +426,7 @@ iv7     leax    32,x
         bne     iv4
 iv9     puls    d,x,y,pc
 
+ endc
 ; invrow: the whole of row A inverted
 invrow  pshs    b
         clr     curcol
@@ -437,6 +447,7 @@ bar     pshs    d,x
 ; ---------------------------------------------------------------------------
 ; graphics: x 0-255, y 0-191
 
+ ifndef COCO3
 ; pset: the dot at (A, B) on.  pclr: off.  Registers kept.
 pset    pshs    d,x
         bsr     dotad
@@ -556,6 +567,7 @@ flput   pshs    b
 lmasks  fcb     $FF,$7F,$3F,$1F,$0F,$07,$03,$01
 rmasks  fcb     $80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
 
+ endc
 ; the patterns
 P_SOLID fcb     $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 P_CLEAR fcb     0,0,0,0,0,0,0,0
@@ -634,6 +646,7 @@ frame   pshs    d,x
         std     gw
         puls    d,x,pc
 
+ ifndef COCO3
 ; vxor: the dots from (A, B) down, gh of them, turned over
 vxor    pshs    d,x
         sta     vx_x
@@ -648,6 +661,7 @@ vx1     lda     vx_x
         bne     vx1
         puls    d,x,pc
 
+ endc
 ; line: from (lx1,ly1) to (lx2,ly2), every dot set (Bresenham)
 line    pshs    d,x,y,u
         lda     lx2
@@ -715,3 +729,7 @@ ln6     clra                    ; if e2 < dx: err += dx, y += sy
         sta     ly1
         bra     lnl
 ln9     puls    d,x,y,u,pc
+
+ ifdef COCO3
+        include "video3.asm"
+ endc

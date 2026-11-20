@@ -140,7 +140,9 @@ bc2     lda     ch_i
         ldx     #ch_in
         abx
         ldy     #P_SOLID
+        SETGC   C_IN
         jsr     onebar
+        SETGC   C_TEXT
         lda     ch_bx
         adda    ch_bw
         sta     ch_bx
@@ -295,7 +297,9 @@ rphead  pshs    d,x
         lda     #1
         ldb     #1
         jsr     at
+        SETTF   C_HEAD
         jsr     puts
+        SETTF   C_TEXT
         jsr     legend
         puls    d,x,pc
 
@@ -308,9 +312,11 @@ rmo0    lda     #T_REP
         ldb     #1
         jsr     at
         ldx     #s_r1h
+        SETTF   C_HEAD
         jsr     puts
         lda     rp_y
         jsr     pryear
+        SETTF   C_TEXT
         jsr     legend
         lda     #1              ; the twelve months
         sta     rp_i
@@ -628,7 +634,8 @@ rca0    lda     #T_REP
         tst     rp_kind
         beq     rca0b
         ldx     #s_r2i
-rca0b   jsr     puts
+rca0b   SETTF   C_HEAD
+        jsr     puts
         tst     rp_yr
         bne     rca1
         lda     rp_m
@@ -643,6 +650,7 @@ rca1    ldb     rp_y
         jsr     yearsum
 rca2    lda     rp_y
         jsr     pryear
+        SETTF   C_TEXT
         tst     rp_kind
         bne     rca3
         jsr     rankexp
@@ -775,7 +783,20 @@ r2a     stb     gw
         beq     r2b
         ldx     #P_HALF
 r2b     stx     gpat
+ ifdef COCO3
+        pshs    a
+        lda     rp_i
+        SETCAT
+        puls    a
+ endc
         jsr     fill
+ ifdef COCO3
+        SETGC   C_TEXT
+        pshs    a
+        lda     #C_OUT
+        sta     gcol2
+        puls    a
+ endc
         tst     rp_yr           ; a month's spending: the budget marked
         bne     r2d
         tst     rp_kind
@@ -969,13 +990,16 @@ fca9    andcc   #$FE
 fchead  lda     #1
         ldb     #1
         jsr     at
+        SETTF   C_HEAD
         jsr     puts
         lda     fc_m0
         jsr     prmon
         lda     #32
         jsr     putc
         lda     fc_y0
-        jmp     pryear
+        jsr     pryear
+        SETTF   C_TEXT
+        rts
 
 ; fcchart: the twelve months as bars, the totals, the running total
 fcchart ldx     #s_fch

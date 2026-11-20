@@ -16,6 +16,14 @@ Nano's ARTIFACT COLOR setting.
 
 ![The summary](screens/summary.png)
 
+The same disk holds a **CoCo 3 edition** in 16 colours, for a real CoCo 3
+with 512K as well as the CoCo 3 Nano. `RUN"LEDGER"` starts whichever one
+the machine is, and both keep the same ledger files, so one disk goes
+between a CoCo 2 Nano and a CoCo 3 and the ledger on it is the same on
+either (see [On a CoCo 3](#on-a-coco-3)).
+
+![The summary on a CoCo 3](screens/summary3.png)
+
 The full owner's manual, every screen and key with pictures from the program
 itself, is [`NANO_LEDGER_Manual.pdf`](NANO_LEDGER_Manual.pdf). Its source is
 `manual/ledger_manual.html`; `manual/make_manual.sh` takes the pictures afresh
@@ -124,6 +132,39 @@ for good. The backup is made by `saveall` itself in a backup mode (every
 file, to that drive only), and a restore by the loader pointed at the
 backup's drive (`backup.asm`).
 
+## On a CoCo 3
+
+`LEDGER.BAS` looks at the machine (a CoCo 3's reset vector is `$8C1B`) and
+on a CoCo 3 runs `LEDGER3.BAS` instead, which loads the CoCo 3 edition.
+It is the same program -- every screen, key, report and file -- assembled
+for the CoCo 3's own hardware:
+
+- **The screen** is the GIME's 256×192 in 16 colours, every character and
+  dot where it is on the Nano's PMODE 4, so nothing moves. White text on
+  black, the title and key bars blue, headings yellow; in the charts income
+  green and spending orange, each category its own colour in the category
+  report, and a budget bar green, yellow from 90% and orange past it. The
+  colours are the RGB palette, as a CoCo 3 RGB monitor (CM-8) and the Nano
+  show them; on a composite TV they come out differently.
+- **The memory** is the CoCo 3's 512K through its MMU, in place of the
+  Nano's port: up to **17,408 transactions** (the Nano takes 60,000; a
+  35-track disk holds about 19,000), the same 2,048 payees and 64
+  categories. A 128K CoCo 3 is told it needs 512K.
+- **The disk drives** can be real ones: it waits for the motor to come up
+  to speed, keeps track of each drive's head for itself (one controller,
+  up to four drives), lets the head settle after it moves, precompensates
+  writes past track 21 as Disk BASIC does, and answers the NMI a real
+  controller gives at the end of each command. It runs with the CPU at
+  1.79 MHz, which a real drive needs for the bytes polled one at a time.
+
+A ledger made on either machine reads on the other, with one limit: one
+of more than 17,408 transactions (all years together) is too big for the
+CoCo 3 edition, which says a file could not be read in full. Quitting
+puts the MMU back and starts BASIC afresh, as on the Nano.
+
+![Spending by category on a CoCo 3](screens/categories_report3.png)
+![The budgets on a CoCo 3](screens/budgets3.png)
+
 ## Putting a new version on your disk
 
 ```bash
@@ -134,8 +175,11 @@ python3 update_disk.py /run/media/$USER/COCO2
 
 Given a folder (the whole card, or one folder on it), it looks at every
 `.DSK` under it and updates only the images that already hold the program
-(`LEDGER.BIN`): their three program files are replaced and every other file
-in them (the ledger) is checked byte for byte before the image is written.
+(`LEDGER.BIN`): their program files are replaced (and the CoCo 3
+edition's added to a disk from before it) and every other file in them
+(the ledger) is checked byte for byte before the image is written. A disk
+too full for both editions (about 70K) is left as it is and said so: copy
+its `FIN*.DAT` files to a fresh copy of `LEDGER.DSK`.
 Backup disks (`FINBAK.DAT`), new blank disks and other programs' disks are
 never written. Each updated image is first copied to a new
 `NAME.DSK.<date-time>.bak`, never over an earlier one. Nothing is deleted,
@@ -158,7 +202,8 @@ fails. A single `.DSK` can be given instead of a folder.
 
 ## The data
 
-Up to 60,000 transactions, 2,048 payees and 64 categories. A transaction
+Up to 60,000 transactions (17,408 on a CoCo 3), 2,048 payees and 64
+categories. A transaction
 is 8 bytes (the date, the category with a bit for a refund, the amount in
 cents up to 167,772.15, the payee). In the extended memory they are one array in date order, so a
 month or a year is a binary search and one pass along it, and every figure
@@ -197,14 +242,28 @@ ROM, which is why it behaves the same under either DOS. `LEDGER.BAS` loads
 ROMs, then `LEDGER.BIN` at `$2A00`. Quitting starts BASIC afresh: Disk
 BASIC keeps its own copy of each FAT, and must not use one from before.
 
+The CoCo 3 edition is the same source assembled with `COCO3` defined
+(`build.py` does both). The port's reads and writes are macros (`XRDA`,
+`XWRA`... in `defs.asm`) that are the port on the Nano and calls into
+`xmem3.asm` on the CoCo 3, which keeps the port's 20-bit addresses and maps
+each 8K block through a window at `$2000-$3FFF`; `video3.asm` is the
+screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
+`SETCAT`, nothing on the Nano). The program runs from `$4000` to `$FDFF`:
+`$4000-$7FFF` where BASIC loads it, and `$8000` up in physical blocks
+`$30-$33` of its own, which `LEDGER3.BAS` fills a block at a time (`POKE
+&HFFA2` and a `LOADM` of `LEDG3A`, `LEDG3B`...) without disturbing BASIC, in
+`$3C-$3F`, until the program starts.
+
 | | |
 |---|---|
 | `fin.asm` | start-up, the summary, the screen's frame, categories' order, entering the recurring payments due |
 | `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly) |
 | `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
+| `video3.asm` | the same on the CoCo 3's 256×192 in 16 colours |
 | `keys.asm` | the keyboard, its type-ahead, the field editor |
 | `num.asm` | 32-bit money, its formats (`1,234.56`, `4.5k`), dates |
 | `xmem.asm` | transactions and payees in the extended memory; sums |
+| `xmem3.asm` | the CoCo 3's 512K through the MMU, as the port |
 | `disk.asm` | RS-DOS files read and written through the controller |
 | `entry.asm` | adding and changing |
 | `list.asm` | the register: the search, a radix sort in the extended memory |
@@ -217,7 +276,13 @@ BASIC keeps its own copy of each FAT, and must not use one from before.
 ```bash
 python3 build.py --demo     # LEDGER.DSK, LEDGDEMO.DSK
 python3 test_ledger.py      # everything (-q: not the ten-year test)
+LEDGER_COCO3=1 python3 test_ledger.py      # the same on the CoCo 3 edition
 ```
+
+With `LEDGER_COCO3=1` the same tests run the CoCo 3 edition, in cocomini's
+`-3` mode (the GIME's 512K, MMU and 16-colour screen). It has also been run
+in XRoar as a CoCo 3 (and a 6309 one) with Tandy's ROMs and Disk BASIC 2.1:
+there the floppy controller has a real drive's timing and NMI.
 
 The tests run it in `basic/tools/cocomini` with the Nano's extended memory,
 under Microsoft's Disk BASIC and under NANO DOS. They check what it shows

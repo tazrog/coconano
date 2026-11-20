@@ -54,16 +54,21 @@ it, how to use it, and how it is put together.
 | Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROM sets and settings |
 | Settings | saved to `/COCO3.CFG` on the card |
 
-Not in this core: the CoCo 2 Nano's **virtual printer** (`/PRINTS`). The part
-was full with it; it was taken out to make room for the features above. PB0,
-the printer's BUSY line, reads ready, so `LLIST` and `PRINT #-2` run through
-into nothing instead of waiting. `src/io/printer_rx.v` and `sd_store`'s
-`PRINTER` parameter are still there to bring it back.
+The **virtual printer** is the CoCo 2 Nano's: `LLIST` and `PRINT #-2` (and
+any program that drives the serial printer, EDTASM+'s included) are filed on
+the card as `/PRINTS/PRINTnn.TXT`, the folder the SD card program makes. It
+is in the standard (6809) edition only. **F4** opens **PRINTS** in the menu,
+the jobs on the card in the order they were made; **Enter** shows one, a page of
+text at a time (**Down** for more, **Up** back, **Escape** to the list), as on
+the CoCo 2 Nano. The 6309 edition is full without it
+(`NO_PRINTER` in `src/edition_6309.v`), so there PB0, the printer's BUSY line,
+reads ready, and `LLIST` and `PRINT #-2` run through into nothing.
 
 Resource use (build @@VERSION@@): **@@LOGIC@@ logic, @@REG@@ registers,
 @@CLS@@ CLS, @@BSRAM@@ block RAM**. `pclk` reaches @@FMAX@@ MHz against its
-27 MHz requirement. With the printer in, the same sources came to 10324/10368
-CLS.
+27 MHz requirement. (Before the printer came back, at build 20261116.10b, the
+standard edition was 10034/10368; with it, an earlier build came to 10324/10368
+CLS.)
 
 ---
 
@@ -109,14 +114,14 @@ modes on W, and the traps through $FFF0. How it is checked is in
 `sim/cpu/README.md`. The menu's title bar reads **COCO 3 6309**.
 
 The core is twice the 6809's size, and the part was full, so this edition
-leaves out, to make room (`src/edition_6309.v` defines what goes):
+leaves out, to make room (`src/edition_6309.v` defines what goes), as well as
+the ROM sets that neither edition has now (`src/edition.v`):
 
 | Left out | Define |
 |---|---|
 | the cassette: playing tapes and `CSAVE` (tapes are still listed) | `NO_TAPE` |
 | the CoCo 2 Nano's extended memory port at $FF50 | `NO_XMEM` |
 | renaming files from the menu (the SD card program still renames) | `NO_RENAME` |
-| ROM sets: the card's `/ROMS` is always the machine | `NO_RSETS` |
 
 `build_6309.tcl` is made from `build.tcl` by the `Makefile` every time, so the
 two editions are always the same sources but for those. Build 20261116.04b:
@@ -261,30 +266,31 @@ into Disk BASIC 2.1 itself; a 16128-byte dump of the patched `$C000-$FEFF`
 (often passed round as `Disk21.bin`) works the same way, since its first 8 KB
 is that ROM.
 
-**Nothing is remembered unless a ROM set is picked.** Every power-up rebuilds
-the machine from `/ROMS`. A loose ROM picked from **ROM SETS** (an HDB-DOS,
+**Nothing is remembered.** Every power-up rebuilds the machine from `/ROM3`
+(or `/ROMS`). A loose ROM picked from **ROM SETS / CUSTOM ROMS** (an HDB-DOS,
 EDTASM) runs until the power goes off.
+
+### SUPER COCO NANO BASIC
+
+[`basic/`](basic/README.md) is this project's own BASIC for the CoCo 3: one
+32 KB ROM with Color, Extended, Disk and Super Extended BASIC's language and
+a disk system built in. Put `basic/build/COCO3.ROM` in `/ROM3` and no
+Microsoft or Tandy ROM is needed at all. Cartridges, disks and tapes work as
+they do with Tandy's: CoCo 2 and CoCo 3 cartridges start (Downland's `DK`
+start too), and the places in Tandy's ROM that cartridges and machine-code
+programs call directly (`$A928`, `$B99C`, `[$C004]` ...) are kept, as is
+the reset vector `$8C1B` that programs test for a CoCo 3. A Tandy disk ROM
+left beside it is left alone.
 
 ### ROM sets
 
-A **folder in `/CUSTOM`** is a whole machine, read by the same rules as
-`/ROMS`:
-
-```
-/ROMS/COCO3.ROM                 the standard machine
-/ROMS/DISK11.ROM
-/CUSTOM/HDBDOS/COCO3.ROM        the same ROM with HDB-DOS on top
-/CUSTOM/HDBDOS/DHDB.ROM
-/CUSTOM/EDTASM.ROM              a loose file: one session only
-```
-
-**ROM SETS** on the menu lists **STANDARD** (the `/ROMS` machine), the sets
-and the loose files; the one in use is starred. **Enter on a set** rebuilds
-the machine from it at once, cold (the cartridge is dropped and every drive
-emptied), and saves the choice in `COCO3.CFG` bytes 10-13, so every power-up
-comes up on that set until STANDARD is picked. Give a set a whole machine: one
-with only a disk ROM leaves it with none. If a saved set's folder has gone
-from the card, the machine builds from `/ROMS` instead.
+**Not in this firmware any more.** A folder in `/CUSTOM` used to be a whole
+machine of its own, picked from the menu and remembered in `COCO3.CFG`. That
+was taken out (`NO_RSETS`, `src/edition.v`) to make room for the print viewer
+on F4. The card's `/ROM3` (or `/ROMS`) is always the machine; a loose ROM in
+`/CUSTOM` still loads from the menu for one session; a folder there can be
+opened, and a ROM in it loaded the same way. A `COCO3.CFG` that names a set
+is read as the standard machine.
 
 ### With no ROM at all
 
@@ -321,7 +327,7 @@ BASIC never land in it.
 | **F2** or **Super** | DISKS |
 | **F3** | TAPES |
 | **F5, F6, Ctrl, Alt** | the CoCo 3's own F1, F2, CTRL and ALT -- F6 in the TAPES list rewinds the tape on the deck |
-| **F4** | SETTINGS |
+| **F4** | PRINTS: the print jobs, and a viewer for them (the 6309 edition, which has no printer: SETTINGS) |
 | **F8** | fast forward the tape past its last recording, at any time |
 | **Page Up / Page Down** (menu) | 16 rows at a time |
 | **F9 / F10 / F11** | mute / volume down / volume up |
@@ -486,11 +492,18 @@ rather than through the MMU, exactly as on the CoCo 2 Nano:
 | `$FF52` | address bits 7-0; writing it fetches the byte there |
 | `$FF53` | the byte at the address: a read gives it, a write stores one; either way the address then steps on by one |
 
-So the programs written for the CoCo 2 Nano's extended memory -- NANO LEDGER,
-the Nano games (CHOMP, PLANET GUARD, TANK ZONE, SWARM, APEX, HOLLOW, SUNCROWN,
-NANO BROS.) and the diagnostics disk -- run here unchanged. The CoCo 3's BASIC
-is Color and Extended BASIC underneath, and with Disk BASIC from `/ROMS` their
-`.DSK` images go in `/DISKS` and start as usual (`RUN"LEDGER"`, `LOADM`...).
+So the programs written for the CoCo 2 Nano's extended memory -- the Nano
+games (CHOMP, PLANET GUARD, TANK ZONE, SWARM, APEX, HOLLOW, SUNCROWN, NANO
+BROS.) and the diagnostics disk -- run here unchanged. The CoCo 3's BASIC is
+Color and Extended BASIC underneath, and with Disk BASIC from `/ROMS` their
+`.DSK` images go in `/DISKS` and start as usual (`LOADM`...).
+
+NANO LEDGER is the exception: its disk holds a CoCo 3 edition as well
+(`coco2/apps/finance`), and on a CoCo 3 `RUN"LEDGER"` starts that one -- the
+same program in the GIME's 16 colours, with its transactions in the CoCo 3's
+own 512K through the MMU rather than here, so it runs on a real CoCo 3 too.
+Both editions read and write the same ledger files, so the one disk goes
+between the CoCo 2 and the CoCo 3 Nano.
 Each one finds the port the way it does on a CoCo 2 Nano -- the address steps
 on when `$FF53` is read, which nothing on a real CoCo does -- so a program
 that says it needs a CoCo Nano finds one here.
@@ -622,8 +635,9 @@ CoCo 2 core's, unchanged.
 socket, FAT32, the catalogue and its folders, image loading, the disk sector
 server, tape playback and recording, the settings file, ROM sets, the auto
 start's file, renames and file creation. It is the CoCo 2 core's with the ROM
-rules above in place of that machine's 8/16/24 KB ones, and with the printer
-compiled out.
+rules above in place of that machine's 8/16/24 KB ones, and without the
+CoCo 2's print viewer (the printer itself is compiled out of the 6309
+edition only).
 
 ### Implementation notes
 
@@ -701,7 +715,7 @@ src/io/kbd_bridge.v      the keyboard bridge's serial link
 src/io/coco_joystick.v   DAC and comparator joystick model
 src/io/joystick_adc.v    the MCP3008
 src/io/tape_player.v     cassette playback; tape_record.v, CSAVE
-src/io/printer_rx.v      the virtual printer (not built; see What it does)
+src/io/printer_rx.v      the virtual printer (the standard edition only)
 src/sd/sd_spi.v          SPI for the card
 src/sd/sd_store.v        FAT32, catalogue, loader, disk server, tape, settings, files
 src/sound/coco_audio.v   the analogue sound path

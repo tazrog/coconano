@@ -85,6 +85,7 @@ wrong. A one-page key card closes the manual.</p>
     <li><span class="tn">1.2</span>Loading the program</li>
     <li><span class="tn">1.3</span>Today&#8217;s date</li>
     <li><span class="tn">1.4</span>How every screen works</li>
+    <li><span class="tn">1.5</span>On a CoCo&nbsp;3</li>
   </ol></div>
   <div class="tocpart"><div class="tp">Part 2 &middot; Day to day</div><ol>
     <li><span class="tn">2.1</span>The summary</li>
@@ -129,10 +130,13 @@ wrong. A one-page key card closes the manual.</p>
 
 <h3 class="sec" id="s-need"><span class="no">1.1</span>What you need</h3>
 <ul>
-  <li><b>A CoCo Nano.</b> The program keeps every transaction in the Nano&#8217;s
-  1&nbsp;MB of extended memory, so it runs on a Nano and not on an ordinary Color
-  Computer. Started on a machine without it, it says <code>NANO LEDGER needs the
-  CoCo Nano's extended memory.</code> and stops.</li>
+  <li><b>A CoCo Nano, or a CoCo&nbsp;3 with 512K.</b> On a CoCo&nbsp;2 the program
+  keeps every transaction in the Nano&#8217;s 1&nbsp;MB of extended memory, so it runs on
+  a Nano and not on an ordinary CoCo&nbsp;2; started on one without it, it says
+  <code>NANO LEDGER needs the CoCo Nano's extended memory.</code> and stops. On a
+  CoCo&nbsp;3, a real one or the Nano, the same disk starts the program&#8217;s CoCo&nbsp;3
+  edition, in colour (<a href="#s-coco3">section 1.5</a>); a 128K CoCo&nbsp;3 is told
+  <code>NANO LEDGER needs a CoCo 3 with 512K.</code></li>
   <li><b>Disk Extended Color BASIC or NANO DOS.</b> It behaves the same under either:
   it uses its own disk routines and calls nothing in the ROMs.</li>
   <li><b>A disk</b> holding the program: <code>LEDGER.DSK</code> for a new, empty
@@ -221,6 +225,30 @@ in the ledger stay as they are, and finding a payee or a category never minds ca
 <code>$</code>. Date fields take only figures, <code>/</code> and <code>.</code>.</p>
 <p>The program keeps up with a fast typist: keys pressed while it is drawing or working are
 kept and acted on in turn, and the arrow keys repeat while they are held down.</p>
+
+<h3 class="sec" id="s-coco3"><span class="no">1.5</span>On a CoCo&nbsp;3</h3>
+<p>The disk holds two editions of the program, and <code>RUN"LEDGER"</code> starts the
+one for the machine it is on. On a CoCo&nbsp;3 it is the <b>CoCo&nbsp;3 edition</b>: every
+screen, key, report and message in this manual is the same, in the same places, but drawn
+in 16 colours. Text is white on black and the title and key bars are blue; headings are
+yellow. In the charts income is green and spending orange; in the category report each
+category has a colour of its own; and a budget bar is green, turns yellow from 90% of the
+budget and orange past it. The pictures in the rest of this manual are the CoCo&nbsp;2
+edition&#8217;s.</p>
+<div class="pair">
+  <figure class="screen"><img src="img/coco3_summary.png" alt=""><figcaption><span class="fn">CoCo&nbsp;3</span>The summary.</figcaption></figure>
+  <figure class="screen"><img src="img/coco3_report2.png" alt=""><figcaption><span class="fn">CoCo&nbsp;3</span>Spending by category.</figcaption></figure>
+</div>
+<p><b>The same ledger on both.</b> The two editions read and write the same files
+(<a href="#s-files">section 6.3</a>), so one disk can go between a CoCo&nbsp;2 Nano and a
+CoCo&nbsp;3 and you carry on where you left off. The CoCo&nbsp;3 edition keeps the entries in
+the CoCo&nbsp;3&#8217;s own 512K, which holds <b>17,408 entries</b> (all years together)
+where the Nano holds 60,000; a ledger bigger than that loads on the Nano only, and the
+CoCo&nbsp;3 says <code>A ledger file could not be read in full.</code></p>
+<p><b>A real CoCo&nbsp;3</b> runs it with real floppy drives: the program waits for a
+drive&#8217;s motor to come up to speed and keeps track of each drive&#8217;s head itself. Its
+colours are those of a CoCo&nbsp;3 RGB monitor (and the Nano); on a composite television
+they come out differently.</p>
 
 <!-- ============================ PART 2 ============================ -->
 <h2 class="part" data-hue="green" id="s-daily"><span class="eyebrow">Part 2</span><span class="no">2</span><span class="t">Day to day</span></h2>
@@ -843,7 +871,7 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
 <h3 class="sec" id="s-limits"><span class="no">6.5</span>Limits</h3>
 <table class="two keep">
   <tr><th>Item</th><th>Limit</th></tr>
-  <tr><td>Entries</td><td>60,000 (all kept in the extended memory)</td></tr>
+  <tr><td>Entries</td><td>60,000 (all kept in the extended memory); 17,408 on a CoCo&nbsp;3</td></tr>
   <tr><td>One entry&#8217;s amount</td><td>0.01 to 167,772.15, either way (a <code>-</code> in front for a refund)</td></tr>
   <tr><td>Payees</td><td>2,048, names up to 19 letters (18 shown in the lists)</td></tr>
   <tr><td>Categories</td><td>64, names up to 11 letters</td></tr>

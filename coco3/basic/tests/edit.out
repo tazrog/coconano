@@ -1,0 +1,16 @@
+| 10                             |
+| 11                             |
+| 12                             |
+|OK                              |
+|EDIT 10                         |
+|10 PRINT "HLELO"                |
+|LIST                            |
+|10 PRINT "HLELO"                |
+|20 PRINT 5                      |
+|30 X=1                          |
+|OK                              |
+|RUN                             |
+|HLELO                           |
+| 5                              |
+|OK                              |
+|#                               |

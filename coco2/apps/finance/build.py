@@ -9,10 +9,21 @@
 It writes font.asm (the 4x7 characters, below), assembles the program
 (lwasm) and puts it on a disk:
 
-    LEDGER.BAS   the loader: RUN"LEDGER"
+    LEDGER.BAS   the loader: RUN"LEDGER" (on a CoCo 3 it runs LEDGER3)
     LEDGERH.BIN  the program's top part, for $8000 up: LOADMed at $2A00
                  with a few bytes at $7F00 that move it under the ROMs
     LEDGER.BIN   the rest, at $2A00
+
+and the CoCo 3 edition beside it (the same source assembled with COCO3:
+its own screen and memory, video3.asm and xmem3.asm), for a real CoCo 3
+with 512K as well as the Nano's:
+
+    LEDGER3.BAS  its loader
+    LEDG3A.BIN.. the parts for $8000 up, one 8K block each, LOADMed at
+                 $4000 with that block of the 512K put there (POKE &HFFA2)
+    LEDGER3.BIN  the part for $4000-$7FFF
+
+Both read and write the same FINCAT.DAT, FINPAY.DAT and FINyyyy.DAT.
 
 The ledger's own files (FINCAT.DAT, FINPAY.DAT, FINyyyy.DAT) are made by
 the program the first time it saves.
@@ -227,9 +238,9 @@ def split_high(binf):
     return decb_file(low, start), decb_file([(0x2A00, bytes(image)), (0x7F00, mover)], 0x7F00), len(image)
 
 
-def syms():
+def syms(name='ledger.sym'):
     out = {}
-    for l in open(os.path.join(BUILD, 'ledger.sym')):
+    for l in open(os.path.join(BUILD, name)):
         p = l.split()
         if len(p) == 3 and p[1] == 'EQU':
             out[p[0]] = int(p[2].lstrip('$'), 16)
@@ -396,30 +407,78 @@ def demo_ledger(seed=7, end=(2026, 11, 9)):
     return cats, pays, years, pack_date(*end)
 
 
-def main():
-    os.makedirs(BUILD, exist_ok=True)
-    write_font()
-    r = subprocess.run(['lwasm', '--format=decb', '-o', os.path.join(BUILD, 'ledger.bin'),
-                        '--list=' + os.path.join(BUILD, 'ledger.lst'),
-                        '--symbol-dump=' + os.path.join(BUILD, 'ledger.sym'), 'fin.asm'],
+def assemble(name, defs=()):
+    r = subprocess.run(['lwasm', '--format=decb', '-o', os.path.join(BUILD, name + '.bin'),
+                        '--list=' + os.path.join(BUILD, name + '.lst'),
+                        '--symbol-dump=' + os.path.join(BUILD, name + '.sym')]
+                       + ['--define=' + d for d in defs] + ['fin.asm'],
                        cwd=HERE, capture_output=True, text=True)
     if r.returncode:
         print(r.stdout[-8000:], r.stderr[-4000:])
         sys.exit(1)
-    sym = syms()
+    return open(os.path.join(BUILD, name + '.bin'), 'rb').read(), syms(name + '.sym')
+
+
+PB_HI = 0x30            # defs.asm: the physical blocks of the CoCo 3 edition's $8000 up
+
+
+def coco3_files(binf, sym):
+    """the CoCo 3 edition as its files: [(name, LOADM file)], the loader"""
+    assert sym['VARSEND'] <= 0xFE00, 'the CoCo 3 variables run past $FDFF: $%04X' % sym['VARSEND']
+    segs, start = decb_segments(binf)
+    assert start < 0x8000, 'the CoCo 3 start must be below $8000 (it maps the rest)'
+    mem = {}
+    for a, data in segs:
+        for k, v in enumerate(data):
+            assert 0x4000 <= a + k < 0xFE00, 'CoCo 3 code outside $4000-$FDFF: $%04X' % (a + k)
+            mem[a + k] = v
+
+    def part(lo, hi, at):
+        used = [a for a in mem if lo <= a < hi]
+        if not used:
+            return None
+        a0, a1 = min(used), max(used) + 1
+        return decb_file([(at + a0 - lo, bytes(mem.get(a, 0) for a in range(a0, a1)))], 0x4000)
+    out, pokes = [], []
+    for i in range(4):
+        f = part(0x8000 + i * 0x2000, 0xA000 + i * 0x2000, 0x4000)
+        if f:
+            n = 'LEDG3' + chr(65 + i)
+            out.append((n, f))
+            pokes.append('POKE&HFFA2,%d:LOADM"%s"' % (PB_HI + i, n))
+    used = [a for a in mem if a < 0x8000]
+    a0, a1 = min(used), max(used) + 1
+    out.append(('LEDGER3', decb_file([(a0, bytes(mem.get(a, 0) for a in range(a0, a1)))], start)))
+    bas = ('10 CLEAR 200,&H29FF\r'
+           '20 ' + ':'.join(pokes) + '\r'
+           '30 POKE&HFFA2,58:LOADM"LEDGER3":EXEC\r')
+    return out, bas
+
+
+def main():
+    os.makedirs(BUILD, exist_ok=True)
+    write_font()
+    binf, sym = assemble('ledger')
+    bin3, sym3 = assemble('ledger3', ['COCO3'])
     assert sym['lowend'] <= 0x8000, 'the low part runs past $7FFF: $%04X' % sym['lowend']
     assert sym['VARSEND'] <= 0xFE00, 'the variables run past $FDFF: $%04X' % sym['VARSEND']
-    bas = '10 CLEAR 200,&H29FF:LOADM"LEDGERH":EXEC:LOADM"LEDGER":EXEC\r'
-    binf = open(os.path.join(BUILD, 'ledger.bin'), 'rb').read()
+    bas = ('10 CLEAR 200,&H29FF:IF PEEK(&HFFFE)=140 THEN RUN"LEDGER3"\r'
+           '20 LOADM"LEDGERH":EXEC:LOADM"LEDGER":EXEC\r')
     low, high, nhigh = split_high(binf)
+    parts3, bas3 = coco3_files(bin3, sym3)
     d = disk.blank()
     disk.put(d, 'LEDGER', 'BAS', bas.encode(), 0, True)
     disk.put(d, 'LEDGERH', 'BIN', high, 2, False)
     disk.put(d, 'LEDGER', 'BIN', low, 2, False)
+    disk.put(d, 'LEDGER3', 'BAS', bas3.encode(), 0, True)
+    for n, f in parts3:
+        disk.put(d, n, 'BIN', f, 2, False)
     open(os.path.join(BUILD, 'ledger.dsk'), 'wb').write(d)
     open(os.path.join(HERE, 'LEDGER.DSK'), 'wb').write(d)
     print('code $2A00-$%04X and $8000-$%04X, variables $C000-$%04X' % (
         sym['lowend'], sym['progend'], sym['VARSEND']))
+    print('CoCo 3: code $4000-$%04X, variables to $%04X; %s' % (
+        sym3['progend'], sym3['VARSEND'], ' '.join(n for n, f in parts3)))
     if '--demo' in sys.argv:
         cats, pays, years, wd = demo_ledger()
         d2 = bytearray(d)

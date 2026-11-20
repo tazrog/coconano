@@ -28,6 +28,12 @@
  *     -x FILE        the extended memory (-X) preloaded from FILE, at 0
  *     -o FILE        at the end, the picture as a 320 x 240 PPM
  *     -Y FILE        at the end, the extended memory (-X) to FILE, 1 MB
+ *                    (with -3, the 512K)
+ *     -3             a CoCo 3's GIME, enough of it for a program started
+ *                    from (CoCo 2) BASIC: 512K and the MMU (task 0),
+ *                    INIT0 and the constant page, the video registers and
+ *                    the palette, its graphics modes in the picture; and
+ *                    stdin's P ADDR LEN dumps the 512K by physical address
  *
  * The 6809 is XRoar's (GPL v3+, Ciaran Anscomb), built from an XRoar source
  * tree as sim/cpu/ref6809 is.  Around it: 64K of RAM, the 16 KB BASIC ROM at
@@ -59,6 +65,19 @@ extern const struct partdb_entry mc6809_part;
 static struct MC6809 *cpu;
 
 static uint8_t ram[65536];
+/* -3: a CoCo 3's GIME as far as a program run from CoCo 2 BASIC needs it:
+   512K, the MMU (task 0), INIT0, the video registers and the palette, and
+   the GIME's graphics modes drawn from the physical memory */
+static int coco3;
+static uint8_t *gram;                     /* 512K */
+static uint8_t gmmu[16] = {0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f};
+static uint8_t gime[16], gpal[16];
+static inline uint8_t *lram(uint16_t a) {
+	if (!coco3) return &ram[a];
+	if (a >= 0xfe00 && a < 0xff00 && (gime[0] & 8)) return &gram[0x7fe00 + (a & 0xff)];
+	unsigned task = (gime[1] & 1) << 3;
+	return &gram[(((unsigned)gmmu[task | (a >> 13)] & 0x3f) << 13) | (a & 0x1fff)];
+}
 static uint8_t rom[16384];
 static uint8_t cart[16384];
 static int     have_cart, cart_size;
@@ -298,6 +317,9 @@ static uint8_t rd(uint16_t a) {
 			if (a == 0xff53) { uint8_t v = xram[xaddr]; xaddr = (xaddr + 1) & XMASK; return v; }
 			return xaddr >> (8 * (0xff52 - a));
 		}
+		if (coco3 && a >= 0xff90 && a < 0xffa0) return gime[a & 15];
+		if (coco3 && a >= 0xffa0 && a < 0xffb0) return gmmu[a & 15];
+		if (coco3 && a >= 0xffb0 && a < 0xffc0) return gpal[a & 15];
 		if (a >= 0xfff0) return rom[0x3ff0 + (a & 15)];
 		return 0xff;
 	}
@@ -306,7 +328,7 @@ static uint8_t rd(uint16_t a) {
 		if (!have_cart) return 0xff;
 		return cart[(a - 0xc000) % cart_size];
 	}
-	return ram[a];
+	return *lram(a);
 }
 
 static int watch = -1, nwatch;
@@ -328,6 +350,9 @@ static void wr(uint16_t a, uint8_t v) {
 			if (a == 0xff53) { xram[xaddr] = v; xaddr = (xaddr + 1) & XMASK; }
 			else { int sh = 8 * (0xff52 - a); xaddr = ((xaddr & ~(0xffu << sh)) | ((uint32_t)v << sh)) & XMASK; }
 		}
+		else if (coco3 && a >= 0xff90 && a < 0xffa0) gime[a & 15] = v;
+		else if (coco3 && a >= 0xffa0 && a < 0xffb0) gmmu[a & 15] = v & 0x3f;
+		else if (coco3 && a >= 0xffb0 && a < 0xffc0) gpal[a & 15] = v & 0x3f;
 		else if (a >= 0xffc0 && a < 0xffe0) {
 			if (a < 0xffd4) { sam_vf = (sam_vf & ~(1 << ((a - 0xffc0) >> 1))) | ((a & 1) << ((a - 0xffc0) >> 1));
 				if (vid_log) fprintf(stderr, "sam V=%d F=$%04x line %d\n", sam_vf & 7, (sam_vf >> 3) << 9, vid_line()); }
@@ -336,7 +361,7 @@ static void wr(uint16_t a, uint8_t v) {
 		}
 		return;
 	}
-	if (ty || a < 0x8000) ram[a] = v;
+	if (ty || a < 0x8000) *lram(a) = v;
 }
 
 /* --- time: 0.894886 MHz, 57 cycles a line, 262 lines a field ------------ */
@@ -495,7 +520,7 @@ static void print_screen(void) {
 	for (int r = 0; r < 16; r++) {
 		putchar('|');
 		for (int c = 0; c < 32; c++) {
-			uint8_t v = ram[0x400 + r * 32 + c];
+			uint8_t v = *lram(0x400 + r * 32 + c);
 			int ch;
 			if (v & 0x80) ch = '#';
 			else { ch = v & 0x3f; if (ch < 0x20) ch += 0x40; }
@@ -586,7 +611,32 @@ static const uint8_t BLACK[3] = {0, 0, 0}, GREEN[3] = {0x07,0xFF,0x00}, BUFF[3] 
 static uint8_t frame[FW * FH * 3];
 static void px(int x, int y, const uint8_t *c) { uint8_t *p = frame + (y * FW + x) * 3; p[0] = c[0]; p[1] = c[1]; p[2] = c[2]; }
 static int clamp8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static void gime_rgb(uint8_t v, uint8_t *c) {
+	int r = ((v >> 4) & 2) | ((v >> 2) & 1), g = ((v >> 3) & 2) | ((v >> 1) & 1), b = ((v >> 2) & 2) | (v & 1);
+	c[0] = r * 85; c[1] = g * 85; c[2] = b * 85;
+}
+static void render_gime(void) {
+	static const int hb[8] = {16, 20, 32, 40, 64, 80, 128, 160};
+	static const int lpf[4] = {192, 200, 192, 225};
+	int bpr = hb[(gime[9] >> 2) & 7], cres = gime[9] & 3, lines = lpf[(gime[9] >> 5) & 3];
+	int ppb = cres == 0 ? 8 : cres == 1 ? 4 : 2, w = bpr * ppb, bits = 8 / ppb;
+	uint32_t base = ((uint32_t)gime[13] << 11) | ((uint32_t)gime[14] << 3);
+	uint8_t c[3];
+	gime_rgb(gime[10], c);
+	for (int y = 0; y < FH; y++) for (int x = 0; x < FW; x++) px(x, y, c);
+	int x0 = (FW - w) / 2, y0 = (FH - lines) / 2;
+	if (x0 < 0) x0 = 0;
+	for (int y = 0; y < lines && y0 + y < FH; y++) {
+		const uint8_t *src = gram + ((base + (uint32_t)y * bpr) & 0x7ffff);
+		for (int x = 0; x < w && x0 + x < FW; x++) {
+			int b = src[(x * bits) >> 3], sh = 8 - bits - ((x * bits) & 7);
+			gime_rgb(gpal[(b >> sh) & ((1 << bits) - 1)], c);
+			px(x0 + x, y0 + y, c);
+		}
+	}
+}
 static void render(void) {
+	if (coco3 && !(gime[0] & 0x80) && (gime[8] & 0x80)) { render_gime(); return; }
 	uint8_t ff22 = pia1.out[1];
 	int ag = ff22 >> 7, gm = (ff22 >> 4) & 7, css = (ff22 >> 3) & 1;
 	int v = sam_vf & 7, base = (sam_vf >> 3) << 9;
@@ -608,7 +658,7 @@ static void render(void) {
 		bpr = (!ag || gm == 2 || gm == 4 || gm == 6 || gm == 7) ? 32 : 16;
 		int row_base = (v & 1) ? (y / odd_l[v >> 1]) * bpr : (y / even_l[v >> 1]) * 32;
 		int line = y % 12;
-		const uint8_t *src = ram + ((base + row_base) & 0xffff);
+		const uint8_t *src = lram((base + row_base) & 0xffff);
 		int bits[256];
 		for (int x = 0; x < 256; x++) {
 			const uint8_t *c = BLACK;
@@ -693,10 +743,14 @@ static int live_input(void) {
 		} else if (buf[0] == 'w' && sscanf(buf + 1, "%x", &a) == 1) {
 			char *q = buf + 1;
 			strtoul(q, &q, 16);
-			for (;;) { char *e; unsigned long v = strtoul(q, &e, 16); if (e == q) break; ram[a++ & 0xffff] = v; q = e; }
+			for (;;) { char *e; unsigned long v = strtoul(q, &e, 16); if (e == q) break; *lram(a++ & 0xffff) = v; q = e; }
 		} else if (buf[0] == 'd' && sscanf(buf + 1, "%x %x", &a, &b) == 2) {
 			fprintf(stderr, "d %04x:", a);
-			for (int i = 0; i < b && i < 4096; i++) fprintf(stderr, " %02x", ram[(a + i) & 0xffff]);
+			for (int i = 0; i < b && i < 4096; i++) fprintf(stderr, " %02x", *lram((a + i) & 0xffff));
+			fputc('\n', stderr); fflush(stderr);
+		} else if (buf[0] == 'P' && coco3 && sscanf(buf + 1, "%x %x", &a, &b) == 2) {
+			fprintf(stderr, "d %05x:", a);
+			for (int i = 0; i < b && i < 4096; i++) fprintf(stderr, " %02x", gram[(a + i) & 0x7ffff]);
 			fputc('\n', stderr); fflush(stderr);
 		} else if (buf[0] == 'q') return 0;
 		len -= (nl + 1 - buf);
@@ -717,7 +771,7 @@ int main(int argc, char **argv) {
 	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
 	const char *charromf = NULL, *audiocmd = NULL;
 	if (getenv("COCOMINI_GAP")) sscanf(getenv("COCOMINI_GAP"), "%x,%u", &gap_pc, &gap_max);
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:3")) != -1) {
 		switch (opt) {
 		case 'G': live = 1; charromf = optarg; break;
 		case 'A': audiocmd = optarg; break;
@@ -740,6 +794,7 @@ int main(int argc, char **argv) {
 		case 'o': ofile = optarg; break;
 		case 'Y': yfile = optarg; break;
 		case 'u': unpaced = 1; break;
+		case '3': coco3 = 1; if (!gram) gram = calloc(0x80000, 1); break;
 		case 'D': if (ndsk < 4) {
 				FILE *df = fopen(optarg, "rb");
 				dsk[ndsk] = calloc(DSK_SIZE, 1);
@@ -836,7 +891,10 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (audio_out) pclose(audio_out);
-	if (yfile && xram) {
+	if (yfile && coco3) {                  /* -3: the 512K as it is */
+		FILE *yf = fopen(yfile, "wb");
+		if (yf) { fwrite(gram, 1, 0x80000, yf); fclose(yf); }
+	} else if (yfile && xram) {
 		FILE *yf = fopen(yfile, "wb");
 		if (yf) { fwrite(xram, 1, XMASK + 1, yf); fclose(yf); }
 	}

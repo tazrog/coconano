@@ -8,16 +8,17 @@
 ; days just past).
 ; ===========================================================================
 
+ ifndef COCO3
 ; xmtest: carry clear if the Nano's port is there (the address steps on
 ; when $FF53 is read)
 xmtest  lda     #$20
-        sta     XM1
+        XS1A       
         sta     XM2
-        lda     XMD
+        XRDA       
         lda     XM2
         cmpa    #$21
         bne     xmt9
-        lda     XMD
+        XRDA       
         lda     XM2
         cmpa    #$22
         bne     xmt9
@@ -27,7 +28,7 @@ xmt9    orcc    #1
         rts
 
 ; xset: the port to bank A, address X (the fetch starts)
-xset    sta     XM0
+xset    XS0A       
         stx     XM1
         rts
 
@@ -42,12 +43,14 @@ xget3   pshs    a
         puls    a,pc
 xput3   pshs    a
         lda     ,x
-        sta     XM0
+        XS0A       
         lda     1,x
-        sta     XM1
+        XS1A       
         lda     2,x
         sta     XM2
         puls    a,pc
+
+ endc
 
 ; recad: the port at transaction D.  Registers kept.
 recad   pshs    d
@@ -63,36 +66,50 @@ recad   pshs    d
         rol     rtmp
         pshs    a
         lda     rtmp
-        sta     XM0
+        XS0A       
         puls    a
-        sta     XM1
-        stb     XM2             ; (last: it fetches)
+        XS1A       
+        XS2B                    ; (last: it fetches)
         puls    d,pc
 
 ; getrec: transaction D into REC.  putrec: REC out to transaction D.
 getrec  pshs    d,x
         jsr     recad
         ldx     #REC
+ ifdef COCO3
+        pshs    y
+        ldy     #RECLEN
+        jsr     xrdn
+        puls    y
+ else
         ldb     #RECLEN
-gr1     lda     XMD
+gr1     XRDA       
         sta     ,x+
         decb
         bne     gr1
+ endc
         puls    d,x,pc
 putrec  pshs    d,x
         jsr     recad
         ldx     #REC
+ ifdef COCO3
+        pshs    y
+        ldy     #RECLEN
+        jsr     xwrn
+        puls    y
+ else
         ldb     #RECLEN
 pr1     lda     ,x+
-        sta     XMD
+        XWRA       
         decb
         bne     pr1
+ endc
         puls    d,x,pc
 
 ; recdate: D the date of transaction D
 recdate jsr     recad
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         rts
 
 ; lbound: D the first transaction dated D or later (nrec if none)
@@ -198,15 +215,21 @@ mc9     rts
 ; xrdchunk/xwrchunk: mvc bytes between the port and SCRATCH
 xrdchunk ldx    #SCRATCH
         ldy     mvc
-xr1     lda     XMD
+ ifdef COCO3
+        jmp     xrdn
+ endc
+xr1     XRDA       
         sta     ,x+
         leay    -1,y
         bne     xr1
         rts
 xwrchunk ldx    #SCRATCH
         ldy     mvc
+ ifdef COCO3
+        jmp     xwrn
+ endc
 xw1     lda     ,x+
-        sta     XMD
+        XWRA       
         leay    -1,y
         bne     xw1
         rts
@@ -325,7 +348,7 @@ getpay  pshs    d,x,u
         jsr     payad
         ldu     #PAYB
         ldb     #PAYLEN
-gp1     lda     XMD
+gp1     XRDA       
         sta     ,u+
         decb
         bne     gp1
@@ -335,7 +358,7 @@ putpay  pshs    d,x,u
         ldu     #PAYB
         ldb     #PAYLEN
 pp2     lda     ,u+
-        sta     XMD
+        XWRA       
         decb
         bne     pp2
         lda     #1
@@ -348,7 +371,7 @@ payname pshs    d,x,u
         jsr     payad
         ldu     #PNAME
         ldb     #NAMELEN
-pn1     lda     XMD
+pn1     XRDA       
         sta     ,u+
         decb
         bne     pn1
@@ -453,23 +476,27 @@ sr0     clr     ,x+
         jsr     lbound
         tfr     d,y
         jsr     recad
-sr1     cmpy    nrec
+ ifdef COCO3
+sr1     cmpy    nrec            ; (the CoCo 3: a whole entry at a time)
         bhs     sr8
-        lda     XMD             ; the date
-        ldb     XMD
+        pshs    y
+        ldx     #srbuf
+        ldy     #RECLEN
+        jsr     xrdn
+        puls    y
+        ldd     srbuf           ; the date
         cmpd    d_to
         bhi     sr8
-        lda     XMD             ; the category: its total
+        lda     srbuf+R_CAT     ; the category: its total
         sta     srneg
         anda    #MAXCAT-1
         ldb     #4
         mul
         ldx     #cattot
         abx
-        lda     XMD             ; += the amount
+        lda     srbuf+R_AMT     ; += the amount
         sta     sram
-        lda     XMD
-        ldb     XMD
+        ldd     srbuf+R_AMT+1
         tst     srneg
         bmi     sr3
         addd    2,x
@@ -481,14 +508,50 @@ sr1     cmpy    nrec
         inc     ,x
         bra     sr2
 sr3     jsr     subamt          ; (-= it: R_NEG)
-sr2     lda     XMD             ; the payee: skipped
-        lda     XMD
+sr2     jsr     kpoll
+        leay    1,y
+        ldd     tcnt
+        addd    #1
+        std     tcnt
+        bra     sr1
+ else
+sr1     cmpy    nrec
+        bhs     sr8
+        XRDA                    ; the date
+        XRDB       
+        cmpd    d_to
+        bhi     sr8
+        XRDA                    ; the category: its total
+        sta     srneg
+        anda    #MAXCAT-1
+        ldb     #4
+        mul
+        ldx     #cattot
+        abx
+        XRDA                    ; += the amount
+        sta     sram
+        XRDA       
+        XRDB       
+        tst     srneg
+        bmi     sr3
+        addd    2,x
+        std     2,x
+        lda     1,x
+        adca    sram
+        sta     1,x
+        bcc     sr2
+        inc     ,x
+        bra     sr2
+sr3     jsr     subamt          ; (-= it: R_NEG)
+sr2     XRDA                    ; the payee: skipped
+        XRDA       
         jsr     kpoll
         leay    1,y
         ldd     tcnt
         addd    #1
         std     tcnt
         bra     sr1
+ endc
 sr8     jsr     inout
         puls    d,x,y,u,pc
 

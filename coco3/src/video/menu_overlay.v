@@ -70,6 +70,16 @@ module menu_overlay (
     input  wire        tape_atend,     // ... or on past its last recording
     input  wire        cfg_present, cfg_valid,
 
+    // The print viewer (not in the 6309 edition, which has no printer): a
+    // page of a print file in names[1536-2047], drawn from byte view_start,
+    // one line to a row.  view_end is where the last row stopped, for the
+    // menu's DOWN.
+    input  wire        view_on,
+    input  wire        view_ready,
+    input  wire [8:0]  view_start,
+    input  wire [9:0]  view_len,
+    output reg  [9:0]  view_end,
+
     output wire [10:0] name_addr,
     input  wire [7:0]  name_char,    // valid 1 clock after name_addr
 
@@ -82,7 +92,7 @@ module menu_overlay (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
+               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
 
     // --- panel geometry ------------------------------------------------------
     // The panel is the whole active raster, so the menu is the screen rather
@@ -153,7 +163,8 @@ module menu_overlay (
 
     wire in_list  = (trow >= ROW_FIRST) && (trow < ROW_FIRST + VIS_ROWS);
     wire [7:0] entry = win + {3'd0, (trow - ROW_FIRST)};
-    wire entry_ok = in_list && (entry < total_rows);
+    // The viewer takes the list's rows over: no labels, cursor or tree.
+    wire entry_ok = in_list && (entry < total_rows) && !view_on;
     wire is_sel   = entry_ok && (entry == sel);
 
     // A file row draws its name out of the catalogue RAM; everything else
@@ -237,7 +248,7 @@ module menu_overlay (
     // takes no row of the list.  In the white of the selection bar on the
     // selected row, dim everywhere else.
     wire file_lvl = (level == L_CART) || (level == L_DISK) || (level == L_TAPE)
-                 || (level == L_ROM);
+                 || (level == L_ROM) || (level == L_PRN);
     wire tr_last  = (entry == total_rows - 8'd1);
     wire tr_here  = (tcol == tr_col);
     wire tr_next  = (tcol == tr_col + 6'd1);
@@ -291,11 +302,34 @@ module menu_overlay (
     wire set_star = (rs_row && rs_std)
                  || (on_file_row && (level == L_ROM) && rs_seen && (file_ix[6:0] == rs_idx));
 
+`ifndef NO_PRINTER
+    // --- the print viewer ---------------------------------------------------
+    // Rows 2-17, columns 2-57: 56 characters a row.  Each row starts where the
+    // one above stopped -- just after a line feed, or 56 characters on -- so
+    // the start of every row is worked out as the raster goes down the
+    // panel: vrow is the row being drawn, and on its last scanline the first
+    // line feed in it (or the end of the page's bytes) says where the next
+    // one starts.  A carriage return, like every other control code, is a
+    // blank, so CR LF and a bare LF both end a line.  (The CoCo 2 core's.)
+    localparam [5:0] VC0 = 6'd2, VW = 6'd56;
+    reg  [9:0] vrow, vnext;
+    reg        veol, vfound;
+    wire       in_vcols = (tcol >= VC0) && (tcol < VC0 + VW);
+    wire [9:0] vaddr    = vrow + {4'd0, tcol - VC0};
+    wire       vpast    = (vaddr >= view_len);
+    wire       in_view  = view_on && view_ready && in_text && in_list && in_vcols;
+`else
+    wire       in_view  = 1'b0;
+    wire [9:0] vaddr    = 10'd0;
+    always @(posedge clk) view_end <= 10'd0;
+`endif
+
     wire is_name = drv_name || ren_old || rs_name
                 || (on_file_row && in_name)
                 || path1 || path2;
 
-    assign name_addr = drv_name ? {1'b1, 4'd0, 1'b1, act_drive, vcol[2:0] - 3'd4}
+    assign name_addr = in_view ? {2'b11, vaddr[8:0]}
+                     : drv_name ? {1'b1, 4'd0, 1'b1, act_drive, vcol[2:0] - 3'd4}
                      : (path1 || path2) ? {1'b1, 4'd0, 2'b00, path2, pcol[2:0]}
                      : ren_old ? {1'b0, ren_idx, tcol[2:0] - 3'd1}
                      : rs_name ? {1'b1, 4'd0, 3'b010, ncol}
@@ -464,6 +498,7 @@ module menu_overlay (
             L_TAPE: title = "COCO 3  >  TAPES        ";
             L_ROM:  title = "COCO 3  >  ROM SETS     ";
             L_SET:  title = "COCO 3  >  SETTINGS     ";
+            L_PRN:  title = "COCO 3  >  PRINTS       ";
             default: title = "COCO 3                  ";
 `endif
         endcase
@@ -700,8 +735,50 @@ module menu_overlay (
     reg        lselA, lselB;             // ... on the selected row
 
     // The A registers plus the catalogue's answer make the glyph address; the
-    // ROM's own clock of latency is the pipeline's B stage.
+    // ROM's own clock of latency is the pipeline's B stage.  In the viewer,
+    // anything that is not a printable character is a blank.
+`ifndef NO_PRINTER
+    reg        viewA, vblankA;           // a viewer cell, and one past its line
+    wire       vshow   = !vblankA && !name_char[7] && (name_char[6:5] != 2'b00)
+                      && (name_char != 8'h7F);
+    assign cg_addr = glyph_ix(viewA ? (vshow ? name_char : 8'h20)
+                            : isnameA ? name_char : fixedA, growA);
+
+    // Where each viewer row starts (see "the print viewer" above).  name_char
+    // on a cell's last pixel is that cell's byte.
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            vrow <= 10'd0; vnext <= 10'd0; veol <= 1'b0; vfound <= 1'b0;
+            view_end <= 10'd0; viewA <= 1'b0; vblankA <= 1'b0;
+        end else begin
+            viewA   <= in_view;
+            vblankA <= veol || vpast;
+            if (hcount == 10'd0) begin
+                veol   <= 1'b0;
+                vfound <= 1'b0;
+            end
+            if (vcount == PY0) begin
+                vrow <= {1'b0, view_start};
+            end else if (in_text && in_list && in_vcols && (gcol == 3'd7) && !veol
+                         && (vpast || (name_char == 8'h0A))) begin
+                veol <= 1'b1;
+                if (!vfound) begin
+                    vfound <= 1'b1;
+                    vnext  <= vpast ? view_len : (vaddr + 10'd1);
+                end
+            end
+            // the end of a row's last scanline, just right of the text
+            if ((hcount == PX0 + PW) && (vcount >= PY0) && (vcount < PY0 + PH)
+                && in_list && (gsub == 4'd15)) begin
+                vrow <= vfound ? vnext : (vrow + {4'd0, VW});
+                if (trow == ROW_FIRST + VIS_ROWS - 1)
+                    view_end <= vfound ? vnext : (vrow + {4'd0, VW});
+            end
+        end
+    end
+`else
     assign cg_addr = glyph_ix(isnameA ? name_char : fixedA, growA);
+`endif
     wire [7:0] font_q = cg_data;
 
     always @(posedge clk or negedge rst_n) begin

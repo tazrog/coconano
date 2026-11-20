@@ -79,6 +79,10 @@ module menu_overlay (
     input  wire        no_basic, tape_mounted,
     input  wire [6:0]  tape_idx,
     input  wire        tape_home, tape_atend, cfg_present, cfg_valid,
+    input  wire        view_on, view_ready,
+    input  wire [8:0]  view_start,
+    input  wire [9:0]  view_len,
+    output wire [9:0]  view_end,
     output wire [10:0] name_addr,
     input  wire [7:0]  name_char,
     output wire [10:0] cg_addr,
@@ -87,7 +91,7 @@ module menu_overlay (
     output reg  [23:0] ovl_rgb
 );
     initial begin ovl_on = 1'b0; ovl_rgb = 24'd0; end
-    assign name_addr = 11'd0; assign cg_addr = 11'd0;
+    assign name_addr = 11'd0; assign cg_addr = 11'd0; assign view_end = 10'd0;
 endmodule
 
 module pillarbox (

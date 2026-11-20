@@ -23,14 +23,35 @@
 
         include "defs.asm"
 
+
+ ifndef COCO3
         org     $2A00
+ else
+        org     $4000
+ endc
 start   orcc    #$50            ; the machine to itself: no interrupts,
         lds     #STACKTOP       ;   all RAM (the code from $8000 is there)
+ ifdef COCO3
+        ldd     #PB_HI*256+PB_HI+1      ; (on a CoCo 3, in blocks of its
+        std     $FFA4                   ;   own: LEDGER3.BAS put it there)
+        ldd     #(PB_HI+2)*256+PB_HI+3
+        std     $FFA6
+ endc
         sta     $FFDF
+        lda     #$7E            ; an NMI does nothing (the controller gives
+        sta     $0109           ;   one at the end of each command on a real
+        ldx     #nmiret         ;   CoCo; Disk BASIC's own answer to it is
+        stx     $010A           ;   not there any more)
         ldx     #VARS           ; (the board's RAM is not zero)
 st0     clr     ,x+
         cmpx    #VARSEND
         blo     st0
+
+ ifdef COCO3
+        ldd     #$FFFF          ; (the drives' heads: not known yet)
+        std     dk_tt
+        std     dk_tt+2
+ endc
         jsr     vinit
         jsr     xmtest
         bcc     st1
@@ -56,8 +77,17 @@ st2     tst     loaderr
 st3     jsr     askdate
         jmp     dash
 
+
+ ifndef COCO3
 s_noxm  fcc     "NANO LEDGER needs the CoCo Nano's extended memory."
+ else
+s_noxm  fcc     "NANO LEDGER needs a CoCo 3 with 512K."
+ endc
         fcb     0
+nmiret  rti
+ ifdef COCO3
+mmu0    fcb     $38,$39,$3A,$3B,$3C,$3D,$3E,$3F
+ endc
 s_load  fcc     "Reading the ledger..."
         fcb     0
 s_lderr fcc     "A ledger file could not be read in full. (a key)"
@@ -718,6 +748,14 @@ qt2     ldx     #s_qquit
         jsr     ask
         bcs     qt9
 quitnow clr     DSKREG          ; BASIC started afresh (cold: Disk BASIC
+ ifdef COCO3
+        ldx     #mmu0           ; (a CoCo 3: its memory as BASIC had it;
+        ldu     #$FFA0          ;   the reset puts the rest back)
+qn1     lda     ,x+
+        sta     ,u+
+        cmpu    #$FFA8
+        blo     qn1
+ endc
         sta     $FFD8           ;   keeps a copy of each FAT, and must
         sta     $FFDE           ;   not use one from before)
         clr     $0071
@@ -956,7 +994,9 @@ dashchart lda   #8
         ldb     #1
         jsr     at
         ldx     #s_last12
+        SETTF   C_HEAD
         jsr     puts
+        SETTF   C_TEXT
         jsr     legend
         lda     ds_m            ; from 11 months back
         ldb     ds_y
@@ -1007,7 +1047,9 @@ legend  pshs    d,x
         ldb     #3
         jsr     spaces
         lda     #127            ; (a solid block)
+        SETTF   C_IN
         jsr     putc
+        SETTF   C_TEXT
         ldx     #s_lgi
         jsr     puts
         ldb     #2
@@ -1059,7 +1101,9 @@ dashtop lda     #17
         ldb     #1
         jsr     at
         ldx     #s_top
+        SETTF   C_HEAD
         jsr     puts
+        SETTF   C_TEXT
         lda     ds_m
         ldb     ds_y
         jsr     monthsum
@@ -1107,6 +1151,23 @@ dt9     tst     nrank
         ldx     #s_nospend
         jsr     puts
 dt10    rts
+
+ ifdef COCO3
+; bbcol: the budget bar's colour by its length D (77 the budget): green,
+; yellow from 90%, orange past it
+bbcol   pshs    cc,d
+        cmpd    #77
+        bhi     bbc1
+        cmpd    #69
+        bhi     bbc2
+        lda     #C_IN
+        bra     bbc3
+bbc1    lda     #C_OUT
+        bra     bbc3
+bbc2    lda     #C_HEAD
+bbc3    sta     gcol
+        puls    cc,d,pc
+ endc
 s_top   fcc     "THIS MONTH'S BIGGEST SPENDING"
         fcb     0
 s_nobud fcc     "(no budget)"
@@ -1150,11 +1211,15 @@ budbar  pshs    d,x,u
         sta     gw
         lda     #6
         sta     gh
+        SETGC   C_GRID
         jsr     frame
         ldx     #bb_sp          ; the filled part: spent / budget * 77
         ldu     #bb_bud
         ldd     #77
         jsr     scale
+ ifdef COCO3
+        jsr     bbcol
+ endc
         cmpd    #77
         bls     bb1
         ldd     #77
@@ -1167,6 +1232,7 @@ bb1     stb     gw
         ldx     #P_SOLID
         stx     gpat
         jsr     fill
+        SETGC   C_TEXT
 bb2     ldb     curcol
         addb    #17
         stb     curcol
@@ -1350,17 +1416,17 @@ paidin  pshs    d,x
         jsr     recad
 pi1     cmpx    nrec
         bhs     pi8
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDB       
         cmpd    d_to
         bhi     pi8
-        lda     XMD             ; its category: a refund?
+        XRDA                    ; its category: a refund?
         sta     pi_c
-        lda     XMD
-        lda     XMD
-        lda     XMD
-        lda     XMD
-        ldb     XMD
+        XRDA       
+        XRDA       
+        XRDA       
+        XRDA       
+        XRDB       
         pshs    y
         cmpd    ,s++
         bne     pi2
@@ -1485,17 +1551,24 @@ s_pmdone fcc    "Entered. (a key)"
         include "keys.asm"
         include "num.asm"
         include "xmem.asm"
+ ifdef COCO3
+        include "xmem3.asm"
+ endc
         include "disk.asm"
         include "entry.asm"
         include "list.asm"
 lowend
+ ifndef COCO3
         org     $8000           ; (LEDGERH.BIN: moved here at load)
+ endc
         include "cats.asm"
         include "recur.asm"
         include "report.asm"
         include "backup.asm"
         include "font.asm"
 progend
+ ifndef COCO3
         org     VARBASE
+ endc
         include "vars.asm"
         end     start

@@ -62,12 +62,13 @@ module menu (
     // Folder shortcuts.  One press goes straight to the list, from anywhere --
     // closed, or already somewhere else in the menu.  Each has a function key;
     // DISKS also has the Super key, which does nothing on a CoCo and is easier
-    // to find by touch.  (The CoCo 2 Nano gave F4 to its PRINTS viewer; this
-    // machine has no printer, so F4 is still SETTINGS.)
+    // to find by touch.  F4 is PRINTS, the print jobs and a viewer for them,
+    // as on the CoCo 2 Nano; in the 6309 edition, which has no printer, it is
+    // SETTINGS.
     input  wire        key_carts,        // F1
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3
-    input  wire        key_setts,        // F4: settings
+    input  wire        key_setts,        // F4: PRINTS (6309 edition: SETTINGS)
     input  wire        key_rew,          // F6: rewind the tape, at any time
     input  wire        key_tend,         // F8: fast-forward it past the last recording, at any time
     input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
@@ -101,6 +102,7 @@ module menu (
     input  wire [7:0]  b_tape,
     input  wire [7:0]  b_rom,
     input  wire [7:0]  b_cust,           // /CUSTOM: what the ROM level lists
+    input  wire [7:0]  b_prn,            // /PRINTS, up to n_total
 
     // Which catalogue entries are folders, how deep into one the list is, and
     // whether a folder change is under way (the list is not ready).
@@ -115,12 +117,26 @@ module menu (
     input  wire [27:0] drv_idxs,
     input  wire [3:0]  drv_listed,
 
+    // The print viewer (not in the 6309 edition).  Enter on a file in PRINTS
+    // opens it: sd_store loads 512-byte page view_page into names[1536-2047]
+    // (view_req), and the overlay draws it from byte view_start, a line to a
+    // row.  view_end is where the overlay's last row stopped, so DOWN can
+    // carry on from there.
+    input  wire        view_ready,
+    input  wire [9:0]  view_len,
+    input  wire        view_more,
+    input  wire [9:0]  view_end,
+    output reg         view_on,
+    output reg         view_req,
+    output reg  [7:0]  view_page,
+    output reg  [8:0]  view_start,
+
     // settings restored from the card at power-up
     input  wire [15:0] set_loaded,
     input  wire        set_valid,
 
     output reg         menu_open,
-    output reg  [2:0]  level,            // L_ROOT .. L_SET
+    output reg  [2:0]  level,            // L_ROOT .. L_PRN
     output reg  [7:0]  sel,
     output wire [7:0]  folder_base,      // catalogue index of this folder's file 0
     output wire [7:0]  folder_files,     // files in this folder
@@ -172,7 +188,7 @@ module menu (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5;
+               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
 
     // 1 is only ever shown for no_basic (msg_eff in the overlay)
     localparam MSG_NONE=3'd0, MSG_RENAME=3'd2,
@@ -245,12 +261,19 @@ module menu (
     assign folder_base  = (level == L_CART) ? 8'd0   :
                           (level == L_DISK) ? b_disk :
                           (level == L_TAPE) ? b_tape :
-                          (level == L_ROM ) ? rom_first : 8'd0;
+                          (level == L_ROM ) ? rom_first :
+                          (level == L_PRN ) ? b_prn : 8'd0;
 
     assign folder_files = (level == L_CART) ? b_disk :
                           (level == L_DISK) ? (b_tape  - b_disk) :
                           (level == L_TAPE) ? (b_rom   - b_tape) :
+`ifdef NO_PRINTER
                           (level == L_ROM ) ? (n_total - rom_first) : 8'd0;
+`else
+                          // the print jobs are listed after /CUSTOM
+                          (level == L_ROM ) ? (b_prn   - rom_first) :
+                          (level == L_PRN ) ? (n_total - b_prn) : 8'd0;
+`endif
 
     // The disks folder carries a DRIVE selector, an EJECT row and NEW BLANK
     // DISK between "< BACK" and the files.
@@ -337,7 +360,8 @@ module menu (
     // Files only, in a list that has some: CARTS, DISKS, TAPES and ROMS.
     // Not a folder: the card side matches files only.
     wire        any_dir  = on_file && (folder_files != 8'd0) && dir_bits[file_ix[6:0]];
-    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir;
+    wire        can_ren  = on_file && (folder_files != 8'd0) && !any_dir
+                        && (level != L_PRN);
     // R, matrix position 18: open the editor empty.
     wire        ren_key  = key_pos_stb && (key_pos == 6'd18);
 
@@ -368,8 +392,13 @@ module menu (
     // rather than being swallowed as a navigation key.
     wire        jump      = (key_carts || key_disks || key_tapes || key_setts)
                             && !booting;
+`ifdef NO_PRINTER
     wire [2:0]  jump_lvl  = key_carts ? L_CART : key_disks ? L_DISK :
                             key_tapes ? L_TAPE : L_SET;
+`else
+    wire [2:0]  jump_lvl  = key_carts ? L_CART : key_disks ? L_DISK :
+                            key_tapes ? L_TAPE : L_PRN;
+`endif
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -393,6 +422,10 @@ module menu (
             act_eject   <= 1'b0;
             mv_pend     <= 1'b0;
             mv_drv      <= 2'd0;
+            view_on     <= 1'b0;
+            view_req    <= 1'b0;
+            view_page   <= 8'd0;
+            view_start  <= 9'd0;
             act_ren     <= 1'b0;
             act_cd      <= 1'b0;
             act_cdup    <= 1'b0;
@@ -428,6 +461,7 @@ module menu (
             act_basic <= 1'b0;
             act_rset  <= 1'b0;
             set_save  <= 1'b0;
+            view_req  <= 1'b0;
 
             if (msg_timer != 27'd0) msg_timer <= msg_timer - 27'd1;
             else                    msg <= MSG_NONE;
@@ -472,17 +506,20 @@ module menu (
                 menu_open <= 1'b1;
                 level     <= jump_lvl;
                 sel       <= 6'd0;
-                // A shortcut abandons the editor; left open it would still
-                // name an entry of the list just left.
+                // A shortcut abandons the editor and the viewer; left open
+                // they would still name an entry of the list just left.
                 ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
             end else if (self_open && !no_basic) begin
                 // The ROM turned up.  Get out of the way: the machine is
                 // running now and nobody asked to see this.
                 self_open <= 1'b0;
                 menu_open <= 1'b0;
                 ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
             end else if (!menu_open) begin
                 ren_edit <= 1'b0;
+                view_on  <= 1'b0;
                 // `booting` is two seconds, which is longer than a card takes
                 // to give up a ROM, so a machine that has one never flashes
                 // this up on the way past.
@@ -525,6 +562,40 @@ module menu (
                         default: ren_buf[47:42] <= ren_wch;
                     endcase
                 end
+`ifndef NO_PRINTER
+            end else if (view_on) begin
+                // ---- print viewer ----------------------------------------
+                // DOWN: on from where the screen stopped, or the next page
+                // once this one is all shown.  UP: back to the top of the
+                // page, then the page before.  Anything else that means
+                // "back" returns to the list, on the same file.
+                if (key_esc || key_enter || btn_menu_press || key_left) begin
+                    view_on <= 1'b0;
+                end else if (key_menu) begin
+                    view_on <= 1'b0;
+                    level   <= L_ROOT;
+                    sel     <= 8'd0;
+                end else if ((key_down || key_pgdn || btn_next_press) && view_ready) begin
+                    if (view_end < view_len) begin
+                        view_start <= view_end[8:0];
+                    end else if (view_more) begin
+                        view_page  <= view_page + 8'd1;
+                        view_start <= 9'd0;
+                        view_req   <= 1'b1;
+                    end
+                end else if ((key_up || key_pgup) && !view_ready) begin
+                    // A print job took the page's buffer: read it again.
+                    // (sd_store waits for the job to close.)
+                    view_req <= 1'b1;
+                end else if (key_up || key_pgup) begin
+                    if (view_start != 9'd0) begin
+                        view_start <= 9'd0;
+                    end else if (view_page != 8'd0) begin
+                        view_page  <= view_page - 8'd1;
+                        view_req   <= 1'b1;
+                    end
+                end
+`endif
             end else begin
                 // ---- navigation ------------------------------------------
                 // Two ways into the editor: R, which opens it empty, or
@@ -587,8 +658,9 @@ module menu (
                         // come back to the folder you were in, not the top
                         // L_CART..L_ROM are 1..4, which are exactly the root
                         // rows they came from, so the cursor lands back on the
-                        // folder you just left.
-                        sel   <= {5'd0, level};
+                        // folder you just left.  PRINTS has no row of its own
+                        // (F4 is the way in): the top, never row 6, RESET.
+                        sel   <= (level == L_PRN) ? 8'd0 : {5'd0, level};
                         level <= L_ROOT;
                     end
                 // Nothing in a list is activated while a folder is being
@@ -682,7 +754,8 @@ module menu (
                     end else if (sel == 6'd0) begin
                         sel   <= (level == L_CART) ? R_CART :
                                  (level == L_DISK) ? R_DISK :
-                                 (level == L_TAPE) ? R_TAPE : R_ROM;
+                                 (level == L_TAPE) ? R_TAPE :
+                                 (level == L_PRN)  ? 8'd0   : R_ROM;
                         level <= L_ROOT;
 `ifndef NO_RSETS   // the 6309 edition has no ROM sets: nothing to pick
                     end else if ((level == L_ROM) && (sel == 8'd1)) begin
@@ -731,6 +804,15 @@ module menu (
                     end else begin
                         act_idx <= file_ix[6:0];
                         case (level)
+`ifndef NO_PRINTER
+                        // A print job: open it in the viewer, page 0.
+                        L_PRN: begin
+                            view_on    <= 1'b1;
+                            view_page  <= 8'd0;
+                            view_start <= 9'd0;
+                            view_req   <= 1'b1;
+                        end
+`endif
                         L_CART, L_ROM: begin
                             act_load  <= 1'b1;
                             menu_open <= 1'b0;

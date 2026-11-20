@@ -526,7 +526,7 @@ def t_big():
     dsk.put(d0, 'FINCAT', 'DAT', B.cat_file(B.DEFCATS, B.pack_date(2026, 11, 9)), 1, False)
     dsk.put(d0, 'FINPAY', 'DAT', B.pay_file(pays), 1, False)
     for y in sorted(years):
-        dsk.put(d0 if y <= 2021 else d1, 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
+        dsk.put(d0 if y <= 2020 else d1, 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
     free = sum(1 for g in d0[dsk._off(17, 2):dsk._off(17, 2) + 68] if g == 0xFF)
     dsk.put(d0, 'JUNK', 'DAT', bytes(free * 2304 - 10), 1, False)
     p0, p1 = os.path.join(TMP, 'big0.dsk'), os.path.join(TMP, 'big1.dsk')

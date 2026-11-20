@@ -31,7 +31,20 @@ sio0    pshs    cc
         ldx     #drvbit
         lda     b,x
         ora     #$28            ; motor on, double density, no halt
+ ifdef COCO3
+        ldb     dk_op           ; (writing past track 21: precompensated,
+        cmpb    #3              ;   as Disk BASIC does)
+        bne     sio0p
+        ldb     dk_trk
+        cmpb    #22
+        blo     sio0p
+        ora     #$10
+sio0p
+ endc
         sta     DSKREG
+ ifdef COCO3
+        jsr     fdreal          ; a real drive: up to speed, its own track
+ endc
         lda     dk_trk          ; seek (a Nano's drive is there at once)
         sta     FDCDAT
         lda     #$10
@@ -39,6 +52,9 @@ sio0    pshs    cc
         jsr     fddly
         jsr     fdwait
         bcs     sioto
+ ifdef COCO3
+        jsr     fdmoved
+ endc
         lda     dk_sec
         sta     FDCSEC
         ldx     3,s             ; the buffer (past CC)
@@ -47,6 +63,9 @@ sio0    pshs    cc
         cmpa    #3
         beq     siow
         lda     #$80            ; read
+ ifdef COCO3
+        ora     dk_e
+ endc
         sta     FDCCMD
         jsr     fddly
         ldy     #0
@@ -64,6 +83,9 @@ sir3    lda     FDCDAT
         bne     sir2
         bra     sioend
 siow    lda     #$A0            ; write
+ ifdef COCO3
+        ora     dk_e
+ endc
         sta     FDCCMD
         jsr     fddly
 siw1    ldy     #0
@@ -89,7 +111,14 @@ sioend  jsr     fdwait
         bmi     sio8            ; not ready: no use trying again
         dec     dk_try
         bne     sio0
-sio8    orcc    #1
+sio8
+ ifdef COCO3
+        ldb     dk_drv          ; (where the head is: found again next time)
+        ldx     #dk_tt
+        lda     #$FF
+        sta     b,x
+ endc
+        orcc    #1
         puls    d,x,y,pc
 sio9    andcc   #$FE
         puls    d,x,y,pc
@@ -121,7 +150,88 @@ fdd1    deca
         puls    a,pc
 
 motoff  clr     DSKREG
+ ifdef COCO3
+        pshs    d
+        tst     dk_spun         ; (when it stopped: still turning for a
+        beq     mo1             ;   while, so no wait if it starts again
+        ldd     frames          ;   soon)
+        std     dk_offat
+        clr     dk_spun
+        lda     #1
+        sta     dk_wason
+mo1     puls    d
+ endc
         rts
+
+ ifdef COCO3
+; The CoCo 3 edition is for real drives too, which the Nano's are not:
+; fdreal: before a seek, the motor up to speed (half a second, once it has
+; been off for two) and the controller's track register set to where this drive's
+; head is (one controller, up to four drives); a drive not known yet goes
+; to track 0 first.  fdmoved: after it, dk_e the head's settling time ($04,
+; the E flag) for the read or write if the head moved, and the place kept.
+fdreal  pshs    d,x
+        tst     dk_spun
+        bne     fdr2
+        tst     dk_wason        ; stopped less than two seconds ago: still
+        beq     fdr0            ;   up to speed
+        ldd     frames
+        subd    dk_offat
+        cmpd    #120
+        blo     fdr1b
+fdr0    ldd     frames
+        addd    #30
+        std     dk_spt
+fdr1    jsr     tick
+        ldd     frames
+        subd    dk_spt
+        bmi     fdr1
+fdr1b   inc     dk_spun
+fdr2    ldb     dk_drv
+        ldx     #dk_tt
+        lda     b,x
+        cmpa    #$FF
+        bne     fdr3
+        lda     #$00            ; restore: to track 0
+        sta     FDCCMD
+        jsr     fddly
+        jsr     fdwait2
+        lda     #$FF            ; (and it moved)
+        sta     dk_lt
+        clra
+        ldb     dk_drv
+        sta     b,x
+fdr3    sta     FDCTRK
+        puls    d,x,pc
+fdmoved pshs    d,x
+        clr     dk_e
+        ldb     dk_drv
+        ldx     #dk_tt
+        lda     b,x
+        cmpa    dk_trk
+        bne     fdm1
+        cmpb    dk_ld
+        bne     fdm1
+        lda     dk_lt
+        cmpa    dk_trk
+        beq     fdm2
+fdm1    lda     #$04
+        sta     dk_e
+fdm2    lda     dk_trk
+        sta     b,x
+        sta     dk_lt
+        stb     dk_ld
+        puls    d,x,pc
+; fdwait2: fdwait for longer (a restore from track 39 takes a quarter of a
+; second at 6 ms a step)
+fdwait2 pshs    b
+        ldb     #4
+fw2a    jsr     fdwait
+        bcc     fw2b
+        decb
+        bne     fw2a
+fw2b    puls    b,pc
+ endc
 
 ; rdsec / wrsec: sector dk_trk/dk_sec to or from X
 rdsec   pshs    a
@@ -325,11 +435,22 @@ frd5    cmpx    #FHDR+HDRLEN
         bra     frd7
 frd6    stx     dk_hp
         ldx     fsum            ; then the data, summed as it goes
+ ifdef COCO3
+        pshs    x,u             ; (out in one go, then summed)
+        tfr     u,x
+        jsr     xwrn
+        puls    x,u
 frd6b   ldb     ,u+
-        stb     XMD
         abx
         leay    -1,y
         bne     frd6b
+ else
+frd6b   ldb     ,u+
+        XWRB       
+        abx
+        leay    -1,y
+        bne     frd6b
+ endc
         stx     fsum
 frd7    inc     dk_sec
         dec     dk_left
@@ -563,7 +684,7 @@ fs2a_d    cmpu    #FHDR+HDRLEN
         bhs     fs3_d
         lda     ,u+
         bra     fs4_d
-fs3_d     lda     XMD
+fs3_d     XRDA       
 fs4_d     sta     ,x+
         leay    -1,y
         bne     fs1_d
@@ -842,7 +963,7 @@ ldbody  jsr     defcats         ; the categories
         ldx     #0
         jsr     xset
         ldx     #CATS
-la1a    lda     XMD
+la1a    XRDA       
         sta     ,x+
         cmpx    #CATS+CATLEN*MAXCAT
         blo     la1a
@@ -939,7 +1060,7 @@ xs2     ldd     xs_n+1
         std     xs_n+1
         bcc     xs3
         dec     xs_n
-xs3     ldb     XMD
+xs3     XRDB       
         clra
         addd    xs_s
         std     xs_s
@@ -971,7 +1092,7 @@ saveall pshs    d,x,y,u
         jsr     xset
         ldx     #CATS
 sv1     lda     ,x+
-        sta     XMD
+        XWRA       
         cmpx    #CATS+CATLEN*MAXCAT
         blo     sv1
         lda     #XB_SCR

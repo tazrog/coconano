@@ -1,0 +1,16 @@
+|OK                              |
+|X=RND(-5):A=RND(1000):B=RND(0):X|
+|=RND(-5):PRINT A=RND(1000);B=RND|
+|(0)                             |
+|-1 -1                           |
+|OK                              |
+|X=RND(-7):PRINT X>0 AND X<1;RND(|
+|-7)=X;RND(-8)=X                 |
+|-1 -1  0                        |
+|OK                              |
+|N=0:FOR I=1 TO 300:R=RND(6):N=N-|
+|(R<1 OR R>6 OR R<>INT(R)):NEXT:P|
+|RINT N                          |
+| 0                              |
+|OK                              |
+|#                               |

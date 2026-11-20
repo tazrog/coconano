@@ -1,6 +1,7 @@
 # Headless build for the CoCo 3 core on a Tang Nano 20K
 set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 
+add_file -type verilog ./src/edition.v
 add_file -type verilog ./src/cpu/cpu6809e.v
 add_file -type verilog ./src/sdram/sdram.v
 add_file -type verilog ./src/mem/sdram_clk.v
@@ -20,6 +21,7 @@ add_file -type verilog ./src/io/buttons.v
 add_file -type verilog ./src/io/menu.v
 add_file -type verilog ./src/sd/sd_spi.v
 add_file -type verilog ./src/sd/sd_store.v
+add_file -type verilog ./src/io/printer_rx.v
 add_file -type verilog ./src/video/video_timing.v
 add_file -type verilog ./src/gime/gime_video.v
 add_file -type verilog ./src/video/charrom.v

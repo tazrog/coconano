@@ -116,6 +116,25 @@ module tb_coco3;
             $display("CART load asked at %0d ms", cart_ms);
         end
     end
+    // --- the menu's PRINTS viewer, from its keys ----------------------------
+    // +menukeys=<ms>: F4 (PRINTS), then DOWN onto the first job, then ENTER
+    // to open it in the viewer, 150 ms apart: each a key held 40 ms on the
+    // keyboard bridge's outputs, as the Pico sends it.
+    integer menu_ms = 0;
+
+    initial begin
+        if ($value$plusargs("menukeys=%d", menu_ms)) begin
+            #(menu_ms * 64'd1_000_000);
+            force dut.br_extra[6] = 1'b1;  #(40_000_000);   // F4
+            release dut.br_extra[6];       #(110_000_000);
+            force dut.br_menu[2] = 1'b1;   #(40_000_000);   // DOWN
+            release dut.br_menu[2];        #(110_000_000);
+            force dut.br_menu[3] = 1'b1;   #(40_000_000);   // ENTER
+            release dut.br_menu[3];        #(110_000_000);
+            $display("MENU F4, DOWN, ENTER from %0d ms", menu_ms);
+        end
+    end
+
     // --- a disk, mounted the way the menu mounts one, and typing ------------
     // +mount=<ms> +dsk=<catalogue index>: put that entry in drive 0.
     // +type=<ms>: type DIR and ENTER on the matrix, a key every 100 ms.

@@ -2185,21 +2185,20 @@ part lists.</p>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
-  <tr><td><b>No printer</b></td><td>The CoCo&nbsp;2's virtual printer and <code>/PRINTS</code> are not in this firmware: the chip was full. <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
+  <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed in <code>/PRINTS</code> just the same (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
-<h3 class="sec" id="s-c3-roms">ROMs and ROM sets</h3>
+<h3 class="sec" id="s-c3-roms">ROMs</h3>
 <table class="keep two">
   <tr><th>File in <code>/ROM3</code></th><th>What it is</th></tr>
   <tr><td>the CoCo&nbsp;3 ROM, 32&nbsp;KB</td><td>Recognised by its size; <code>COCO3.ROM</code> wins over any other 32&nbsp;KB file. It must be a ROM the 6809 can start on — Tandy's starts at <code>$8C1B</code></td></tr>
   <tr><td>a disk ROM</td><td>8&nbsp;KB or more and under 16&nbsp;KB, with a name beginning <code>D</code>: <code>DISK11.ROM</code>, <code>DECB11.ROM</code>, or a 16128-byte <code>DISK21.BIN</code> dump. It goes in the cartridge slot</td></tr>
 </table>
-<p>A <b>folder in <code>/CUSTOM</code></b> is a whole machine of its own, read by
-the same rules — <code>/CUSTOM/HDBDOS/COCO3.ROM</code> and
-<code>/CUSTOM/HDBDOS/DHDB.ROM</code>, say — and <b>ROM SETS</b> on the menu
-switches to it and remembers the choice, as on the CoCo&nbsp;2
-(<a class="xref" href="#s-menu-roms"></a>). The CoCo&nbsp;2's 16&nbsp;KB BASIC
+<p>Unlike the CoCo&nbsp;2, the CoCo&nbsp;3 has no ROM sets: the card's
+<code>/ROM3</code> is always the machine (the room went to the print viewer on
+<kbd>F4</kbd>). A loose ROM in <code>/CUSTOM</code> still loads from ROM SETS /
+CUSTOM ROMS for one session. The CoCo&nbsp;2's 16&nbsp;KB BASIC
 on the same card is never taken for the CoCo&nbsp;3's ROM: each machine reads
 only what is its own. With no ROM at all the menu opens by itself on the ROM
 list and says so.</p>
@@ -2208,7 +2207,7 @@ list and says so.</p>
 <table class="keep keys">
   <tr><th>Key</th><th>On the CoCo&nbsp;3</th></tr>
   <tr><td><kbd>F12</kbd></td><td>Open the menu; inside it, back to the home page</td></tr>
-  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, SETTINGS — the same shortcuts as on the CoCo&nbsp;2. <kbd>Super</kbd> opens DISKS too</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, PRINTS — the same shortcuts as on the CoCo&nbsp;2 (<a class="xref" href="#s-menu-prints"></a>). <kbd>Super</kbd> opens DISKS too. In the 6309 edition, which has no printer, <kbd>F4</kbd> is SETTINGS</td></tr>
   <tr><td><kbd>F5</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b> In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd></td><td>The CoCo&nbsp;3's CTRL and ALT (left Alt; AltGr is left to type symbols)</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Wind the tape on past its last recording, at any time</td></tr>
@@ -2248,9 +2247,14 @@ test the GIME's registers to decide, and take their CoCo&nbsp;3 side here.</p>
 drive the MMU use the rest of the 512K or 2&nbsp;MB. Beside that is the
 <b>CoCo&nbsp;2's megabyte of extended memory</b>, through the same four
 addresses at <code>$FF50-$FF53</code> (<a class="xref" href="#s-xmem"></a>),
-so the Nano programs — NANO LEDGER, the Nano games, the diagnostics disk — run
+so the Nano programs — the Nano games, the diagnostics disk — run
 on the CoCo&nbsp;3 unchanged, from their <code>.DSK</code> images under the
-CoCo&nbsp;3's Disk BASIC.</p>
+CoCo&nbsp;3's Disk BASIC. <b>NANO LEDGER</b> has a CoCo&nbsp;3 edition of its
+own on the same disk, which <code>RUN"LEDGER"</code> starts on a CoCo&nbsp;3:
+the same program in the GIME's 16 colours (colour charts, coloured budget
+bars), using the CoCo&nbsp;3's 512K through the MMU, so it runs on a real
+CoCo&nbsp;3 as well. Both editions keep the same ledger files, so one disk
+serves the CoCo&nbsp;2 and the CoCo&nbsp;3.</p>
 
 <h3 class="sec" id="s-c3-joy">Joysticks</h3>
 <p>A CoCo&nbsp;3 stick has <b>two buttons</b>. Button&nbsp;2 comes from the
@@ -2274,8 +2278,8 @@ gets its extra registers, its new instructions and its speed.</p>
       <code>CSAVE</code> records nothing.</li>
   <li><b>No renaming from the menu.</b> Rename on the PC with the SD card
       program.</li>
-  <li><b>No ROM sets.</b> The card's <code>/ROM3</code> is always the
-      machine.</li>
+  <li><b>No printer.</b> <code>LLIST</code> and <code>PRINT #-2</code>
+      go nowhere, and <kbd>F4</kbd> is SETTINGS.</li>
   <li>No CoCo&nbsp;2 Nano extended memory port.</li>
 </ul>
 <p>To use it, choose the CoCo&nbsp;3 profile in the SD card program and

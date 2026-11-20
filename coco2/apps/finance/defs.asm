@@ -48,9 +48,36 @@ SECBUF  equ     $0A00
 FATBUF  equ     $0B00
 DIRBUF  equ     $0C00
 SCRATCH equ     $0D00
+ ifndef COCO3
 SCREEN  equ     $0E00
 STACKTOP equ    $2A00
 VARBASE equ     $C000
+ else
+; --- the CoCo 3 edition (build.py assembles the same source with COCO3) ---------
+; A real CoCo 3 with 512K: no Nano port, so the extended memory is the
+; GIME's, 8K blocks seen one at a time through a window, and the screen is
+; the GIME's 256x192 in 16 colours, in blocks of its own (video3.asm).
+;   $0000-$0DFF  as above;  $0E00-$1FFF the stack
+;   $2000-$3FFF  WIN: the window (a block of the screen or of the extended
+;                memory, whichever is being used)
+;   $4000-$7FFF  the program (blocks $3A, $3B: where BASIC loaded it)
+;   $8000-$FDFF  the rest of it and the variables (blocks $30-$33: put
+;                there by LEDGER3.BAS, block by block, through $4000)
+STACKTOP equ    $2000
+WIN     equ     $2000
+WINEND  equ     $4000
+MMUW    equ     $FFA1           ; the MMU register for the window
+INIT0   equ     $FF90
+VMODE   equ     $FF98
+VRES    equ     $FF99
+VBORD   equ     $FF9A
+VSCRL   equ     $FF9C
+VOFF    equ     $FF9D           ; (2 bytes: the screen's physical address / 8)
+VHOFF   equ     $FF9F
+PALET   equ     $FFB0
+PB_HI   equ     $30             ; physical blocks: the program's $8000-$FFFF
+PB_SCR  equ     $34             ;   the screen, 3 blocks (24K)
+ endc
 
 COLS    equ     51
 ROWS    equ     24
@@ -73,7 +100,11 @@ R_NEG   equ     $80             ;   the amount goes the other way (a refund
 R_AMT   equ     3               ; cents, 3 bytes, never 0
 R_PAY   equ     6               ; payee number, 2
 RECLEN  equ     8
+ ifndef COCO3
 MAXREC  equ     60000
+ else
+MAXREC  equ     17408           ; (17 blocks: what 512K leaves room for)
+ endc
 
 ; --- a payee (32 bytes, in the extended memory) -------------------------------------
 P_NAME  equ     0               ; 20, 0-padded
@@ -119,3 +150,88 @@ K_SDOWN equ     $5B             ; SHIFT-down: a page down
 K_SLEFT equ     $15
 K_SRIGHT equ    $5D
 K_CAPS  equ     $0E             ; SHIFT-0: the capitals lock (getkey's own)
+
+; --- the extended memory's data port, as each machine has it --------------------
+; The Nano's port steps on by itself; on the CoCo 3 the same calls go to
+; xmem3.asm, which keeps the address and maps the block it is in.  A read
+; or write leaves the flags as LDA/STA would (and the carry as it was).
+XRDA    macro
+ ifndef COCO3
+        lda     XMD
+ else
+        jsr     xrda
+ endc
+        endm
+XRDB    macro
+ ifndef COCO3
+        ldb     XMD
+ else
+        jsr     xrdb
+ endc
+        endm
+XWRA    macro
+ ifndef COCO3
+        sta     XMD
+ else
+        jsr     xwra
+ endc
+        endm
+XWRB    macro
+ ifndef COCO3
+        stb     XMD
+ else
+        jsr     xwrb
+ endc
+        endm
+; setting the address: XM0 (bits 19-16) from A, XM1 from A, XM2 from B (last)
+XS0A    macro
+ ifndef COCO3
+        sta     XM0
+ else
+        sta     xa0
+ endc
+        endm
+XS1A    macro
+ ifndef COCO3
+        sta     XM1
+ else
+        sta     xa1
+ endc
+        endm
+XS2B    macro
+ ifndef COCO3
+        stb     XM2
+ else
+        stb     xa2
+        jsr     xfix
+ endc
+        endm
+
+; colours (the CoCo 3 edition; nothing on the Nano): the graphics' colour,
+; the text's, or a category's by A (0-7 used).  Registers and flags kept.
+SETGC   macro
+ ifdef COCO3
+        pshs    cc,a
+        lda     #\1
+        sta     gcol
+        puls    cc,a
+ endc
+        endm
+SETTF   macro
+ ifdef COCO3
+        pshs    cc,a
+        lda     #\1
+        sta     tfg
+        puls    cc,a
+ endc
+        endm
+SETCAT  macro
+ ifdef COCO3
+        pshs    cc,a
+        anda    #7
+        adda    #C_CAT0
+        sta     gcol
+        sta     gcol2
+        puls    cc,a
+ endc
+        endm

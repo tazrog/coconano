@@ -1,0 +1,4 @@
+#T 20
+N=2:PRINT TAB(N*4);"X";TAB(N);"Y"
+A$="HELLO":PRINT MID$(A$,N);LEFT$(A$,N);RIGHT$(A$,N)
+PRINT STR$(N);CHR$(N+63)

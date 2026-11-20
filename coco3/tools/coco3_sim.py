@@ -36,12 +36,86 @@ def udisks(*args):
                           check=True, capture_output=True, text=True).stdout
 
 
+def fat32_write(img, files):
+    """Put files (and their folders, one level deep) on the fresh FAT32 image
+    that mkfs.vfat made, by hand: for when udisksctl may not loop-mount."""
+    import struct
+    d = bytearray(open(img, "rb").read())
+    bps, = struct.unpack_from("<H", d, 11)
+    spc = d[13]
+    rsv, = struct.unpack_from("<H", d, 14)
+    nfat = d[16]
+    fatsz, = struct.unpack_from("<I", d, 36)
+    rootc, = struct.unpack_from("<I", d, 44)
+    fat0 = rsv * bps
+    data0 = (rsv + nfat * fatsz) * bps
+    csz = spc * bps
+    nclus = (len(d) - data0) // csz + 2
+    def fat_set(c, v):
+        for k in range(nfat):
+            struct.pack_into("<I", d, fat0 + k * fatsz * bps + 4 * c, v)
+    def fat_get(c):
+        return struct.unpack_from("<I", d, fat0 + 4 * c)[0] & 0x0FFFFFFF
+    nxt = [rootc + 1]
+    def alloc(n):
+        cl = []
+        while len(cl) < n:
+            c = nxt[0]; nxt[0] += 1
+            if c >= nclus:
+                raise RuntimeError("card image full")
+            if fat_get(c) == 0:
+                cl.append(c)
+        for a_, b_ in zip(cl, cl[1:] + [0x0FFFFFFF]):
+            fat_set(a_, b_)
+        return cl
+    def coff(c):
+        return data0 + (c - 2) * csz
+    def name83(n):
+        stem, _, ext = n.upper().partition(".")
+        return (stem[:8].ljust(8) + ext[:3].ljust(3)).encode()
+    def add_entry(dirc, name, attr, first, size):
+        off = coff(dirc)
+        for i in range(0, csz, 32):
+            if d[off + i] in (0, 0xE5):
+                e = name83(name) + bytes([attr]) + bytes(8) + \
+                    struct.pack("<H", first >> 16) + bytes(4) + \
+                    struct.pack("<HI", first & 0xFFFF, size)
+                d[off + i:off + i + 32] = e
+                return
+        raise RuntimeError("folder full")
+    dirs = {}
+    for rel, data in files.items():
+        parts = rel.split("/")
+        parent = rootc
+        if len(parts) == 2:
+            if parts[0] not in dirs:
+                c, = alloc(1)
+                d[coff(c):coff(c) + csz] = bytes(csz)
+                add_entry(c, ".", 0x10, c, 0)
+                add_entry(c, "..", 0x10, 0, 0)
+                d[coff(c):coff(c) + 11] = b".          "
+                d[coff(c) + 32:coff(c) + 43] = b"..         "
+                add_entry(rootc, parts[0], 0x10, c, 0)
+                dirs[parts[0]] = c
+            parent = dirs[parts[0]]
+        cl = alloc(max(1, -(-len(data) // csz)))
+        for i, c in enumerate(cl):
+            chunk = data[i * csz:(i + 1) * csz]
+            d[coff(c):coff(c) + len(chunk)] = chunk
+        add_entry(parent, parts[-1], 0x20, cl[0], len(data))
+    open(img, "wb").write(d)
+
+
 def make_card(img, files):
     with open(img, "wb") as f:
         f.truncate(40 * 1024 * 1024)
     subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO3", img],
                    check=True, capture_output=True)
-    loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
+    try:
+        loop = udisks("loop-setup", "-f", img).strip().split(" as ")[1].rstrip(".")
+    except subprocess.CalledProcessError:
+        fat32_write(img, files)
+        return
     try:
         card = udisks("mount", "-b", loop).strip().split(" at ", 1)[1].rstrip(".")
         for rel, data in files.items():
@@ -86,6 +160,11 @@ def main():
                     help="settings word for a COCO3.CFG on the card (0089 = 2 MB)")
     ap.add_argument("--tape", help="a .CAS to put in /TAPES and on the deck at --mount-at")
     ap.add_argument("--auto", help="a file to put in /AUTO, for the auto start")
+    ap.add_argument("--prints", action="store_true",
+                    help="a /PRINTS folder on the card, for the virtual printer's jobs")
+    ap.add_argument("--printjob", help="a text file to put in /PRINTS as PRINT01.TXT")
+    ap.add_argument("--menukeys", type=int, metavar="MS",
+                    help="at MS: F4 (PRINTS), DOWN, ENTER -- the first job in the viewer")
     ap.add_argument("--type", dest="type_only", action="store_true",
                     help="type DIR and ENTER at --type-at, with or without a disk")
     ap.add_argument("--cart-at", type=int, default=600,
@@ -124,6 +203,10 @@ def main():
     if a.auto:
         stem, ext = os.path.splitext(os.path.basename(a.auto).upper())
         files["AUTO/" + stem[:8] + ext[:4]] = open(a.auto, "rb").read()
+    if a.printjob:
+        files["PRINTS/PRINT01.TXT"] = open(a.printjob, "rb").read()
+    elif a.prints:
+        files["PRINTS/README.TXT"] = b"The CoCo's print jobs.\r\n"
     if a.cfg:
         word = int(a.cfg, 16)
         files["COCO3.CFG"] = (b"CC3CFG01" + bytes([word & 255, word >> 8])).ljust(512, b"\0")
@@ -179,6 +262,8 @@ def main():
         # the disk's catalogue entry: after the cartridge, if there is one
         plus += [f"+mount={a.mount_at}", f"+dsk={1 if a.cart else 0}",
                  f"+type={a.type_at}"]
+    if a.menukeys:
+        plus.append(f"+menukeys={a.menukeys}")
     p = subprocess.Popen(cmd + [f"+ms={a.ms}", f"+step={a.step}"] + plus,
                          cwd=out, stdout=subprocess.PIPE, text=True)
     # However this script is stopped -- its own limit, `timeout`, Ctrl-C --
@@ -212,6 +297,9 @@ def verilate(srcs, fast=False):
     source is newer than the binary."""
     # --fast is a different source list, so a different binary
     vdir = os.path.join(ROOT, "build", "vl_fast" if fast else "vl")
+    # the 6309 edition (--tcl build_6309.tcl) is other sources: its own build
+    if any(f.endswith("cpu6309e.v") for f in srcs):
+        vdir += "_6309"
     exe = os.path.join(vdir, "obj_dir", "tb")
     if os.path.exists(exe) and all(os.path.getmtime(f) < os.path.getmtime(exe) for f in srcs):
         return exe
@@ -221,6 +309,10 @@ def verilate(srcs, fast=False):
         # no private build: the OSS CAD Suite's, which finds its own root
         vbin = os.path.join(OSS_CAD, "bin", "verilator")
         env = dict(os.environ, PATH=os.path.join(OSS_CAD, "bin") + os.pathsep + os.environ["PATH"])
+        env.pop("VERILATOR_ROOT", None)
+    if not os.path.exists(vbin) and shutil.which("verilator"):
+        vbin = shutil.which("verilator")      # the system's
+        env = dict(os.environ)
         env.pop("VERILATOR_ROOT", None)
     print("verilating (a few minutes, once) ...", flush=True)
     # a stale obj_dir names the Verilator that made it in its .d files
