@@ -5,12 +5,14 @@
 // are fed in the way BASIC's printer routine sends them: wait while BUSY,
 // one character, wait while BUSY again.
 //
-//   +mode=0  a card with /PRINTS and an old PRINT03.TXT:
+//   +mode=0  a card with /PRINTS3 and an old PRINT03.TXT (and the CoCo 2's
+//            /PRINTS, which must be left alone):
 //              job 1, forty lines with disk reads in between, CR -> CRLF,
 //              and a CR LF from the program that must not double up
 //              job 2, 140000 bytes: past 128 KB, so two files; NEW BLANK
 //              DISK asked for in the middle of it waits for it to close
-//   +mode=1  a card with no /PRINTS: bytes vanish, BUSY never rises
+//   +mode=1  a card with no /PRINTS3 (the CoCo 2's /PRINTS only): bytes
+//            vanish, BUSY never rises
 `timescale 1ns/1ps
 `default_nettype none
 module tb_printer;
@@ -44,7 +46,7 @@ module tb_printer;
     always @(posedge clk) tb_slot_cnt <= (tb_slot_cnt == 5'd29) ? 5'd0 : tb_slot_cnt + 5'd1;
 
     // 2^16 clocks of quiet ends a job here: 2.4 ms rather than 2.5 s
-    sd_store #(.PRN_QUIET_W(16)) dut (
+    sd_store #(.PRN_QUIET_W(16), .PRINTER(1)) dut (   // (the standard edition's printer)
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
@@ -169,7 +171,7 @@ module tb_printer;
         n0 = n_total;
 
         if (mode == 1) begin
-            check(!dut.prn_slot_have, "no /PRINTS: nowhere to print");
+            check(!dut.prn_slot_have, "no /PRINTS3: nowhere to print");
             for (i = 0; i < 64; i = i + 1) lpout("A" + (i % 26));
             lpout(8'h0D);
             repeat (27000) @(posedge clk);
@@ -177,7 +179,7 @@ module tb_printer;
             check(!dut.prn_open && !dut.prn_hold_v && dut.prn_cnt == 0,
                   "and nothing was kept");
         end else begin
-            check(dut.prn_slot_have, "/PRINTS found, with a free slot");
+            check(dut.prn_slot_have, "/PRINTS3 found, with a free slot");
             check({dut.np_d1, dut.np_d0} == 8'h04, "PRINT03 is there, so the next job is PRINT04");
             ix_games = -1;
             for (i = b_disk; i < b_tape; i = i + 1) begin
@@ -217,7 +219,7 @@ module tb_printer;
             $display("  job 1 closed: first cluster %0d, %0d clusters, %0d bytes",
                      dut.mk_first, dut.mk_need, dut.mk_size);
             check({dut.np_d1, dut.np_d0} == 8'h05, "closed: the next job is PRINT05");
-            check(n_total == n0, "the re-scan catalogued nothing from /PRINTS");
+            check(n_total == n0 + 1, "the re-scan put PRINT04 in the PRINTS list, and nothing else");
             check(busy_seen > 0 && !stuck, "BUSY held BASIC while the job was opened");
             $display("  longest BUSY %0d us", busy_max / 27);
 

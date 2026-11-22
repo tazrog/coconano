@@ -73,8 +73,9 @@ def cli(argv):
     ap.add_argument("--switch", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--drop-leftovers", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--prints", metavar="DIR",
-                    help="save the CoCo's printouts from the card's /PRINTS into "
-                         "DIR, each as .TXT and as a PDF, and do nothing else")
+                    help="save the profile's CoCo's printouts into DIR, each as .TXT "
+                         "and as a PDF, and do nothing else: the CoCo 2's from the "
+                         "card's /PRINTS, the CoCo 3's (--profile coco3) from /PRINTS3")
     ap.add_argument("--flash", nargs="?", const="", metavar="ZIP",
                     help="program a firmware zip onto the board's SPI flash and "
                          "do nothing else (no card needed); without ZIP, the "
@@ -147,7 +148,7 @@ def cli(argv):
 
     if a.prints:
         done = sdcore.save_prints(a.card, a.prints)
-        print(f"{len(done)} new printout(s) saved to {a.prints}")
+        print(f"{len(done)} new {name} printout(s) from /{sdcore.PRINTS_FOLDER} saved to {a.prints}")
         return 0
 
     # One card holds all three machines, each in its own part: a transfer
@@ -630,29 +631,35 @@ def gui():
             sbox.add(self.cfgbox3)
             box.pack_start(sbox, False, False, 0)
 
-            # What the CoCo printed: /PRINTS on the card, to a folder here
+            # What each CoCo printed: its own folder on the card (the CoCo 2's
+            # /PRINTS, the CoCo 3's /PRINTS3) to its own folder here, each kept
+            # in that machine's profile.  One card holds both, so both rows
+            # show, and a sync saves both machines' printouts.
             self.prow = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             self.prow.pack_start(self.heading("Printouts"), False, False, 0)
-            prow = Gtk.Box(spacing=6)
-            self.opt_prints = Gtk.CheckButton(
-                label="Save the CoCo's printouts, as text and PDF, to")
-            self.opt_prints.set_tooltip_text(
-                "Everything the CoCo prints (LLIST, PRINT #-2) is filed on the card "
-                "in /PRINTS, one PRINTnn.TXT a print job. Each sync copies the "
-                "new ones here, with a PDF of each on green-bar paper. The card's "
-                "copies are left where they are.")
-            prow.pack_start(self.opt_prints, False, False, 0)
-            self.prints_btn = Gtk.FileChooserButton(
-                title="Folder for the CoCo's printouts",
-                action=Gtk.FileChooserAction.SELECT_FOLDER)
-            self.prints_btn.set_hexpand(True)
-            prow.pack_start(self.prints_btn, True, True, 0)
-            self.prints_now_btn = Gtk.Button(label="Save now")
-            self.prints_now_btn.set_tooltip_text(
-                "Copy the card's new printouts here now, without a transfer")
-            self.prints_now_btn.connect("clicked", lambda *_: self.save_prints_now())
-            prow.pack_start(self.prints_now_btn, False, False, 0)
-            self.prow.pack_start(prow, False, False, 0)
+            self.opt_prints, self.prints_btn, self.prints_now_btn = {}, {}, {}
+            for k in ("coco2", "coco3"):
+                name, folder = sdcore.PLATFORMS[k].name, sdcore.PRINT_DIRS[k][0]
+                prow = Gtk.Box(spacing=6)
+                cb = Gtk.CheckButton(label=f"Save the {name}'s printouts, as text and PDF, to")
+                cb.set_tooltip_text(
+                    f"Everything the {name} prints (LLIST, PRINT #-2) is filed on the card "
+                    f"in /{folder}, one PRINTnn.TXT a print job, apart from the other "
+                    f"CoCo's. Each sync copies the {name}'s new ones into this folder, "
+                    "with a PDF of each on green-bar paper. The card's copies are left "
+                    "where they are.")
+                prow.pack_start(cb, False, False, 0)
+                btn = Gtk.FileChooserButton(title=f"Folder for the {name}'s printouts",
+                                            action=Gtk.FileChooserAction.SELECT_FOLDER)
+                btn.set_hexpand(True)
+                prow.pack_start(btn, True, True, 0)
+                now = Gtk.Button(label="Save now")
+                now.set_tooltip_text(f"Copy the {name}'s new printouts from the card's "
+                                     f"/{folder} here now, without a transfer")
+                now.connect("clicked", lambda _b, k=k: self.save_prints_now(k))
+                prow.pack_start(now, False, False, 0)
+                self.prow.pack_start(prow, False, False, 0)
+                self.opt_prints[k], self.prints_btn[k], self.prints_now_btn[k] = cb, btn, now
             box.pack_start(self.prow, False, False, 0)
 
             # --- tab: sync ------------------------------------------------------
@@ -916,14 +923,16 @@ def gui():
                 self.opt_folders.set_active(p.get("folders", True))
                 self.opt_tidy.set_active(p.get("tidy", False))
                 self.opt_cfg.set_active(p.get("write_cfg", False))
-                self.opt_prints.set_active(p.get("save_prints", True))
                 self.opt_merge.set_active(p.get("merge_disks", True))
-                pdir = p.get("prints_dir") or os.path.expanduser("~")
-                try:
-                    os.makedirs(pdir, exist_ok=True)
-                except OSError:
-                    pdir = os.path.expanduser("~")
-                self.prints_btn.set_filename(pdir)
+                for k in ("coco2", "coco3"):    # each CoCo's printouts, from its profile
+                    pk = self.conf["profiles"][k]
+                    self.opt_prints[k].set_active(pk.get("save_prints", True))
+                    pdir = pk.get("prints_dir") or os.path.expanduser("~")
+                    try:
+                        os.makedirs(pdir, exist_ok=True)
+                    except OSError:
+                        pdir = os.path.expanduser("~")
+                    self.prints_btn[k].set_filename(pdir)
                 self.settings = sdcore.Settings.from_dict(p.get("settings") or {})
                 cfg = sdcore.PLATFORM.cfg_name
                 self.opt_cfg.set_label(f"Write {cfg}")
@@ -1048,9 +1057,7 @@ def gui():
                     "folders": self.opt_folders.get_active(),
                     "tidy": self.opt_tidy.get_active(),
                     "write_cfg": self.opt_cfg.get_active(),
-                    "save_prints": self.opt_prints.get_active(),
                     "merge_disks": self.opt_merge.get_active(),
-                    "prints_dir": self.prints_btn.get_filename() or p.get("prints_dir", ""),
                     "settings": dataclasses.asdict(self.settings)})
                 # the CoCo 3's half, and the shared folders copied to it
                 c3 = self.conf["profiles"]["coco3"]
@@ -1060,6 +1067,10 @@ def gui():
                                      rom=self.src_check["rom3"].get_active())
                 c3["write_cfg"] = self.opt_cfg3.get_active()
                 c3["settings"] = dataclasses.asdict(self.settings3)
+                for k in ("coco2", "coco3"):    # each CoCo's printouts, into its profile
+                    pk = self.conf["profiles"][k]
+                    pk["save_prints"] = self.opt_prints[k].get_active()
+                    pk["prints_dir"] = self.prints_btn[k].get_filename() or pk.get("prints_dir", "")
                 sdcore.mirror_coco(self.conf)
                 t9 = self.conf["profiles"]["tang09"]
                 t9["sources"] = dict(t9.get("sources") or {},
@@ -1084,7 +1095,8 @@ def gui():
                       self.opt_replace, self.opt_tidy, self.opt_prune,
                       self.opt_cfg, self.read_cfg_btn, self.opt_cfg3, self.read_cfg_btn3,
                       *self.src_check.values(),
-                      self.opt_prints, self.prints_btn, self.prints_now_btn, self.opt_merge,
+                      *self.opt_prints.values(), *self.prints_btn.values(),
+                      *self.prints_now_btn.values(), self.opt_merge,
                       *self.src_btn.values()):
                 w.set_sensitive(not busy)
             self.go_btn.set_label("Cancel" if busy else self.go_label())
@@ -1177,9 +1189,15 @@ def gui():
                 self.card_holds = sdcore.card_holds(path)
                 self.card_key = self.key if self.key in self.card_holds else None
                 self.card_how = "holds"
-                n = len(sdcore.card_prints(path))
-                if n:
-                    text += f"  {n} printout{'s' if n != 1 else ''} on it in /PRINTS."
+                waiting = []                # each CoCo's printouts, in its own folder
+                for k in ("coco2", "coco3"):
+                    with sdcore.platform(k):
+                        n = len(sdcore.card_prints(path))
+                        if n:
+                            waiting.append(f"{n} {sdcore.PLATFORMS[k].name} printout"
+                                           f"{'s' if n != 1 else ''} in /{sdcore.PRINTS_FOLDER}")
+                if waiting:
+                    text += "  " + " and ".join(waiting) + " on it."
             self.card_status.set_markup(text)
             self.card_ok = ok
             self.update_machine_label()
@@ -1922,7 +1940,9 @@ def gui():
                     GLib.idle_add(self.after_transfer, [], str(e))
             threading.Thread(target=work, daemon=True).start()
 
-        def save_prints_now(self):
+        def save_prints_now(self, key):
+            """Save now: the one CoCo's new printouts, from its own folder on
+            the card (/PRINTS, /PRINTS3) to its own folder here."""
             if self.busy:
                 return
             try:
@@ -1930,26 +1950,29 @@ def gui():
             except Exception as e:         # noqa: BLE001
                 self.message(Gtk.MessageType.ERROR, "Could not mount the card", str(e))
                 return
-            dest = self.prints_btn.get_filename()
+            dest = self.prints_btn[key].get_filename()
             if not card or not os.path.isdir(card) or not dest:
                 return
             self.save_conf()
             self.reveal_log()
-            try:
-                done = sdcore.save_prints(card, dest, log=self.log)
-            except Exception as e:         # noqa: BLE001
-                self.message(Gtk.MessageType.ERROR, "Could not save the printouts", str(e))
-                return
+            name = sdcore.PLATFORMS[key].name
+            with sdcore.platform(key):
+                folder = sdcore.PRINTS_FOLDER
+                try:
+                    done = sdcore.save_prints(card, dest, log=self.log)
+                except Exception as e:     # noqa: BLE001
+                    self.message(Gtk.MessageType.ERROR, f"Could not save the {name}'s printouts", str(e))
+                    return
+                n = len(sdcore.card_prints(card))
             if done:
                 self.message(Gtk.MessageType.INFO,
-                             f"{len(done)} printout{'s' if len(done) != 1 else ''} saved",
-                             f"In {dest}, each as .TXT and .pdf.")
+                             f"{len(done)} {name} printout{'s' if len(done) != 1 else ''} saved",
+                             f"From the card's /{folder} into {dest}, each as .TXT and .pdf.")
             else:
-                n = len(sdcore.card_prints(card))
-                self.message(Gtk.MessageType.INFO, "No new printouts",
-                             "Every printout on the card is already saved." if n else
-                             "There are none on the card. The CoCo files each print job "
-                             "in /PRINTS, which a transfer makes.")
+                self.message(Gtk.MessageType.INFO, f"No new {name} printouts",
+                             f"Every {name} printout on the card is already saved." if n else
+                             f"There are none on the card. The {name} files each print job "
+                             f"in /{folder}, which a transfer makes.")
 
         def set_progress(self, frac, text):
             self.progress.set_fraction(frac)

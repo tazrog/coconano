@@ -136,6 +136,30 @@ def main():
               "and the card's copy stays")
         os.remove(os.path.join(card, "PRINTS", "PRINT01.TXT"))
 
+        print("\neach CoCo its own printouts: the CoCo 2's /PRINTS, the CoCo 3's /PRINTS3")
+        check(os.path.isdir(os.path.join(card, "PRINTS3")),
+              "a transfer makes /PRINTS3 too, for the CoCo 3 to print into")
+        j2, j3 = b"FROM THE COCO 2\r\n", b"FROM THE COCO 3\r\n"
+        sdcore._write(os.path.join(card, "PRINTS", "PRINT02.TXT"), j2)
+        sdcore._write(os.path.join(card, "PRINTS3", "PRINT01.TXT"), j3)
+        d2, d3 = os.path.join(tmp, "coco2 prints"), os.path.join(tmp, "coco3 prints")
+        with sdcore.platform("coco2"):
+            check([n for n, _ in sdcore.card_prints(card)] == ["PRINT02.TXT"],
+                  "the CoCo 2 sees only /PRINTS")
+            got2 = sdcore.save_prints(card, d2, log=lambda t: None)
+        with sdcore.platform("coco3"):
+            check([n for n, _ in sdcore.card_prints(card)] == ["PRINT01.TXT"],
+                  "the CoCo 3 sees only /PRINTS3")
+            got3 = sdcore.save_prints(card, d3, log=lambda t: None)
+        check(got2 == ["PRINT02"] and sdcore.read(os.path.join(d2, "PRINT02.TXT")) == j2
+              and not os.path.exists(os.path.join(d2, "PRINT01.TXT")),
+              "the CoCo 2's saved into its folder, and only it")
+        check(got3 == ["PRINT01"] and sdcore.read(os.path.join(d3, "PRINT01.TXT")) == j3
+              and not os.path.exists(os.path.join(d3, "PRINT02.TXT")),
+              "the CoCo 3's into its own")
+        os.remove(os.path.join(card, "PRINTS", "PRINT02.TXT"))
+        os.remove(os.path.join(card, "PRINTS3", "PRINT01.TXT"))
+
         print("\nten blank tapes in a folder of their own, and no blank disks")
         check(in_folder(scan, "TAPES/BLANK") == sdcore.BLANK_TAPES,
               "/TAPES/BLANK holds BLANK0.CAS to BLANK9.CAS, in order")

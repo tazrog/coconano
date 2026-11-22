@@ -21,7 +21,7 @@
 //     sector LBAs, so a sector request afterwards costs exactly one SD read
 //     and DECB never notices the difference from a real drive.
 //
-//   * files whatever the CoCo prints as /PRINTS/PRINTnn.TXT, one a print job
+//   * files whatever the CoCo prints as /PRINTS3/PRINTnn.TXT, one a print job
 //     (see "the virtual printer").
 //
 //   * finds the auto-start program: the one file in /AUTO, catalogued after
@@ -60,7 +60,7 @@ module sd_store #(
     // How long the printer must be sent nothing before a job is over: 2^26
     // clocks, 2.5 s.  A parameter so a testbench can make it milliseconds.
     parameter PRN_QUIET_W = 26,
-    // The virtual printer (/PRINTS/PRINTnn.TXT).  0 builds the machine without
+    // The virtual printer (/PRINTS3/PRINTnn.TXT).  0 builds the machine without
     // it: no byte is ever taken, so everything behind it is constant and is
     // optimised away.  The CoCo 3 core is built without, for the room; see
     // coco3_top.
@@ -85,7 +85,7 @@ module sd_store #(
     output reg  [7:0]  b_disk,         // first .DSK entry
     output reg  [7:0]  b_tape,         // first tape entry
     output reg  [7:0]  b_rom,          // first /ROMS entry
-    output reg  [7:0]  b_prn,          // first /PRINTS entry: the PRINTS list
+    output reg  [7:0]  b_prn,          // first /PRINTS3 entry: the PRINTS list
                                        // is b_prn up to n_total (none in the
                                        // 6309 edition, which has no printer)
     output reg  [7:0]  b_cust,         // first /CUSTOM entry: where the menu
@@ -484,7 +484,7 @@ module sd_store #(
     reg [2:0]  stage;                  // 0 root, 1 carts, 2 disks, 3 tapes, 4 roms
     reg [4:0]  nw_cnt;
     reg        nw_active;
-    reg [31:0] sub_clust [0:6];        // 5 is /PRINTS, 6 /AUTO
+    reg [31:0] sub_clust [0:6];        // 5 is /PRINTS3, 6 /AUTO
     reg [6:0]  sub_have;
     // /AUTO is walked once, at the end of the power-up scan, and its file is
     // catalogued past n_total, where no list reaches.  au_done keeps every
@@ -745,7 +745,7 @@ module sd_store #(
     reg        ren_want, ren_busy, ren_found;
 
     // --- the virtual printer -------------------------------------------------
-    // Every print job becomes one file, /PRINTS/PRINTnn.TXT.  A job starts
+    // Every print job becomes one file, /PRINTS3/PRINTnn.TXT.  A job starts
     // with its first byte and ends when the printer has been sent nothing for
     // 2^PRN_QUIET_W clocks (2.5 s); a job longer than 256 sectors (128 KB)
     // carries on in the next number.
@@ -794,7 +794,7 @@ module sd_store #(
     reg [8:0]  prn_secs;               // sectors of it written; 256 = full
     reg [PRN_QUIET_W-1:0] prn_quiet;   // clocks since the last byte
     reg        prn_fail;               // no room: drop bytes until it goes quiet
-    reg [31:0] prn_slot_lba;           // /PRINTS's end-of-directory slot
+    reg [31:0] prn_slot_lba;           // /PRINTS3's end-of-directory slot
     reg [8:0]  prn_slot_off;
     reg        prn_slot_have;
     reg [3:0]  np_d1, np_d0;           // next free PRINTnn number, as digits
@@ -915,7 +915,7 @@ module sd_store #(
       P_OPEN2=118, P_WDONE=119,
       // a ROM set picked
       H_RSETW=120, H_RSET2=121, H_RSCAN=122,
-      // the menu's print viewer: one page of a /PRINTS file into names[]
+      // the menu's print viewer: one page of a /PRINTS3 file into names[]
       V_W=123, V_GO=124, V_GO2=125, V_DONE=126;
 
     reg [6:0]  st, ret, sec_ret, w_ret;
@@ -1147,7 +1147,7 @@ module sd_store #(
 `ifdef NO_PRINTER
          (stage[0] && !dattr[1]));        // /AUTO: any file not hidden
 `else
-         !dattr[1]);                      // /PRINTS and /AUTO: any file not hidden
+         !dattr[1]);                      // /PRINTS3 and /AUTO: any file not hidden
 `endif
 
     // PRINTnn.TXT, a finished print job, so the next one gets a new number
@@ -1182,10 +1182,12 @@ module sd_store #(
     // lists only this one.
     wire hit_cust  = ent_live && ent_dir &&
                      ((name8 == "CUSTOM  ") || (name8 == "CUSTOMS "));
-    // Where the virtual printer's jobs go.  Not catalogued: nothing in it is
-    // anything the menu loads.
-    wire hit_prints = prn_on && ent_live && ent_dir &&
-                      ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
+    // Where the virtual printer's jobs go: /PRINTS3, the CoCo 3's own, so
+    // that on a card shared with the CoCo 2 (whose printouts are in /PRINTS)
+    // each machine's printouts stay apart and the SD card program saves each
+    // to its own folder.  Not catalogued: nothing in it is anything the menu
+    // loads.
+    wire hit_prints = prn_on && ent_live && ent_dir && (name8 == "PRINTS3 ");
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO3   ");
     // The auto-start program's folder
     // No auto start any more (2026-11-16): /AUTO is passed by like any
@@ -1611,7 +1613,7 @@ module sd_store #(
 
             // --- the virtual printer: bytes in --------------------------------
             // Taken only while there is somewhere for them to go: a job open,
-            // or /PRINTS with a free slot to open one in.  Otherwise the byte
+            // or /PRINTS3 with a free slot to open one in.  Otherwise the byte
             // is dropped and BUSY never rises, which is what an unplugged
             // printer cable looks like -- a CoCo prints into nothing.
             // Quiet only counts while BASIC is free to send: while it is held
@@ -1778,7 +1780,7 @@ module sd_store #(
                         nd_d1 <= dname[3][3:0];
                     end
                 end
-                // ... and in /PRINTS the next unused PRINTnn
+                // ... and in /PRINTS3 the next unused PRINTnn
                 if (prn_on && stage == 3'd6 && is_printnn
                     && {dname[5][3:0], dname[6][3:0]} >= {np_d1, np_d0}) begin
                     if (dname[6][3:0] == 4'd9) begin
@@ -1799,7 +1801,7 @@ module sd_store #(
                 // is clear only for the first.
                 if (dname[0] == 8'h00) begin
                     dir_end <= 1'b1;
-                    // /PRINTS takes a new entry for every job, so its slot
+                    // /PRINTS3 takes a new entry for every job, so its slot
                     // cannot stop at the last entry of a sector the way the
                     // others do: there it moves on to the first entry of the
                     // NEXT sector -- if that is in the same cluster, which is
@@ -2403,7 +2405,7 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                // /PRINTS is walked after /CUSTOM: its files are the menu's
+                // /PRINTS3 is walked after /CUSTOM: its files are the menu's
                 // PRINTS list, b_prn up to n_total (in the 6309 edition, with
                 // no printer, it adds nothing to the catalogue).  Then /AUTO,
                 // at power-up only, whose file goes in past n_total.

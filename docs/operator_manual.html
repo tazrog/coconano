@@ -176,7 +176,8 @@ empty</b> and use the one on the side.</p>
 /ROM2/*.ROM  *.CCC    the machine itself — see below
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
 /CUSTOM/&lt;SET&gt;/      a ROM set: another whole machine, picked in the menu
-/PRINTS/PRINTnn.TXT   what the CoCo printed, one file a print job
+/PRINTS/PRINTnn.TXT   what the CoCo&nbsp;2 printed, one file a print job
+/PRINTS3/PRINTnn.TXT  what the CoCo&nbsp;3 printed
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
 
 <h4>/ROM2 is the operating system, not an extra</h4>
@@ -298,7 +299,7 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
   <tr><th>Part of the window</th><th>What it is for</th></tr>
   <tr><td><b>Machines</b></td><td>One screen for all three machines: no machine to choose. The line says which machines the card holds — by their settings files and folders, <code>/ROM2</code>, <code>/ROM3</code>, <code>/TANG09</code> — and <b>Transfer all to card</b> copies every machine's files from the <b>Folders</b> tab</td></tr>
   <tr><td><b>SD card</b></td><td>Insert the card and pick it from the list; press the refresh button if it does not appear. <b>Folder…</b> uses any folder instead — a card you mounted yourself, or a staging folder to copy onto a card later. <b>Eject</b> unmounts the card so it can come out safely</td></tr>
-  <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many printouts are waiting in <code>/PRINTS</code> — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
+  <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many of the machine&#8217;s printouts are waiting in its print folder (<code>/PRINTS</code> for the CoCo&nbsp;2, <code>/PRINTS3</code> for the CoCo&nbsp;3) — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
   <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
   <tr><td>The log</td><td>Under the tabs: everything the program did, file by file. Drag the line between the tabs and the log to give either more room</td></tr>
   <tr><td><b>Transfer all to card</b></td><td>Does it, for every machine: syncs the card first, shows every deletion and asks, then writes</td></tr>
@@ -405,7 +406,7 @@ in <code>/ROM2</code> that can start the machine.</p>
   <tr><td>Tidy every folder</td><td>Also rewrites the folders that did not change, gives long names proper 8.3 names, and merges a hand-made <code>/cart</code> into <code>/CARTS</code>. Every file is kept</td></tr>
   <tr><td>Remove card files that are not in my folders</td><td>Off unless you tick it. Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders — after showing you the list and asking. Disks the machine made (<code>NEWnn.DSK</code>) and tapes it records into are always kept</td></tr>
   <tr><td>Write COCO2.CFG, Write COCO3.CFG, <b>Settings…</b></td><td>One row for each CoCo: each writes that machine's settings file onto the card, from its own <b>Settings…</b>. <b>Settings…</b> has the same eight rows, with the same names and values, as the machine's own SETTINGS page (<a class="xref" href="#s-settings"></a>); the line beside it sums them up — <code>$0001: ART A, NTSC, TV</code>. <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one with the machine's defaults, so the card says what it is for</td></tr>
-  <tr><td>Save the CoCo's printouts, as text and PDF, to</td><td>Every sync copies the print jobs from the card's <code>/PRINTS</code> into this folder — <code>CoCo2 prints</code> in your home folder unless you choose another — each as its <code>.TXT</code> and as a PDF on green-bar paper in the CoCo's own lettering (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. Nothing already saved is overwritten</td></tr>
+  <tr><td>Save the CoCo&nbsp;2&#8217;s printouts, as text and PDF, to<br>Save the CoCo&nbsp;3&#8217;s printouts, as text and PDF, to</td><td>One row for each CoCo, each with its own folder. Every sync copies each machine&#8217;s own print jobs into its folder: the CoCo&nbsp;2 profile those in the card&#8217;s <code>/PRINTS</code>, into <code>CoCo2 prints</code> in your home folder unless you choose another, and the CoCo&nbsp;3 profile those in <code>/PRINTS3</code>, into <code>CoCo3 prints</code>. The two machines&#8217; printouts never mix. Each comes as its <code>.TXT</code> and as a PDF on green-bar paper in the CoCo's own lettering (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. Nothing already saved is overwritten</td></tr>
 </table>
 
 <h3 class="sec" id="s-sd-sync">Sync: what the machine saved comes back</h3>
@@ -507,7 +508,7 @@ flashing its firmware alone — the card stays in.</p>
   <tr><th>On the card</th><th>Whose</th></tr>
   <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
   <tr><td><code>/ROM2</code>, <code>COCO2.CFG</code>, <code>/PRINTS</code></td><td>The CoCo&nbsp;2's</td></tr>
-  <tr><td><code>/ROM3</code>, <code>COCO3.CFG</code></td><td>The CoCo&nbsp;3's</td></tr>
+  <tr><td><code>/ROM3</code>, <code>COCO3.CFG</code>, <code>/PRINTS3</code></td><td>The CoCo&nbsp;3's</td></tr>
   <tr><td><code>/TANG09</code>, <code>TANG09.CFG</code></td><td>The Tang09's. TangOS takes <code>/TANG09</code> as its root (<code>/</code>), so it sees nothing else, and MOUNT says <i>Root is the card's /TANG09</i></td></tr>
 </table>
 <p>The line at the top of the window says which machines the card holds.
@@ -1328,7 +1329,7 @@ BASIC drives that one bit at a time. The machine reads those bits back, so
 PRINT #-2, "TOTAL"; T</code></pre>
 
 <ul>
-  <li><b>One file per print job</b>, in <code>/PRINTS</code>:
+  <li><b>One file per print job</b>, in <code>/PRINTS</code> (the CoCo&nbsp;3 in its own <code>/PRINTS3</code>):
       <code>PRINT01.TXT</code>, <code>PRINT02.TXT</code> and so on. A job
       ends when nothing has been printed for <b>2½ seconds</b>, so a program
       that prints a report line by line is still one file.</li>
@@ -1336,8 +1337,8 @@ PRINT #-2, "TOTAL"; T</code></pre>
       carriage return so a PC shows the lines. The printers BASIC drove fed
       the paper themselves.</li>
   <li>A job over 128 KB carries on in the next number.</li>
-  <li><b>The card needs a <code>/PRINTS</code> folder.</b> The SD card program
-      makes one on every transfer. Without it, printing goes nowhere, as on a
+  <li><b>The card needs the folder</b> (<code>/PRINTS</code>, or <code>/PRINTS3</code> for the CoCo&nbsp;3). The SD card program
+      makes both on every transfer. Without it, printing goes nowhere, as on a
       CoCo with no printer plugged in.</li>
 </ul>
 
@@ -2185,7 +2186,7 @@ part lists.</p>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
-  <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed in <code>/PRINTS</code> just the same (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
+  <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed just the same, in the CoCo&nbsp;3&#8217;s own <code>/PRINTS3</code>, so the two machines&#8217; printouts stay apart on a shared card (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
@@ -2475,7 +2476,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>The keyboard types by itself once a joystick is wired</b></td><td>That socket's GND and FIRE are swapped — a held button is a held key. See <a class="xref" href="#s-bb2"></a></td></tr>
   <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
-  <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder, so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
+  <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder (<code>/PRINTS3</code> on the CoCo&nbsp;3), so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>
 

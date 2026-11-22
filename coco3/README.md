@@ -56,7 +56,9 @@ it, how to use it, and how it is put together.
 
 The **virtual printer** is the CoCo 2 Nano's: `LLIST` and `PRINT #-2` (and
 any program that drives the serial printer, EDTASM+'s included) are filed on
-the card as `/PRINTS/PRINTnn.TXT`, the folder the SD card program makes. It
+the card as `/PRINTS3/PRINTnn.TXT`: the CoCo 3's own folder, apart from the
+CoCo 2's `/PRINTS` on a card the two share, so the SD card program saves each
+machine's printouts to a folder of its own. The SD card program makes it. It
 is in the standard (6809) edition only. **F4** opens **PRINTS** in the menu,
 the jobs on the card in the order they were made; **Enter** shows one, a page of
 text at a time (**Down** for more, **Up** back, **Escape** to the list), as on

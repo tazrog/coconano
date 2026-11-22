@@ -25,7 +25,8 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
     that category's own list, so each folder is really its own menu.
   * CSAVE records only into a tape named CSAVE.CAS or BLANK0.CAS-BLANK9.CAS,
     and only within the file's existing length: the FPGA cannot grow a file.
-  * /PRINTS, where the virtual printer files every print job as PRINTnn.TXT
+  * /PRINTS (the CoCo 2) and /PRINTS3 (the CoCo 3), where each machine's
+    virtual printer files every print job as PRINTnn.TXT
     (FPGA build 20261002.02b on).  The CoCo only prints to the card if the
     folder is there, so every transfer makes it.
   * /AUTO, the one program the CoCo 2 starts by itself at power-up unless
@@ -193,6 +194,9 @@ def use_platform(key):
     # machine's alone, still read by the FPGA when there is no /ROMn).
     rom = ROM_DIRS.get(key, "ROM2")
     FOLDERS["rom"] = (rom, (rom,))
+    # ... and its own print folder, /PRINTS or /PRINTS3
+    global PRINTS_FOLDER, PRINTS_ALIASES
+    PRINTS_FOLDER, PRINTS_ALIASES = PRINT_DIRS.get(key, PRINT_DIRS["coco2"])
     return old
 
 
@@ -211,9 +215,13 @@ class platform:
 
 
 NEWDSK_RE = re.compile(r"^NEW[0-9][0-9]\.DSK$")
-# The CoCo's printer: one file a print job, PRINT01.TXT up, in /PRINTS
-PRINTS_FOLDER = "PRINTS"
-PRINTS_ALIASES = ("PRINTS", "PRINT")        # what sd_store.v accepts
+# The CoCo's printer: one file a print job, PRINT01.TXT up.  Each CoCo files
+# its own: the CoCo 2 in /PRINTS (or /PRINT, as its sd_store.v accepts), the
+# CoCo 3 in /PRINTS3, so one card keeps the two machines' printouts apart and
+# each profile saves only its own machine's.  use_platform sets these two.
+PRINT_DIRS = {"coco2": ("PRINTS", ("PRINTS", "PRINT")),
+              "coco3": ("PRINTS3", ("PRINTS3",))}
+PRINTS_FOLDER, PRINTS_ALIASES = PRINT_DIRS["coco2"]
 PRINT_RE = re.compile(r"^PRINT[0-9][0-9]\.TXT$", re.IGNORECASE)
 # /AUTO held the CoCo 2's auto-start program until 2026-11-16, when auto
 # start was taken out of the CoCos and of this program.  A card's /AUTO is
@@ -1761,10 +1769,13 @@ def execute(card, plan, log=print, progress=None, cancel=None):
                 problems.append(f"{folder}/{d}/{it.card_name}: {e}")
                 log(f"FAILED {folder}/{d}/{it.card_name}: {e}")
 
-    # The CoCo's printer only prints to the card when there is a /PRINTS
-    if not find_ci(card, PRINTS_ALIASES):
-        os.makedirs(os.path.join(card, PRINTS_FOLDER), exist_ok=True)
-        log(f"made folder /{PRINTS_FOLDER} (where the CoCo's printer files its print jobs)")
+    # A CoCo only prints to the card when its print folder is there: both
+    # are made, /PRINTS for the CoCo 2 and /PRINTS3 for the CoCo 3, as the
+    # card holds both machines
+    for k, (folder, aliases) in PRINT_DIRS.items():
+        if not find_ci(card, aliases):
+            os.makedirs(os.path.join(card, folder), exist_ok=True)
+            log(f"made folder /{folder} (where the {PLATFORMS[k].name}'s printer files its print jobs)")
     os.sync()
 
     cfg = card_cfg_path(card)
@@ -1806,7 +1817,8 @@ def execute(card, plan, log=print, progress=None, cancel=None):
 # folder on this computer as it is, and as a PDF that looks printed
 # (printout.py).  The card's own copies are left where they are.
 def card_prints(card):
-    """[(name, path)] of the print jobs on the card, oldest number first."""
+    """[(name, path)] of the print jobs on the card, oldest number first: the
+    machine's own (use_platform), from /PRINTS or /PRINTS3."""
     out = []
     for folder in find_ci(card, PRINTS_ALIASES):
         d = os.path.join(card, folder)
@@ -1902,7 +1914,8 @@ def card_cfg_path(card, key=None):
 # EDIT write files of their own.  So its profile is ONE folder, copied onto
 # the card's root as it is, folders and all, under 8.3 names.  The CoCos'
 # folders and settings files are not the Tang09's.
-COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} | set(PRINTS_ALIASES) \
+COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} \
+    | {a for _, alts in PRINT_DIRS.values() for a in alts} \
     | {AUTO_FOLDER} | set(ROM_DIRS.values()) | set(OLD_ROM_DIRS) | {TANG09_DIR}
 NOT_FILES = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
 # TANG09.CFG: TangOS keeps no settings on the card, so this is only the mark

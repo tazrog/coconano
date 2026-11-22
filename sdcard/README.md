@@ -205,7 +205,8 @@ Each copy is read back and compared before it replaces anything. Nothing on
 the card is deleted by a sync; the one thing it changes there is moving a
 recorded tape to `/TAPES/SAVES`. Cartridges and ROMs never come back: the
 machine cannot write them. ROM set folders in `/CUSTOM` do, into folders of
-your custom folder, and the printouts in `/PRINTS` are saved too (below). The
+your custom folder, and the machine's printouts (`/PRINTS`, the CoCo 3's
+`/PRINTS3`) are saved too (below). The
 card's settings file is kept in the profile, so a card that has lost it gets
 the same settings back.
 
@@ -221,7 +222,7 @@ changes machine by **Flash Nano…** alone, the card staying in:
 |---|---|
 | `/CARTS` `/DISKS` `/TAPES` `/CUSTOM` | both CoCos': a disk saved on one is there on the other |
 | `/ROM2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
-| `/ROM3`, `COCO3.CFG` | the CoCo 3's |
+| `/ROM3`, `COCO3.CFG`, `/PRINTS3` | the CoCo 3's |
 | `/TANG09`, `TANG09.CFG` | the Tang09's; TangOS takes `/TANG09` as its root |
 
 **Transfer all to card** copies everything: the CoCos' part -- the shared folders, `/ROM2`, `/ROM3` and both settings files --
@@ -249,13 +250,19 @@ the new folder is there.
 
 The FPGA has a virtual printer. Whatever the CoCo
 prints — `LLIST`, `PRINT #-2` — it files on the card as one text file a print
-job: `/PRINTS/PRINT01.TXT`, `PRINT02.TXT`, ... It only does so if the card has
-a `/PRINTS` folder, so **every transfer makes one**.
+job: `/PRINTS/PRINT01.TXT`, `PRINT02.TXT`, ... Each CoCo has its own folder:
+the CoCo 2 prints into `/PRINTS` and the CoCo 3 into `/PRINTS3`, so on a card
+the two share their printouts never mix. A CoCo only prints if its folder is
+there, so **every transfer makes both**.
 
-**Save the CoCo's printouts, as text and PDF, to** (on by default) copies the
-card's print jobs to a folder on this computer at each sync —
-`CoCo2 prints` (or `CoCo3 prints`) in your home folder unless you pick another — and **Save now**
-does it without a transfer. Each job comes as:
+**Save the CoCo 2's printouts** and **Save the CoCo 3's printouts, as text and
+PDF, to** (both on by default), one row for each CoCo on the Options tab, copy the
+machine's own print jobs to its own folder on this computer at each sync:
+the CoCo 2 profile the card's `/PRINTS` into `CoCo2 prints`, the CoCo 3
+profile `/PRINTS3` into `CoCo3 prints` (in your home folder unless you pick
+others). Each row's **Save now** does it without a transfer, for that CoCo. From
+the command line, `--prints DIR` saves the CoCo 2's, and with `--profile coco3`
+the CoCo 3's. Each job comes as:
 
 - `PRINTnn.TXT`, exactly what the CoCo sent, with CR LF line ends;
 - `PRINTnn.pdf`, the same on 9½ × 11 inch continuous green-bar paper with
