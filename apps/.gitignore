@@ -1,0 +1,2 @@
+# Build output of the apps (each app's build.py writes its own build/)
+build/

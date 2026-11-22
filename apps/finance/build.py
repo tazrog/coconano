@@ -36,7 +36,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, 'build')
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'coco2', 'tools'))
 import dsk as disk
 
 # ---------------------------------------------------------------------------

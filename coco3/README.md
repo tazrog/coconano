@@ -499,7 +499,7 @@ Color and Extended BASIC underneath, and with Disk BASIC from `/ROMS` their
 `.DSK` images go in `/DISKS` and start as usual (`LOADM`...).
 
 NANO LEDGER is the exception: its disk holds a CoCo 3 edition as well
-(`coco2/apps/finance`), and on a CoCo 3 `RUN"LEDGER"` starts that one -- the
+(`apps/finance`), and on a CoCo 3 `RUN"LEDGER"` starts that one -- the
 same program in the GIME's 16 colours, with its transactions in the CoCo 3's
 own 512K through the MMU rather than here, so it runs on a real CoCo 3 too.
 Both editions read and write the same ledger files, so the one disk goes

@@ -24,7 +24,7 @@ import zlib
 COLS = 51                     # the text columns (defs.asm)
 COCO3 = os.environ.get('LEDGER_COCO3') == '1'
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, '..', '..')
+ROOT = os.path.join(HERE, '..', '..', 'coco2')
 B = os.path.join(ROOT, 'basic')
 FW, FH = 320, 240
 FRAME = FW * FH * 3
