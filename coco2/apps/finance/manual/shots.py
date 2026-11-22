@@ -85,13 +85,18 @@ def main():
     # recurring payments due: the list, then no
     h.type('M', 200)
     shot('monthly')
+    h.type(DOWN, 30)                # the second one's amount, typed over
+    h.type(ENTER, 60)
+    h.type('118.40', 60)
+    shot('monthly_amount', 60)
+    h.type(BREAK, 200)
     h.type('N', 100)
     home()
 
     # the reports
     h.type('R', 100)
     shot('reports')
-    for k in '12345':
+    for k in '123456':
         h.type(k, 200)
         shot('report' + k, 400)
         if k == '2':
@@ -104,6 +109,9 @@ def main():
             shot('report3_table', 400)
             h.type('U', 200)
             shot('report3_soon', 600)
+        if k == '6':
+            h.type('A', 300)
+            shot('report6_all', 600)
         h.type(BREAK, 100)
         settle(100)
     home()

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 """relax.py SRC_DIR OUT_DIR TOP.asm OUT.rom -- assemble with every long
 branch that can be short made short.  The sources keep long branches
 everywhere (so editing never breaks a range); this copies them to OUT_DIR

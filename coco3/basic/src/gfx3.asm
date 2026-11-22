@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; gfx3.asm -- the HSCREEN statements; GET and PUT, HBUFF, HGET and HPUT
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; HSCREEN n: 0 the text screen again; 1 320x192 in 4 colours, 2 in 16,
 ; 3 640x192 in 2, 4 in 4.  The screen is cleared and put on view.

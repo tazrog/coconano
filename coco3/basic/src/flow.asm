@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; flow.asm -- FOR/NEXT, ON, data and input, memory statements
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- FOR var = start TO limit [STEP step] -----------------------------------
 ; The loop's frame, under the statement's return address:

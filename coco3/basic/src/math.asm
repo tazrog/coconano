@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; math.asm -- polynomials and the transcendental functions
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; POLY: the polynomial at X evaluated at FPA0: a count byte, then the
 ; coefficients, highest power first.  Horner's rule; z is kept on the stack.

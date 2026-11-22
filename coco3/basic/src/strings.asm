@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; strings.asm -- string space, temporaries and the string operators
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; String data lives between FRETOP and MEMSIZ, allocated downward from
 ; STRTAB.  An expression's string result is a temporary descriptor on the
 ; stack at STRSTK (8 of them), TEMPPT the next free one.  A string literal in

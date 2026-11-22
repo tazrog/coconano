@@ -2,6 +2,8 @@
 ; gfx2.asm -- figures: lines and boxes, circles and arcs, painting; and the
 ; HSCREEN's own statements
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Each of LINE, CIRCLE and PAINT is also HLINE, HCIRCLE and HPAINT: the
 ; same code after PMSURF or HSURF has said which surface it is.
 

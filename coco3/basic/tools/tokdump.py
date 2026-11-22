@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 """tokdump.py: the program bytes from a cocomini3 -d 2601:N dump, a line
 at a time, tokens in <hex>, for comparing tokenizers."""
 import sys

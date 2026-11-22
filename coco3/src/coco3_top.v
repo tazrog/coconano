@@ -884,7 +884,12 @@ module coco3_top (
         // with nothing plugged into it.  Clearing the cold-start flag alone
         // would autostart the loaded cartridge again.
         else if (act_hard || panel_hard || act_rset) cart_loaded <= 1'b0;
-        else if (cart_busy)               cart_loaded <= 1'b1;
+        // Only an image written into the cartridge window makes a cartridge.
+        // This used to be any `cart_busy`, and sd_store is busy for other
+        // things too -- HARD RESET's own $0071 write (H_HARD) on a card with
+        // no disk ROM, a disk mount, making a disk -- each of which put the
+        // forgotten cartridge straight back.
+        else if (ldr_we && ldr_cart)      cart_loaded <= 1'b1;
         // A ROM that is not a disk ROM is not a cartridge.
         else if (rom_nocart)              cart_loaded <= 1'b0;
     end

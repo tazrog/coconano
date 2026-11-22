@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; init.asm -- reset, the banner, interrupts, the main loop and errors
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- the cold start ------------------------------------------------------------
 ; From boot3.asm, in RAM mode with the GIME set up.
@@ -239,8 +241,15 @@ CHRCLS  cmpa    #':'
         cmpa    #' '
         lbne     chrc1
         jmp     GETNCH                  ; spaces are skipped
-chrc1   suba    #'0'                    ; C set on a digit, Z on NUL, A kept
-        suba    #-'0'
+; Below ':' and not a space: C set on a digit, Z on NUL, A kept, N and V
+; clear -- said with compares rather than arithmetic on A.
+chrc1   cmpa    #'0'
+        lbhs     chrc2                   ; '0'-'9'
+        andcc   #$FE                    ; below '0': not a digit
+        tsta                            ; Z on NUL
+        rts
+chrc2   orcc    #$01                    ; a digit: C set,
+        andcc   #$FB                    ; and Z clear (CMPA set it for '0')
 chrc9   rts
 
 ; --- interrupts ------------------------------------------------------------

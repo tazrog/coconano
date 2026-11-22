@@ -316,3 +316,252 @@ s_reps  fcc     "       "       ; RP_NONE   (8 bytes each)
         fcb     0,0,0,0
         fcc     "Yearly "       ; RP_YR
         fcb     0
+
+; ---------------------------------------------------------------------------
+; postmon: M -- the recurring payments due this month by today and not
+; entered yet, each with its usual amount (its last one), on the days they
+; are due.  UP and DOWN light one, ENTER (or E) changes its amount for this
+; time, Y enters them all.  One the payee already has an entry for on that
+; day is passed over, so nothing goes in twice.  An amount changed becomes
+; the payee's usual one, as an entry typed in does.
+PM_N    equ     18              ; the rows shown (3-20)
+PM_ACOL equ     41              ; the amount's column
+postmon jsr     findmiss
+        lda     nmiss
+        bne     pm0
+        ldx     #s_nomiss
+        jsr     status
+        jmp     getkey
+pm0     clr     pm_i            ; each one's amount: its usual one
+pm0a    jsr     pmref
+        ldd     ,x
+        jsr     getpay
+        ldd     PAYB+P_AMT
+        std     ,u
+        lda     PAYB+P_AMT+2
+        sta     2,u
+        inc     pm_i
+        lda     pm_i
+        cmpa    nmiss
+        blo     pm0a
+        clr     pm_sel
+        clr     pm_top
+pm1     lda     #T_ADD          ; the list
+        jsr     ttl
+        lda     #2
+        ldb     #1
+        jsr     at
+        ldx     #s_pmhead
+        jsr     puts
+        lda     pm_top
+        sta     pm_i
+pm2     lda     pm_i
+        cmpa    nmiss
+        bhs     pm3
+        suba    pm_top
+        cmpa    #PM_N
+        bhs     pm3
+        adda    #3
+        ldb     #1
+        jsr     at
+        jsr     pmitem
+        inc     pm_i
+        bra     pm2
+pm3     ldx     #s_pmfoot
+        jsr     footer
+        ldx     #s_pmq
+        jsr     status
+pm3a    jsr     pmline
+        jsr     getkey
+        pshs    a
+        jsr     pmline
+        puls    a
+        cmpa    #K_BRK
+        beq     pm9
+        cmpa    #K_UP
+        beq     pmup
+        cmpa    #K_DOWN
+        beq     pmdn
+        cmpa    #K_ENTER
+        lbeq    pmed
+        jsr     upcase
+        cmpa    #'E'
+        lbeq    pmed
+        cmpa    #'N'
+        beq     pm9
+        cmpa    #'Y'
+        bne     pm3a
+        clr     pm_i            ; Y: every one entered
+pm4     lda     pm_i
+        cmpa    nmiss
+        bhs     pm8
+        jsr     pmrec
+        ldd     REC+R_DATE      ; in already on that day?
+        std     d_from
+        std     d_to
+        ldy     REC+R_PAY
+        jsr     paidin
+        bcc     pm5
+        jsr     insrec
+        bcs     pm8
+        ldd     REC+R_PAY       ; its usual amount this one's, and its
+        jsr     getpay          ;   last entry this one
+        ldd     REC+R_AMT
+        std     PAYB+P_AMT
+        lda     REC+R_AMT+2
+        sta     PAYB+P_AMT+2
+        ldd     REC+R_DATE
+        cmpd    PAYB+P_LAST
+        bls     pm4b
+        std     PAYB+P_LAST
+pm4b    ldd     REC+R_PAY
+        jsr     putpay
+pm5     inc     pm_i
+        bra     pm4
+pm8     ldx     #s_pmdone
+        jsr     status
+        jsr     getkey
+pm9     rts
+pmup    lda     pm_sel
+        beq     pm3a
+        dec     pm_sel
+        lda     pm_sel
+        cmpa    pm_top
+        bhs     pm3a
+        sta     pm_top
+        jmp     pm1
+pmdn    lda     pm_sel
+        inca
+        cmpa    nmiss
+        bhs     pm3a
+        sta     pm_sel
+        suba    #PM_N-1
+        bls     pm3a
+        cmpa    pm_top
+        bls     pm3a
+        sta     pm_top
+        jmp     pm1
+pmed    lda     pm_sel          ; ENTER: the lit one's amount typed
+        sta     pm_i
+        jsr     pmref
+        ldx     #ft
+        jsr     ld24
+        clra                    ; (cents)
+        jsr     fmtc
+        jsr     nocomma
+        ldu     #pm_buf
+        jsr     strcpy
+        lda     pm_sel
+        suba    pm_top
+        adda    #3
+        sta     f_row
+        ldb     #PM_ACOL        ; (the amount shown cleared)
+        jsr     at
+        ldb     #COLS-PM_ACOL
+        jsr     spaces
+        lda     #PM_ACOL
+        sta     f_col
+        lda     #10
+        sta     f_w
+        sta     f_max
+        lda     #1
+        sta     f_mode
+        sta     f_fresh         ; (a figure typed replaces it)
+        ldx     #pm_buf
+        stx     f_buf
+        ldx     #s_pmafoot
+        jsr     footer
+        ldx     #s_pmamt
+        jsr     status
+pme1    jsr     edit
+        cmpa    #K_BRK
+        beq     pme8
+        cmpa    #K_ENTER
+        bne     pme1
+        ldx     #pm_buf
+        jsr     parsamt
+        bcc     pme2
+        ldx     #s_badamt
+        jsr     status
+        bra     pme1
+pme2    jsr     pmref
+        ldd     pamt
+        std     ,u
+        lda     pamt+2
+        sta     2,u
+pme8    jmp     pm1
+; pmref: X at due entry pm_i in miss[], U at its amount in mamt[]
+pmref   pshs    d
+        ldb     pm_i
+        lda     #3
+        mul
+        ldu     #mamt
+        leau    d,u
+        ldb     pm_i
+        lda     #4
+        mul
+        ldx     #miss
+        leax    d,x
+        puls    d,pc
+; pmline: the lit one's light turned over
+pmline  lda     pm_sel
+        suba    pm_top
+        adda    #3
+        clr     curcol
+        ldb     #COLS
+        jmp     invcells
+; pmrec: due entry pm_i made into REC (with its amount from mamt[]), and
+; its payee in PAYB
+pmrec   pshs    d,x,u
+        jsr     pmref
+        ldd     2,x
+        std     REC+R_DATE
+        ldd     ,x
+        std     REC+R_PAY
+        jsr     getpay
+        lda     PAYB+P_CAT
+        sta     REC+R_CAT
+        ldd     ,u
+        std     REC+R_AMT
+        lda     2,u
+        sta     REC+R_AMT+2
+        puls    d,x,u,pc
+; pmitem: due entry pm_i made into REC, and shown at the cursor
+pmitem  pshs    d,x
+        jsr     pmrec
+        ldd     REC+R_DATE
+        jsr     fmtds
+        jsr     puts
+        lda     #32
+        jsr     putc
+        ldx     #PAYB
+        ldb     #LNAMEW
+        jsr     putsn
+        lda     REC+R_CAT
+        ldb     #CNAMELEN
+        jsr     prcat
+        ldx     #ft
+        ldu     #REC+R_AMT
+        jsr     ld24
+        lda     REC+R_CAT
+        jsr     isinc
+        bne     pmi2
+        jsr     neg32
+pmi2    lda     #F_PLUS
+        ldb     #10
+        jsr     prc
+        puls    d,x,pc
+s_nomiss fcc    "Every recurring payment due by today is in. (a key)"
+        fcb     0
+s_pmhead fcc    "Recurring payments due by today, not entered:"
+        fcb     0
+s_pmq   fcc     "Y enters them all as shown; ENTER changes one."
+        fcb     0
+s_pmfoot fcc    "{Y} enter all {ENTER} the amount {UP}/{DOWN} {BREAK} back"
+        fcb     0
+s_pmamt fcc     "The amount this time, for the one lit:"
+        fcb     0
+s_pmafoot fcc   "{ENTER} take it  {BREAK} leave it as it was"
+        fcb     0
+s_pmdone fcc    "Entered. (a key)"
+        fcb     0

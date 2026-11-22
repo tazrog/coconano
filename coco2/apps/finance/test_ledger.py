@@ -704,7 +704,65 @@ def t_dates_recur():
     h.close()
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big]
+def t_recurring():
+    """report 6: what is due in the 30 days from the work date, with full
+    dates, and every recurring payee; M with one amount changed"""
+    cats, pays, years, wd = B.demo_ledger()
+    raw = [r for y in sorted(years) for r in years[y]]
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'rc.dsk')
+    xa = os.path.join(TMP, 'xr.bin')
+    h = H.Ledger(d, extra=['-Y', xa])
+    start(h, '11/20/26')
+    quiet(h)
+    today = datetime.date(2026, 11, 20)
+    dues = due(pays, raw, datetime.date(2026, 11, 1), today + datetime.timedelta(days=30))
+    h.type('R', 100)
+    h.type('6', 300)
+    check('DUE 11/20/26 TO 12/20/26' in h.row(1), 'report 6: due from the work date to 30 days on')
+    rows = h.text().split('\n')[3:20]
+    want = [(t.strftime('%m/%d/%y'), '*' if t < today else ' ', pays[p][0][:18]) for t, p in dues][:17]
+    got = [(l[1:9], l[9:10], l[10:28].rstrip()) for l in rows[:len(want)]]
+    check(len(dues) > 0 and got == want,
+          '%d due, by date, those before today marked *: %s' % (len(dues), got[:3]))
+    check('* due earlier' in h.row(22), 'and the * explained')
+    nin = sum(pays[p][2] for t, p in dues if cats[pays[p][1]][1] == 1)
+    nout = sum(pays[p][2] for t, p in dues if cats[pays[p][1]][1] != 1)
+    check('In %s' % '{:,}'.format((nin + 50) // 100) in h.row(21) and
+          'Out %s' % '{:,}'.format((nout + 50) // 100) in h.row(21), 'their totals: ' + h.row(21).strip())
+    h.type('A', 300)
+    nrp = sum(1 for p in pays if int(p[3]))
+    check('%d recurring payee(s)' % nrp in h.row(21), 'A: all %d recurring payees' % nrp)
+    check('Weekly' in h.text() and 'Monthly' in h.text() and 'Yearly' in h.text(), 'with how each repeats')
+    h.type(BREAK, 100)
+    h.type(BREAK, 300)
+    quiet(h)
+    # M: the second one's amount changed
+    now = due(pays, raw, datetime.date(2026, 11, 1), today)
+    h.type('M', 300)
+    h.type(DOWN, 60)
+    h.type(ENTER, 60)
+    check('amount this time' in h.row(22), 'M: ENTER on the lit one asks its amount')
+    h.type('99.99' + ENTER, 200)
+    check('-99.99' in h.row(4) and pays[now[1][1]][0][:18] in h.row(4), 'the amount shown changed: ' + h.row(4).strip())
+    h.type('Y', 300)
+    h.type(' ', 300)
+    quiet(h)
+    n = word(h, 'nrec')
+    h.close()
+    xm = open(xa, 'rb').read()
+    recs = records(xm, n)
+    t, p = now[1]
+    got = [r for r in recs if r[0] == packd(t) and r[3] == p]
+    check(len(recs) == len(raw) + len(now) and len(got) == 1 and got[0][2] == 9999,
+          'entered: %s on %s for 99.99, the others as they were' % (pays[p][0], t.strftime('%m/%d/%y')))
+    pay = xm[0xA0000 + 32 * p:0xA0000 + 32 * p + 32]
+    check(int.from_bytes(pay[21:24], 'big') == 9999, 'and 99.99 is its usual amount now')
+    others = [(t2, p2) for t2, p2 in now if (t2, p2) != (t, p)]
+    check(all(any(r[0] == packd(t2) and r[3] == p2 and r[2] == pays[p2][2] for r in recs) for t2, p2 in others),
+          'the others with their usual amounts')
+
+
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None

@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; print.asm -- PRINT and LIST
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; PRTPRM: the current device's print parameters into DEVCFW (comma field
 ; width), DEVLCF (the last column a comma field may start at), DEVPOS (the

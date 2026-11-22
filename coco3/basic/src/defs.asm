@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; defs.asm -- SUPER COCO NANO BASIC: the machine and the RAM map
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; The RAM map is the one every CoCo memory map publishes for Color BASIC,
 ; because cartridges, tapes and Disk BASIC read and write these locations
 ; directly.  The names are this project's own.

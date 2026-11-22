@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; devices.asm -- sound, the joysticks, and the text screen's block graphics
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- the sound path ---------------------------------------------------------
 ; PIA0's CA2 and CB2 choose what the sound and the joystick comparator see:

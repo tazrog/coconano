@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; nanodos.asm -- NANO DOS 1.0, COCO2 NANO BASIC's disk ROM (8 KB at $C000)
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 the CoCo2 Nano project.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 ;
 ; COCO2 NANO BASIC cannot run Tandy's Disk Extended Color BASIC: that calls
 ; 145 places inside Microsoft's ROMs.  This is its own disk system instead,

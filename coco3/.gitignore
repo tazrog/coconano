@@ -61,3 +61,9 @@ build_6309.tcl
 # the reference CPUs, built from an XRoar tree (sim/cpu/README.md)
 sim/cpu/ref6809
 sim/cpu/ref6309
+
+# SUPER COCO NANO BASIC: its test emulator, built by basic/Makefile from an
+# XRoar tree; and its test tapes, which are this project's own (made for the
+# tests, not taken from any collection), so they ARE kept despite *.cas above
+basic/tools/cocomini3
+!basic/tests/*.cas

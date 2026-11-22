@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; mscompat.asm -- the places in the ROM that programs call by address
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Cartridges and machine-code programs were written against Microsoft's
 ; ROMs, and many call them not only through the $A000 vectors but at the
 ; addresses of routines inside: JSR $A928 to clear the screen (EDTASM+,

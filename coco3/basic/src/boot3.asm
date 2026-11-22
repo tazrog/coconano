@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; boot3.asm -- SUPER COCO NANO BASIC: the CoCo 3 at reset
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; A CoCo 3 comes out of reset with the GIME's registers clear: the MMU off
 ; (the CPU sees blocks $38-$3F), ROM mode, and the 16K internal + 16K
 ; external map, so this code -- in the internal ROM's first half -- is what

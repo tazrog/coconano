@@ -61,8 +61,8 @@
   <div class="what">
     <b>Adding an entry in a few keystrokes,</b> the register, searching and sorting,
     categories with monthly budgets, payees and the recurring payments the program
-    reminds you of &mdash; and <b>five reports and charts</b>: month by month, by
-    category, a forecast, year by year and the budgets. Every picture in this
+    reminds you of &mdash; and <b>six reports and charts</b>: month by month, by
+    category, a forecast, year by year, the budgets and the recurring payments. Every picture in this
     manual is the program itself, running a demonstration ledger.
   </div>
   <div class="foot"><b>NANO LEDGER</b><span>51-column edition &nbsp;·&nbsp; manual 9 November 2026</span></div>
@@ -114,6 +114,7 @@ wrong. A one-page key card closes the manual.</p>
     <li><span class="tn">5.4</span>The forecast</li>
     <li><span class="tn">5.5</span>Year by year</li>
     <li><span class="tn">5.6</span>The budgets</li>
+    <li><span class="tn">5.7</span>Recurring payments</li>
   </ol></div>
   <div class="tocpart"><div class="tp">Part 6 &middot; Saving and the disk</div><ol>
     <li><span class="tn">6.1</span>Saving and leaving</li>
@@ -292,7 +293,7 @@ come due this month, on or before the work date, and are not entered yet:
   <tr><td><kbd>R</kbd></td><td>the reports (<a href="#s-reports">5.1</a>)</td></tr>
   <tr><td><kbd>C</kbd></td><td>the categories and their budgets (<a href="#s-cats">4.1</a>)</td></tr>
   <tr><td><kbd>P</kbd></td><td>the payees (<a href="#s-payees">4.4</a>)</td></tr>
-  <tr><td><kbd>M</kbd></td><td>enter this month&#8217;s recurring payments due by the work date and not entered yet (<a href="#s-monthly">2.6</a>). M is not on the key bar, but the reminder line names it whenever there is something for it to do.</td></tr>
+  <tr><td><kbd>M</kbd></td><td>enter this month&#8217;s recurring payments due by the work date and not entered yet, changing any amount that is different this time (<a href="#s-monthly">2.6</a>). M is not on the key bar, but the reminder line names it whenever there is something for it to do.</td></tr>
   <tr><td><kbd>D</kbd></td><td>change the work date (<a href="#s-date">1.3</a>). Like M, D is not on the key bar; the date is asked for at every start anyway.</td></tr>
   <tr><td><kbd>S</kbd></td><td>save the ledger to disk (<a href="#s-save">6.1</a>)</td></tr>
   <tr><td><kbd>B</kbd></td><td>back up the ledger to another drive, or restore it from a backup (<a href="#s-backup">6.2</a>)</td></tr>
@@ -467,11 +468,17 @@ and not entered yet, and <kbd>M</kbd> on the summary lists them by date:</p>
 is listed: a payment due later in the month waits for its day, and appears once the work
 date reaches it. One that already has an entry for that payee on its day (or, for a
 monthly one, anywhere in its month) is never entered again, so M can be pressed as often
-as you like.
-<kbd>Y</kbd> enters them all at once, and <kbd>N</kbd> enters none of them. If one of
-them is a different amount this time, enter them all and then change that one in the
-register (<a href="#s-change">section 3.3</a>). The forecast (<a href="#s-r3">section
-5.4</a>) looks further ahead.</p>
+as you like.</p>
+<p>If one of them is a different amount this time (a power bill, say), light it with
+<kbd>&uarr;</kbd> <kbd>&darr;</kbd> and press <kbd>ENTER</kbd> (or <kbd>E</kbd>). Its amount
+opens for typing: type the new one and press <kbd>ENTER</kbd>, or <kbd>BREAK</kbd> to leave
+it as it was. Change as many as you need; nothing is entered yet. The amount entered
+becomes the payee&#8217;s usual one, as it does when you add an entry by hand, so next
+time it is offered again.</p>
+<figure class="screen"><img src="img/monthly_amount.png" alt=""><figcaption><span class="fn">Fig 16</span>ENTER on the lit payment: its amount this time.</figcaption></figure>
+<p><kbd>Y</kbd> enters them all at once, as shown, and <kbd>N</kbd> or <kbd>BREAK</kbd>
+enters none of them. Report 6 (<a href="#s-r6">section 5.7</a>) shows what is coming in
+the next 30 days, and the forecast (<a href="#s-r3">section 5.4</a>) looks further ahead.</p>
 <p>When every one is in, the reminder goes away and M says
 <code>Every recurring payment due by today is in.</code></p>
 
@@ -481,7 +488,7 @@ register (<a href="#s-change">section 3.3</a>). The forecast (<a href="#s-r3">se
 <h3 class="sec" id="s-register"><span class="no">3.1</span>The register</h3>
 <p><kbd>L</kbd> on the summary lists every entry in the ledger, newest first, 18 to a
 screen. The title bar says the order it is in.</p>
-<figure class="screen"><img src="img/register_lit.png" alt=""><figcaption><span class="fn">Fig 16</span>The register, with the fourth entry lit.</figcaption></figure>
+<figure class="screen"><img src="img/register_lit.png" alt=""><figcaption><span class="fn">Fig 17</span>The register, with the fourth entry lit.</figcaption></figure>
 <p>Each line is the date, the payee, the category and the amount: <code>-</code> for
 money out, <code>+</code> for money in. A refund to a spending category is money in, so
 it shows a <code>+</code> (<a href="#s-refund">2.4</a>). A payee&#8217;s name is shown to its first 18
@@ -515,8 +522,8 @@ a quick calculator: &ldquo;what did we spend on pizza this year?&rdquo;</p>
   <tr><td>(by category)</td><td>categories in their usual order: spending A to Z, then income</td></tr>
 </table>
 <div class="pair">
-  <figure class="screen"><img src="img/register_biggest.png" alt=""><figcaption><span class="fn">Fig 17</span>Biggest first: the pay cheques lead.</figcaption></figure>
-  <figure class="screen"><img src="img/register_payee.png" alt=""><figcaption><span class="fn">Fig 18</span>By payee: each payee&#8217;s entries kept in date order.</figcaption></figure>
+  <figure class="screen"><img src="img/register_biggest.png" alt=""><figcaption><span class="fn">Fig 18</span>Biggest first: the pay cheques lead.</figcaption></figure>
+  <figure class="screen"><img src="img/register_payee.png" alt=""><figcaption><span class="fn">Fig 19</span>By payee: each payee&#8217;s entries kept in date order.</figcaption></figure>
 </div>
 <p>Every order is <b>stable</b>: entries that tie (the same amount, payee or category)
 stay in date order, so &ldquo;by payee&rdquo; lists each payee&#8217;s entries
@@ -526,7 +533,7 @@ list with a search first.</p>
 
 <h3 class="sec" id="s-change"><span class="no">3.3</span>Changing, deleting and copying</h3>
 <div class="callout">
-  <figure class="screen"><img src="img/change.png" alt=""><figcaption><span class="fn">Fig 19</span>E on a lit entry: the CHANGE form.</figcaption></figure>
+  <figure class="screen"><img src="img/change.png" alt=""><figcaption><span class="fn">Fig 20</span>E on a lit entry: the CHANGE form.</figcaption></figure>
   <div>
     <h4>Changing</h4>
     <p><kbd>E</kbd> (or <kbd>ENTER</kbd>) opens the lit entry on the same form as adding,
@@ -537,7 +544,7 @@ list with a search first.</p>
   </div>
 </div>
 <div class="callout">
-  <figure class="screen"><img src="img/delete_q.png" alt=""><figcaption><span class="fn">Fig 20</span>D asks before deleting.</figcaption></figure>
+  <figure class="screen"><img src="img/delete_q.png" alt=""><figcaption><span class="fn">Fig 21</span>D asks before deleting.</figcaption></figure>
   <div>
     <h4>Deleting</h4>
     <p><kbd>D</kbd> asks <code>Delete this entry? (Y/N)</code>. Y removes it from the
@@ -554,8 +561,8 @@ list with a search first.</p>
 matters. A field left empty does not narrow the search. The form keeps your last search
 until you list everything with <kbd>L</kbd>.</p>
 <div class="pair">
-  <figure class="screen"><img src="img/find_empty.png" alt=""><figcaption><span class="fn">Fig 21</span>The search form.</figcaption></figure>
-  <figure class="screen"><img src="img/find_form.png" alt=""><figcaption><span class="fn">Fig 22</span>&ldquo;pizza&rdquo;, this year (Y in a date field).</figcaption></figure>
+  <figure class="screen"><img src="img/find_empty.png" alt=""><figcaption><span class="fn">Fig 22</span>The search form.</figcaption></figure>
+  <figure class="screen"><img src="img/find_form.png" alt=""><figcaption><span class="fn">Fig 23</span>&ldquo;pizza&rdquo;, this year (Y in a date field).</figcaption></figure>
 </div>
 <table class="two keep">
   <tr><th>Field</th><th>What it finds</th></tr>
@@ -571,7 +578,7 @@ last year, <kbd>A</kbd> any date (both cleared).</p>
 <p><kbd>ENTER</kbd> and <kbd>&darr;</kbd> go to the next field, <kbd>&uarr;</kbd> to the
 one before. On the last line, <code>[ Show what matches ]</code>, <kbd>ENTER</kbd> runs
 the search. <kbd>BREAK</kbd> leaves the form without searching.</p>
-<figure class="screen"><img src="img/find_results.png" alt=""><figcaption><span class="fn">Fig 23</span>What was found, totalled: nine pizzas this year, $509.44.</figcaption></figure>
+<figure class="screen"><img src="img/find_results.png" alt=""><figcaption><span class="fn">Fig 24</span>What was found, totalled: nine pizzas this year, $509.44.</figcaption></figure>
 <p>The results are a register, titled <b>FIND</b>, and every register key works on them:
 sort, change, delete and copy. Its totals are the totals of what was found.</p>
 
@@ -584,7 +591,7 @@ sort, change, delete and copy. Its totals are the totals of what was found.</p>
 out or money in. A spending category can have a <b>monthly budget</b>, in whole dollars.
 The summary and the budget report measure the month&#8217;s spending against it.</p>
 <p><kbd>C</kbd> on the summary lists them, spending categories A to Z, then the income ones:</p>
-<figure class="screen"><img src="img/categories.png" alt=""><figcaption><span class="fn">Fig 24</span>The categories, with each one&#8217;s budget, this month and this year.</figcaption></figure>
+<figure class="screen"><img src="img/categories.png" alt=""><figcaption><span class="fn">Fig 25</span>The categories, with each one&#8217;s budget, this month and this year.</figcaption></figure>
 <p>The columns are the budget (<code>-</code> for none), what has been spent (or received)
 in the work month, and in the work year so far. <kbd>&uarr;</kbd> <kbd>&darr;</kbd> move
 the light; the list scrolls if there are more than fit.</p>
@@ -599,8 +606,8 @@ the light; the list scrolls if there are more than fit.</p>
 <p><kbd>A</kbd> adds a category and <kbd>E</kbd> (or <kbd>ENTER</kbd>) changes the lit
 one. Both use a short form under the list, one line at a time:</p>
 <div class="pair">
-  <figure class="screen"><img src="img/cat_name.png" alt=""><figcaption><span class="fn">Fig 25</span>The name (up to 11 letters).</figcaption></figure>
-  <figure class="screen"><img src="img/cat_budget.png" alt=""><figcaption><span class="fn">Fig 26</span>The kind, then the monthly budget.</figcaption></figure>
+  <figure class="screen"><img src="img/cat_name.png" alt=""><figcaption><span class="fn">Fig 26</span>The name (up to 11 letters).</figcaption></figure>
+  <figure class="screen"><img src="img/cat_budget.png" alt=""><figcaption><span class="fn">Fig 27</span>The kind, then the monthly budget.</figcaption></figure>
 </div>
 <ol class="steps">
   <li><b>Name</b>, up to 11 letters. <kbd>ENTER</kbd>.</li>
@@ -616,7 +623,7 @@ categories can be kept.</p>
 <p><kbd>D</kbd> deletes the lit category. If no entry uses it, the program just asks
 <code>Delete this category? (Y/N)</code>. If entries use it, they cannot be left without
 a category, so the program asks where to move them:</p>
-<figure class="screen"><img src="img/cat_delete.png" alt=""><figcaption><span class="fn">Fig 27</span>97 entries use Fuel: choose where they go.</figcaption></figure>
+<figure class="screen"><img src="img/cat_delete.png" alt=""><figcaption><span class="fn">Fig 28</span>97 entries use Fuel: choose where they go.</figcaption></figure>
 <p><kbd>&larr;</kbd> <kbd>&rarr;</kbd> choose the category they move to, and
 <kbd>ENTER</kbd> moves them and deletes the old one (<code>Moving...</code>).
 <kbd>BREAK</kbd> changes nothing. This is also how two categories are merged: delete
@@ -625,7 +632,7 @@ one and move its entries to the other. The last category cannot be deleted.</p>
 <h3 class="sec" id="s-payees"><span class="no">4.4</span>Payees</h3>
 <p>A payee is made the first time you add an entry with a new name. <kbd>P</kbd> on the
 summary lists them A to Z:</p>
-<figure class="screen"><img src="img/payees.png" alt=""><figcaption><span class="fn">Fig 28</span>The payees: usual category, last amount, and how the recurring ones repeat.</figcaption></figure>
+<figure class="screen"><img src="img/payees.png" alt=""><figcaption><span class="fn">Fig 29</span>The payees: usual category, last amount, and how the recurring ones repeat.</figcaption></figure>
 <p>For each payee: its usual category, the amount of its last entry, and how it repeats:
 <code>Mon. 15</code> (monthly, on the 15th), <code>Wk. 21</code> (weekly, next due the
 21st), <code>2wk 10</code> (every two weeks, next due the 10th) or <code>Yearly</code>.</p>
@@ -636,8 +643,8 @@ summary lists them A to Z:</p>
   <tr><td><kbd>E</kbd> or <kbd>ENTER</kbd></td><td>change its name and usual category</td></tr>
   <tr><td><kbd>D</kbd></td><td>delete it, if no entry uses it</td></tr>
 </table>
-<figure class="screen small"><img src="img/payee_repeat.png" alt=""><figcaption><span class="fn">Fig 29</span>R on Fresh Market, every two weeks: the date of its next payment.</figcaption></figure>
-<figure class="screen small"><img src="img/payee_edit.png" alt=""><figcaption><span class="fn">Fig 30</span>Changing a payee: the name, then its usual category.</figcaption></figure>
+<figure class="screen small"><img src="img/payee_repeat.png" alt=""><figcaption><span class="fn">Fig 30</span>R on Fresh Market, every two weeks: the date of its next payment.</figcaption></figure>
+<figure class="screen small"><img src="img/payee_edit.png" alt=""><figcaption><span class="fn">Fig 31</span>Changing a payee: the name, then its usual category.</figcaption></figure>
 <p><b>Changing a payee</b> asks for the name (up to 19 letters), then the usual category
 (&larr; &rarr; or its first letters). A new name is used on all its entries at once. The usual
 category is only what new entries are offered. Entries already stored keep the category
@@ -657,10 +664,10 @@ to the other payee, leaving one payee where there were two.</p>
 <kbd>BREAK</kbd> to come back to this menu. Every figure in a report is added up from the
 entries as the report is drawn, so a report is never out of date, even right after a
 change.</p>
-<figure class="screen"><img src="img/reports.png" alt=""><figcaption><span class="fn">Fig 31</span>The five reports.</figcaption></figure>
+<figure class="screen"><img src="img/reports.png" alt=""><figcaption><span class="fn">Fig 32</span>The six reports.</figcaption></figure>
 
 <h3 class="sec" id="s-r1"><span class="no">5.2</span>Income and spending, month by month</h3>
-<figure class="screen"><img src="img/report1.png" alt=""><figcaption><span class="fn">Fig 32</span>Report 1: the work year, January to December.</figcaption></figure>
+<figure class="screen"><img src="img/report1.png" alt=""><figcaption><span class="fn">Fig 33</span>Report 1: the work year, January to December.</figcaption></figure>
 <p>A pair of bars for each month of the year: income solid, spending shaded. Under the
 chart:</p>
 <ul>
@@ -673,7 +680,7 @@ chart:</p>
 <p><kbd>&larr;</kbd> <kbd>&rarr;</kbd> show the year before or after.</p>
 
 <h3 class="sec" id="s-r2"><span class="no">5.3</span>By category</h3>
-<figure class="screen"><img src="img/report2.png" alt=""><figcaption><span class="fn">Fig 33</span>Report 2: this month&#8217;s spending by category, with the budgets marked.</figcaption></figure>
+<figure class="screen"><img src="img/report2.png" alt=""><figcaption><span class="fn">Fig 34</span>Report 2: this month&#8217;s spending by category, with the budgets marked.</figcaption></figure>
 <p>The categories with the most spent are at the top, each with a bar, its amount and its
 share of the total (up to 18 categories). In a month&#8217;s spending, a thin upright
 line across a bar marks the category&#8217;s budget: a bar that runs past its line is over
@@ -685,12 +692,12 @@ budget. In the picture above, Dining Out has gone past its line and Groceries ha
   <tr><td><kbd>I</kbd></td><td>switches between spending and income</td></tr>
 </table>
 <div class="pair">
-  <figure class="screen"><img src="img/report2_year.png" alt=""><figcaption><span class="fn">Fig 34</span>Y: the whole year&#8217;s spending.</figcaption></figure>
-  <figure class="screen"><img src="img/report2_income.png" alt=""><figcaption><span class="fn">Fig 35</span>I: the year&#8217;s income instead (shaded bars).</figcaption></figure>
+  <figure class="screen"><img src="img/report2_year.png" alt=""><figcaption><span class="fn">Fig 35</span>Y: the whole year&#8217;s spending.</figcaption></figure>
+  <figure class="screen"><img src="img/report2_income.png" alt=""><figcaption><span class="fn">Fig 36</span>I: the year&#8217;s income instead (shaded bars).</figcaption></figure>
 </div>
 
 <h3 class="sec" id="s-r3"><span class="no">5.4</span>The forecast</h3>
-<figure class="screen"><img src="img/report3.png" alt=""><figcaption><span class="fn">Fig 36</span>Report 3: the next twelve months from the recurring payments.</figcaption></figure>
+<figure class="screen"><img src="img/report3.png" alt=""><figcaption><span class="fn">Fig 37</span>Report 3: the next twelve months from the recurring payments.</figcaption></figure>
 <p>The twelve months from the work month on, from the recurring payments
 (<a href="#s-monthly">section 2.6</a>): each one counted on every day it falls due, at its
 last amount. The work month is what is entered in it already, plus what is still due in it.
@@ -710,12 +717,12 @@ unless their payees are marked to recur.</p>
   <tr><td><kbd>U</kbd></td><td>upcoming: every recurring payment due from the 1st of the work month to 30 days after the work date and not entered yet, by date, with their totals; <kbd>&uarr;</kbd> <kbd>&darr;</kbd> move a long list</td></tr>
 </table>
 <div class="pair">
-  <figure class="screen"><img src="img/report3_table.png" alt=""><figcaption><span class="fn">Fig 37</span>T: a month a row, with the running total.</figcaption></figure>
-  <figure class="screen"><img src="img/report3_soon.png" alt=""><figcaption><span class="fn">Fig 38</span>U: what is due in the next 30 days.</figcaption></figure>
+  <figure class="screen"><img src="img/report3_table.png" alt=""><figcaption><span class="fn">Fig 38</span>T: a month a row, with the running total.</figcaption></figure>
+  <figure class="screen"><img src="img/report3_soon.png" alt=""><figcaption><span class="fn">Fig 39</span>U: what is due in the next 30 days.</figcaption></figure>
 </div>
 
 <h3 class="sec" id="s-r4"><span class="no">5.5</span>Year by year</h3>
-<figure class="screen"><img src="img/report4.png" alt=""><figcaption><span class="fn">Fig 39</span>Report 4: every year in the ledger, up to the last ten.</figcaption></figure>
+<figure class="screen"><img src="img/report4.png" alt=""><figcaption><span class="fn">Fig 40</span>Report 4: every year in the ledger, up to the last ten.</figcaption></figure>
 <p>A pair of bars for each year, then a table: each year&#8217;s income, spending, net,
 the share saved, and <b>Change</b>: how much the spending grew or shrank from the year
 before. The first year in the ledger is often a part year (the demonstration ledger starts
@@ -723,7 +730,7 @@ in November 2024), so its change from nothing is left blank, and the next year&#
 change looks large.</p>
 
 <h3 class="sec" id="s-r5"><span class="no">5.6</span>The budgets</h3>
-<figure class="screen"><img src="img/report5.png" alt=""><figcaption><span class="fn">Fig 40</span>Report 5: each spending category against its budget.</figcaption></figure>
+<figure class="screen"><img src="img/report5.png" alt=""><figcaption><span class="fn">Fig 41</span>Report 5: each spending category against its budget.</figcaption></figure>
 <p>Every spending category that has a budget, or any spending this year, in whole dollars:</p>
 <table class="two keep">
   <tr><th>Column</th><th>What it is</th></tr>
@@ -735,6 +742,25 @@ change looks large.</p>
 </table>
 <p>The <b>Total</b> line adds up every column. <kbd>&larr;</kbd> <kbd>&rarr;</kbd> show
 another month.</p>
+
+<h3 class="sec" id="s-r6"><span class="no">5.7</span>Recurring payments</h3>
+<figure class="screen"><img src="img/report6.png" alt=""><figcaption><span class="fn">Fig 42</span>Report 6: what is due in the next 30 days.</figcaption></figure>
+<p>The recurring payments (<a href="#s-monthly">section 2.6</a>) in one place. It opens on
+<b>what is due</b> from the work date to 30 days after it and is not entered yet, by date,
+each with its full date (<code>12/01/26</code>), payee, category and usual amount, and their
+totals in whole dollars under the list. A payment that fell due earlier this month and is
+still not entered is listed first, its date marked <code>*</code>: <kbd>M</kbd> on the
+summary enters it.</p>
+<p><kbd>A</kbd> lists <b>all of them</b>: every recurring payee once, by the date it is
+next due, with how it repeats and its usual amount. A weekly or two-weekly payee with no
+entry yet to count from shows <code>--</code> for its date.</p>
+<figure class="screen"><img src="img/report6_all.png" alt=""><figcaption><span class="fn">Fig 43</span>A: every recurring payee, by when it is next due.</figcaption></figure>
+<table class="keys keep">
+  <tr><th>Key</th><th>What it does</th></tr>
+  <tr><td><kbd>D</kbd></td><td>what is due in the next 30 days</td></tr>
+  <tr><td><kbd>A</kbd></td><td>all the recurring payees</td></tr>
+  <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>move a long list</td></tr>
+</table>
 
 <!-- ============================ PART 6 ============================ -->
 <h2 class="part" data-hue="green" id="s-disk"><span class="eyebrow">Part 6</span><span class="no">6</span><span class="t">Saving and the disk</span></h2>
@@ -749,8 +775,8 @@ If nothing has changed since the last save it says so and writes nothing.</p>
 <p>A restore (<a href="#s-backup">section 6.2</a>) is the one change not saved by itself:
 until you press <kbd>S</kbd> the disks are as they were, and leaving without saving undoes it.</p>
 <div class="pair">
-  <figure class="screen"><img src="img/saved.png" alt=""><figcaption><span class="fn">Fig 41</span>S on the summary.</figcaption></figure>
-  <figure class="screen"><img src="img/quit.png" alt=""><figcaption><span class="fn">Fig 42</span>Q: leaving for BASIC.</figcaption></figure>
+  <figure class="screen"><img src="img/saved.png" alt=""><figcaption><span class="fn">Fig 44</span>S on the summary.</figcaption></figure>
+  <figure class="screen"><img src="img/quit.png" alt=""><figcaption><span class="fn">Fig 45</span>Q: leaving for BASIC.</figcaption></figure>
 </div>
 <p>A save writes only what has changed. Adding to this year rewrites this year&#8217;s file
 and nothing else, so saving is quick however long the ledger grows.</p>
@@ -786,8 +812,8 @@ if a backup is interrupted.</p>
 
 <h4>Backing up</h4>
 <div class="pair">
-  <figure class="screen"><img src="img/backup_empty.png" alt=""><figcaption><span class="fn">Fig 43</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
-  <figure class="screen"><img src="img/backup_q.png" alt=""><figcaption><span class="fn">Fig 44</span>B on this screen asks before writing.</figcaption></figure>
+  <figure class="screen"><img src="img/backup_empty.png" alt=""><figcaption><span class="fn">Fig 46</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
+  <figure class="screen"><img src="img/backup_q.png" alt=""><figcaption><span class="fn">Fig 47</span>B on this screen asks before writing.</figcaption></figure>
 </div>
 <p>The screen shows one drive at a time and what its disk holds. <kbd>&larr;</kbd>
 <kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive. It starts on
@@ -795,8 +821,8 @@ the first drive that has a backup on it, or on drive 1. Press <kbd>B</kbd> to ba
 it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a moment, then
 <code>Backed up.</code></p>
 <div class="pair">
-  <figure class="screen"><img src="img/backup_done.png" alt=""><figcaption><span class="fn">Fig 45</span>Backed up.</figcaption></figure>
-  <figure class="screen"><img src="img/backup_drive.png" alt=""><figcaption><span class="fn">Fig 46</span>The disk now says what it holds: the date and how much.</figcaption></figure>
+  <figure class="screen"><img src="img/backup_done.png" alt=""><figcaption><span class="fn">Fig 48</span>Backed up.</figcaption></figure>
+  <figure class="screen"><img src="img/backup_drive.png" alt=""><figcaption><span class="fn">Fig 49</span>The disk now says what it holds: the date and how much.</figcaption></figure>
 </div>
 <ul>
   <li><b>What is backed up</b> is the ledger as it is in memory, including changes not yet
@@ -810,12 +836,12 @@ it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a mom
   that marks it. When the ledger starts it ignores any disk with that mark, so a backup
   left in drive 1 is never mixed into the ledger. You can leave it there all the time.</li>
 </ul>
-<figure class="screen small"><img src="img/backup_own.png" alt=""><figcaption><span class="fn">Fig 47</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
+<figure class="screen small"><img src="img/backup_own.png" alt=""><figcaption><span class="fn">Fig 50</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
 
 <h4>Restoring</h4>
 <div class="pair">
-  <figure class="screen"><img src="img/restore_q.png" alt=""><figcaption><span class="fn">Fig 48</span>R on a drive with a backup asks first.</figcaption></figure>
-  <figure class="screen"><img src="img/restore_done.png" alt=""><figcaption><span class="fn">Fig 49</span>The backup is now the ledger in memory.</figcaption></figure>
+  <figure class="screen"><img src="img/restore_q.png" alt=""><figcaption><span class="fn">Fig 51</span>R on a drive with a backup asks first.</figcaption></figure>
+  <figure class="screen"><img src="img/restore_done.png" alt=""><figcaption><span class="fn">Fig 52</span>The backup is now the ledger in memory.</figcaption></figure>
 </div>
 <p>Choose the drive with the backup, press <kbd>R</kbd> and answer <kbd>Y</kbd> to
 <code>Replace the ledger with this backup?</code> The backup replaces the whole ledger in
@@ -949,10 +975,11 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
   </table>
   <h4>Reports</h4>
   <table class="ref">
-    <tr><td><kbd>1</kbd>&ndash;<kbd>5</kbd></td><td>a report</td></tr>
+    <tr><td><kbd>1</kbd>&ndash;<kbd>6</kbd></td><td>a report</td></tr>
     <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>earlier, later</td></tr>
     <tr><td><kbd>M</kbd> <kbd>Y</kbd> <kbd>I</kbd> (2)</td><td>month, year, income/spending</td></tr>
     <tr><td><kbd>C</kbd> <kbd>T</kbd> <kbd>U</kbd> (3)</td><td>chart, table, upcoming</td></tr>
+    <tr><td><kbd>D</kbd> <kbd>A</kbd> (6)</td><td>due in 30 days, all</td></tr>
   </table>
 </div>
 </div>

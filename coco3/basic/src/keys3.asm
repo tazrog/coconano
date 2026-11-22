@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; keys3.asm -- the CoCo 3's keywords: Super Extended BASIC's, at its numbers
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; A fourth command table after the three in page 1, kept here in the ROM
 ; (page 1 has room for three).  Its numbers are fixed, as on every CoCo 3:
 ; statements from $E2 and functions from $FFA9, whatever the disk stub holds.

@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; cassette.asm -- the cassette: bits, blocks, and the statements that use it
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; The tape format is the CoCo's, so that tapes written here load on any
 ; CoCo and theirs load here.  Each bit is one full cycle of a tone: 2400 Hz
 ; for a 1, 1200 Hz for a 0, least significant bit first.  A block is

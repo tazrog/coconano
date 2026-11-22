@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; expr.asm -- expressions
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Results: a number in FPA0 with VALTYP 0, or a string with VALTYP $FF and
 ; FPA0+2 pointing at its descriptor -- 5 bytes: length, 0, address, 0.
 ; Each level below parses its operands with the next level up and keeps the

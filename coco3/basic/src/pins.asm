@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; pins.asm -- code that must be at one address: not included by scnbasic.asm
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; tools/relax.py reads this once the ROM is laid out and puts each block at
 ; its address, between two routines (after an RTS or a jump), with the gap
 ; before it filled.  Each block starts with a ";@PIN $addr" line.  These are

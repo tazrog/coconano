@@ -116,6 +116,22 @@ module tb_coco3;
             $display("CART load asked at %0d ms", cart_ms);
         end
     end
+    // --- HARD RESET, the way the menu's row sends it ------------------------
+    // +hard=<ms>: one act_hard pulse.  The machine should come back up as
+    // from power-up: no cartridge, no disk, no tape.
+    integer hard_ms = 0;
+    initial begin
+        if ($value$plusargs("hard=%d", hard_ms)) begin
+            #(hard_ms * 64'd1_000_000);
+            @(posedge dut.pclk);
+            force dut.act_hard = 1'b1;
+            @(posedge dut.pclk);
+            force dut.act_hard = 1'b0;
+            #(1_000_000);
+            release dut.act_hard;
+            $display("HARD RESET at %0d ms", hard_ms);
+        end
+    end
     // --- the menu's PRINTS viewer, from its keys ----------------------------
     // +menukeys=<ms>: F4 (PRINTS), then DOWN onto the first job, then ENTER
     // to open it in the viewer, 150 ms apart: each a key held 40 ms on the

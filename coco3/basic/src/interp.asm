@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; interp.asm -- tokens, program lines, and the statement loop
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- CRUNCH: tokenize LINBUF in place ---------------------------------------
 ; As the CoCo's Microsoft BASIC does it: a keyword is looked for at every

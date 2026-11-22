@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; using.asm -- PRINT USING format$; items
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Fields: ! the first character of a string, % % (n spaces between) n+2
 ; characters of one, and numbers: # digits, . the point, a leading + for
 ; the sign, ** filling with stars, $$ a dollar sign before the digits, **$

@@ -47,7 +47,7 @@ against its budgets; and the recurring payments due by the work date and not ent
 | **R** | reports and charts |
 | **C** | categories and their monthly budgets |
 | **P** | payees |
-| **M** | enter this month's recurring payments due by the work date and not entered yet, as they were last time |
+| **M** | enter this month's recurring payments due by the work date and not entered yet, as they were last time (or with an amount changed) |
 | **D** | the date |
 | **S** | save (coming back to the summary saves any changes by itself, too) |
 | **Q** | quit to BASIC (offers to save first) |
@@ -95,10 +95,14 @@ an entry for them; weekly and fortnightly ones every 7 or 14 days from it
 each entry moves it on); yearly ones on its month and day. The payee list
 shows the day each is next due (`Mon. 14`, `Wk. 21`, `2wk 10`). The summary
 reminds you of those due in the work month up to the work date, and **M**
-there enters them all at once, on their days. One due later in the month
+there lists them: **UP/DOWN** light one, **ENTER** (or **E**) changes its
+amount for this time (a bill that came in different), and **Y** enters them
+all at once, on their days. An amount changed becomes the payee's usual
+one, as an entry typed in does. Report 6 shows what is due in the next 30
+days. One due later in the month
 waits for its day; one the payee already has an entry for on that day (or
 that month, for a monthly one; refunds do not count) is never entered twice.
-`recur.asm` has the rules once, for the reminder, M and the forecast.
+`recur.asm` has the rules once, for the reminder, M, report 6 and the forecast.
 
 ### The register and finding
 
@@ -196,6 +200,7 @@ fails. A single `.DSK` can be given instead of a folder.
 | **3** | The forecast: the twelve months from the work month, from the recurring payments (the work month: what is entered plus what is still due), as bars with the year ahead's totals, the running total at the end and its lowest point. **T** a table with the running total month by month, **U** what is due from the 1st of the month to 30 days on, by date. |
 | **4** | Year by year: bars, then each year's income, spending, net, the share saved, and the change in spending from the year before. |
 | **5** | The budgets: each category's budget, this month, what is left, and the year so far. |
+| **6** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier this month and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. |
 
 ![Spending by category](screens/categories_report.png)
 ![The forecast](screens/forecast.png)
@@ -256,8 +261,8 @@ screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 
 | | |
 |---|---|
-| `fin.asm` | start-up, the summary, the screen's frame, categories' order, entering the recurring payments due |
-| `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly) |
+| `fin.asm` | start-up, the summary, the screen's frame, categories' order |
+| `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly); M, entering those due |
 | `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
 | `video3.asm` | the same on the CoCo 3's 256×192 in 16 colours |
 | `keys.asm` | the keyboard, its type-ahead, the field editor |

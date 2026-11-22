@@ -2,6 +2,8 @@
 ; gfx.asm -- graphics: Extended BASIC's PMODE screens and the CoCo 3's
 ; HSCREENs, through one set of drawing primitives
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Two kinds of surface.  A PMODE screen is in the 64K, 1.5K pages from
 ; GRPRAM, shown by the SAM and the VDG modes the GIME keeps for the CoCo 2:
 ; its statements take Extended BASIC's 256 x 192 coordinates whatever the

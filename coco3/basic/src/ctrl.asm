@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; ctrl.asm -- the block IF
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ;   IF c THEN                        (THEN last on the line: a block)
 ;     ...
 ;   ELSE                             (first on its line)

@@ -120,7 +120,7 @@ RP_WK   equ     2               ;   weekly, from P_LAST
 RP_2WK  equ     3               ;   every two weeks, from P_LAST
 RP_YR   equ     4               ;   yearly, on P_LAST's month and day
 RP_MASK equ     7
-MAXMISS equ     32              ; due entries M takes at once
+MAXMISS equ     64              ; due entries M takes at once (and report 6 lists)
 PAYLEN  equ     32
 NAMELEN equ     20
 LNAMEW  equ     19              ; a payee's column in the lists (18 shown)

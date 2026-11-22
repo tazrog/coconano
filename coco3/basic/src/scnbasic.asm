@@ -2,7 +2,7 @@
 ; SUPER COCO NANO BASIC -- one 32K ROM for the CoCo 3: BASIC, disks and the
 ; CoCo 3's own screens and graphics
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 the CoCo Nano project.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 ;
 ; Written for the CoCo 3 Nano in place of Tandy's Super Extended Color BASIC
 ; and Disk Extended Color BASIC.  None of their code is in it.  It keeps the

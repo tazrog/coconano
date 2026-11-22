@@ -251,6 +251,16 @@ rk_o    rmb     1
 miss    rmb     4*MAXMISS       ; due entries: payee, date
 nmiss   rmb     1
 pm_i    rmb     1
+pm_sel  rmb     1               ; M: the one lit,
+pm_top  rmb     1               ;   the first shown,
+mamt    rmb     3*MAXMISS       ;   each one's amount (ENTER changes it)
+pm_buf  rmb     12              ;   and the amount as it is typed
+rc_pg   rmb     1               ; report 6: its page (D, A),
+rl_d    rmb     2               ;   a payee's next date,
+dl_none rmb     2               ; duelist: what it says when there are none,
+dl_rep  rmb     1               ;   set: how each repeats, not its category
+dl_late rmb     1               ;   those before the work date
+dl_row  rmb     1               ;   the row drawn
 pi_c    rmb     1               ; paidin: the category byte read
 sm_i    rmb     1
 ps_fl   rmb     1

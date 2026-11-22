@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 # carttests.sh -- every cartridge image to hand (../cart, ../COCO3Only/Carts,
 # ../Coco2&3/cart; none is in the repository) started on this BASIC and on
 # your own Tandy coco3.rom in ../roms, on tools/cocomini3.  SAME: the picture

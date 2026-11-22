@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; numio.asm -- numbers to text and back
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- FOUT: FPA0 as text at STRBUF, NUL terminated; X = STRBUF ----------------
 ; Nine significant digits.  Fixed notation from .01 up to 999999999, trailing

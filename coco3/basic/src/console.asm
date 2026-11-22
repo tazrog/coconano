@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; console.asm -- the screen, the keyboard and the line editor
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; --- CHROUT: send A to the current device ---------------------------------
 ; Preserves every register.  Device 0 is the screen, -2 the printer, -1 the

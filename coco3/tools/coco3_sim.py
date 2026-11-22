@@ -169,6 +169,8 @@ def main():
                     help="type DIR and ENTER at --type-at, with or without a disk")
     ap.add_argument("--cart-at", type=int, default=600,
                     help="ms at which to load it, as the menu would")
+    ap.add_argument("--hard-at", type=int, default=0,
+                    help="ms at which to press HARD RESET, as the menu would")
     ap.add_argument("--fast", action="store_true",
                     help="leave out the HDMI transmitter, sound and menu drawing "
                          "(sim/rtl/sim_fast_stubs.v): a program runs the same, about "
@@ -235,6 +237,8 @@ def main():
                         "-I", os.path.join(ROOT, "src", "video")] + srcs, check=True)
         cmd = ["vvp", "-n", vvp]
     plus = [f"+cart={a.cart_at}"] if a.cart else []
+    if a.hard_at:
+        plus.append(f"+hard={a.hard_at}")
     if a.trace:
         plus.append("+trace")
     if a.watch:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 """sizes.py LISTING -- where the bytes go: per file, the most called
 routines, long branches, and common instruction pairs (to find what a
 shared routine would save)."""

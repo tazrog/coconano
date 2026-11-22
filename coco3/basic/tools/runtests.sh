@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
 # runtests.sh [--bless] [NAME...]: each tests/NAME.bas is typed (CLS first)
 # into the reference CoCo 3 ROM (your own Tandy coco3.rom in ../roms; it is
 # not in the repository) and into ours, on tools/cocomini3; the screens must

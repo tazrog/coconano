@@ -1,6 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; mem3.asm -- the memory past 64K: sizing it, the window, the banner
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 ; Other memory is reached through a window: task 0's $C000-$DFFF, where this
 ; BASIC's disk part normally is.  MAPWIN puts a block there and UNMAP puts
 ; the disk part back.  Nothing that runs while the window is moved may be in

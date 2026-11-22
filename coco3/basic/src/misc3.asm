@@ -2,6 +2,8 @@
 ; misc3.asm -- the CoCo 3's other statements and functions: ON ERR GOTO,
 ; ON BRK GOTO, ERNO, ERLIN, LPOKE, LPEEK, BUTTON
 ; ---------------------------------------------------------------------------
+; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+;
 
 ; ONTRAP: ON ERR GOTO line / ON BRK GOTO line (from ON, A the ERR or BRK
 ; token).  Line 0 turns the trap off.  The trap stays set after it is

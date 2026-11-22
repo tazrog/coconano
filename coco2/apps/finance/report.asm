@@ -11,6 +11,8 @@
 ;   4  year by year: bars and a table, the change from each year to the next
 ;   5  the budget table: each category's budget, this month, what is left
 ;      and the year so far
+;   6  the recurring payments: what is due in the 30 days from the work
+;      date, and every recurring payee with when it is next due
 ;
 ; Every figure is summed from the transactions when the report is drawn
 ; (a month is a binary search and one pass along it), so nothing is kept
@@ -34,25 +36,27 @@ rpm2    jsr     getkey
         cmpa    #K_BRK
         beq     rpm9
         suba    #'1'
-        cmpa    #4
+        cmpa    #5
         bhi     rpm2
         lsla
         ldx     #rptab
         jsr     [a,x]
         bra     reports
 rpm9    rts
-rptab   fdb     rpmonths,rpcats,rpfcast,rpyears,rpbudget
+rptab   fdb     rpmonths,rpcats,rpfcast,rpyears,rpbudget,rprecur
 rpmenu  fcc     "1  Income and spending, month by month"
         fcb     0
         fcc     "2  Spending or income by category"
         fcb     0
-        fcc     "3  Forecast: the recurring entries, 12 months on"
+        fcc     "3  Forecast: the recurring entries, a year on"
         fcb     0
         fcc     "4  Year by year"
         fcb     0
         fcc     "5  The budgets: this month and the year so far"
+        fcb     0
+        fcc     "6  Recurring payments: what is due, 30 days on"
         fcb     0,0
-s_rpfoot fcc    "{1}-{5} a report  {BREAK} back"
+s_rpfoot fcc    "{1}-{6} a report  {BREAK} back"
         fcb     0
 
 ; rpstart: the work date's month and year into rp_m, rp_y
@@ -1272,11 +1276,7 @@ fcsoon  ldd     workdate
         ldd     workdate
         jsr     dadd
         std     oc_to
-        clr     nmiss
-        ldx     #fmadd
-        stx     oc_fn
-        jsr     allocc
-        jsr     sortmiss
+        jsr     dueget
         lda     #1
         ldb     #1
         jsr     at
@@ -1292,22 +1292,44 @@ fcsoon  ldd     workdate
         jsr     puts
         ldx     #s_fcs3
         jsr     puts
-        lda     fc_top          ; (fewer now than before?)
+        ldx     #s_fcs0
+        stx     dl_none
+        clr     dl_rep
+        jmp     duelist
+
+; dueget: miss[] the recurring entries due from oc_from to oc_to and not
+; entered yet, by date
+dueget  clr     nmiss
+        ldx     #fmadd
+        stx     oc_fn
+        jsr     allocc
+        jmp     sortmiss
+
+; duelist: miss[] as a table from row 2, fc_top the first shown: each
+; one's date (a * if it is before the work date: due and not entered),
+; payee, category (with dl_rep set: how it repeats) and usual amount; the
+; totals on row 21 (with dl_rep: how many), and the * on row 22.  A date
+; $FFFF is none.  dl_none what it says when there are none.
+duelist lda     fc_top          ; (fewer now than before?)
         cmpa    nmiss
-        blo     fso0
+        blo     dl0
         clr     fc_top
-fso0    lda     nmiss
-        bne     fso1
+dl0     clr     dl_late
+        lda     nmiss
+        bne     dl1
         lda     #4
         ldb     #3
         jsr     at
-        ldx     #s_fcs0
+        ldx     dl_none
         jmp     puts
-fso1    lda     #2
+dl1     lda     #2
         ldb     #1
         jsr     at
         ldx     #s_fcsh
-        jsr     puts
+        tst     dl_rep
+        beq     dl1b
+        ldx     #s_rcah
+dl1b    jsr     puts
         lda     #2
         jsr     invrow
         ldx     #yr_in          ; the totals of all of them
@@ -1315,9 +1337,9 @@ fso1    lda     #2
         ldx     #yr_out
         jsr     clr32
         clr     pm_i
-fso2    lda     pm_i
+dl2     lda     pm_i
         cmpa    nmiss
-        bhs     fso8
+        lbhs    dl8
         ldx     #miss
         ldb     pm_i
         lslb
@@ -1327,7 +1349,10 @@ fso2    lda     pm_i
         std     REC+R_PAY
         ldd     2,x
         std     REC+R_DATE
-        ldd     REC+R_PAY
+        cmpd    workdate
+        bhs     dl2b
+        inc     dl_late
+dl2b    ldd     REC+R_PAY
         jsr     getpay
         ldx     #ft
         ldu     #PAYB+P_AMT
@@ -1335,44 +1360,82 @@ fso2    lda     pm_i
         ldx     #yr_out
         lda     PAYB+P_CAT
         jsr     isinc
-        beq     fso3
+        beq     dl3
         ldx     #yr_in
-fso3    ldu     #ft
+dl3     ldu     #ft
         jsr     add32
         lda     PAYB+P_CAT
         jsr     isinc
-        bne     fso4
+        bne     dl4
         ldx     #ft
         jsr     neg32
-fso4    lda     pm_i            ; on the screen?
+dl4     lda     pm_i            ; on the screen?
         suba    fc_top
-        bcs     fso7
+        lbcs    dl7
         cmpa    #FC_ROWS
-        bhs     fso7
+        lbhs    dl7
         adda    #3
+        sta     dl_row
         ldb     #1
         jsr     at
         ldd     REC+R_DATE
-        jsr     fmtds
+        cmpd    #$FFFF
+        bne     dl4b
+        ldx     #s_rcnone
+        ldb     #8
+        jsr     putsn
+        bra     dl4c
+dl4b    jsr     fmtds
         jsr     puts
-        lda     #32
-        jsr     putc
+dl4c    lda     #32             ; the mark
+        ldx     REC+R_DATE
+        cmpx    workdate
+        bhs     dl4d
+        lda     #'*'
+dl4d    jsr     putc
         ldx     #PAYB
         ldb     #LNAMEW
         jsr     putsn
+        tst     dl_rep
+        bne     dl5
         lda     PAYB+P_CAT
         ldb     #CNAMELEN
         jsr     prcat
+        bra     dl6
+dl5     lda     PAYB+P_FLAG     ; how it repeats
+        anda    #RP_MASK
+        cmpa    #RP_YR
+        bls     dl5b
+        clra
+dl5b    ldb     #13
+        mul
+        ldx     #s_rqk+1
+        abx
+        jsr     puts
+dl6     lda     dl_row
+        ldb     #PM_ACOL
+        jsr     at
         ldx     #ft
         lda     #F_PLUS
         ldb     #10
         jsr     prc
-fso7    inc     pm_i
-        bra     fso2
-fso8    lda     #21             ; their totals
+dl7     inc     pm_i
+        lbra    dl2
+dl8     tst     dl_late         ; the * explained
+        beq     dl8b
+        ldx     #s_rclate
+        jsr     status
+dl8b    lda     #21
         ldb     #1
         jsr     at
-        ldx     #s_fcsin
+        tst     dl_rep
+        beq     dl8c
+        clra                    ; with dl_rep: how many
+        ldb     nmiss
+        jsr     prnum
+        ldx     #s_rcn
+        jmp     puts
+dl8c    ldx     #s_fcsin        ; their totals
         jsr     puts
         ldx     #yr_in
         lda     #F_WHOLE
@@ -1409,6 +1472,151 @@ s_fcsin fcc     "In "
 s_fcsout fcc    "   Out "
         fcb     0
 s_fcsnet fcc    "   Net "
+        fcb     0
+
+; ---------------------------------------------------------------------------
+; 6: the recurring payments.  D what is due from the work date to 30 days
+; on, not entered yet (and, marked, what was due earlier this month and is
+; still not entered), by date; A every recurring payee, by when it is next
+; due.  UP and DOWN move a long list.
+rprecur lda     #'D'
+        sta     rc_pg
+        clr     fc_top
+rr0     lda     #T_REP
+        jsr     ttl
+        lda     rc_pg
+        cmpa    #'A'
+        beq     rr1a
+        jsr     rcdue
+        bra     rr2
+rr1a    jsr     rcall
+rr2     ldx     #s_rcfoot
+        jsr     footer
+rr3     jsr     getkey
+        cmpa    #K_BRK
+        beq     rr9
+        cmpa    #K_UP
+        bne     rr4
+        tst     fc_top
+        beq     rr3
+        dec     fc_top
+        bra     rr0
+rr4     cmpa    #K_DOWN
+        bne     rr5
+        lda     fc_top
+        adda    #FC_ROWS
+        cmpa    nmiss
+        bhs     rr3
+        inc     fc_top
+        bra     rr0
+rr5     jsr     upcase
+        cmpa    #'D'
+        beq     rr6
+        cmpa    #'A'
+        bne     rr3
+rr6     cmpa    rc_pg
+        beq     rr3
+        sta     rc_pg
+        clr     fc_top
+        bra     rr0
+rr9     rts
+s_rcfoot fcc    "{D}ue in 30 days  {A}ll of them  {UP}/{DOWN}  {BREAK} back"
+        fcb     0
+
+; rcfrom: oc_from the work month's 1st
+rcfrom  ldd     workdate
+        jsr     dunpack
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     oc_from
+        rts
+
+; rcdue: D -- what is due by 30 days after the work date
+rcdue   jsr     rcfrom
+        lda     #30
+        sta     da_n
+        ldd     workdate
+        jsr     dadd
+        std     oc_to
+        jsr     dueget
+        lda     #1
+        ldb     #1
+        jsr     at
+        SETTF   C_HEAD
+        ldx     #s_rcdh
+        jsr     puts
+        ldd     workdate
+        jsr     fmtds
+        jsr     puts
+        ldx     #s_fcs2
+        jsr     puts
+        ldd     oc_to
+        jsr     fmtds
+        jsr     puts
+        SETTF   C_TEXT
+        ldx     #s_rcd0
+        stx     dl_none
+        clr     dl_rep
+        jmp     duelist
+
+; rcall: A -- every recurring payee and the first date from the work
+; month's 1st it is due and not entered ($FFFF: none, a weekly one with no
+; entry to count from), by that date
+rcall   lda     #1
+        ldb     #1
+        jsr     at
+        SETTF   C_HEAD
+        ldx     #s_rcah1
+        jsr     puts
+        SETTF   C_TEXT
+        jsr     rcfrom
+        ldd     #$FFFF
+        std     oc_to
+        ldx     #rlfirst
+        stx     oc_fn
+        clr     nmiss
+        ldy     #0
+ra1     cmpy    npay
+        bhs     ra5
+        tfr     y,d
+        jsr     getpay
+        tst     PAYB            ; (a deleted one)
+        beq     ra4
+        lda     PAYB+P_FLAG
+        anda    #RP_MASK
+        beq     ra4
+        ldd     #$FFFF
+        std     rl_d
+        jsr     payocc
+        ldd     rl_d
+        jsr     fmadd
+        bcs     ra5
+ra4     leay    1,y
+        bra     ra1
+ra5     jsr     sortmiss
+        ldx     #s_fcnone
+        stx     dl_none
+        lda     #1
+        sta     dl_rep
+        jmp     duelist
+; rlfirst: (payocc) the first date: kept, and no more
+rlfirst std     rl_d
+        orcc    #1
+        rts
+s_rcdh  fcc     "RECURRING PAYMENTS DUE "
+        fcb     0
+s_rcah1 fcc     "RECURRING PAYMENTS, BY WHEN THEY ARE NEXT DUE"
+        fcb     0
+s_rcd0  fcc     "Nothing recurring is due in the next 30 days."
+        fcb     0
+s_rcah  fcc     "Next due Payee              Repeats         Amount"
+        fcb     0
+s_rcnone fcc    "--"
+        fcb     0
+s_rcn   fcc     " recurring payee(s)"
+        fcb     0
+s_rclate fcc    "* due earlier this month and not entered yet"
         fcb     0
 
 ; ---------------------------------------------------------------------------
