@@ -14,7 +14,7 @@ APP="$PWD"
 OUT="$APP/NANO_LEDGER_Manual.pdf"
 
 python3 build.py --demo
-[ -n "$NO_SCREENS" ] || python3 manual/shots.py
+[ -n "$NO_SCREENS" ] || { python3 manual/shots.py && python3 manual/shots.py --coco3; }
 
 args=(--headless --no-sandbox --disable-gpu --no-pdf-header-footer
       --print-to-pdf="$OUT" "file://$APP/manual/ledger_manual.html")

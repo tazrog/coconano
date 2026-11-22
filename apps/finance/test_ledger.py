@@ -330,17 +330,44 @@ def t_reports():
     check(all(r[1:9] == d.strftime('%m/%d/%y') and pays[p][0][:18] in r for r, (d, p) in zip(rows, soon)),
           'U: the %d due by 12/09, by date' % len(soon))
     h.type(BREAK, 100)
+    check('Year by year' not in h.text() and '6  Trends' in h.text(), 'the menu: six reports, trends the last')
     h.type('4', 500)
-    rows = [h.row(12 + i) for i in range(3)]
-    ok = True
-    for i, y in enumerate((2024, 2025, 2026)):
-        yy = [r for r in exp if r[0] >> 9 == y - 2000]
-        a = sum(r[2] for r in yy if r[1] in inc)
-        ok = ok and str(y) in rows[i] and '{:,}'.format((a + 50) // 100) in rows[i]
-    check(ok, 'year by year: each year\'s income')
-    h.type(BREAK, 100)
-    h.type('5', 500)
     check('BUDGETS, Nov 2026' in h.row(1) and 'Housing' in h.text(), 'the budget table')
+    h.type(BREAK, 100)
+    h.type('6', 1500)
+    # trends: November against October and the usual month, the twelve
+    # before it (November 2025 to October 2026) added up and divided by 12
+    def mk(y, m):
+        return B.pack_date(y, m, 1) >> 5
+    nov26, oct26 = mk(2026, 11), mk(2026, 10)
+    before = {mk(2025 + (m > 0), m or 11) for m in range(0, 11)} | {mk(2025, 12)}
+    def tot(keys, income):
+        return sum(r[2] for r in exp if r[0] >> 5 in keys and (r[1] in inc) == income)
+    def whole(c):
+        return '{:,}'.format((c + 50) // 100 if c >= 0 else -((-c + 50) // 100))
+    check(len(before) == 12 and 'TRENDS, Nov 1-' in h.row(1) and '12 months before' in h.row(1),
+          'trends: November to the work date, against the 12 months before')
+    ok = True
+    for row, income in ((3, True), (4, False)):
+        want = [whole(tot({nov26}, income)), whole(tot({oct26}, income)), whole(tot(before, income) // 12)]
+        ok = ok and all(w in h.row(row) for w in want)
+    check(ok, 'income and spending: this month, last month, the usual month')
+    yi, yo = tot({mk(2026, m) for m in range(1, 12)}, True), tot({mk(2026, m) for m in range(1, 12)}, False)
+    check(whole(yi) in h.row(9) and whole(yo) in h.row(9), 'the year so far')
+    check(whole(yi * 12 // 11) in h.row(10) and whole(yo * 12 // 11) in h.row(10), 'and on pace: eleven months of it')
+    moved = {}
+    for c in range(len(cats)):
+        if c in inc:
+            continue
+        m = sum(r[2] for r in exp if r[0] >> 5 == nov26 and r[1] == c)
+        u = sum(r[2] for r in exp if r[0] >> 5 in before and r[1] == c) // 12
+        if m != u:
+            moved[c] = m - u
+    order = sorted(moved, key=lambda c: -abs(moved[c]))
+    rows = [h.row(13 + i) for i in range(min(9, len(order)))]
+    check(all(r.split()[0] == cats[c][0].split()[0] for r, c in zip(rows[:3], order[:3])),
+          'the categories furthest from their usual month first: %s' % ', '.join(cats[c][0] for c in order[:3]))
+    check(whole(moved[order[0]]).lstrip('-') in rows[0], 'and how far')
     h.close()
 
 
@@ -638,21 +665,29 @@ def t_typeahead_autosave():
 
 
 def t_dates_recur():
-    """the arrows step a date a day, by each month's own length; a payee made
+    """LEFT/RIGHT step a date a day, by each month's own length, UP/DOWN a
+    month (to its last day if it is shorter); a payee made
     to repeat every two weeks is given its next date, and is due on it"""
     d = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'dr.dsk')
     h = H.Ledger(d)
     assert h.wait_for('DATE', 20000, step=30), h.text()
-    steps = [('2/28/28', UP, '02/29/2028', 'leap year: 2/28 UP is 2/29'),
+    steps = [('2/28/28', RIGHT, '02/29/2028', 'leap year: 2/28 RIGHT is 2/29'),
              (None, RIGHT, '03/01/2028', 'RIGHT: 3/1, past February\'s last'),
              (None, LEFT, '02/29/2028', 'LEFT on a whole date: a day back'),
-             (None, DOWN, '02/28/2028', 'DOWN: a day back'),
-             ('2/28/27', UP, '03/01/2027', 'not a leap year: 2/28 UP is 3/1'),
-             ('4/30/26', UP, '05/01/2026', '30 days in April'),
-             ('3/31/26', UP, '04/01/2026', '31 in March'),
-             ('5/1/26', DOWN, '04/30/2026', 'and back into April: its 30th'),
+             (None, LEFT, '02/28/2028', 'LEFT again: 2/28'),
+             ('2/28/27', RIGHT, '03/01/2027', 'not a leap year: 2/28 RIGHT is 3/1'),
+             ('3/31/26', RIGHT, '04/01/2026', '31 in March'),
+             ('4/30/26', RIGHT, '05/01/2026', '30 days in April'),
+             (None, LEFT, '04/30/2026', 'and back into April: its 30th'),
              ('12/31/26', RIGHT, '01/01/2027', 'the year turns over'),
-             (None, LEFT, '12/31/2026', 'and back')]
+             (None, LEFT, '12/31/2026', 'and back'),
+             ('11/9/26', UP, '12/09/2026', 'UP: a month on, the same day'),
+             (None, UP, '01/09/2027', 'UP: into the next year'),
+             (None, DOWN, '12/09/2026', 'DOWN: a month back'),
+             ('1/31/27', UP, '02/28/2027', 'UP from 1/31: February\'s last, the 28th'),
+             ('1/31/28', UP, '02/29/2028', 'and in a leap year the 29th'),
+             ('3/31/26', DOWN, '02/28/2026', 'DOWN from 3/31: February\'s last'),
+             ('1/15/27', DOWN, '12/15/2026', 'DOWN from January: December the year before')]
     for typed, key, want, what in steps:
         if typed:
             h.type(CLEAR + typed, 30)
@@ -666,11 +701,15 @@ def t_dates_recur():
     check(unpack(word(h, 'workdate')) == datetime.date(2026, 3, 14), 'the work date: 3/14/26')
     h.type('A', 60)
     h.type(UP, 60)
-    check('ARROWS' in h.row(23) and 'arrows change the day' in h.row(2), 'adding: UP to the date, the arrows said')
+    check('ARROWS' in h.row(23) and 'a day or a month' in h.row(2), 'adding: UP to the date, the arrows said')
     h.type(LEFT, 60)
     check('03/13/2026' in h.row(2), 'adding: LEFT, the day before')
     h.type(RIGHT + RIGHT, 60)
     check('03/15/2026' in h.row(2), 'RIGHT twice: the day after')
+    h.type(UP, 60)
+    check('04/15/2026' in h.row(2), 'adding: UP, a month on')
+    h.type(DOWN, 60)
+    check('03/15/2026' in h.row(2), 'DOWN, a month back')
     h.type(LEFT + ENTER, 60)
     check('03/14/2026' in h.row(2), 'LEFT, ENTER: 3/14 and on to the payee')
     h.type('Paycheck' + ENTER, 60)
@@ -685,6 +724,10 @@ def t_dates_recur():
     check('Every 2 wks' in h.row(21), 'R: every two weeks')
     h.type(ENTER, 200)
     check('03/28/2026' in h.row(21), 'offered: two weeks after its entry')
+    h.type(UP, 100)
+    check('04/28/2026' in h.row(21), 'its next date: UP, a month on')
+    h.type(DOWN, 100)
+    check('03/28/2026' in h.row(21), 'DOWN, back')
     h.type(CLEAR + '3/10', 30)
     h.type(ENTER, 300)
     check('2wk 10' in h.row(2), 'next due the 10th, as typed')
@@ -705,7 +748,7 @@ def t_dates_recur():
 
 
 def t_recurring():
-    """report 6: what is due in the 30 days from the work date, with full
+    """report 5: what is due in the 30 days from the work date, with full
     dates, and every recurring payee; M with one amount changed"""
     cats, pays, years, wd = B.demo_ledger()
     raw = [r for y in sorted(years) for r in years[y]]
@@ -717,8 +760,8 @@ def t_recurring():
     today = datetime.date(2026, 11, 20)
     dues = due(pays, raw, datetime.date(2026, 11, 1), today + datetime.timedelta(days=30))
     h.type('R', 100)
-    h.type('6', 300)
-    check('DUE 11/20/26 TO 12/20/26' in h.row(1), 'report 6: due from the work date to 30 days on')
+    h.type('5', 300)
+    check('DUE 11/20/26 TO 12/20/26' in h.row(1), 'report 5: due from the work date to 30 days on')
     rows = h.text().split('\n')[3:20]
     want = [(t.strftime('%m/%d/%y'), '*' if t < today else ' ', pays[p][0][:18]) for t, p in dues][:17]
     got = [(l[1:9], l[9:10], l[10:28].rstrip()) for l in rows[:len(want)]]
@@ -762,7 +805,78 @@ def t_recurring():
           'the others with their usual amounts')
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big]
+def t_print():
+    """P: a report and the register's page as the screen shows them, every
+    entry listed, and BREAK stopping a printout; what the printer gets read
+    back from the emulator's serial printer"""
+    cats, pays, years, wd = B.demo_ledger()
+    n = sum(len(v) for v in years.values())
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'pr.dsk')
+    lp = os.path.join(TMP, 'lp.txt')
+    h = H.Ledger(d, extra=['-l', lp])
+    start(h, '11/20/26')
+    quiet(h)
+
+    mark = [0]
+
+    def printed():
+        return open(lp, 'rb').read()[mark[0]:].decode('latin-1').split('\r')
+
+    def fresh():                        # (the emulator keeps writing on)
+        mark[0] = os.path.getsize(lp)
+    h.type('R', 60)
+    h.type('6', 1500)
+    screen = [h.row(r) for r in range(23)]
+    h.type('P', 30)
+    check(h.wait_for('Printed.', 30000, 50), 'report 6, P: printed')
+    out = printed()
+    want = [screen[0][1:].rstrip(), ''] + [r[1:].rstrip() for r in screen[1:22]]
+    while want[-1] == '':
+        want.pop()
+    check(out[:len(want)] == want, 'the title, a blank line, then the report as on the screen')
+    check(out[len(want)] == '' and 'another month' not in '\n'.join(out), 'a blank line after; no key bar')
+    h.type(BREAK, 100)
+    h.type(BREAK, 100)
+    quiet(h)
+    fresh()
+    h.type('L', 300)
+    quiet(h)
+    page = [h.row(r) for r in range(22)]
+    h.type('P', 60)
+    check('P this page, A all' in h.row(22), 'the register, P: this page or all of them')
+    h.type('P', 30)
+    check(h.wait_for('Printed.', 30000, 50), 'P: this page printed')
+    out = printed()
+    check(out[0] == page[0][1:].rstrip() and out[2] == page[1][1:].rstrip() and out[3] == page[2][1:].rstrip(),
+          'the title, the heading, the first entry')
+    check(any('{} listed'.format(n) in l for l in out), 'and the totals')
+    fresh()
+    h.type('P', 60)
+    h.type('A', 30)
+    check(h.wait_for('Printed.', 400000, 400), 'A: every entry printed')
+    out = printed()
+    entries = [l for l in out if len(l) > 8 and l[2] == '/' and l[5] == '/']
+    check(len(entries) == n, 'all %d of them, one a line' % n)
+    check(entries[0] == page[2][1:].rstrip() and entries[1] == page[3][1:].rstrip(),
+          'in the order shown, as the register shows them')
+    check(any('{} listed'.format(n) in l for l in out[-6:]), 'the totals at the end')
+    check('Edit' not in '\n'.join(out) and 'Print P' not in '\n'.join(out), 'no key bar, no question')
+    fresh()
+    h.type('P', 60)
+    h.type('A', 30)
+    for _ in range(200):                # (some of it out first)
+        h.step(10)
+        if len([l for l in printed() if len(l) > 8 and l[2] == '/']) >= 2:
+            break
+    h.type(BREAK, 30)
+    check(h.wait_for('Printing stopped.', 3000, 20), 'BREAK: stopped')
+    k = len([l for l in printed() if len(l) > 8 and l[2] == '/'])
+    check(0 < k < n, 'part way (%d entries)' % k)
+    check('Edit' in h.row(23), 'and the register as it was')
+    h.close()
+
+
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big, t_print]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None

@@ -403,7 +403,6 @@ bw_b    rmb     1
 bw_w    rmb     1
 bw_bv   rmb     4
 bw_wv   rmb     4
-ry_a    rmb     1
 bt_bud  rmb     4
 bt_mon  rmb     4
 bt_ytd  rmb     4

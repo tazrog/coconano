@@ -635,9 +635,16 @@ dvbad   orcc    #1
         puls    a,pc
 
 ; dstep: D the date D a day on (dsx 1) or back (dsx -1), across the ends
-; of months (their own lengths, February's in a leap year) and years.
+; of months (their own lengths, February's in a leap year) and years; or
+; a month on (dsx 2) or back (dsx -2), the same day of it, or its last if
+; it is shorter (January 31st on a month: February 28th or 29th).
 ; Carry set if that is past the dates there are.
 dstep   jsr     dunpack
+        lda     dsx
+        cmpa    #2
+        beq     dstm1
+        cmpa    #-2
+        beq     dstm2
         tst     dsx
         bmi     dst5
         inc     dd              ; tomorrow
@@ -662,6 +669,24 @@ dst5    dec     dd              ; yesterday
         sta     dm
         dec     dy
 dst6    jsr     dim
+        sta     dd
+        bra     dst8
+dstm1   inc     dm              ; a month on
+        lda     dm
+        cmpa    #13
+        blo     dstm3
+        lda     #1
+        sta     dm
+        inc     dy
+        bra     dstm3
+dstm2   dec     dm              ; a month back
+        bne     dstm3
+        lda     #12
+        sta     dm
+        dec     dy
+dstm3   jsr     dim             ; (past the month's last: its last)
+        cmpa    dd
+        bhs     dst8
         sta     dd
 dst8    jsr     dvalid
         bcs     dst9

@@ -8,10 +8,9 @@
 ;      with its share, and the budget marked)
 ;   3  the forecast: the recurring entries over the next twelve months
 ;      (bars, a table with the running total, and what is due soon)
-;   4  year by year: bars and a table, the change from each year to the next
-;   5  the budget table: each category's budget, this month, what is left
+;   4  the budget table: each category's budget, this month, what is left
 ;      and the year so far
-;   6  where the money goes: the spending as a pie chart (pie.asm)
+;   5  where the money goes: the spending as a pie chart (pie.asm)
 ;
 ; Every figure is summed from the transactions when the report is drawn
 ; (a month is a binary search and one pass along it), so nothing is kept
@@ -35,27 +34,25 @@ rpm2    jsr     getkey
         cmpa    #K_BRK
         beq     rpm9
         suba    #'1'
-        cmpa    #5
+        cmpa    #4
         bhi     rpm2
         lsla
         ldx     #rptab
         jsr     [a,x]
         bra     reports
 rpm9    rts
-rptab   fdb     rpmonths,rpcats,rpfcast,rpyears,rpbudget,rppie
+rptab   fdb     rpmonths,rpcats,rpfcast,rpbudget,rppie
 rpmenu  fcc     "1  Income and spending, month by month"
         fcb     0
         fcc     "2  Spending or income by category"
         fcb     0
         fcc     "3  Forecast: the recurring entries, 12 months on"
         fcb     0
-        fcc     "4  Year by year"
+        fcc     "4  The budgets: this month and the year so far"
         fcb     0
-        fcc     "5  The budgets: this month and the year so far"
-        fcb     0
-        fcc     "6  Where the money goes: a pie chart"
+        fcc     "5  Where the money goes: a pie chart"
         fcb     0,0
-s_rpfoot fcc    "{1}-{6} a report  {Esc} back"
+s_rpfoot fcc    "{1}-{5} a report  {Esc} back"
         fcb     0
 
 ; rpstart: the work date's month and year into rp_m, rp_y
@@ -1498,154 +1495,7 @@ s_fcsnet fcc    "   Net "
         fcb     0
 
 ; ---------------------------------------------------------------------------
-; 4: year by year: the last ten years with anything (to the work year)
-rpyears lda     #T_REP
-        jsr     ttl
-        ldx     #s_r4h
-        jsr     rphead
-        jsr     rpstart
-        ldd     nrec            ; from the first year there is
-        beq     ry0
-        ldd     #0
-        jsr     recdate
-        lsra
-        sta     ry_a
-        ldd     nrec
-        subd    #1
-        jsr     recdate
-        lsra
-        cmpa    rp_y
-        bls     ry0b
-        sta     rp_y
-        bra     ry0b
-ry0     lda     rp_y
-        sta     ry_a
-ry0b    lda     rp_y            ; ten at most
-        suba    ry_a
-        cmpa    #9
-        bls     ry1
-        lda     rp_y
-        suba    #9
-        sta     ry_a
-ry1     lda     rp_y
-        suba    ry_a
-        inca
-        sta     ch_n
-        clr     rp_i
-        ldx     #ch_in
-ry2     ldb     ry_a
-        addb    rp_i
-        jsr     yearsum
-        ldu     #tin
-        jsr     cpy32
-        leax    48,x
-        ldu     #tout
-        jsr     cpy32
-        leax    -44,x
-        inc     rp_i
-        lda     rp_i
-        cmpa    ch_n
-        blo     ry2
-        lda     #16
-        sta     ch_top
-        lda     #56
-        sta     ch_h
-        lda     #28
-        sta     ch_x
-        lda     #22
-        sta     ch_w
-        jsr     barchart
-        clr     rp_i            ; the years under them
-ry3     lda     rp_i
-        cmpa    ch_n
-        bhs     ry4
-        ldb     #22             ; (placed by the dot, under the middle)
-        mul
-        addb    #28+11-10
-        stb     pcx
-        lda     #9
-        sta     currow
-        inc     pxmode
-        lda     ry_a
-        adda    rp_i
-        jsr     pryear
-        clr     pxmode
-        inc     rp_i
-        bra     ry3
-ry4     lda     #11             ; the table
-        ldb     #1
-        jsr     at
-        ldx     #s_r4t
-        jsr     puts
-        lda     #11
-        jsr     invrow
-        clr     rp_i
-ry5     lda     rp_i
-        cmpa    ch_n
-        bhs     ry9
-        adda    #12
-        ldb     #1
-        jsr     at
-        lda     ry_a
-        adda    rp_i
-        jsr     pryear
-        lda     rp_i
-        lsla
-        lsla
-        ldx     #ch_in
-        leax    a,x
-        stx     pi_i
-        leax    48,x
-        stx     pi_o
-        ldx     pi_i
-        lda     #F_WHOLE
-        ldb     #10
-        jsr     prc
-        ldx     pi_o
-        lda     #F_WHOLE
-        ldb     #10
-        jsr     prc
-        ldx     #tnet
-        ldu     pi_i
-        jsr     cpy32
-        ldu     pi_o
-        jsr     sub32
-        lda     #F_WHOLE+F_PLUS
-        ldb     #10
-        jsr     prc
-        ldx     #tin
-        ldu     pi_i
-        jsr     cpy32
-        jsr     savedpct
-        bcs     ry6
-        ldx     #tpct
-        ldb     #8
-        jsr     prpct
-        bra     ry7
-ry6     ldb     #8
-        jsr     spaces
-ry7     lda     rp_i            ; the spending against the year before
-        beq     ry8
-        ldb     #1
-        jsr     spaces
-        ldx     pi_o
-        leau    -4,x
-        jsr     prchg
-ry8     inc     rp_i
-        bra     ry5
-ry9     ldx     #s_r4foot
-        jsr     footer
-        jsr     getkey
-        rts
-s_r4h   fcc     "YEAR BY YEAR"
-        fcb     0
-s_r4t   fcc     "Year    Income  Spending       Net   Saved Change"
-        fcb     0
-s_r4foot fcc    "{Esc} back"
-        fcb     0
-
-; ---------------------------------------------------------------------------
-; 5: the budgets, for month rp_m of rp_y and its year so far
+; 4: the budgets, for month rp_m of rp_y and its year so far
 rpbudget jsr    rpstart
 rb0     lda     #T_REP
         jsr     ttl

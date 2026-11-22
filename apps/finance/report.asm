@@ -8,11 +8,12 @@
 ;      with its share, and the budget marked)
 ;   3  the forecast: the recurring entries over the next twelve months
 ;      (bars, a table with the running total, and what is due soon)
-;   4  year by year: bars and a table, the change from each year to the next
-;   5  the budget table: each category's budget, this month, what is left
+;   4  the budget table: each category's budget, this month, what is left
 ;      and the year so far
-;   6  the recurring payments: what is due in the 30 days from the work
+;   5  the recurring payments: what is due in the 30 days from the work
 ;      date, and every recurring payee with when it is next due
+;   6  trends: a month against last month and the usual month, the year
+;      so far and where it is heading, and the categories that moved most
 ;
 ; Every figure is summed from the transactions when the report is drawn
 ; (a month is a binary search and one pass along it), so nothing is kept
@@ -43,18 +44,18 @@ rpm2    jsr     getkey
         jsr     [a,x]
         bra     reports
 rpm9    rts
-rptab   fdb     rpmonths,rpcats,rpfcast,rpyears,rpbudget,rprecur
+rptab   fdb     rpmonths,rpcats,rpfcast,rpbudget,rprecur,rptrend
 rpmenu  fcc     "1  Income and spending, month by month"
         fcb     0
         fcc     "2  Spending or income by category"
         fcb     0
         fcc     "3  Forecast: the recurring entries, a year on"
         fcb     0
-        fcc     "4  Year by year"
+        fcc     "4  The budgets: this month and the year so far"
         fcb     0
-        fcc     "5  The budgets: this month and the year so far"
+        fcc     "5  Recurring payments: what is due, 30 days on"
         fcb     0
-        fcc     "6  Recurring payments: what is due, 30 days on"
+        fcc     "6  Trends: this month against the usual one"
         fcb     0,0
 s_rpfoot fcc    "{1}-{6} a report  {BREAK} back"
         fcb     0
@@ -361,6 +362,12 @@ rmo1    lda     rp_i
 rmo5    jsr     getkey
         cmpa    #K_BRK
         beq     rmo9
+        jsr     ispkey
+        bne     rmo5a
+        ldx     #s_r1foot
+        jsr     prscreen
+        bra     rmo5
+rmo5a
         cmpa    #K_LEFT
         beq     rmo6
         cmpa    #K_RIGHT
@@ -377,7 +384,7 @@ rmo6    lda     rp_y
 rmo9    rts
 s_r1h   fcc     "INCOME AND SPENDING, "
         fcb     0
-s_r1foot fcc    "{<} {>} another year  {BREAK} back"
+s_r1foot fcc    "{<} {>} another year {P}rint {BREAK} back"
         fcb     0
 
 ; r1table: the year's totals, averages, best and worst months, and the year
@@ -701,6 +708,12 @@ rca9    jsr     getkey
         jsr     upcase
         cmpa    #K_BRK
         beq     rcax
+        cmpa    #'P'
+        bne     rca9a
+        ldx     #s_r2foot
+        jsr     prscreen
+        bra     rca9
+rca9a
         cmpa    #'M'
         beq     rcam
         cmpa    #'Y'
@@ -747,7 +760,7 @@ s_total fcc     "Total"
         fcb     0
 s_nothing fcc   "   (nothing in this time)"
         fcb     0
-s_r2foot fcc    "{<} {>} back/on {M}onth {Y}ear {I}ncome/spending {BREAK} back"
+s_r2foot fcc    "{<} {>} {M}onth {Y}ear {I}ncome/spending {P}rint {BREAK} back"
         fcb     0
 
 ; r2line: ranked category rp_i on row rp_i+3: name, bar, amount, share
@@ -879,6 +892,12 @@ rf2     ldx     #s_fcfoot
 rf3     jsr     getkey
         cmpa    #K_BRK
         beq     rf9
+        jsr     ispkey
+        bne     rf3a
+        ldx     #s_fcfoot
+        jsr     prscreen
+        bra     rf3
+rf3a
         ldb     fc_pg           ; what is due soon: UP and DOWN move it
         cmpb    #'U'
         bne     rf5
@@ -906,7 +925,7 @@ rf5     jsr     upcase
 rf6     sta     fc_pg
         bra     rf0
 rf9     rts
-s_fcfoot fcc    "{C}hart {T}able {U}pcoming {UP}/{DOWN} {BREAK} back"
+s_fcfoot fcc    "{C}hart {T}able {U}pcoming {UP}/{DOWN} {P}rint {BREAK} back"
         fcb     0
 FC_ROWS equ     17
 
@@ -1475,7 +1494,7 @@ s_fcsnet fcc    "   Net "
         fcb     0
 
 ; ---------------------------------------------------------------------------
-; 6: the recurring payments.  D what is due from the work date to 30 days
+; 5: the recurring payments.  D what is due from the work date to 30 days
 ; on, not entered yet (and, marked, what was due earlier this month and is
 ; still not entered), by date; A every recurring payee, by when it is next
 ; due.  UP and DOWN move a long list.
@@ -1495,6 +1514,12 @@ rr2     ldx     #s_rcfoot
 rr3     jsr     getkey
         cmpa    #K_BRK
         beq     rr9
+        jsr     ispkey
+        bne     rr3a
+        ldx     #s_rcfoot
+        jsr     prscreen
+        bra     rr3
+rr3a
         cmpa    #K_UP
         bne     rr4
         tst     fc_top
@@ -1520,7 +1545,7 @@ rr6     cmpa    rc_pg
         clr     fc_top
         bra     rr0
 rr9     rts
-s_rcfoot fcc    "{D}ue in 30 days  {A}ll of them  {UP}/{DOWN}  {BREAK} back"
+s_rcfoot fcc    "{D}ue in 30 days {A}ll {UP}/{DOWN} {P}rint {BREAK} back"
         fcb     0
 
 ; rcfrom: oc_from the work month's 1st
@@ -1620,154 +1645,7 @@ s_rclate fcc    "* due earlier this month and not entered yet"
         fcb     0
 
 ; ---------------------------------------------------------------------------
-; 4: year by year: the last ten years with anything (to the work year)
-rpyears lda     #T_REP
-        jsr     ttl
-        ldx     #s_r4h
-        jsr     rphead
-        jsr     rpstart
-        ldd     nrec            ; from the first year there is
-        beq     ry0
-        ldd     #0
-        jsr     recdate
-        lsra
-        sta     ry_a
-        ldd     nrec
-        subd    #1
-        jsr     recdate
-        lsra
-        cmpa    rp_y
-        bls     ry0b
-        sta     rp_y
-        bra     ry0b
-ry0     lda     rp_y
-        sta     ry_a
-ry0b    lda     rp_y            ; ten at most
-        suba    ry_a
-        cmpa    #9
-        bls     ry1
-        lda     rp_y
-        suba    #9
-        sta     ry_a
-ry1     lda     rp_y
-        suba    ry_a
-        inca
-        sta     ch_n
-        clr     rp_i
-        ldx     #ch_in
-ry2     ldb     ry_a
-        addb    rp_i
-        jsr     yearsum
-        ldu     #tin
-        jsr     cpy32
-        leax    48,x
-        ldu     #tout
-        jsr     cpy32
-        leax    -44,x
-        inc     rp_i
-        lda     rp_i
-        cmpa    ch_n
-        blo     ry2
-        lda     #16
-        sta     ch_top
-        lda     #56
-        sta     ch_h
-        lda     #28
-        sta     ch_x
-        lda     #22
-        sta     ch_w
-        jsr     barchart
-        clr     rp_i            ; the years under them
-ry3     lda     rp_i
-        cmpa    ch_n
-        bhs     ry4
-        ldb     #22             ; (placed by the dot, under the middle)
-        mul
-        addb    #28+11-10
-        stb     pcx
-        lda     #9
-        sta     currow
-        inc     pxmode
-        lda     ry_a
-        adda    rp_i
-        jsr     pryear
-        clr     pxmode
-        inc     rp_i
-        bra     ry3
-ry4     lda     #11             ; the table
-        ldb     #1
-        jsr     at
-        ldx     #s_r4t
-        jsr     puts
-        lda     #11
-        jsr     invrow
-        clr     rp_i
-ry5     lda     rp_i
-        cmpa    ch_n
-        bhs     ry9
-        adda    #12
-        ldb     #1
-        jsr     at
-        lda     ry_a
-        adda    rp_i
-        jsr     pryear
-        lda     rp_i
-        lsla
-        lsla
-        ldx     #ch_in
-        leax    a,x
-        stx     pi_i
-        leax    48,x
-        stx     pi_o
-        ldx     pi_i
-        lda     #F_WHOLE
-        ldb     #10
-        jsr     prc
-        ldx     pi_o
-        lda     #F_WHOLE
-        ldb     #10
-        jsr     prc
-        ldx     #tnet
-        ldu     pi_i
-        jsr     cpy32
-        ldu     pi_o
-        jsr     sub32
-        lda     #F_WHOLE+F_PLUS
-        ldb     #10
-        jsr     prc
-        ldx     #tin
-        ldu     pi_i
-        jsr     cpy32
-        jsr     savedpct
-        bcs     ry6
-        ldx     #tpct
-        ldb     #8
-        jsr     prpct
-        bra     ry7
-ry6     ldb     #8
-        jsr     spaces
-ry7     lda     rp_i            ; the spending against the year before
-        beq     ry8
-        ldb     #1
-        jsr     spaces
-        ldx     pi_o
-        leau    -4,x
-        jsr     prchg
-ry8     inc     rp_i
-        bra     ry5
-ry9     ldx     #s_r4foot
-        jsr     footer
-        jsr     getkey
-        rts
-s_r4h   fcc     "YEAR BY YEAR"
-        fcb     0
-s_r4t   fcc     "Year    Income  Spending       Net   Saved Change"
-        fcb     0
-s_r4foot fcc    "{BREAK} back"
-        fcb     0
-
-; ---------------------------------------------------------------------------
-; 5: the budgets, for month rp_m of rp_y and its year so far
+; 4: the budgets, for month rp_m of rp_y and its year so far
 rpbudget jsr    rpstart
 rb0     lda     #T_REP
         jsr     ttl
@@ -1861,6 +1739,12 @@ rb8     lda     #21             ; the totals
 rb9_r     jsr     getkey
         cmpa    #K_BRK
         beq     rbx
+        jsr     ispkey
+        bne     rb9a
+        ldx     #s_r5foot
+        jsr     prscreen
+        bra     rb9_r
+rb9a
         cmpa    #K_LEFT
         beq     rbl
         cmpa    #K_RIGHT
@@ -1882,7 +1766,7 @@ s_r5h   fcc     "BUDGETS, "
         fcb     0
 s_r5t   fcc     "Category     Budget   Month    Left     Year Used"
         fcb     0
-s_r5foot fcc    "{<} {>} another month {BREAK} back"
+s_r5foot fcc    "{<} {>} another month {P}rint {BREAK} back"
         fcb     0
 
 ; r5line: category rp_c's figures into the totals, and on the next row if
@@ -1987,3 +1871,641 @@ r5d     lda     rp_c            ; the year so far
         lda     #'%'
         jsr     putc
 r5e     puls    d,x,u,pc
+
+; ---------------------------------------------------------------------------
+; 6: trends, for month rp_m of rp_y.  Its income, spending, net and share
+; saved against last month's and against the usual month: the average of
+; the up to twelve months before it, counting only months from the ledger's
+; first.  Then the year to the end of the month and where the year is
+; heading at that rate, and the spending categories whose month is furthest
+; from their usual one, either way.
+rptrend jsr     rpstart
+tq0     lda     #T_REP
+        jsr     ttl
+        lda     #1
+        ldb     #1
+        jsr     at
+        SETTF   C_HEAD
+        ldx     #s_rth
+        jsr     puts
+        lda     rp_m
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        ldd     workdate        ; the work month: to the work date
+        jsr     dunpack
+        lda     dm
+        cmpa    rp_m
+        bne     tqt1
+        lda     dy
+        cmpa    rp_y
+        bne     tqt1
+        ldx     #s_rt1
+        jsr     puts
+        clr     fdw
+        clra
+        ldb     dd
+        jsr     prnumr
+        lda     #32
+        jsr     putc
+tqt1    lda     rp_y
+        jsr     pryear
+        SETTF   C_TEXT
+        lda     rp_m            ; the ledger's first month (or this one)
+        ldb     rp_y
+        std     tr_f
+        ldd     nrec
+        beq     tq1
+        ldd     #0
+        jsr     recdate
+        jsr     dunpack
+        lda     dm
+        ldb     dy
+        std     tr_f
+tq1     lda     tr_f
+        ldb     tr_f+1
+        jsr     tmidx
+        std     tr_fi
+        lda     rp_m
+        ldb     rp_y
+        jsr     tmidx
+        std     tr_ci
+        subd    #12             ; twelve months before, not before the first
+        cmpd    tr_fi
+        bge     tq2
+        ldd     tr_fi
+tq2     std     tr_si
+        ldd     tr_ci
+        subd    tr_si
+        bgt     tq3
+        clrb
+tq3     stb     tr_n            ; the months in the average (0-12)
+; the usual month: the months before, summed and divided by tr_n
+        ldx     #tr_i+8
+        jsr     clr32
+        ldx     #tr_o+8
+        jsr     clr32
+        ldx     #cs_mon
+tq4     clr     ,x+
+        cmpx    #cs_mon+4*MAXCAT
+        blo     tq4
+        tst     tr_n
+        lbeq    tq6
+        ldd     tr_si           ; from the 1st of the first of them
+        jsr     tmdate
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     d_from
+        ldd     tr_ci           ; to the last day of the month before
+        subd    #1
+        jsr     tmdate
+        jsr     dim
+        sta     dd
+        jsr     dpack
+        std     d_to
+        jsr     sumrange
+        ldx     #tr_i+8
+        ldu     #tin
+        jsr     cpy32
+        clra
+        ldb     tr_n
+        jsr     divw
+        ldx     #tr_o+8
+        ldu     #tout
+        jsr     cpy32
+        clra
+        ldb     tr_n
+        jsr     divw
+        ldx     #cattot         ; and each category's
+        ldu     #cs_mon
+tq5     ldd     ,x
+        std     ,u
+        ldd     2,x
+        std     2,u
+        exg     x,u
+        clra
+        ldb     tr_n
+        jsr     divw
+        exg     x,u
+        leax    4,x
+        leau    4,u
+        cmpx    #cattot+4*MAXCAT
+        blo     tq5
+tq6     lda     rp_m            ; last month
+        ldb     rp_y
+        deca
+        bne     tq7
+        lda     #12
+        decb
+tq7     jsr     monthsum
+        ldx     #tr_i+4
+        ldu     #tin
+        jsr     cpy32
+        ldx     #tr_o+4
+        ldu     #tout
+        jsr     cpy32
+        lda     #1              ; the year to the end of the month
+        sta     dm
+        sta     dd
+        lda     rp_y
+        sta     dy
+        jsr     dpack
+        std     d_from
+        lda     rp_m
+        sta     dm
+        jsr     dim
+        sta     dd
+        jsr     dpack
+        std     d_to
+        jsr     sumrange
+        ldx     #tr_y
+        ldu     #tin
+        jsr     cpy32
+        ldx     #tr_y+4
+        ldu     #tout
+        jsr     cpy32
+        lda     rp_m            ; the months of it the ledger covers
+        ldb     tr_f+1
+        cmpb    rp_y
+        blo     tq8
+        bhi     tq8z
+        suba    tr_f
+        inca
+        bgt     tq8
+tq8z    clra
+tq8     sta     tr_ym
+        lda     rp_m            ; and the month itself (last: cattot is it)
+        ldb     rp_y
+        jsr     monthsum
+        ldx     #tr_i
+        ldu     #tin
+        jsr     cpy32
+        ldx     #tr_o
+        ldu     #tout
+        jsr     cpy32
+        clrb                    ; the nets
+tq9     ldx     #tr_nt
+        abx
+        ldu     #tr_i
+        leau    b,u
+        jsr     cpy32
+        ldu     #tr_o
+        leau    b,u
+        jsr     sub32
+        addb    #4
+        cmpb    #12
+        blo     tq9
+; what the average is
+        lda     #1
+        ldb     #24
+        jsr     at
+        tst     tr_n
+        bne     tq10
+        ldx     #s_rtnone
+        jsr     puts
+        bra     tq11
+tq10    ldx     #s_rtavg1
+        jsr     puts
+        clr     fdw
+        clra
+        ldb     tr_n
+        jsr     prnumr
+        ldx     #s_rtavg2
+        jsr     puts
+; the month against last month and the usual one
+tq11    lda     #2
+        ldb     #1
+        jsr     at
+        ldx     #s_rtt1
+        jsr     puts
+        lda     #2
+        jsr     invrow
+        lda     #1              ; (the changes as per cents)
+        sta     rt_pc
+        lda     #F_WHOLE
+        sta     rt_f
+        lda     #3
+        ldx     #s_rtin
+        ldu     #tr_i
+        jsr     rtrow
+        lda     #4
+        ldx     #s_rtout
+        ldu     #tr_o
+        jsr     rtrow
+        clr     rt_pc           ; (the net's in dollars)
+        lda     #F_WHOLE+F_PLUS
+        sta     rt_f
+        lda     #5
+        ldx     #s_rtnet
+        ldu     #tr_nt
+        jsr     rtrow
+        lda     #6              ; the share saved
+        ldb     #1
+        jsr     at
+        ldx     #s_rtsv
+        ldb     #8
+        jsr     putsn
+        clrb
+tq12    cmpb    #8
+        bne     tq13
+        tst     tr_n
+        beq     tq15
+tq13    ldu     #tr_i
+        leau    b,u
+        ldx     #tin
+        jsr     cpy32
+        ldu     #tr_nt
+        leau    b,u
+        ldx     #tnet
+        jsr     cpy32
+        pshs    b
+        jsr     savedpct
+        bcs     tq14
+        ldb     #11
+        jsr     tqpct
+        bra     tq14a
+tq14    ldx     #s_rtdd
+        ldb     #11
+        jsr     putsr
+tq14a   puls    b
+        addb    #4
+        cmpb    #12
+        blo     tq12
+; the year: so far, and at that rate to December
+tq15    lda     #8
+        ldb     #1
+        jsr     at
+        ldx     #s_rtt2
+        jsr     puts
+        lda     #8
+        jsr     invrow
+        ldx     #tr_y+8
+        ldu     #tr_y
+        jsr     cpy32
+        ldu     #tr_y+4
+        jsr     sub32
+        lda     #9
+        ldx     #s_rtsofar
+        ldu     #tr_y
+        jsr     rtyrow
+        tst     tr_ym
+        beq     tq17
+        clrb
+tq16    ldx     #tr_p
+        abx
+        ldu     #tr_y
+        leau    b,u
+        jsr     cpy32
+        pshs    b
+        ldd     #12
+        jsr     mulw
+        clra
+        ldb     tr_ym
+        jsr     divw
+        puls    b
+        addb    #4
+        cmpb    #8
+        blo     tq16
+        ldx     #tr_p+8
+        ldu     #tr_p
+        jsr     cpy32
+        ldu     #tr_p+4
+        jsr     sub32
+        lda     #10
+        ldx     #s_rtpace
+        ldu     #tr_p
+        jsr     rtyrow
+; the spending categories furthest from their usual month
+tq17    lda     #12
+        ldb     #1
+        jsr     at
+        ldx     #s_rtt3
+        jsr     puts
+        lda     #12
+        jsr     invrow
+        clr     rp_row
+        tst     tr_n
+        bne     tq18
+        lda     #13
+        ldb     #1
+        jsr     at
+        ldx     #s_rtnoc
+        jsr     puts
+        lbra    tq30
+tq18    ldx     #ch_in          ; (none shown yet)
+tq19    clr     ,x+
+        cmpx    #ch_in+MAXCAT
+        blo     tq19
+tq20    lda     rp_row
+        cmpa    #9
+        lbhs    tq29
+        lda     #$FF            ; the one furthest out not shown yet
+        sta     tr_best
+        ldx     #tr_bv
+        jsr     clr32
+        clr     rp_i
+tq21    lda     rp_i
+        cmpa    nexp
+        bhs     tq23
+        ldx     #catord
+        ldb     rp_i
+        lda     b,x
+        sta     rp_c
+        ldx     #ch_in
+        tst     a,x
+        bne     tq22
+        jsr     rtdiff
+        ldx     #ft
+        ldu     #tr_bv
+        jsr     cmp32u
+        bls     tq22
+        ldx     #tr_bv
+        ldu     #ft
+        jsr     cpy32
+        lda     rp_c
+        sta     tr_best
+tq22    inc     rp_i
+        bra     tq21
+tq23    lda     tr_best
+        cmpa    #$FF
+        beq     tq29            ; (no more that moved)
+        sta     rp_c
+        ldx     #ch_in
+        inc     a,x
+        lda     rp_row
+        adda    #13
+        ldb     #1
+        jsr     at
+        lda     rp_c
+        ldb     #CNAMELEN
+        jsr     prcat
+        lda     rp_c            ; this month
+        jsr     cttot
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        lda     rp_c            ; the usual month
+        ldb     #4
+        mul
+        ldx     #cs_mon
+        abx
+        lda     #F_WHOLE
+        ldb     #10
+        jsr     prc
+        pshs    x               ; (U is not kept across the printing)
+        lda     rp_c
+        jsr     cttot
+        tfr     x,u
+        ldx     #ft             ; the difference
+        jsr     cpy32
+        ldu     ,s
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #9
+        jsr     prc
+        lda     #32
+        jsr     putc
+        puls    u               ; and as a per cent of the usual month
+        lda     rp_c
+        jsr     cttot
+        jsr     tqchg
+        inc     rp_row
+        lbra    tq20
+tq29    tst     rp_row
+        bne     tq30
+        lda     #13
+        ldb     #1
+        jsr     at
+        ldx     #s_rtnoc2
+        jsr     puts
+tq30    ldx     #s_r5foot
+        jsr     footer
+tq31    jsr     getkey
+        cmpa    #K_BRK
+        beq     tq39
+        jsr     ispkey
+        bne     tq31a
+        ldx     #s_r5foot
+        jsr     prscreen
+        bra     tq31
+tq31a
+        cmpa    #K_LEFT
+        beq     tq32
+        cmpa    #K_RIGHT
+        bne     tq31
+        lda     rp_m
+        ldb     rp_y
+        jsr     mnext
+        sta     rp_m
+        stb     rp_y
+        jmp     tq0
+tq32    dec     rp_m
+        bne     tq33
+        lda     #12
+        sta     rp_m
+        dec     rp_y
+tq33    jmp     tq0
+tq39    rts
+
+; rtrow: row A: the label at X, then the three sums at U (this month, last
+; month, the usual month, "--" when there is none) with flags rt_f, and
+; the change from the usual month: a per cent if rt_pc, else in dollars
+rtrow   pshs    d,x,u
+        ldb     #1
+        jsr     at
+        ldb     #8
+        jsr     putsn
+        ldx     4,s
+        lda     rt_f
+        ldb     #11
+        jsr     prc
+        leax    4,x
+        jsr     prc
+        leax    4,x
+        tst     tr_n
+        beq     rtrq8
+        jsr     prc
+        tst     rt_pc
+        beq     rtrq5
+        lda     #32
+        jsr     putc
+        tfr     x,u             ; from the usual month to this one
+        ldx     4,s
+        jsr     tqchg
+        puls    d,x,u,pc
+rtrq5    ldx     #ft             ; (the net: this month's less the usual)
+        ldu     4,s
+        jsr     cpy32
+        leau    8,u
+        jsr     sub32
+        lda     #F_WHOLE+F_PLUS
+        ldb     #8
+        jsr     prc
+        puls    d,x,u,pc
+rtrq8    ldx     #s_rtdd
+        ldb     #11
+        jsr     putsr
+        puls    d,x,u,pc
+
+; rtyrow: row A: the label at X, then the income, spending and net at U,
+; and the share saved
+rtyrow  pshs    d,x,u
+        ldb     #1
+        jsr     at
+        ldb     #8
+        jsr     putsn
+        ldx     4,s
+        lda     #F_WHOLE
+        ldb     #11
+        jsr     prc
+        leax    4,x
+        jsr     prc
+        leax    4,x
+        lda     #F_WHOLE+F_PLUS
+        jsr     prc
+        ldx     #tin
+        ldu     4,s
+        jsr     cpy32
+        ldx     #tnet
+        leau    8,u
+        jsr     cpy32
+        jsr     savedpct
+        bcs     rtyq9
+        ldb     #8
+        jsr     tqpct
+rtyq9    puls    d,x,u,pc
+
+; tqpct: tpct (tenths of a per cent) in B columns, "--" past 999.9% either way
+tqpct   pshs    d,x,u
+        jsr     tqbig
+        bcs     tqp8
+        ldx     #tpct
+        jsr     prpct
+        puls    d,x,u,pc
+tqp8    ldx     #s_rtdd
+        jsr     putsr
+        puls    d,x,u,pc
+
+; tqbig: carry set if tpct is 1000.0% or more, either way
+tqbig   pshs    d,x,u
+        ldx     #ft2
+        ldu     #tpct
+        jsr     cpy32
+        jsr     abs32
+        ldd     ft2
+        bne     tqb8
+        ldd     ft2+2
+        cmpd    #10000
+        bhs     tqb8
+        andcc   #$FE
+        puls    d,x,u,pc
+tqb8    orcc    #1
+        puls    d,x,u,pc
+
+; tqchg: the change from [U] to [X] as prchg shows it, but past 999.9%
+; either way as ">+999%" or "<-999%"
+tqchg   pshs    d,x,u
+        exg     x,u
+        jsr     iszero32        ; (from nothing: "(new)")
+        exg     x,u
+        beq     tqc8
+        ldx     #tin
+        jsr     cpy32
+        ldx     #tnet
+        ldu     2,s
+        jsr     cpy32
+        ldu     #tin
+        jsr     sub32
+        ldx     #tpct
+        ldu     #tnet
+        jsr     pctof
+        jsr     tqbig
+        bcs     tqc5
+tqc8    ldx     2,s
+        ldu     4,s
+        jsr     prchg
+        puls    d,x,u,pc
+tqc5    ldx     #s_rtup
+        tst     tpct
+        bpl     tqc6
+        ldx     #s_rtdn
+tqc6    jsr     puts
+        puls    d,x,u,pc
+
+; rtdiff: ft = how far category rp_c's month is from its usual one (+)
+rtdiff  pshs    d,x,u
+        lda     rp_c
+        jsr     cttot
+        tfr     x,u
+        ldx     #ft
+        jsr     cpy32
+        lda     rp_c
+        ldb     #4
+        mul
+        ldu     #cs_mon
+        leau    d,u
+        jsr     sub32
+        jsr     abs32
+        puls    d,x,u,pc
+
+; tmidx: D = the month A of year B counted from January 2000 (0 on)
+tmidx   pshs    a
+        lda     #12
+        mul
+        addb    ,s
+        adca    #0
+        subd    #1
+        leas    1,s
+        rts
+
+; tmdate: dm and dy from the month D counted as tmidx counts
+tmdate  pshs    d
+        clr     dy
+tmd1    cmpd    #12
+        blo     tmd2
+        subd    #12
+        inc     dy
+        bra     tmd1
+tmd2    incb
+        stb     dm
+        puls    d,pc
+
+s_rth   fcc     "TRENDS, "
+        fcb     0
+s_rt1   fcc     "1-"
+        fcb     0
+s_rtup  fcc     ">+999%"
+        fcb     0
+s_rtdn  fcc     "<-999%"
+        fcb     0
+s_rtavg1 fcc    "usual: the "
+        fcb     0
+s_rtavg2 fcc    " months before"
+        fcb     0
+s_rtnone fcc    "no months before it yet"
+        fcb     0
+s_rtt1  fcc     "         This month Last month      Usual Change"
+        fcb     0
+s_rtin  fcc     "Income"
+        fcb     0
+s_rtout fcc     "Spending"
+        fcb     0
+s_rtnet fcc     "Net"
+        fcb     0
+s_rtsv  fcc     "Saved"
+        fcb     0
+s_rtdd  fcc     "--"
+        fcb     0
+s_rtt2  fcc     "The year     Income   Spending        Net   Saved"
+        fcb     0
+s_rtsofar fcc   "So far"
+        fcb     0
+s_rtpace fcc    "On pace"
+        fcb     0
+s_rtt3  fcc     "Spending    This month     Usual   Change vs usual"
+        fcb     0
+s_rtnoc fcc     "Nothing before this month to compare it with."
+        fcb     0
+s_rtnoc2 fcc    "No spending this month or in the months before."
+        fcb     0

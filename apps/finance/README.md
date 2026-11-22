@@ -25,16 +25,19 @@ either (see [On a CoCo 3](#on-a-coco-3)).
 ![The summary on a CoCo 3](screens/summary3.png)
 
 The full owner's manual, every screen and key with pictures from the program
-itself, is [`NANO_LEDGER_Manual.pdf`](NANO_LEDGER_Manual.pdf). Its source is
+itself on both machines, is [`NANO_LEDGER_Manual.pdf`](NANO_LEDGER_Manual.pdf). Its source is
 `manual/ledger_manual.html`; `manual/make_manual.sh` takes the pictures afresh
-(`manual/shots.py`) and prints it with headless Chromium.
+(`manual/shots.py`, then `manual/shots.py --coco3` for the CoCo 3 edition's:
+every screen in the manual is shown from both) and prints it with headless
+Chromium.
 
 ## Day to day
 
 The program asks for the date when it starts (the CoCo has no clock): ENTER
-keeps the last one, the arrows move it a day (**UP** or **RIGHT** on,
-**DOWN** or **LEFT** back, across month ends by each month's own length and
-February's in a leap year), or type `11/9`, `11/9/26` or just the day. Then the
+keeps the last one, **RIGHT** and **LEFT** move it a day on or back (across
+month ends by each month's own length and February's in a leap year),
+**UP** and **DOWN** a month on or back (the same day, or the month's last if it
+is shorter: January 31st up is February 28th), or type `11/9`, `11/9/26` or just the day. Then the
 **summary**: this month, the year so far and an average month; income and
 spending for the last twelve months as bars; this month's biggest spending
 against its budgets; and the recurring payments due by the work date and not entered yet.
@@ -56,8 +59,8 @@ against its budgets; and the recurring payments due by the work date and not ent
 
 ![Adding](screens/add.png)
 
-The date stays from one entry to the next; the arrows (or **+** and **-**)
-move it a day. **LEFT** is also the CoCo's rub-out key (a PC's Backspace and
+The date stays from one entry to the next; **RIGHT**/**LEFT** (or **+** and
+**-**) move it a day, **UP**/**DOWN** a month. **LEFT** is also the CoCo's rub-out key (a PC's Backspace and
 Left arrive as the same key), so it steps the day only while the field holds
 a whole date; once a date is being typed it rubs out.
 Type the first letters of a payee: those that match come up underneath,
@@ -98,11 +101,11 @@ reminds you of those due in the work month up to the work date, and **M**
 there lists them: **UP/DOWN** light one, **ENTER** (or **E**) changes its
 amount for this time (a bill that came in different), and **Y** enters them
 all at once, on their days. An amount changed becomes the payee's usual
-one, as an entry typed in does. Report 6 shows what is due in the next 30
+one, as an entry typed in does. Report 5 shows what is due in the next 30
 days. One due later in the month
 waits for its day; one the payee already has an entry for on that day (or
 that month, for a monthly one; refunds do not count) is never entered twice.
-`recur.asm` has the rules once, for the reminder, M, report 6 and the forecast.
+`recur.asm` has the rules once, for the reminder, M, report 5 and the forecast.
 
 ### The register and finding
 
@@ -110,7 +113,8 @@ that month, for a monthly one; refunds do not count) is never entered twice.
 
 **UP/DOWN** move, **SHIFT-UP/DOWN** a page, **CLEAR** to the top.
 **E** (or ENTER) changes the entry lit, **D** deletes it, **C** copies it
-dated today (the quick way to repeat one), **A** adds. **S** sorts:
+dated today (the quick way to repeat one), **A** adds, **P** prints
+(see [Printing](#printing)). **S** sorts:
 newest first, oldest first, biggest first, smallest first, by payee, by
 category. Each order is stable, so entries with the same amount, payee or
 category stay in date order. The bottom line totals what is listed: its
@@ -135,6 +139,25 @@ disk with that file as part of the ledger, so a backup can stay in drive 1
 for good. The backup is made by `saveall` itself in a backup mode (every
 file, to that drive only), and a restore by the loader pointed at the
 backup's drive (`backup.asm`).
+
+### Printing
+
+**P** prints. On a report it prints the report as the screen shows it, as
+text (the title line, then every line but the key bar: the words and
+figures, not a chart's bars). In the register **P** asks: **P** this page,
+or **A** every entry in the list, in the order and through the search shown,
+with the totals at the end. While it prints, BREAK stops it.
+
+It goes out as Color BASIC's printer routine sends, so `print.asm` calls
+nothing in the ROMs: a bit at a time on PIA1 PA1 (`$FF20` bit 1), waiting
+while PIA1 PB0 (`$FF22` bit 0) says the printer is BUSY, at BASIC's own rate
+(`LPTBTD`, `$95`: 88 for 600 baud, or what `POKE 150` made it; twice the
+count on a CoCo 3, at 1.79 MHz). A real serial printer prints it, and the
+CoCo Nano's `printer_rx` catches it into `/PRINTS` on the SD card (the
+CoCo 3's `/PRINTS3`) like
+anything BASIC prints. BREAK is looked for before each character, so a
+printer that is not there (BUSY for ever) cannot hang the program. The tests
+read it back through cocomini's `-l` serial printer.
 
 ## On a CoCo 3
 
@@ -198,9 +221,9 @@ fails. A single `.DSK` can be given instead of a folder.
 | **1** | Income and spending month by month through a year, as bars: the year's totals, a month on average, the best and worst months, and the change from the year before. **<** **>** change the year. |
 | **2** | Spending (or, with **I**, income) by category for a month or (**Y**) a whole year: bars biggest first, each with its share; in a month's spending a mark shows each budget. |
 | **3** | The forecast: the twelve months from the work month, from the recurring payments (the work month: what is entered plus what is still due), as bars with the year ahead's totals, the running total at the end and its lowest point. **T** a table with the running total month by month, **U** what is due from the 1st of the month to 30 days on, by date. |
-| **4** | Year by year: bars, then each year's income, spending, net, the share saved, and the change in spending from the year before. |
-| **5** | The budgets: each category's budget, this month, what is left, and the year so far. |
-| **6** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier this month and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. |
+| **4** | The budgets: each category's budget, this month, what is left, and the year so far. |
+| **5** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier this month and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. |
+| **6** | Trends: a month (**<** **>** another) against last month and the usual month, the average of the twelve before it (or as many as the ledger has): income, spending, net and the share saved, with the change from the usual month; the year so far and where it is on pace to end; and the spending categories furthest from their usual month, either way, biggest first. The work month is marked as so far (`Nov 1-20`). |
 
 ![Spending by category](screens/categories_report.png)
 ![The forecast](screens/forecast.png)
@@ -262,6 +285,7 @@ screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 | | |
 |---|---|
 | `fin.asm` | start-up, the summary, the screen's frame, categories' order |
+| `print.asm` | the printer: a screen, or the whole register, as text, sent as BASIC sends it |
 | `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly); M, entering those due |
 | `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
 | `video3.asm` | the same on the CoCo 3's 256×192 in 16 colours |

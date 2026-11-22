@@ -26,7 +26,7 @@ moved to the Tang09 and made to use it:
   name, then put in place of the old one (`OS_RENAME`), so a save that is
   cut short leaves the old copy, or the new one, never half of either. A
   new ledger makes its folder (and any above it) the first time it saves.
-* **A pie chart** (report 6) of where the money goes.
+* **A pie chart** (report 5) of where the money goes.
 * **Export (X):** every transaction to `LEDGER.CSV` for a spreadsheet.
 * **Backup (B)** to a folder on the card, and restore from it.
 * **Your CoCo ledger comes with you**: the files are the same, byte for
@@ -179,9 +179,8 @@ Income is positive and spending negative; a refund the other way round.
 | **1** | Income and spending month by month through a year, as bars: the year's totals, a month on average, the best and worst months, and the change from the year before. **<** **>** change the year. |
 | **2** | Spending (or, with **I**, income) by category for a month or (**Y**) a whole year: bars biggest first, each with its share; in a month's spending a mark shows each budget. |
 | **3** | The forecast: the twelve months from the work month, from the recurring payments (the work month: what is entered plus what is still due), as bars with the year ahead's totals, the running total at the end and its lowest point. **T** a table with the running total month by month, **U** what is due from the 1st of the month to 30 days on, by date. |
-| **4** | Year by year: bars, then each year's income, spending, net, the share saved, and the change in spending from the year before. |
-| **5** | The budgets: each category's budget, this month, what is left, and the year so far. |
-| **6** | Where the money goes: a month's (or, with **Y**, a year's) spending as a pie chart, the nine biggest categories each a slice in its colour and the rest as Other, with a key of their amounts and shares. **<** **>** another month or year. |
+| **4** | The budgets: each category's budget, this month, what is left, and the year so far. |
+| **5** | Where the money goes: a month's (or, with **Y**, a year's) spending as a pie chart, the nine biggest categories each a slice in its colour and the rest as Other, with a key of their amounts and shares. **<** **>** another month or year. |
 
 
 ![Where the money goes](screens/pie.png)
@@ -223,7 +222,7 @@ back on the Tang09:
 | `disk.asm` | **new.** The files through TangOS (`OS_FOPEN`, `OS_FCREATE`, `OS_FWRITE`, `OS_FDELETE`, `OS_RENAME`, `OS_MKDIR`). |
 | `backup.asm` | B: the backup folder. |
 | `export.asm` | **new.** X: the CSV file. |
-| `pie.asm` | **new.** Report 6: the pie, drawn a bitmap line at a time; where each slice's edge crosses a line is its height times the tangent of the edge's angle (a table build.py makes), so the blitter fills a few runs a line. |
+| `pie.asm` | **new.** Report 5: the pie, drawn a bitmap line at a time; where each slice's edge crosses a line is its height times the tangent of the edge's angle (a table build.py makes), so the blitter fills a few runs a line. |
 | `fin.asm`, `entry.asm`, `list.asm`, `cats.asm`, `report.asm`, `recur.asm`, `num.asm` | the ledger itself, as on the CoCo (with the colours added to the charts and figures). |
 | `build.py` | the build (`tools/as09.py --case`: it takes the lwasm sources as they are), the 4 x 7 font, `--demo` |
 | `test_ledger.py` | the program run in the emulator and checked |

@@ -30,7 +30,8 @@
 ; --- the machine ---------------------------------------------------------------
 PIA0A   equ     $FF00
 PIA0B   equ     $FF02
-PIA1B   equ     $FF22           ; VDG mode bits 7-3
+PIA1A   equ     $FF20           ; bit 1: the serial printer's data line
+PIA1B   equ     $FF22           ; VDG mode bits 7-3; bit 0: the printer BUSY
 XM0     equ     $FF50           ; extended memory address 19-16
 XM1     equ     $FF51           ;   15-8
 XM2     equ     $FF52           ;   7-0 (writing it fetches)
@@ -43,6 +44,7 @@ FDCDAT  equ     $FF4B
 PIA0BC  equ     $FF03           ; bit 7: a field has begun (read $FF02 to clear)
 
 ; --- main memory -----------------------------------------------------------------
+LPTBTD  equ     $0095           ; BASIC's printer bit delay (POKE 150 sets it)
 SHADOW  equ     $0400
 SECBUF  equ     $0A00
 FATBUF  equ     $0B00
@@ -120,7 +122,7 @@ RP_WK   equ     2               ;   weekly, from P_LAST
 RP_2WK  equ     3               ;   every two weeks, from P_LAST
 RP_YR   equ     4               ;   yearly, on P_LAST's month and day
 RP_MASK equ     7
-MAXMISS equ     64              ; due entries M takes at once (and report 6 lists)
+MAXMISS equ     64              ; due entries M takes at once (and report 5 lists)
 PAYLEN  equ     32
 NAMELEN equ     20
 LNAMEW  equ     19              ; a payee's column in the lists (18 shown)

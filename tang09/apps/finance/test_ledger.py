@@ -153,9 +153,9 @@ def main():
     check(all(r['Payee'] in names for r in rows), 'every payee by name')
     card.done()
 
-    print('report 6: the pie')
+    print('report 5: the pie')
     card = Card()
-    s = card.run('R{WAIT 30}6{WAIT 200}', 1000)
+    s = card.run('R{WAIT 30}5{WAIT 200}', 1000)
     spend = {}
     for r in nov:
         if cats[r[1] & 63][1] == 0:

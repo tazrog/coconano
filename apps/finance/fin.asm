@@ -16,6 +16,7 @@
 ;         list.asm   the register: find, filter, sort, change, delete
 ;         cats.asm   the categories and the payees
 ;         report.asm the charts and tables
+;         print.asm  the printer: a screen, or the register, as text
 ;         font.asm   the 3x7 characters (build.py)
 ; ===========================================================================
         pragma  autobranchlength
@@ -597,13 +598,17 @@ datescr lda     #T_DATE
         stx     f_buf
         lda     #1
         sta     f_fresh
-ds1     jsr     dedit           ; (the arrows: + and -)
+ds1     jsr     dedit           ; (the arrows: + - a day, > < a month)
         cmpa    #K_BRK
         beq     ds9
         cmpa    #'+'
         beq     ds3
         cmpa    #'-'
         beq     ds4
+        cmpa    #'>'
+        beq     ds3m
+        cmpa    #'<'
+        beq     ds4m
         cmpa    #K_ENTER
         bne     ds1
         ldd     workdate
@@ -624,6 +629,10 @@ ds9     rts
 ds3     lda     #1              ; a day on
         bra     ds5
 ds4     lda     #-1             ; a day back
+        bra     ds5
+ds3m    lda     #2              ; a month on
+        bra     ds5
+ds4m    lda     #-2             ; a month back
 ds5     sta     dsx
         ldd     workdate        ; (from the date in the field)
         std     refdate
@@ -647,9 +656,9 @@ s_dq1   fcc     "Today's date:"
         fcb     0
 s_dq2   fcc     "ENTER keeps it, or type 11/9, 11/9/26 or the day."
         fcb     0
-s_dq3   fcc     "Up or Right: a day on.  Down or Left: a day back."
+s_dq3   fcc     "Right/Left: a day on/back.  Up/Down: a month."
         fcb     0
-s_dfoot fcc     "{ENTER} use this date {ARROWS} a day {CLEAR} type again"
+s_dfoot fcc     "{ENTER} this date {ARROWS} day/month {CLEAR} type again"
         fcb     0
 s_baddate fcc   "That is not a date."
         fcb     0
@@ -1451,6 +1460,7 @@ pi9     andcc   #$FE
         include "disk.asm"
         include "entry.asm"
         include "list.asm"
+        include "print.asm"
 lowend
  ifndef COCO3
         org     $8000           ; (LEDGERH.BIN: moved here at load)

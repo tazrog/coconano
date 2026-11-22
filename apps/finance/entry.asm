@@ -143,13 +143,17 @@ efexit  rts
 efdate  ldx     #s_fdate
         jsr     footer
         jsr     fdate
-efd1    jsr     dedit           ; (the arrows: + and -)
+efd1    jsr     dedit           ; (the arrows: + - a day, > < a month)
         cmpa    #K_BRK
         beq     efexit
         cmpa    #'+'
         beq     efd3
         cmpa    #'-'
         beq     efd4
+        cmpa    #'>'
+        beq     efd3m
+        cmpa    #'<'
+        beq     efd4m
         cmpa    #K_ENTER
         bne     efd1
         jsr     getdate
@@ -161,6 +165,10 @@ efd1    jsr     dedit           ; (the arrows: + and -)
 efd3    lda     #1              ; a day on
         bra     efd5
 efd4    lda     #-1
+        bra     efd5
+efd3m   lda     #2              ; a month on
+        bra     efd5
+efd4m   lda     #-2             ; a month back
 efd5    sta     dsx
         jsr     getdate
         bcs     efd1
@@ -839,7 +847,7 @@ s_negin fcc     "(-12.34 takes income back)"
 
 s_edate fcc     "Date"
         fcb     0
-s_eday  fcc     "(the arrows change the day)"
+s_eday  fcc     "(arrows: a day or a month)"
         fcb     0
 s_epay  fcc     "Payee"
         fcb     0
@@ -849,7 +857,7 @@ s_eamt  fcc     "Amount"
         fcb     0
 s_recent fcc    "Entered just now:"
         fcb     0
-s_fdate fcc     "{ENTER} next {ARROWS} or {+}{-} a day {BREAK} done"
+s_fdate fcc     "{ENTER} next {ARROWS} day/month {+}{-} day {BREAK} done"
         fcb     0
 s_fpay_e  fcc     "Type a name {UP}/{DOWN} pick {ENTER} take it {BREAK} done"
         fcb     0

@@ -255,7 +255,7 @@ pm_sel  rmb     1               ; M: the one lit,
 pm_top  rmb     1               ;   the first shown,
 mamt    rmb     3*MAXMISS       ;   each one's amount (ENTER changes it)
 pm_buf  rmb     12              ;   and the amount as it is typed
-rc_pg   rmb     1               ; report 6: its page (D, A),
+rc_pg   rmb     1               ; report 5: its page (D, A),
 rl_d    rmb     2               ;   a payee's next date,
 dl_none rmb     2               ; duelist: what it says when there are none,
 dl_rep  rmb     1               ;   set: how each repeats, not its category
@@ -414,7 +414,6 @@ bw_b    rmb     1
 bw_w    rmb     1
 bw_bv   rmb     4
 bw_wv   rmb     4
-ry_a    rmb     1
 bt_bud  rmb     4
 bt_mon  rmb     4
 bt_ytd  rmb     4
@@ -450,5 +449,31 @@ dk_tt   rmb     4
         rmb     (256-(*&255))&255     ; (to a page: gtab is found by its high byte)
 gtab    rmb     256             ; the text's lines in the colours (gtsure)
  endc
+
+; report 6, trends
+tr_f    rmb     2               ; the ledger's first month and year
+tr_fi   rmb     2               ; it, this month and the average's first,
+tr_ci   rmb     2               ;   counted in months from January 2000
+tr_si   rmb     2
+tr_n    rmb     1               ; the months in the average (0-12)
+tr_ym   rmb     1               ; the months of the year the ledger covers
+tr_i    rmb     12              ; income: this month, last month, usual
+tr_o    rmb     12              ; spending: the same
+tr_nt   rmb     12              ; net: the same
+tr_y    rmb     12              ; the year so far: income, spending, net
+tr_p    rmb     12              ; and on pace for the year
+tr_best rmb     1               ; the category furthest from its usual,
+tr_bv   rmb     4               ;   and how far
+rt_f    rmb     1               ; rtrow: the figures' flags,
+rt_pc   rmb     1               ;   the change as a per cent (or dollars)
+
+; the printer
+lp_dly  rmb     2               ; the count for a bit (BASIC's LPTBTD)
+lp_c    rmb     1               ; the byte going out,
+lp_n    rmb     1               ;   its bits still to go
+lp_end  rmb     2               ; prrow: past the row's last character
+lp_last rmb     1               ; prscreen: the last row with anything
+lp_stop rmb     1               ; BREAK pressed: stop
+lp_i    rmb     2               ; the register: the entry printing
 
 VARSEND equ     *

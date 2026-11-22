@@ -400,19 +400,20 @@ edit    jsr     edshow
         jsr     edhide
         rts
 
-; dedit: a date field edited as edit does, but the arrows step its day:
-; A '+' for Up or Right, '-' for Down or Left.  Left is also the CoCo's
-; rub-out key (a PC's Backspace and Left both arrive as it), so it steps
-; the day only while the field holds a whole date not typed over yet
-; (f_fresh); once a date is being typed, it rubs out as before.
+; dedit: a date field edited as edit does, but the arrows step it: A '+'
+; for Right (a day on), '-' for Left (a day back), '>' for Up (a month
+; on) and '<' for Down (a month back).  Left is also the CoCo's rub-out
+; key (a PC's Backspace and Left both arrive as it), so it steps the day
+; only while the field holds a whole date not typed over yet (f_fresh);
+; once a date is being typed, it rubs out as before.
 dedit   jsr     edshow
         jsr     getkey
-        cmpa    #K_UP
-        beq     dde1
         cmpa    #K_RIGHT
         beq     dde1
+        cmpa    #K_UP
+        beq     dde4
         cmpa    #K_DOWN
-        beq     dde2
+        beq     dde5
         cmpa    #K_LEFT
         bne     dde3
         tst     f_fresh
@@ -423,6 +424,10 @@ dde3    jsr     edkey
 dde1    lda     #'+'
         jmp     edhide
 dde2    lda     #'-'
+        jmp     edhide
+dde4    lda     #'>'
+        jmp     edhide
+dde5    lda     #'<'
         jmp     edhide
 
 ; strcpy: the string at X to U (with its 0); X, U left past them

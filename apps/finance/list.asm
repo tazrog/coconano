@@ -745,6 +745,8 @@ rv1     jsr     rgline
         beq     rvfind
         cmpa    #'A'
         beq     rvadd
+        cmpa    #'P'
+        lbeq    rvprint
         bra     rv1
 rv9     rts
 rvup    ldd     rg_sel
@@ -834,6 +836,77 @@ rva1    std     rg_sel
 rvf1    jmp     regview
 rvadd   jsr     addnew
         bra     rvagain
+
+; rvprint: P -- the page shown, or every entry listed (in the order and
+; through the search shown), to the printer
+rvprint ldx     #s_prq
+        jsr     status
+rvp1    jsr     getkey
+        jsr     upcase
+        cmpa    #K_BRK
+        beq     rvp8
+        cmpa    #'A'
+        beq     rvpall
+        cmpa    #'P'
+        bne     rvp1
+        lda     #ROWS-2         ; this page
+        jsr     clrrow
+        ldx     #s_rgfoot
+        jsr     prscreen
+        jmp     rv1
+rvp8    lda     #ROWS-2
+        jsr     clrrow
+        jmp     rv1
+rvpall  lda     #ROWS-2         ; all of them: each drawn on the message
+        jsr     clrrow          ;   line in turn, and that line printed
+        jsr     lpstart
+        ldx     #s_prfoot
+        jsr     footer
+        clra                    ; the title, the heading
+        jsr     prrow
+        bcs     rvp7
+        jsr     prcr
+        bcs     rvp7
+        lda     #1
+        jsr     prrow
+        bcs     rvp7
+        ldd     #0
+        std     lp_i
+rvp2    ldd     lp_i
+        cmpd    nres
+        bhs     rvp4
+        lda     #ROWS-2
+        jsr     clrrow
+        ldb     #1
+        stb     curcol
+        ldd     lp_i
+        jsr     dispn
+        jsr     getrec
+        jsr     prtrans
+        lda     #ROWS-2
+        jsr     prrow
+        bcs     rvp7
+        ldd     lp_i
+        addd    #1
+        std     lp_i
+        bra     rvp2
+rvp4    jsr     prcr            ; the totals
+        bcs     rvp7
+        lda     #ROWS-4
+        jsr     prrow
+        bcs     rvp7
+        lda     #ROWS-3
+        jsr     prrow
+        bcs     rvp7
+        jsr     prcr
+rvp7    lda     #ROWS-2
+        jsr     clrrow
+        ldx     #s_rgfoot
+        jsr     footer
+        jsr     prdone
+        jmp     rv1
+s_prq   fcc     "Print P this page, A all of them? (BREAK: no)"
+        fcb     0
 
 ; rgcur: D the transaction lit; carry set if the list is empty
 rgcur   ldd     nres
@@ -944,7 +1017,7 @@ s_items fcc     " listed"
         fcb     0
 s_rgtot fcc     "                       In         Out         Net"
         fcb     0
-s_rgfoot fcc    "{E}dit {D}elete {C}opy {S}ort {F}ind {A}dd {SHIFT-UP/DN} page"
+s_rgfoot fcc    "{E}dit {D}el {C}opy {S}ort {F}ind {A}dd {P}rint {SHIFT-UP/DN} page"
         fcb     0
 s_delq  fcc     "Delete this entry? (Y/N)"
         fcb     0

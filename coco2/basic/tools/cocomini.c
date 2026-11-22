@@ -10,6 +10,7 @@
  *     -d ADDR:LEN    dump memory as hex at the end (hex), more than once
  *     -s             print the 32x16 text screen at the end (the default)
  *     -S             do not print the screen
+ *     -l file        what is sent to the serial printer, as bytes
  *     -G CHARROM     live: run in real time until told to stop, writing each
  *                    field to stdout as 320 x 240 RGB (the picture as the
  *                    CoCo2 Nano draws it, border and all, from its character
@@ -91,6 +92,21 @@ struct pia {
 	int     c1_level[2];
 };
 static struct pia pia0, pia1;
+
+/* -l file: the serial printer.  What goes to PIA1 PA1 ($FF20 bit 1) framed
+ * as printer_rx.v frames it, by counting writes rather than timing them:
+ * a 0 after the line has been high is a start bit, the next eight writes
+ * the data (least significant first), then the stop bit; each byte to the
+ * file.  PIA1 PB0, the printer's BUSY, reads 0: always ready. */
+static FILE *lptf;
+static int lpt_st;
+static unsigned lpt_byte;
+static void lpt_write(uint8_t v) {
+	int b = (v >> 1) & 1;
+	if (lpt_st == 0) { if (!b) { lpt_st = 1; lpt_byte = 0; } }
+	else if (lpt_st <= 8) { lpt_byte |= (unsigned)b << (lpt_st - 1); lpt_st++; }
+	else { if (b) { fputc(lpt_byte, lptf); fflush(lptf); } lpt_st = 0; }
+}
 
 static uint8_t keys[8];
 static unsigned long long cycles;        /* TIME, in 0.894886 MHz cycles */
@@ -184,6 +200,7 @@ static int motor(void) { return (pia1.cr[0] & 0x38) == 0x38; }
 static void pia_write(struct pia *p, int reg, uint8_t v) {
 	int port = reg >> 1;
 	if (p == &pia1 && reg == 0 && (p->cr[0] & 4) && motor()) rec_dac(v, cycles);
+	if (p == &pia1 && reg == 0 && (p->cr[0] & 4) && lptf) lpt_write(v);
 	if (p == &pia1 && reg == 2 && (p->cr[1] & 4) && vid_log) fprintf(stderr, "ff22 %02x line %d cyc %d\n", v, line, line_cyc);
 	if (p == &pia1 && reg == 0 && (p->cr[0] & 4) && dac_log && ndaclog < 4000) {
 		ndaclog++; fprintf(stderr, "dac %llu %02x\n", cycles, v);
@@ -771,7 +788,7 @@ int main(int argc, char **argv) {
 	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
 	const char *charromf = NULL, *audiocmd = NULL;
 	if (getenv("COCOMINI_GAP")) sscanf(getenv("COCOMINI_GAP"), "%x,%u", &gap_pc, &gap_max);
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:3")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:3l:")) != -1) {
 		switch (opt) {
 		case 'G': live = 1; charromf = optarg; break;
 		case 'A': audiocmd = optarg; break;
@@ -812,6 +829,7 @@ int main(int argc, char **argv) {
 			tape = malloc(tape_len); if (fread(tape, 1, tape_len, tf) != (size_t)tape_len) return 2;
 			fclose(tf); break; }
 		case 'P': tape_pol = 1; break;
+		case 'l': lptf = fopen(optarg, "wb"); if (!lptf) { perror(optarg); return 2; } break;
 		case 'R': sscanf(optarg, "%u,%u", &per1, &per0); break;
 		case 'W': recf = optarg; break;
 		default: return 2;

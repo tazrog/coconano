@@ -1,5 +1,5 @@
 ; ===========================================================================
-; pie.asm -- report 6: where the money goes, as a pie chart.
+; pie.asm -- report 5: where the money goes, as a pie chart.
 ;
 ; The month's (or, with Y, the year's) spending by category: the nine
 ; biggest each a slice in its colour (report 2's colours, biggest first),

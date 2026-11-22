@@ -2,7 +2,10 @@
 """shots.py -- the pictures in the NANO LEDGER manual, taken from the program
 itself running the demo ledger in cocomini.
 
-    python3 build.py --demo && python3 manual/shots.py
+    python3 build.py --demo && python3 manual/shots.py [--coco3]
+
+With --coco3 the same pictures come from the CoCo 3 edition, as
+manual/img/coco3_*.png; the manual shows each screen from both.
 
 Writes manual/img/*.png: the emulator's own frame (the real colours, a thin
 border kept), each dot 2 x 2.  Each picture is the screen exactly as the
@@ -17,9 +20,12 @@ import tempfile
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+COCO3 = '--coco3' in sys.argv[1:]
+if COCO3:
+    os.environ['LEDGER_COCO3'] = '1'        # (harness reads it as it loads)
 APP = os.path.join(HERE, '..')
 sys.path.insert(0, APP)
-sys.path.insert(0, os.path.join(APP, '..', '..', 'tools'))
+sys.path.insert(0, os.path.join(APP, '..', '..', 'coco2', 'tools'))
 import harness as H
 import dsk as H_dsk
 from harness import BREAK, CLEAR, DOWN, ENTER, RIGHT, UP
@@ -43,6 +49,7 @@ def png(h, name):
 
     def ch(t, x):
         return struct.pack('>I', len(x)) + t + x + struct.pack('>I', zlib.crc32(t + x) & 0xffffffff)
+    name = ('coco3_' if COCO3 else '') + name
     with open(os.path.join(IMG, name + '.png'), 'wb') as f:
         f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w * SCALE, ht * SCALE, 8, 2, 0, 0, 0))
                 + ch(b'IDAT', zlib.compress(raw, 9)) + ch(b'IEND', b''))
@@ -109,9 +116,9 @@ def main():
             shot('report3_table', 400)
             h.type('U', 200)
             shot('report3_soon', 600)
-        if k == '6':
+        if k == '5':
             h.type('A', 300)
-            shot('report6_all', 600)
+            shot('report5_all', 600)
         h.type(BREAK, 100)
         settle(100)
     home()
@@ -155,6 +162,10 @@ def main():
     shot('register', 300)
     h.type(DOWN * 3, 20)
     shot('register_lit', 60)
+    h.type('P', 60)                 # P: the question, then neither
+    shot('register_print', 60)
+    h.type(BREAK, 100)
+    settle(100)
     for _ in range(2):
         h.type('S', 100)
         settle(300)

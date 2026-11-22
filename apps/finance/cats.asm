@@ -662,19 +662,27 @@ prp3d   lda     #ROWS-3
         stx     f_buf
         ldx     #s_rqdfoot
         jsr     footer
-prp4    jsr     dedit           ; (the arrows: + and -)
+prp4    jsr     dedit           ; (the arrows: + - a day, > < a month)
         cmpa    #K_BRK
         beq     prpx
         cmpa    #'+'
         beq     prp5a
         cmpa    #'-'
         beq     prp5b
+        cmpa    #'>'
+        beq     prp5c
+        cmpa    #'<'
+        beq     prp5d
         cmpa    #K_ENTER
         beq     prp6
         bra     prp4
 prp5a   lda     #1
         bra     prp5
 prp5b   lda     #-1
+        bra     prp5
+prp5c   lda     #2              ; a month on
+        bra     prp5
+prp5d   lda     #-2             ; a month back
 prp5    sta     dsx
         ldd     workdate
         std     refdate
@@ -823,7 +831,7 @@ s_rqd   fcc     "Next payment due:"
         fcb     0
 s_rqfoot fcc    "{ARROWS} or {R} change it {ENTER} next {BREAK} cancel"
         fcb     0
-s_rqdfoot fcc   "{ENTER} keep this date {ARROWS} a day {BREAK} cancel"
+s_rqdfoot fcc   "{ENTER} keep this date {ARROWS} day/month {BREAK} cancel"
         fcb     0
 psedit  jsr     pscur
         bcs     ps1_c
