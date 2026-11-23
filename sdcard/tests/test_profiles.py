@@ -104,6 +104,48 @@ try:
           "and every machine has a profile")
     os.remove(sdcore.CONFIG_PATH)
 
+    # --- the default folders and the settings kept with them -----------------
+    print("\nthe default folders, and a backup of them pasted back")
+    made = sdcore.make_library()
+    check(os.path.isdir(sdcore.library_folder("coco2", "disk"))
+          and os.path.isdir(sdcore.library_folder("coco3", "rom"))
+          and os.path.isdir(sdcore.library_folder("tang09", "file"))
+          and os.path.isfile(os.path.join(sdcore.PROFILE_HOME, sdcore.LIBRARY_README)),
+          f"make_library makes a folder for each machine and kind ({len(made)})")
+    check(sdcore.library_folder("coco3", "disk") == sdcore.library_folder("coco2", "disk"),
+          "the CoCo 3 shares the CoCo 2's disks")
+    cfg = sdcore.load_config()
+    check(cfg["profiles"]["coco2"]["sources"]["tape"] == sdcore.library_folder("coco2", "tape")
+          and cfg["profiles"]["tang09"]["sources"]["file"] == sdcore.library_folder("tang09", "file"),
+          "a new install starts out with the default folders")
+    real_home = os.environ.get("HOME")
+    os.environ["HOME"] = home = os.path.join(tmp, "home")    # not your own
+    os.makedirs(os.path.join(home, "my carts"), exist_ok=True)
+    cfg["profiles"]["coco2"]["sources"]["cart"] = os.path.join(home, "my carts")
+    cfg["profiles"]["coco2"]["sources"]["rom"] = "/not/on/this/computer"
+    cfg["profiles"]["coco2"]["prune"] = True
+    sdcore.save_config(cfg)
+    back = os.path.join(sdcore.PROFILE_HOME, sdcore.SETTINGS_BACKUP)
+    with open(back) as f:
+        kept = json.load(f)
+    check(kept["profiles"]["coco2"]["sources"]["cart"] == os.path.join("~", "my carts"),
+          "the backup keeps the settings, home folders as ~")
+    os.remove(sdcore.CONFIG_PATH)             # a new install
+    cfg = sdcore.load_config()
+    c2 = cfg["profiles"]["coco2"]
+    check(c2["prune"] and c2["sources"]["cart"] == os.path.join(home, "my carts"),
+          "with no config, the settings come back from the backup")
+    check(c2["sources"]["rom"] == sdcore.library_folder("coco2", "rom"),
+          "and a folder not on this computer becomes its default folder")
+    with open(sdcore.CONFIG_PATH, "w") as f:
+        json.dump({"profiles": {"coco2": {"sources": {"disk": "/unplugged/usb"}}}}, f)
+    check(sdcore.load_config()["profiles"]["coco2"]["sources"]["disk"] == "/unplugged/usb",
+          "but a folder chosen here is kept even while it is not there")
+    os.remove(sdcore.CONFIG_PATH)
+    os.remove(back)
+    if real_home is not None:
+        os.environ["HOME"] = real_home
+
     # --- a CoCo 2 card: transfer, the machine writes, sync --------------------
     print("\nsync: what the CoCo 2 wrote comes back")
     pc = os.path.join(tmp, "coco2")

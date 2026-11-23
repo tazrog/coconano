@@ -105,16 +105,20 @@ if ! "$CLI" --scan-cables 2>&1 | grep -q "Cable found"; then
     exit 1
 fi
 
+# a path to one of these files to type from here: "./unbind-ftdi.sh" when it
+# is in this folder (sudo would look for a bare name on the PATH)
+here() { local r; r=$(realpath --relative-to="$PWD" "$DIR/$1"); [[ "$r" == */* ]] || r="./$r"; echo "$r"; }
+
 if ! "$CLI" --scan 2>&1 | grep -qE "device\(s\) found"; then
     cat >&2 <<MSG
 The cable is visible but the FPGA is not answering. Almost always this is the
 ftdi_sio kernel driver holding the JTAG interface. Fix it with:
 
-    sudo $(realpath --relative-to="$PWD" "$DIR/unbind-ftdi.sh")
+    sudo $(here unbind-ftdi.sh)
 
 or, once and for all, install the udev rule and replug the board:
 
-    sudo cp $(realpath --relative-to="$PWD" "$DIR/99-gowin-fpga.rules") /etc/udev/rules.d/
+    sudo cp $(here 99-gowin-fpga.rules) /etc/udev/rules.d/
     sudo udevadm control --reload-rules
 
 MSG

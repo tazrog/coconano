@@ -388,6 +388,10 @@ def gui():
             except (AttributeError, TypeError):
                 pass
             self.set_default_size(w, h)
+            try:
+                sdcore.make_library()       # the default folders, if not there
+            except OSError:
+                pass
             self.conf = sdcore.load_config()
             # One screen for all three machines: the window works on the
             # CoCo 2's profile (the CoCo 3's and the Tang09's beside it), and
@@ -553,6 +557,28 @@ def gui():
                 grid.attach(fc, 1, r, 1, 1)
                 self.src_check[kind], self.src_btn[kind] = chk, fc
             box.pack_start(grid, False, False, 0)
+
+            # the default folders, and the one folder to back up
+            box.pack_start(self.heading("Default folders"), False, False, 0)
+            lib = Gtk.Label(xalign=0, wrap=True)
+            lib.set_markup(
+                f"<small>A new install starts out with a folder for each of these in "
+                f"<b>{GLib.markup_escape_text(sdcore.PROFILE_HOME)}</b>, with a copy of "
+                f"this program's settings (settings.json). Copy that folder to keep a "
+                f"backup; after installing again, paste it back into your home folder "
+                f"before starting the program, and the folders and settings come back. "
+                f"Any folder above can still be changed.</small>")
+            box.pack_start(lib, False, False, 0)
+            row = Gtk.Box(spacing=6)
+            b = Gtk.Button(label="Use the default folders")
+            b.set_tooltip_text("Point every row above at its folder in " + sdcore.PROFILE_HOME)
+            b.connect("clicked", lambda *_: self.use_default_folders())
+            row.pack_start(b, False, False, 0)
+            b = Gtk.Button(label="Open")
+            b.set_tooltip_text("Open " + sdcore.PROFILE_HOME + " in the file manager")
+            b.connect("clicked", lambda *_: self.open_library())
+            row.pack_start(b, False, False, 0)
+            box.pack_start(row, False, False, 0)
 
             # --- tab: options, settings, printouts ----------------------------
             box = page("Options")
@@ -902,6 +928,32 @@ def gui():
 
         def enabled(self):
             return {k: self.src_check[k].get_active() for k in self.kinds()}
+
+        def use_default_folders(self):
+            """Every folder row to its folder in ~/CoCo Nano profiles."""
+            try:
+                sdcore.make_library()
+            except OSError as e:
+                self.message(Gtk.MessageType.ERROR, "Could not make the default folders", str(e))
+                return
+            rows = list(self.kinds()) + (["rom3", "file"] if self.coco() else [])
+            self.loading = True
+            for kind in rows:
+                key = {"rom3": "coco3", "file": "tang09"}.get(kind, self.key)
+                self.src_btn[kind].set_filename(
+                    sdcore.library_folder(key, "rom" if kind == "rom3" else kind))
+                self.src_check[kind].set_active(True)
+            self.loading = False
+            self.save_conf()
+            self.rescan()
+
+        def open_library(self):
+            try:
+                sdcore.make_library()
+                Gio.AppInfo.launch_default_for_uri(
+                    Gio.File.new_for_path(sdcore.PROFILE_HOME).get_uri(), None)
+            except (OSError, GLib.Error) as e:
+                self.message(Gtk.MessageType.ERROR, "Could not open the folder", str(e))
 
         # --- profiles ------------------------------------------------------
         def load_profile_widgets(self):

@@ -516,6 +516,7 @@ def main():
 
         print("\nsync, on FAT32: what the CoCo saved comes back")
         sdcore.CONFIG_PATH = os.path.join(tmp, "config", "config.json")
+        sdcore.PROFILE_HOME = os.path.join(tmp, "profiles")
         # a profile of its own in the scratch folder: a sync writes into its
         # folders, so it must never be pointed at your real ones here
         mine = os.path.join(tmp, "profile")

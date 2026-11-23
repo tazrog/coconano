@@ -26,6 +26,7 @@
  *                    (for tests reading the frames); stdin also takes
  *                      d ADDR LEN      memory as hex to stderr, "d ADDR: .."
  *                      w ADDR B B ...  write bytes (hex) into memory
+ *                      W ADDR          log the next 40 writes to ADDR (as -w)
  *     -x FILE        the extended memory (-X) preloaded from FILE, at 0
  *     -o FILE        at the end, the picture as a 320 x 240 PPM
  *     -Y FILE        at the end, the extended memory (-X) to FILE, 1 MB
@@ -757,6 +758,8 @@ static int live_input(void) {
 			muted = a; audio_level();
 		} else if (buf[0] == 'r') {
 			cpu->reset(cpu);
+		} else if (buf[0] == 'W' && sscanf(buf + 1, "%x", &a) == 1) {
+			watch = a; nwatch = 0;              /* a new watch, logged afresh */
 		} else if (buf[0] == 'w' && sscanf(buf + 1, "%x", &a) == 1) {
 			char *q = buf + 1;
 			strtoul(q, &q, 16);

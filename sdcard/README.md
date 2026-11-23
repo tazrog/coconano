@@ -72,7 +72,18 @@ cartridge, disk, tape and ROM folders are found at the top of the repository
 
 That adds **Nano SD Card** to your application menu (for your user only;
 `./install.sh --remove` takes it out). You can also just run
-`./nano_sdcard.py`.
+`./nano_sdcard.py`. It also makes the default folders, `~/CoCo Nano profiles`.
+If you kept a backup of that folder, paste it back into your home folder
+first, and your folders and settings come back (see
+[The default folders](#the-default-folders-and-keeping-a-backup)).
+
+It also installs the udev rule for flashing the board,
+`/etc/udev/rules.d/99-gowin-fpga.rules` (the copy in this folder). With it
+the Gowin programmer reaches the board without `sudo`, and the JTAG
+interface is freed from the `ftdi_sio` driver by itself, so flashing never
+needs `unbind-ftdi.sh`. `sudo` asks for your password for it; it reloads udev
+and applies the rule to a board already plugged in, and is skipped when the
+same rule is already there. `./install.sh --no-udev` leaves it out.
 
 It needs Python 3 with GTK 3 (`python3-gi`, `gir1.2-gtk-3.0`) and `udisks2`,
 which Ubuntu and Pop!_OS already have. `python3-numpy` is only needed to
@@ -109,14 +120,15 @@ size, the log's height and the tab it was on.
    card at the desk), falling back to `pkexec mkfs.vfat`, which asks. **Folder…** writes to any folder instead,
    for staging.
 3. **Folders** — the folders to copy: on the CoCo screen the four shared ones
-   and a ROM folder for each CoCo (Tang09: one). The CoCo 2's start
-   out as `cart`, `disks`, `tape`, `roms` and `custom` next to the project or
-   in `coco2nano/`; the CoCo 3 starts out sharing the CoCo 2's cartridges,
-   disks and tapes, with its ROM from `coco3/roms`. Untick a row to leave that
-   folder on the card alone. You can leave `custom` unset: a ROM that is not
-   part of the machine goes to `/CUSTOM` wherever you kept it. A sync needs
-   somewhere to put disks and tapes, so if those are unset it makes
-   `~/CoCo Nano profiles/<machine>/Disks` and `Tapes` and uses them.
+   and a ROM folder for each CoCo (Tang09: one). A new install starts out
+   with the **default folders** (below). Where a default folder is still
+   empty and the project has a folder for it (`coco3/cart`, `coco3/roms` …), it
+   starts out with that one instead. The CoCo 3 shares the CoCo 2's
+   cartridges, disks, tapes and custom ROMs, with a ROM folder of its own.
+   Any row can be changed; **Use the default folders** puts every row back,
+   and **Open** shows the folder. Untick a row to leave that folder on the card
+   alone. A sync needs somewhere to put disks and tapes, so if those are unset
+   it uses their default folders.
 4. **Options** — see below.
 5. **On the card** — every file, what will happen to it, and how
    many menu entries the card will have, in tabs of their own: **Disks**,
@@ -258,9 +270,10 @@ there, so **every transfer makes both**.
 **Save the CoCo 2's printouts** and **Save the CoCo 3's printouts, as text and
 PDF, to** (both on by default), one row for each CoCo on the Options tab, copy the
 machine's own print jobs to its own folder on this computer at each sync:
-the CoCo 2 profile the card's `/PRINTS` into `CoCo2 prints`, the CoCo 3
-profile `/PRINTS3` into `CoCo3 prints` (in your home folder unless you pick
-others). Each row's **Save now** does it without a transfer, for that CoCo. From
+the CoCo 2 profile the card's `/PRINTS` into `CoCo 2/Prints`, the CoCo 3
+profile `/PRINTS3` into `CoCo 3/Prints`, in the default folders, unless you pick
+others. If you already have the older `~/CoCo2 prints` or `~/CoCo3 prints`,
+that one is kept. Each row's **Save now** does it without a transfer, for that CoCo. From
 the command line, `--prints DIR` saves the CoCo 2's, and with `--profile coco3`
 the CoCo 3's. Each job comes as:
 
@@ -351,6 +364,38 @@ From a terminal: `./nano_sdcard.py --cli --flash ZIP` with no card, or
 `--flash` alone for the profile's newest zip, and `--flash-sram` the same way
 to load it into the FPGA until the next power off; `--pico` copies the
 keyboard firmware onto a Pico in BOOTSEL. `--profile` picks the machine.
+
+
+## The default folders, and keeping a backup
+
+`./install.sh` (and the program, the first time it starts) makes one folder
+in your home folder holding everything the program copies from:
+
+```
+~/CoCo Nano profiles/
+  CoCo 2/Cartridges    → /CARTS    (the CoCo 3 uses these too)
+  CoCo 2/Disks         → /DISKS    (the CoCo 3 uses these too)
+  CoCo 2/Tapes         → /TAPES    (the CoCo 3 uses these too)
+  CoCo 2/Custom ROMs   → /CUSTOM   (the CoCo 3 uses these too)
+  CoCo 2/System ROMs   → /ROM2
+  CoCo 3/System ROMs   → /ROM3
+  Tang09/Files         → /TANG09
+  CoCo 2/Prints, CoCo 3/Prints     each CoCo's printouts
+  settings.json        a copy of the program's settings
+  README.txt
+```
+
+Every time the settings are saved, a copy goes into `settings.json` there.
+Folders in your home folder are written as `~/…`, so the copy works under
+another user name too. **To keep a backup, copy the whole `CoCo Nano profiles`
+folder.** After installing again, or on another computer, paste it back into
+your home folder *before* starting the program. With no settings of its own
+yet (`~/.config/coco2-sdcard/config.json`), the program starts with the ones
+in `settings.json`: the same folders, options and machine settings. A folder
+in that backup that isn't on this computer becomes its default folder. Once
+the program has settings of its own, those are used and `settings.json` is
+only written, never read. To restore a backup over them, delete `config.json`
+first. `./install.sh --remove` leaves the folder alone.
 
 ## What it does to your files
 

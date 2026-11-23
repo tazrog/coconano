@@ -65,6 +65,14 @@ static uint8_t *gram;
 static unsigned ramkb = 512, rammask = 0x7ffff, bankmask = 0x3f;
 static uint8_t gmmu[16];
 static uint8_t gime[16], gpal[16];
+/* the GIME's interrupts: the timer (TMR, bit 5) and VBORD (bit 3), pending
+   for IRQ ([0], enabled by $FF92) and FIRQ ([1], $FF93), read to clear */
+static uint8_t gint_pend[2];
+static int gtmr_cnt;
+static void gime_int(uint8_t bit) {
+	if (gime[2] & bit) gint_pend[0] |= bit;
+	if (gime[3] & bit) gint_pend[1] |= bit;
+}
 static uint8_t rom[32768];
 static uint8_t cart[32768];
 static int     have_cart, cart_size;
@@ -338,7 +346,8 @@ static uint8_t rd(uint16_t a) {
 			if (a == 0xff53) { uint8_t v = xram[xaddr]; xaddr = (xaddr + 1) & XMASK; return v; }
 			return xaddr >> (8 * (0xff52 - a));
 		}
-		if (a == 0xff92 || a == 0xff93) return 0;    /* no GIME interrupts here */
+		if (a == 0xff92) { uint8_t v = gint_pend[0]; gint_pend[0] = 0; return v; }
+		if (a == 0xff93) { uint8_t v = gint_pend[1]; gint_pend[1] = 0; return v; }
 		if (a >= 0xff90 && a < 0xffa0) return 0xff;  /* write only */
 		if (a >= 0xffa0 && a < 0xffb0) return gmmu[a & 15];
 		if (a >= 0xffb0 && a < 0xffc0) return gpal[a & 15];
@@ -374,7 +383,12 @@ static void wr(uint16_t a, uint8_t v) {
 			if (a == 0xff53) { xram[xaddr] = v; xaddr = (xaddr + 1) & XMASK; }
 			else { int sh = 8 * (0xff52 - a); xaddr = ((xaddr & ~(0xffu << sh)) | ((uint32_t)v << sh)) & XMASK; }
 		}
-		else if (a >= 0xff90 && a < 0xffa0) gime[a & 15] = v;
+		else if (a >= 0xff90 && a < 0xffa0) {
+			gime[a & 15] = v;
+			if (a == 0xff94) gtmr_cnt = (((v & 15) << 8) | gime[5]) + 2;
+			if (a == 0xff92) gint_pend[0] &= v;   /* a source no longer enabled is dropped */
+			if (a == 0xff93) gint_pend[1] &= v;
+		}
 		else if (a >= 0xffa0 && a < 0xffb0) gmmu[a & 15] = v & bankmask;
 		else if (a >= 0xffb0 && a < 0xffc0) gpal[a & 15] = v & 0x3f;
 		else if (a >= 0xffc0 && a < 0xffe0) {
@@ -422,6 +436,13 @@ static void tick(void) {
 			if (alen < 2048) abuf[alen++] = y > 32767 ? 32767 : y < -32768 ? -32768 : (int16_t)y;
 		}
 	}
+	{	/* the GIME's 12-bit timer: 3.58 MHz (TINS, $FF91 bit 5) is two counts a half cycle */
+		int reload = ((gime[4] & 15) << 8) | gime[5];
+		if (reload && (gime[1] & 0x20)) {
+			gtmr_cnt -= 2 * step;
+			if (gtmr_cnt <= 0) { gtmr_cnt += reload + 2; gime_int(0x20); }
+		}
+	}
 	line_cyc += step;
 	if (!lmode_taken && line_cyc >= CYC_PER_LINE) {
 		lmode[line] = pia1.out[1];
@@ -433,6 +454,10 @@ static void tick(void) {
 		pia_c1(&pia0, 0, 0);                 /* HS: a short low pulse */
 		pia_c1(&pia0, 0, 1);
 		if (++line == LINES) line = 0;
+		if (line == 192) gime_int(0x08);         /* VBORD */
+		{	int reload = ((gime[4] & 15) << 8) | gime[5];
+			if (reload && !(gime[1] & 0x20) && --gtmr_cnt <= 0) { gtmr_cnt += reload + 1; gime_int(0x20); }
+		}
 		pia_c1(&pia0, 1, line < 192);        /* FS falls after the picture */
 		if ((line == 192 || line == 0 || line == 100) && getenv("COCOMINI_FSLOG")) {   /* (debugging) */
 			static int fsn; unsigned a = strtoul(getenv("COCOMINI_FSLOG"), NULL, 16);
@@ -442,8 +467,8 @@ static void tick(void) {
 				line, *lram(0x0111), a, *lram(a), *lram(a + 1), *lram(a + 2), *lram(a + 3), *lram(a + 4));
 		}
 	}
-	cpu->irq = pia_irq(&pia0);
-	cpu->firq = pia_irq(&pia1);
+	cpu->irq = pia_irq(&pia0) || ((gime[0] & 0x20) && gint_pend[0]);
+	cpu->firq = pia_irq(&pia1) || ((gime[0] & 0x10) && gint_pend[1]);
 	if (ndsk) {
 		if (fd_intrq_at && --fd_intrq_at == 0) {
 			fd_intrq = 1;
@@ -669,8 +694,11 @@ static void ihook(void *sptr, uint32_t pc) {
 static void audio_level(void) {
 	int en = (pia1.cr[1] & 0x38) == 0x38;
 	int sel = ((pia0.cr[0] & 0x38) == 0x38) | (((pia0.cr[1] & 0x38) == 0x38) << 1);
-	int l = 0;
-	if (en && sel == 0) l = ((pia1.out[0] >> 2) & 63) * 360;
+	/* as coco_audio.v: with the mux off, or on another source, the sound
+	   holds the DAC's last level rather than dropping to nothing */
+	static int dheld;
+	if (en && sel == 0) dheld = ((pia1.out[0] >> 2) & 63) * 360;
+	int l = dheld;
 	if ((pia1.ddr[1] & 2) && (pia1.out[1] & 2)) l += 4000;
 	alevel = muted ? 0 : l;
 }

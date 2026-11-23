@@ -2560,24 +2560,106 @@ SYNC_FOLDER = {"disk": "Disks", "tape": "Tapes", "custom": "Custom ROMs",
 SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 
 
+# The default folders: one folder, ~/CoCo Nano profiles, holding a folder for
+# each machine and each kind of file, and a copy of this program's settings
+# (settings.json).  install.sh makes them, a new install starts out pointed at
+# them, and copying that one folder somewhere keeps everything: paste it back
+# after installing again (or on another computer) and the folders and the
+# settings come back with it.  Any folder can still be changed in the window.
+# The CoCo 3 shares the CoCo 2's cartridges, disks, tapes and custom ROMs
+# (COCO_SHARED_KINDS), so it has only its own System ROMs and Prints.
+LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom", "custom"),
+                 "coco3": ("rom",), "tang09": ("file",)}
+LIBRARY_README = "README.txt"
+SETTINGS_BACKUP = "settings.json"
+
+
+def library_folder(key, kind):
+    """The default folder for one kind of file of one machine."""
+    if key == "coco3" and kind in COCO_SHARED_KINDS:
+        key = "coco2"
+    return os.path.join(PROFILE_HOME, PLATFORMS[key].name, SYNC_FOLDER[kind])
+
+
+def library_prints(key):
+    return os.path.join(PROFILE_HOME, PLATFORMS[key].name, "Prints")
+
+
+def make_library():
+    """Make the default folders (those missing) and the README in them.
+    Returns the folders it made."""
+    made = []
+    want = [library_folder(k, kind) for k, kinds in LIBRARY_KINDS.items() for kind in kinds]
+    want += [library_prints(k) for k in ("coco2", "coco3")]
+    for d in want:
+        if not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
+            made.append(d)
+    readme = os.path.join(PROFILE_HOME, LIBRARY_README)
+    if not os.path.exists(readme):
+        with open(readme, "w") as f:
+            f.write(
+                "CoCo Nano profiles -- the Nano SD Card program's default folders\n"
+                "\n"
+                "Put your files here and the program copies them onto the card:\n"
+                "  CoCo 2/Cartridges   -> /CARTS     (the CoCo 3 uses them too)\n"
+                "  CoCo 2/Disks        -> /DISKS     (the CoCo 3 uses them too)\n"
+                "  CoCo 2/Tapes        -> /TAPES     (the CoCo 3 uses them too)\n"
+                "  CoCo 2/Custom ROMs  -> /CUSTOM    (the CoCo 3 uses them too)\n"
+                "  CoCo 2/System ROMs  -> /ROM2\n"
+                "  CoCo 3/System ROMs  -> /ROM3\n"
+                "  Tang09/Files        -> /TANG09\n"
+                "  CoCo 2/Prints, CoCo 3/Prints: what each CoCo printed\n"
+                "\n"
+                "settings.json is a copy of the program's settings (the folders\n"
+                "chosen, the options, each machine's settings), kept up to date.\n"
+                "\n"
+                "To keep a backup, copy this whole folder.  After installing the\n"
+                "program again, or on another computer, paste it back into your\n"
+                "home folder as \"CoCo Nano profiles\" before starting the program\n"
+                "and every folder and setting comes back.  Folders can still be\n"
+                "changed in the program's Folders tab.\n")
+    return made
+
+
+def _has_files(path):
+    try:
+        with os.scandir(path) as it:
+            return any(not e.name.startswith(".") for e in it)
+    except OSError:
+        return False
+
+
+def _default_folder(key, kind, guess=""):
+    """The default folder: the library's once anything is in it (a backup
+    pasted back), else a folder found in the project, else the library's."""
+    lib = library_folder(key, kind)
+    if _has_files(lib) or not (guess and os.path.isdir(guess)):
+        return lib
+    return guess
+
+
 def default_profile(key):
     p = PLATFORMS[key]
     proj = fpga_project()
     fw = os.path.join(os.path.dirname(proj), p.project, "release") if proj else ""
     if p.layout == "files":
-        return {"sources": {"file": ""}, "enabled": {"file": True},
+        return {"sources": {"file": _default_folder(key, "file")}, "enabled": {"file": True},
                 "replace": True, "prune": False, "firmware_dir": fw,
                 "card_cfg": ""}
+    found = default_sources()
     if key == "coco2":
-        sources = default_sources()
+        sources = {k: _default_folder(key, k, v) for k, v in found.items()}
     else:
         # The CoCo 3 runs the CoCo 2's cartridges, disks and tapes, so it
         # starts out sharing those folders; its ROM is its own.
-        sources = {k: (v if k in ("cart", "disk", "tape") else "")
-                   for k, v in default_sources().items()}
+        sources = {k: _default_folder("coco2", k, v) for k, v in found.items()
+                   if k in COCO_SHARED_KINDS}
         roms = os.path.join(os.path.dirname(proj), p.project, "roms") if proj else ""
-        if roms and os.path.isfile(os.path.join(roms, "coco3.rom")):
-            sources["rom"] = roms
+        if not (roms and os.path.isfile(os.path.join(roms, "coco3.rom"))):
+            roms = ""
+        sources["rom"] = _default_folder(key, "rom", roms)
+    old_prints = os.path.join(os.path.expanduser("~"), f"{p.name.replace(' ', '')} prints")
     return {"sources": sources,
             "enabled": {k: True for k in FOLDERS},
             "blank_tapes": True, "folders": True,
@@ -2585,7 +2667,8 @@ def default_profile(key):
             "write_cfg": False,
             "settings": dataclasses.asdict(Settings.from_word(p.default_word)),
             "save_prints": True,
-            "prints_dir": os.path.join(os.path.expanduser("~"), f"{p.name.replace(' ', '')} prints"),
+            # where printouts went before the default folders, if it is there
+            "prints_dir": old_prints if os.path.isdir(old_prints) else library_prints(key),
             "firmware_dir": fw, "card_cfg": ""}
 
 
@@ -2596,7 +2679,7 @@ def profile_sources(prof, key, need=()):
     src = dict(prof.get("sources") or {})
     for kind in need:
         if not src.get(kind):
-            src[kind] = os.path.join(PROFILE_HOME, PLATFORMS[key].name, SYNC_FOLDER[kind])
+            src[kind] = library_folder(key, kind)
             os.makedirs(src[kind], exist_ok=True)
             prof.setdefault("sources", {})[kind] = src[kind]
             prof.setdefault("enabled", {})[kind] = True
@@ -3270,19 +3353,48 @@ def default_sources():
     return out
 
 
+def _read_json(path):
+    try:
+        with open(path) as f:
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _map_paths(obj, fn):
+    if isinstance(obj, dict):
+        return {k: _map_paths(v, fn) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_map_paths(v, fn) for v in obj]
+    return fn(obj) if isinstance(obj, str) else obj
+
+
+def _paths_to_backup(cfg):
+    """Folders in the home folder written as ~/..., so the backup works for
+    another user name or computer."""
+    home = os.path.expanduser("~")
+    return _map_paths(cfg, lambda s: "~" + s[len(home):]
+                      if s == home or s.startswith(home + os.sep) else s)
+
+
+def _paths_from_backup(cfg):
+    return _map_paths(cfg, lambda s: os.path.expanduser(s)
+                      if s == "~" or s.startswith("~" + os.sep) else s)
+
+
 def load_config():
     """{"profile": the one chosen, "profiles": {key: its folders, options,
     settings and firmware folder}, "last_folder": ...}.  A config from before
     profiles (2026-10-20) was the CoCo 2's, and becomes its profile."""
     cfg = {"profile": "coco2", "last_folder": "", "sync_all": False,
            "profiles": {k: default_profile(k) for k in PROFILE_ORDER}}
-    try:
-        with open(CONFIG_PATH) as f:
-            saved = json.load(f)
-        if not isinstance(saved, dict):
-            saved = {}
-    except (OSError, ValueError):
-        saved = {}
+    saved = _read_json(CONFIG_PATH)
+    restored = not saved
+    if restored:
+        # a new install: the settings kept with the default folders, if a
+        # backup of them has been pasted back
+        saved = _paths_from_backup(_read_json(os.path.join(PROFILE_HOME, SETTINGS_BACKUP)))
     if "profiles" not in saved:
         saved = {"profile": "coco2", "last_folder": saved.get("last_folder", ""),
                  "profiles": {"coco2": saved}}
@@ -3298,6 +3410,14 @@ def load_config():
                     prof[name].update(got[name])
                 else:
                     prof[name] = got[name]
+        # Restored from a backup: a folder that is not on this computer (the
+        # project somewhere else) becomes its default folder instead.
+        if restored:
+            for kind, path in list((prof.get("sources") or {}).items()):
+                if path and not os.path.isdir(path) and kind in SYNC_FOLDER:
+                    prof["sources"][kind] = library_folder(key, kind)
+            if prof.get("prints_dir") and not os.path.isdir(prof["prints_dir"]):
+                prof["prints_dir"] = library_prints(key)
         # Settings that have since been removed (tape_monitor and the sound
         # troubleshooting bits) may still be in an old config file; Settings()
         # refuses unknown fields, so drop them rather than fail to start.
@@ -3317,6 +3437,15 @@ def save_config(cfg):
     with open(tmp, "w") as f:
         json.dump(cfg, f, indent=2)
     os.replace(tmp, CONFIG_PATH)
+    # and a copy with the default folders, for a backup of them to carry
+    if os.path.isdir(PROFILE_HOME):
+        back = os.path.join(PROFILE_HOME, SETTINGS_BACKUP)
+        try:
+            with open(back + ".tmp", "w") as f:
+                json.dump(_paths_to_backup(cfg), f, indent=2)
+            os.replace(back + ".tmp", back)
+        except OSError:
+            pass
 
 
 # --------------------------------------------------------------------------
