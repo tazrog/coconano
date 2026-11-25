@@ -259,7 +259,9 @@ CoCo 2, CoCo 3 and Nano09 cores.
 
 Real Tandy sticks (the 26-3008 and both Deluxe Joysticks) go into the DIN
 sockets and are read through the MCP3008. With no ADC fitted, a USB gamepad on
-the Pico drives the joystick ports instead; when both are there the ADC wins.
+the Pico drives the joystick ports instead. With both, a port follows the
+gamepad once you move the gamepad's stick for it, and the DIN socket again
+when the gamepad is unplugged.
 Trim a real stick to centre with `PRINT JOYSTK(0);JOYSTK(1)`. See
 [`docs/joysticks.md`](../docs/joysticks.md).
 

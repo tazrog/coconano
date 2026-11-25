@@ -4,6 +4,8 @@
 //     are ignored, but its menu-key byte is used and it keeps the link up.
 //   * Every key is released if the frames stop.
 //   * A frame with a bad checksum changes nothing.
+//   * The gamepad (0xA7): an older bridge's one button is fire 1; a bridge
+//     that sends both (byte 6 bit 0) splits B off to fire 2.
 `timescale 1ns/1ps
 `default_nettype none
 module tb_kbd_bridge;
@@ -20,8 +22,11 @@ module tb_kbd_bridge;
         .matrix(matrix), .menu_keys(menu_keys), .extra_keys(), .link_ok(link_ok),
         .key_pos(), .key_pos_stb(),
         .pad_ax0(), .pad_ax1(), .pad_ax2(), .pad_ax3(),
-        .pad_btn_right(), .pad_btn_left(), .pad_ok()
+        .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
+        .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
+        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok)
     );
+    wire pad_btn_r, pad_btn_l, pad_ok, pad_b1_r, pad_b1_l, pad_b2_r, pad_b2_l, pad2_ok;
 
     localparam integer BIT = 27_000_000 / 115_200;
     task uart(input [7:0] b);
@@ -65,10 +70,20 @@ module tb_kbd_bridge;
         check(matrix == 56'h02 && menu_keys == 8'h00, "another 0xA5 leaves the matrix alone");
         frame(8'hA6, 56'h10, 8'h00, 1);
         check(matrix == 56'h02, "a bad checksum changes nothing");
+        // gamepad: bytes 0-3 axes, 4 buttons, 5 present, 6 bit 0 "bits 2-5 valid"
+        frame(8'hA7, 56'h00_01_01_20_20_20_20, 8'h00, 0);   // older bridge, button held
+        check(pad_ok && pad_btn_r && !pad2_ok, "0xA7 from an older bridge: one button");
+        frame(8'hA7, 56'h01_01_05_20_20_20_20, 8'h00, 0);   // pad 0: B held
+        check(pad2_ok && pad_b2_r && !pad_b1_r && !pad_b2_l, "0xA7: B is button 2, right port");
+        frame(8'hA7, 56'h01_01_22_20_20_20_20, 8'h00, 0);   // pad 1: A held
+        check(pad_b1_l && !pad_b2_l && !pad_b2_r && !pad_b1_r, "0xA7: A is button 1, left port");
+        frame(8'hA7, 56'h01_01_0A_20_20_20_20, 8'h00, 0);   // pad 1: B held
+        check(pad_b2_l && !pad_b1_l, "0xA7: B is button 2, left port");
         // the bridge goes quiet: every key is let go
         repeat (27000 * 600) @(posedge clk);
         #1;
         check(!link_ok && matrix == 56'd0, "no frames for over half a second: every key up");
+        check(!pad_ok && !pad2_ok && !pad_b2_l, "  and every pad button");
         if (fails == 0) $display("KBD BRIDGE ALL PASSED"); else $display("FAILED: %0d", fails);
         $finish;
     end

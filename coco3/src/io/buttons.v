@@ -11,6 +11,15 @@
 // is then only good to the millisecond, which no finger can tell.
 //
 // Both buttons are active low (pulled up, shorted to ground when pressed).
+//
+// Every button starts DISARMED: out of reset it reads released, and gives no
+// press, until its pin has been seen released for a whole 100 ms period
+// (button_arm_tick's).
+// A pin that comes up low -- floating while the FPGA configures, a board
+// fault, a stick that grounds pin 6, a switch held through power-up -- is
+// then simply not a button until it is let go, instead of a press at boot:
+// a reset, a menu, a display-mode change, or a fire button sitting on a
+// keyboard row so that BASIC reads no key at all.
 // ---------------------------------------------------------------------------
 
 `default_nettype none
@@ -45,6 +54,7 @@ module button_debounce #(
     input  wire clk,
     input  wire rst_n,
     input  wire tick,        // button_ms_tick
+    input  wire arm_tick,    // button_arm_tick: one clock every 100 ms
     input  wire btn_n,       // raw, active low
     output reg  level,       // debounced, active high
     output reg  press        // one-clock pulse on the press edge
@@ -59,12 +69,28 @@ module button_debounce #(
     end
 
     reg [CW-1:0] count;
+    reg          armed;
+    reg          dirty;      // read pressed since the last arm_tick
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             count <= {CW{1'b0}};
             level <= 1'b0;
             press <= 1'b0;
+            armed <= 1'b0;
+            dirty <= 1'b1;
+        end else if (!armed) begin
+            // Arms at the first arm_tick that ends a whole 100 ms period
+            // with no pressed sample in it: 100-200 ms of rest.  The period
+            // is timed by one counter for every button, not one each -- the
+            // CoCo 3 fills its FPGA to the last LUT.
+            level <= 1'b0;
+            press <= 1'b0;
+            if (sync)          dirty <= 1'b1;
+            else if (arm_tick) begin
+                if (!dirty)    armed <= 1'b1;
+                dirty <= 1'b0;
+            end
         end else begin
             press <= 1'b0;
             if (sync == level) begin
@@ -79,6 +105,27 @@ module button_debounce #(
         end
     end
 
+endmodule
+
+// ---------------------------------------------------------------------------
+// button_arm_tick -- one clock in every 100 of button_ms_tick's: the period
+// over which button_debounce decides that a button is at rest.
+// ---------------------------------------------------------------------------
+module button_arm_tick (
+    input  wire clk,
+    input  wire rst_n,
+    input  wire tick,        // button_ms_tick
+    output reg  arm_tick
+);
+    reg [6:0] n;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            n <= 7'd0; arm_tick <= 1'b0;
+        end else begin
+            arm_tick <= tick && (n == 7'd99);
+            if (tick) n <= (n == 7'd99) ? 7'd0 : n + 7'd1;
+        end
+    end
 endmodule
 
 // ---------------------------------------------------------------------------
@@ -121,3 +168,4 @@ module button_tap #(
 endmodule
 
 `default_nettype wire
+

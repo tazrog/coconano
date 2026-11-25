@@ -8,6 +8,7 @@
 #   make run        TangOS in the emulator's window, with build/card as the SD card
 #   make test       the file-writing tests, in the emulator (tools/test_fs.sh)
 #   make ledger     NANO LEDGER (apps/finance): build/LEDGER.BIN; ledger-test its tests
+#   make diag       DIAG (apps/diag): joystick, video and RAM tests, build/DIAG.BIN
 #   make bitstream  impl/pnr/tang09.fs (Gowin EDA, headless)
 #   make flash      write the bitstream to the board's SPI flash
 #   make sram       load it into the FPGA only (lost at power off)
@@ -25,7 +26,7 @@ AS     = python3 tools/as09.py
 EXAMPLES = HELLO GFXDEMO SPRITES BEEP EDIT
 RTL := $(shell sed -n 's|^add_file -type verilog \./||p' build.tcl)
 
-.PHONY: all rom examples card emu run test ledger ledger-test bitstream firmware flash sram clean report
+.PHONY: all rom examples card emu run test ledger ledger-test diag bitstream firmware flash sram clean report
 
 all: rom examples emu bitstream
 
@@ -72,10 +73,16 @@ build/LEDGER.BIN: $(LEDGER_SRC) include/tang09.inc tools/as09.py
 ledger-test: rom emu
 	python3 apps/finance/test_ledger.py
 
-card: examples ledger
+diag: build/DIAG.BIN
+
+build/DIAG.BIN: apps/diag/diag.asm include/tang09.inc tools/as09.py
+	@mkdir -p build
+	$(AS) $< -o $@
+
+card: examples ledger diag
 	mkdir -p build/card/BIN build/card/DEMOS build/card/GAMES
 	cp build/HELLO.BIN build/card/
-	cp build/BEEP.BIN build/EDIT.BIN build/LEDGER.BIN build/card/BIN/
+	cp build/BEEP.BIN build/EDIT.BIN build/LEDGER.BIN build/DIAG.BIN build/card/BIN/
 	cp build/GFXDEMO.BIN build/card/DEMOS/
 	cp build/SPRITES.BIN build/card/GAMES/
 

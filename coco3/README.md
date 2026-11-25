@@ -442,6 +442,12 @@ LOADM"MALCOM":EXEC
   directory and FAT are written fresh.
 - While a sector is fetched the controller holds the CPU on HALT, as a real
   Tandy controller does between bytes; OS-9 and NitrOS-9 depend on it.
+- **NitrOS-9 Ease of Use**: `tools/eou_floppy.py` turns EOU's emulator boot
+  floppy and its hard-drive image (`68EMU.dsk` + `68SDC.VHD`, or the 6309
+  pair for the 6309 edition) into a 40-track single-sided boot floppy with
+  `/DD` on drive 0: shell, windows, the everyday commands and BASIC09.
+  Mount it in drive 0 and type `DOS`. GShell and the rest of EOU need the
+  128 MB hard drive and do not fit.
 
 ### Tape
 

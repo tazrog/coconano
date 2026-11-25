@@ -208,6 +208,30 @@ programs read only fire 1, as on the real machine. One-button sticks have no
 pin 6 and are unaffected. On REV 1-5 boards pin 6 is wired in parallel with
 fire 1.
 
+With the MCP3008 answering (every REV 6 board) and a USB gamepad on the
+Pico, each port follows the gamepad once the gamepad's stick for that port
+has been moved well off centre (port 0, the right: the first pad; port 1,
+the left: a second pad or the first pad's second stick), and its DIN socket
+again when the gamepad is unplugged. A port the gamepad has not touched keeps
+its DIN stick. Until 2026-11-24 the ADC simply won, which left a gamepad's
+stick doing nothing on a REV 6 board.
+
+A USB gamepad's second button (B on most pads) is fire 2 in the same way, on
+the CoCo 2 as on the CoCo 3, and its other buttons are fire 1.
+
+Every button on all three machines (fire 1 and 2, S1, S2, the reset switch
+and DISPLAY) reads **released from power-up until its pin has been seen
+released for 100 ms**. A pin that comes up low, because it floats while the
+FPGA configures, a board fault, or a button held through power-up, is not a
+press at boot; it starts working once it is let go.
+
+A fire press must add up to 2 ms of contact; time released drains it again,
+so a stray blip on a released line (an old switch that leaks, a long cable on
+the FPGA's weak pull-up) never becomes a press, which on a CoCo would stop
+BASIC reading the keyboard. A worn switch that chatters still gets through.
+If a line still misbehaves, a 4.7 kΩ resistor from it to 3.3 V holds it
+firmly high.
+
 ### What about the 3.3 V supply?
 
 Tandy's pin 5 is +5 V; this board supplies +3.3 V. It makes no difference: the

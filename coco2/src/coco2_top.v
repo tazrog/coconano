@@ -337,13 +337,15 @@ module coco2_top (
     // one millisecond tick times every button (see buttons.v)
     wire btn_tick;
     button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
+    wire btn_arm;
+    button_arm_tick barm (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm));
 
-    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_reset_n),
+    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_reset_n),
                           .level(rst_btn_level), .press());
 
-    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s1_n & btn2_s1_n),
+    button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_s1_n & btn2_s1_n),
                           .level(s1_level), .press(s1_press));
-    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_s2_n & btn2_s2_n),
+    button_debounce btn2 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_s2_n & btn2_s2_n),
                           .level(s2_level), .press(s2_press));
 
     // --- blind display-mode recovery ----------------------------------------
@@ -392,6 +394,7 @@ module coco2_top (
     wire [47:0] ren_keys;
     wire [3:0]  ren_pos;
     wire [3:0]  sd_status;
+    wire [3:0]  sd_err;
 
     // Machine configuration, held by the menu and saved to the card.
     //   [1:0] artifact colour   [2] 16:9   [3] MC6847T1
@@ -405,7 +408,7 @@ module coco2_top (
     // HDMI TV or PC MONITOR (DVI): the saved setting (bit 13), changed from
     // the menu, the S2 hold or the DISPLAY button.
     wire vid_btn_press;
-    button_debounce btnvid (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(btn_vid_n),
+    button_debounce btnvid (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_vid_n),
                             .level(), .press(vid_btn_press));
     wire        pc_mon = settings[13];
     wire [15:0] settings_shown = settings;
@@ -728,6 +731,7 @@ module coco2_top (
 
     wire [5:0] pad_ax0, pad_ax1, pad_ax2, pad_ax3;
     wire       pad_btn_r, pad_btn_l, pad_ok;
+    wire       pad_b1_r, pad_b1_l, pad_b2_r, pad_b2_l, pad2_ok;
 
     kbd_bridge bridge (
         .clk(pclk), .rst_n(rst_n), .rx(kbd_serial),
@@ -736,7 +740,9 @@ module coco2_top (
         .pad_ax0(pad_ax0), .pad_ax1(pad_ax1),
         .pad_ax2(pad_ax2), .pad_ax3(pad_ax3),
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
-        .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok)
+        .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
+        .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
+        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -819,20 +825,44 @@ module coco2_top (
         begin pad7 = (v == 6'd63) ? 7'd127 : {v, 1'b0}; end
     endfunction
 
-    wire [6:0] src_ax0 = adc_valid ? adc_ax0 : pad7(pad_ax0);
-    wire [6:0] src_ax1 = adc_valid ? adc_ax1 : pad7(pad_ax1);
+    // Which source drives each port.  The REV 6 board's MCP3008 always
+    // answers, so "the ADC wins when it is there" left a USB gamepad's stick
+    // with nothing to do: the port read the empty socket, floating.  So a
+    // port follows the gamepad once the pad's stick for that port has been
+    // moved well off centre (port 0: the first pad; port 1: a second pad, or
+    // the first pad's second stick), and the DIN socket again once the pad
+    // is unplugged.  A port the pad never touches keeps its DIN stick.
+    function pad_moved;
+        input [5:0] v;
+        begin pad_moved = (v < 6'd20) || (v > 6'd44); end
+    endfunction
+    reg pad_p0, pad_p1;
+    always @(posedge pclk or negedge rst_n) begin
+        if (!rst_n)        begin pad_p0 <= 1'b0; pad_p1 <= 1'b0; end
+        else if (!pad_ok) begin pad_p0 <= 1'b0; pad_p1 <= 1'b0; end
+        else begin
+            if (pad_moved(pad_ax0) || pad_moved(pad_ax1)) pad_p0 <= 1'b1;
+            if (pad_moved(pad_ax2) || pad_moved(pad_ax3)) pad_p1 <= 1'b1;
+        end
+    end
+
+    wire [6:0] src_ax0 = (adc_valid && !pad_p0) ? adc_ax0 : pad7(pad_ax0);
+    wire [6:0] src_ax1 = (adc_valid && !pad_p0) ? adc_ax1 : pad7(pad_ax1);
     // Both ports are always read.  There was a JOYSTICK PORTS WIRED setting
     // (bit 7) for a board with one socket fitted, because an MCP3008 channel
     // with no pot on it sits near zero rather than centred; every board has
     // both sockets, so it was removed on 2026-09-29.
-    wire [6:0] src_ax2 = adc_valid ? adc_ax2 : pad7(pad_ax2);
-    wire [6:0] src_ax3 = adc_valid ? adc_ax3 : pad7(pad_ax3);
+    wire [6:0] src_ax2 = (adc_valid && !pad_p1) ? adc_ax2 : pad7(pad_ax2);
+    wire [6:0] src_ax3 = (adc_valid && !pad_p1) ? adc_ax3 : pad7(pad_ax3);
     // Fire buttons are parallel contacts, not a choice of source: the pins are
     // always live, and a gamepad button simply pulls the same line low.
     // Selecting on adc_valid here had the same fault as in coco_joystick --
     // a held button reading released for as long as the ADC was unhappy.
-    wire       src_br_n = adc_btn_r_n & ~(pad_ok & pad_btn_r);
-    wire       src_bl_n = adc_btn_l_n & ~(pad_ok & pad_btn_l);
+    // Button 1 and button 2, as the CoCo 3 Nano splits them: a bridge that
+    // sends both gives the pad's second button to fire 2 (below); one that
+    // does not gives fire 1 for any of them.
+    wire       src_br_n = adc_btn_r_n & ~(pad_ok & (pad2_ok ? pad_b1_r : pad_btn_r));
+    wire       src_bl_n = adc_btn_l_n & ~(pad_ok & (pad2_ok ? pad_b1_l : pad_btn_l));
 
     coco_joystick joy (
         .clk(pclk), .rst_n(coco_rst_n),
@@ -848,10 +878,13 @@ module coco2_top (
 
     // Fire 2 (the sockets' pin 6): synchronised and debounced like the
     // panel buttons.  A one-button stick leaves the pin at its pull-up.
+    // Like every button here (buttons.v), each counts only once its pin has
+    // rested released for 100 ms: a pin 6 stuck low would otherwise hold a
+    // keyboard row and BASIC would read no key at all.
     wire fire2_r, fire2_l;
-    button_debounce f2r (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_right_n),
+    button_debounce f2r (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(joy_btn2_right_n),
                          .level(fire2_r), .press());
-    button_debounce f2l (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .btn_n(joy_btn2_left_n),
+    button_debounce f2l (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(joy_btn2_left_n),
                          .level(fire2_l), .press());
 
     // PA7 is the joystick comparator.  The two fire buttons sit in parallel
@@ -860,9 +893,12 @@ module coco2_top (
     // second buttons are on rows 2 and 3, where a CoCo 3 puts them: right
     // PA2, left PA3.  BASIC's keyboard scan already skips a row held low with
     // no column driven, as it does for fire 1, so they do not type.
+    // A gamepad's second button presses fire 2 too: parallel contacts.
+    wire       b2_r     = fire2_r | (pad_ok & pad2_ok & pad_b2_r);
+    wire       b2_l     = fire2_l | (pad_ok & pad2_ok & pad_b2_l);
     wire [7:0] pia0_pa_in = {joy_cmp, kb_rows[6:4],
-                             kb_rows[3] & ~fire2_l,
-                             kb_rows[2] & ~fire2_r,
+                             kb_rows[3] & ~b2_l,
+                             kb_rows[2] & ~b2_r,
                              kb_rows[1] & joy_fire_left_n,
                              kb_rows[0] & joy_fire_right_n};
 
@@ -1184,7 +1220,7 @@ module coco2_top (
         .prn_look(menu_open && (menu_level == 3'd6)),   // the menu's PRINTS
         .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
         .view_len(view_len), .view_more(view_more),
-        .status(sd_status), .err()
+        .status(sd_status), .err(sd_err)
     );
 
     // -----------------------------------------------------------------------
@@ -1436,7 +1472,15 @@ module coco2_top (
     // -----------------------------------------------------------------------
     // pin20..pin15: PLL lock | CoCo running | menu open | cart loaded |
     //               S2 seen  | S1 seen
-    assign led = ~{pll_lock, coco_rst_n, menu_open, br_ok,
+    //
+    // When the SD card has failed for good (sd_store's ST_ERR) the lights
+    // say why instead: pin20 PLL lock as usual, pin19 the slot it was on
+    // (lit = J5, dark = the Nano's own), pin18..pin15 sd_store's error code,
+    // lit = 1, pin18 the MSB.  1 CMD0 refused, 2 ACMD41 timed out, 3 no
+    // answer at all, 4 no data token, 5 no FAT volume, 6 file not found.
+    assign led = (sd_status == SD_FAIL)
+               ? ~{pll_lock, sd_slot, sd_err}
+               : ~{pll_lock, coco_rst_n, menu_open, br_ok,
                    |s2_blink, |s1_blink};   // pin17 = keyboard bridge alive
 
 endmodule

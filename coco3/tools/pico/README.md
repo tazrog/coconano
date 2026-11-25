@@ -15,7 +15,7 @@ read:
 |---|---|---|
 | `0xA5` / `0xA6` | the key matrix, natural and modern | CoCo 2, CoCo 3 |
 | `0xA7` | gamepad axes; byte 4 bits 0/1 fire | all three |
-| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 3 |
+| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 2, CoCo 3, Tang09 |
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
@@ -48,7 +48,7 @@ read:
 |---|---|---|
 | `0xA5` / `0xA6` | the key matrix, natural and modern | CoCo 2, CoCo 3 |
 | `0xA7` | gamepad axes; byte 4 bits 0/1 fire | all three |
-| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 3 |
+| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 2, CoCo 3, Tang09 |
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
@@ -247,7 +247,10 @@ hardware: `kbd_bridge.v` takes them as `0xA7` frames.
 | one | joystick 0/1, the RIGHT port that nearly every game uses. Its second stick, if it has one, covers 2/3 |
 | two | one per port |
 
-Any button on the pad is that port's fire button. A hat switch takes over from
+The pad's second button (B on most pads) is that port's fire 2, the
+two-button stick's black button (`$FF00` bit 2 right, bit 3 left, as a CoCo 3
+reads it); any other button is fire 1. A CoCo 2 program that reads only fire 1
+never sees B, as with a real Deluxe Joystick. A hat switch takes over from
 the analogue stick only while it is actually pushed, so a pad with both keeps
 its stick usable.
 

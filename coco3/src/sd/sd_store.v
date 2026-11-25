@@ -77,7 +77,8 @@ module sd_store #(
     // slot, 1 = the carrier board's (CoCo Nano REV 6 J5, the Full CoCo's
     // J5).  The top level steers CS, CLK, MOSI and MISO with it.  Power-up
     // tries slot 0; if that card cannot be brought up -- no card, no answer,
-    // no FAT -- it tries slot 1 once, and stays on whichever came up.
+    // no FAT -- it tries slot 1, then each again (BRING_MAX attempts in all,
+    // alternating), and stays on whichever came up.
     output reg         slot,
 
     // --- catalogue ---------------------------------------------------------
@@ -956,7 +957,14 @@ module sd_store #(
     reg [15:0] acmd_tries;
     reg [7:0]  pwr_cnt;
     reg        card_up;      // init got as far as a FAT volume
-    reg        slot_tried;   // the other slot has had its turn
+    // Bring-up attempts so far.  One try per slot was not enough for J5 on
+    // the REV 6 board: that card sits powered, with its lines floating, all
+    // the while the FPGA configures, and can miss the first reset.  So the
+    // slots alternate, 0 1 0 1, each attempt from the top (74+ clocks, CMD0),
+    // and within an attempt CMD0 is sent up to eight times.
+    localparam [2:0] BRING_MAX = 3'd4;
+    reg [2:0]  bring_tries;
+    reg [2:0]  cmd0_tries;
     reg [1:0]  crc_cnt;
     reg [19:0] busy_tries;
 
@@ -1353,7 +1361,8 @@ module sd_store #(
             pwr_cnt   <= 8'd0;
             slot      <= 1'b0;
             card_up   <= 1'b0;
-            slot_tried <= 1'b0;
+            bring_tries <= 3'd0;
+            cmd0_tries  <= 3'd0;
             nw_active <= 1'b0;
             eval      <= 1'b0;
             dir_end   <= 1'b0;
@@ -1939,6 +1948,7 @@ module sd_store #(
                 if (pwr_cnt == 8'd11) begin
                     sd_cs      <= 1'b0;
                     status     <= ST_CMD0;
+                    cmd0_tries <= 3'd0;
                     cmd_idx    <= 6'd0;  cmd_arg <= 32'd0; cmd_crc <= 8'h95;
                     extra_want <= 3'd0;  ret <= H_CMD0;
                     cmd_byte   <= 3'd0;
@@ -2279,6 +2289,12 @@ module sd_store #(
                 status     <= ST_CMD8;
                 cmd_idx    <= 6'd8; cmd_arg <= 32'h000001AA; cmd_crc <= 8'h87;
                 extra_want <= 3'd4; ret <= H_CMD8; cmd_byte <= 3'd0;
+                st         <= S_CMD;
+            end else if (cmd0_tries != 3'd7) begin
+                // An answer, but not "idle": send CMD0 again.  (No answer at
+                // all is E_R1, from S_R1_W, and a retry of the whole attempt.)
+                cmd0_tries <= cmd0_tries + 3'd1;
+                cmd_byte   <= 3'd0;
                 st         <= S_CMD;
             end else begin err <= E_CMD0; st <= S_ERROR; end
 
@@ -4004,13 +4020,14 @@ module sd_store #(
             // ================= error =======================================
             // A failure while serving the drive must still answer the FDC,
             // otherwise DECB spins in its BUSY poll forever.
-            // Bring-up failed on the first socket: try the other one, from
-            // the top (74+ clocks at the slow rate, then CMD0).  Only once,
-            // and only before a card was up, so a card with no FAT in one
-            // slot and none in the other still ends in ST_ERR as before.
-            S_ERROR: if (!card_up && !slot_tried) begin
+            // Bring-up failed: try the other socket, from the top (74+
+            // clocks at the slow rate, then CMD0).  BRING_MAX attempts in
+            // all, alternating 0 1 0 1, and only before a card was up, so a
+            // card with no FAT in one slot and none in the other still ends
+            // in ST_ERR -- on slot 1, with `err` from J5's last attempt.
+            S_ERROR: if (!card_up && (bring_tries != BRING_MAX - 3'd1)) begin
                 slot       <= ~slot;
-                slot_tried <= 1'b1;
+                bring_tries <= bring_tries + 3'd1;
                 sd_cs      <= 1'b1;
                 fast       <= 1'b0;
                 pwr_cnt    <= 8'd0;

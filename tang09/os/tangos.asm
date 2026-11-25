@@ -1518,13 +1518,26 @@ mount           CLR     <fsok
                 CLR     <secok
                 CLR     <fatok
                 CLR     <fopen_ok
+* One try per socket is not enough for J5 on the CoCo Nano REV 6 board: that
+* card sits powered, its lines floating, all the while the FPGA configures,
+* and can miss the first reset.  So the sockets alternate, 1 2 1 2, each
+* attempt from the top (80 clocks, then CMD0 up to eight times), as the
+* CoCo 2 and CoCo 3 Nanos' sd_store does.
                 CLR     <sdslot
+                LDB     #4              ; attempts in all
+@try            PSHS    B
                 JSR     sdinit
+                PULS    B               ; (leaves C alone)
                 BCC     @card
-                LDA     #8
+                LDA     <sdslot
+                EORA    #8              ; the other socket
                 STA     <sdslot
-                JSR     sdinit
-                BCC     @card
+                PSHS    B
+                LDD     #10             ; let the bus settle
+                JSR     delay
+                PULS    B
+                DECB
+                BNE     @try
                 LDX     #s_nocard
                 JMP     puts
 @card           LDX     #lba

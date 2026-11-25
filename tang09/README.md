@@ -49,6 +49,7 @@ os/tangos.asm   TangOS
 include/        tang09.inc: register and OS-call names for your programs
 examples/       hello, gfxdemo (1280x720), sprites (joystick), beep, edit (the text editor)
 apps/finance/   NANO LEDGER: income, spending, budgets and colour charts (LEDGER.BIN)
+apps/diag/      DIAG: joystick, video and RAM tests (DIAG.BIN)
 tools/          as09.py (6809 assembler), font and palette generators, flash.sh
 emu/            tang09emu: an emulator for writing and testing programs
 docs/           memory_map.md, licences
@@ -64,6 +65,7 @@ make emu          the emulator (SDL2 window version too, if SDL2 is installed)
 make run          TangOS in the emulator, with build/card as its SD card
 make test         the file-writing tests (SAVE, COPY, DEL, REN, MKDIR, EDIT) in the emulator
 make ledger       NANO LEDGER (apps/finance) -> build/LEDGER.BIN;  make ledger-test: its tests
+make diag         DIAG (apps/diag) -> build/DIAG.BIN
 make bitstream    impl/pnr/tang09.fs, with Gowin EDA (GOWIN=<install dir>)
 make flash        write it to the board (openFPGALoader or Gowin programmer_cli)
 ```
@@ -128,6 +130,31 @@ register with search and sorting, reports and a forecast, with colour charts
 on a 256-colour bitmap, the ledger saved to `/LEDGER` on the card, backup,
 and export to CSV. See [apps/finance/README.md](apps/finance/README.md).
 
+## DIAG
+
+`DIAG` (in `/BIN` on the card) tests the hardware. Esc goes back a step.
+
+1. **Joysticks**: both DIN sockets, or a USB gamepad. For each: X and Y
+   live (decimal and hex), a cursor in a box, bars, and the lowest and
+   highest value each axis has reached. FIRE 1 and FIRE 2 light up while
+   held, each with its own tone, and each press is counted (a switch that
+   bounces counts more than once). R clears the ranges and counts; S turns
+   the tones off.
+2. **Video**: seven screens, any key for the next one (H hides the label):
+   colour bars with a grey scale and black-level squares, 60-step red, green,
+   blue and grey ramps, an 80-pixel geometry grid with the edge lines,
+   one-pixel detail at 1 bpp, solid fields (white, red, green, blue, black),
+   the 640x360, 320x180 and 160x90 pixel sizes, and the 160-column text
+   font with all 256 colour pairs.
+3. **RAM**: all 8 MB of SDRAM, 1024 pages through MMU slot 5. Each word gets
+   a value unique to its address and the pass, written to every page before
+   any is read back, then the complement is written downwards and read back.
+   About 45 seconds a pass at 8.1 MHz, pass after pass until Esc. DIAG moves
+   itself to pages 1023 and 1022 so its own pages get tested too, then
+   moves back and tests those two. Errors show the physical address, what
+   was written and what came back, and which data bits failed. **Everything
+   in SDRAM is overwritten**; the SD card is not touched.
+
 ## Controls on the board
 
 | | |
@@ -135,7 +162,7 @@ and export to CSV. See [apps/finance/README.md](apps/finance/README.md).
 | S1 (pin 88), the panel switch (pin 49) | reset (SDRAM survives) |
 | S2 (pin 87) | BREAK: stop the running program, back to the prompt |
 | Ctrl+Alt+Delete | reset |
-| SD sockets | the Nano's own slot first, then the board's header socket |
+| SD sockets | the Nano's own slot first, then the board's header socket (REV 6 J5); four tries in all, alternating, since J5's card can miss the first reset |
 
 ## Status
 

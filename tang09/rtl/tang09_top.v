@@ -148,6 +148,10 @@ module tang09_top (
     reg [2:0]  b1s, b2s, b3s;
     reg [19:0] b1c, b2c;
     reg        b_rst, b_nmi, b_vid;
+    // DISPLAY has no idle level to compare with (it is read by software, not a
+    // reset), so it is gated instead: released for 100 ms before it counts.
+    wire vid_armed;
+    pin_armed #(.CLK_HZ(64_800_000)) vida (.clk(sysclk), .rst_n(srst_n), .pressed(b3s[2]), .armed(vid_armed));
     always @(posedge sysclk) begin
         b1s <= {b1s[1:0], btn_rst_raw};
         b2s <= {b2s[1:0], btn_nmi_raw};
@@ -158,7 +162,7 @@ module tang09_top (
         if (b2s[2] == b_nmi) b2c <= 20'd0;
         else if (b2c == 20'd648_000) begin b_nmi <= b2s[2]; b2c <= 20'd0; end
         else b2c <= b2c + 20'd1;
-        b_vid <= b3s[2];
+        b_vid <= b3s[2] & vid_armed;
     end
 
     wire kbd_cad;
@@ -420,16 +424,60 @@ module tang09_top (
         .ax0(adc0), .ax1(adc1), .ax2(adc2), .ax3(adc3), .valid(adc_ok),
         .btn_right_n(jb_r_n), .btn_left_n(jb_l_n)
     );
-    reg [1:0] f2r, f2l;
-    always @(posedge sysclk) begin f2r <= {f2r[0], joy_btn2_right_n}; f2l <= {f2l[0], joy_btn2_left_n}; end
+    // Fire 2: through joystick_adc's fire_in, as fire 1 is -- filtered, and
+    // not counted until its pin has rested released for 100 ms.  Its own
+    // ticks (fire 1's are inside joystick_adc): 3.9 us, 62.5 us, every 4th, every 64th.
+    reg [7:0]  f2_sc;                    // 253 clocks = 3.9 us at 64.8 MHz
+    reg [3:0]  f2_sn;
+    reg [5:0]  f2_tn;
+    reg        f2_sb, f2_tk, f2_slow, f2_drain;
+    wire       f2_end = (f2_sc == 8'd252);
+    always @(posedge sysclk or negedge srst_n)
+        if (!srst_n) begin
+            f2_sc <= 8'd0; f2_sn <= 4'd0; f2_tn <= 6'd0;
+            f2_sb <= 1'b0; f2_tk <= 1'b0; f2_slow <= 1'b0; f2_drain <= 1'b0;
+        end else begin
+            f2_sb    <= f2_end && (f2_sn != 4'd15);
+            f2_tk    <= f2_end && (f2_sn == 4'd15);
+            f2_slow  <= f2_end && (f2_sn == 4'd15) && (f2_tn == 6'd63);
+            f2_drain <= f2_end && (f2_sn == 4'd15) && (f2_tn[1:0] == 2'd0);
+            f2_sc    <= f2_end ? 8'd0 : f2_sc + 8'd1;
+            if (f2_end) f2_sn <= f2_sn + 4'd1;
+            if (f2_end && (f2_sn == 4'd15)) f2_tn <= f2_tn + 6'd1;
+        end
+    wire f2r_n, f2l_n;
+    fire_in f2rf (.clk(sysclk), .rst_n(srst_n), .sub(f2_sb), .tick(f2_tk), .tick_slow(f2_slow), .drain(f2_drain),
+                  .pin_n(joy_btn2_right_n), .state_n(f2r_n));
+    fire_in f2lf (.clk(sysclk), .rst_n(srst_n), .sub(f2_sb), .tick(f2_tk), .tick_slow(f2_slow), .drain(f2_drain),
+                  .pin_n(joy_btn2_left_n),  .state_n(f2l_n));
+    // Which source drives each port.  The REV 6 board's MCP3008 always
+    // answers, so "the ADC wins when it is there" left a USB gamepad's stick
+    // with nothing to do: the port read the empty socket, floating.  So a
+    // port follows the gamepad once the pad's stick for that port has been
+    // moved well off centre (port 0: the first pad; port 1: a second pad, or
+    // the first pad's second stick), and the DIN socket again once the pad
+    // is unplugged.  A port the pad never touches keeps its DIN stick.
+    function pad_moved;
+        input [5:0] v;
+        begin pad_moved = (v < 6'd20) || (v > 6'd44); end
+    endfunction
+    reg pad_p0, pad_p1;
+    always @(posedge sysclk or negedge srst_n) begin
+        if (!srst_n)        begin pad_p0 <= 1'b0; pad_p1 <= 1'b0; end
+        else if (!pad_ok) begin pad_p0 <= 1'b0; pad_p1 <= 1'b0; end
+        else begin
+            if (pad_moved(pad0) || pad_moved(pad1)) pad_p0 <= 1'b1;
+            if (pad_moved(pad2) || pad_moved(pad3)) pad_p1 <= 1'b1;
+        end
+    end
     function [7:0] pad8; input [5:0] v; pad8 = {v, v[5:4]}; endfunction
-    wire [7:0] joy0x = adc_ok ? adc0 : pad8(pad0);
-    wire [7:0] joy0y = adc_ok ? adc1 : pad8(pad1);
-    wire [7:0] joy1x = adc_ok ? adc2 : pad8(pad2);
-    wire [7:0] joy1y = adc_ok ? adc3 : pad8(pad3);
+    wire [7:0] joy0x = (adc_ok && !pad_p0) ? adc0 : pad8(pad0);
+    wire [7:0] joy0y = (adc_ok && !pad_p0) ? adc1 : pad8(pad1);
+    wire [7:0] joy1x = (adc_ok && !pad_p1) ? adc2 : pad8(pad2);
+    wire [7:0] joy1y = (adc_ok && !pad_p1) ? adc3 : pad8(pad3);
     wire [7:0] joybtn = {4'd0,
-                         !f2l[1] | (pad_ok & pad_btn[3]),
-                         !f2r[1] | (pad_ok & pad_btn[2]),
+                         !f2l_n | (pad_ok & pad_btn[3]),
+                         !f2r_n | (pad_ok & pad_btn[2]),
                          !jb_l_n | (pad_ok & pad_btn[1]),
                          !jb_r_n | (pad_ok & pad_btn[0])};
 
