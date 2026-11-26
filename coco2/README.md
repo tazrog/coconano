@@ -151,8 +151,8 @@ key disables the whole file) and a `99-` prefix so it sorts after
 `hardware/coconanopcb/` holds the board: 100 x 55 mm, two layers, **REV 5**.
 It carries the Tang Nano 20K and the Raspberry Pi Pico on sockets, the
 MCP3008 joystick ADC, the two DIN joystick sockets (J1 right, J2 left), the
-headphone jack and its filter (J3), the reset switch (SW1, with the J4 header
-in parallel for a panel switch) and one M3 mounting hole (H1).
+headphone jack and its filter (J3) and one M3 mounting hole (H1).  (REV 6
+dropped the reset switch, SW1 and J4: Pause and End on the keyboard reset.)
 
 | File | |
 |---|---|
@@ -215,7 +215,6 @@ standing up through its top, and a **tall** one that covers everything. See
 |---|---|
 | 27 MHz clock | 4 (LVCMOS18: bank 7 is held at 1.8 V by the embedded SDRAM) |
 | S1 / S2 buttons (on the Nano) | 88 / 87 |
-| Reset switch (SW1, J4) | 49 |
 | HDMI clock ± | 33, 34 |
 | HDMI D0 / D1 / D2 ± | 35,36 / 37,38 / 39,40 |
 | microSD CS / MOSI / CLK / MISO | 81 / 82 / 83 / 84 |
@@ -239,9 +238,10 @@ so it reads as a dead input. Pins 52, 54 and 56 need
 `set_option -use_sspi_as_gpio 1`, which `build.tcl` sets. Check a pin's dual
 function in `impl/pnr/coco2.pin.html` before choosing it.
 
-**The reset switch** goes between pin 49 and ground; the pin uses the FPGA's
-internal pull-up. A **tap** is a warm reset, as a real CoCo's button is;
-**held for a second** it is a cold start, fired as the second elapses.
+**Reset** is two keys on the keyboard: **Pause** is a warm reset, as a real
+CoCo's button is, and **End** a cold start (the menu's HARD RESET).  The
+bridge forwards both in the keyboard's own report (frame 0xA9).  Pin 49 was a
+panel reset switch until 2026-11-25; the board no longer has one.
 
 **LEDs**, active low, pin 20 down to pin 15: PLL lock, CoCo running, menu
 open, keyboard bridge alive, S2 seen, S1 seen.

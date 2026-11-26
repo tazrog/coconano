@@ -8,23 +8,21 @@ module body() {
     translate([-0.400, -0.400, 2.000]) cube([100.800, 100.800, 27.600]);
     // the windows
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([6.600, 18.600]) square([10.000, 4.800]); }  // Pico micro-USB (keyboard OTG plug)
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([8.600, 7.100]) square([6.000, 6.500]); }  // USB-C cable, under the Pico
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([5.250, 7.250]) square([12.700, 7.200]); }  // USB-C power port (extension)
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([27.500, 19.200]) square([17.000, 8.000]); }  // Tang Nano HDMI
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([36.000, 11.100]) circle(r = 2.500); }  // DISPLAY button
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([61.000, 17.600]) circle(r = 7.800); }  // JOY LEFT (DIN)
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([86.500, 17.600]) circle(r = 7.800); }  // JOY RIGHT (DIN)
     multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([27.000, 10.600]) circle(r = 3.500); }  // PHONES
-    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([72.110, 8.400]) square([13.000, 4.000]); }  // microSD card
-    multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([13.000, 11.100]) circle(r = 2.500); }  // RESET
+    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([73.110, 8.400]) square([13.000, 4.000]); }  // microSD card
     // pockets in the inside face for the buttons' bodies
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(1.590) { translate([32.600, 7.300]) square([6.800, 7.600]); }
-    multmatrix([[1,0,0,0],[0,0,-1,0.100],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(1.590) { translate([9.600, 7.300]) square([6.800, 7.600]); }
     // the wall thinned from outside where a plug has to reach in
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([4.100, 0]) square([15.000, 29.100]); } }
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([3.600, 15.600]) square([16.000, 10.800]); translate([2.750, 0]) square([17.700, 29.100]); } }
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([24.500, 16.200]) square([23.000, 14.000]); translate([25.000, 0]) square([22.000, 29.100]); } }
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([61.000, 17.600]) circle(r = 10.800); translate([50.700, 0]) square([20.600, 29.100]); } }
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([86.500, 17.600]) circle(r = 10.800); translate([76.200, 0]) square([20.600, 29.100]); } }
-    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([68.110, 4.400]) square([21.000, 12.000]); translate([69.610, 0]) square([18.000, 29.100]); } }
+    multmatrix([[0,0,1,99.900],[-1,0,0,100.000],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 1.700]) linear_extrude(2.300) { intersection() { translate([69.110, 4.400]) square([21.000, 12.000]); translate([70.610, 0]) square([18.000, 29.100]); } }
   }
 }
 module lower0() {
@@ -52,16 +50,16 @@ module lid() {
       // posts down onto the board over its mounting holes, flared into the top
       translate([4.500, 42.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([51.000, 41.500, 7.600]) cylinder(d = 8.50, h = 22.010);
-      translate([4.500, 4.500, 7.600]) cylinder(d = 7.30, h = 22.010);
+      translate([4.500, 4.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([95.500, 4.500, 7.600]) cylinder(d = 7.50, h = 22.010);
       translate([95.500, 38.000, 7.600]) cylinder(d = 7.50, h = 22.010);
       translate([4.500, 42.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       translate([51.000, 41.500, 23.600]) cylinder(d1 = 8.50, d2 = 15.00, h = 6.010);
-      translate([4.500, 4.500, 25.600]) cylinder(d1 = 7.30, d2 = 12.00, h = 4.010);
+      translate([4.500, 4.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
       translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
       // gussets from the lone post(s) out under the top, tapering
-      hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([41.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
+      hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([42.450, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
       hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([63.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
       hull() { translate([50.000, 41.450, 17.600]) cube([2.000, 0.100, 12.010]); translate([50.000, 56.450, 28.100]) cube([2.000, 0.100, 1.510]); }
       hull() { translate([50.000, 41.450, 17.600]) cube([2.000, 0.100, 12.010]); translate([50.000, 28.450, 28.100]) cube([2.000, 0.100, 1.510]); }

@@ -25,7 +25,7 @@ STEPS = [
     ("RESISTORS", ["R10", "R11", "R12"], "lying flat"),
     ("THE DIP-16 SOCKET", ["U3"], "notch to the silkscreen"),
     ("CERAMIC CAPACITORS", ["C1", "C2", "C3", "C4", "C5", "C6", "C10", "C11"], "no polarity"),
-    ("THE BUTTONS", ["SW4", "SW1", "J4"], "DISPLAY goes in before the Nano"),
+    ("THE DISPLAY BUTTON", ["SW4"], "it goes in before the Nano"),
     ("THE FOUR 1×20 HEADERS", ["U1", "U2"], "fit them on the modules first"),
     ("C12, THE ELECTROLYTIC", ["C12"], "+ leg in the square pad"),
     ("THE JOYSTICK SOCKETS", ["J1", "J2"], "buzz them out first"),
@@ -224,7 +224,7 @@ VALUE = {"R10": "R10 220Ω", "R11": "R11 220Ω", "R12": "R12 1kΩ",
          "C1": "C1 10n", "C2": "C2 10n", "C3": "C3 10n", "C4": "C4 10n", "C5": "C5 100n",
          "C6": "C6 1µ", "C10": "C10 47n", "C11": "C11 220n", "C12": "C12 220µF",
          "U3": "U3 socket", "U1": "U1 headers", "U2": "U2 headers", "J1": "J1", "J2": "J2",
-         "J3": "J3", "SW1": "SW1 RESET", "J4": "J4 optional", "SW4": "SW4 DISPLAY",
+         "J3": "J3", "SW4": "SW4 DISPLAY",
          "J5": "J5 microSD"}
 
 def render(step_i):
@@ -269,7 +269,6 @@ MAP = [
     ("J1", "J1", "right joystick", "#d8262e"),
     ("J2", "J2", "left joystick", "#d8262e"),
     ("J3", "J3", "headphones", "#1f5fd0"),
-    ("SW1", "SW1", "reset", "#f07a18"),
 ]
 
 def render_map():
@@ -333,8 +332,6 @@ def render_map():
             ("C6", "C5, C6 · converter supply", "#e39a33"),
             ("C12", "R10–R12, C10–C12 · audio filter", "#7fa7e8"),
             ("J5", "J5 · microSD card", "#7fa7e8"),
-            ("SW1", "SW1 · RESET", "#f07a18"),
-            ("J4", "J4 · external reset (optional)", "#f07a18"),
             ("SW4", "SW4 · DISPLAY", "#f07a18")]
     # top to bottom, so the leaders do not cross
     tags.sort(key=lambda t: fps[t[0]]["bbox"][1] + fps[t[0]]["bbox"][3] / 2)

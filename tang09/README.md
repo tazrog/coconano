@@ -159,9 +159,9 @@ and export to CSV. See [apps/finance/README.md](apps/finance/README.md).
 
 | | |
 |---|---|
-| S1 (pin 88), the panel switch (pin 49) | reset (SDRAM survives) |
-| S2 (pin 87) | BREAK: stop the running program, back to the prompt |
-| Ctrl+Alt+Delete | reset |
+| S1 (pin 88) | reset (SDRAM survives) |
+| S2 (pin 87), or Pause | BREAK: stop the running program, back to the prompt |
+| Shift+End, or Ctrl+Alt+Delete | reset (plain End stays TangOS's K_END) |
 | SD sockets | the Nano's own slot first, then the board's header socket (REV 6 J5); four tries in all, alternating, since J5's card can miss the first reset |
 
 ## Status

@@ -704,8 +704,8 @@ value is green beside its name.</p>
   <tr><td><b>ROM SETS / CUSTOM ROMS</b> &gt;</td><td>—</td><td>Whole machines kept in <code>/CUSTOM</code>, and single ROMs to load for this session (<a class="xref" href="#s-menu-roms"></a>)</td></tr>
   <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display, sound and speed (<a class="xref" href="#s-settings"></a>)</td></tr>
   <tr><td><b>PRINTS</b> &gt;</td><td><kbd>F4</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
-  <tr><td><b>RESET</b></td><td>tap the reset button</td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
-  <tr><td><b>HARD RESET (COLD START)</b></td><td>hold the reset button 1&nbsp;s</td><td>A reboot: forgets the cartridge, empties every drive, takes the tape off the deck, and starts the card's machine from cold. Memory is cleared</td></tr>
+  <tr><td><b>RESET</b></td><td><kbd>Pause</kbd></td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
+  <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>End</kbd></td><td>A reboot: forgets the cartridge, empties every drive, takes the tape off the deck, and starts the card's machine from cold. Memory is cleared</td></tr>
   <tr><td><b>EXIT</b></td><td><kbd>Esc</kbd></td><td>Closes the menu and changes nothing</td></tr>
 </table>
 
@@ -748,7 +748,7 @@ be restarted without loading it again.</p>
   <li>Press <kbd>F1</kbd>. CARTS opens.</li>
   <li>Move the bar to the game with <kbd>&darr;</kbd> and press <kbd>Enter</kbd>.
       The menu closes and the game starts.</li>
-  <li>To play again from its title screen, press the reset button once — the
+  <li>To play again from its title screen, press <kbd>Pause</kbd> — the
       cartridge stays in.</li>
   <li>To get back to BASIC, press <kbd>F12</kbd>, put the bar on <b>ROM</b> (the
       top row) and press <kbd>Enter</kbd>. The cartridge comes out and BASIC
@@ -887,7 +887,7 @@ where the tape on the deck is:</p>
 </table>
 
 <p>The tape also rewinds when you choose it again in the list, at power-up, and
-at any reset — the reset button, RESET, HARD RESET or the ROM row. With the menu
+at any reset — <kbd>Pause</kbd>, <kbd>End</kbd>, RESET, HARD RESET or the ROM row. With the menu
 closed, F6 and F8 show nothing on the screen; the tape simply moves, and the
 next <code>CLOAD</code> or <code>CSAVE</code> starts from there.</p>
 
@@ -1162,12 +1162,6 @@ job.</p>
   up in the mode that worked next time too.</p>
 </div>
 
-<p>The reset button cold-starts the moment the second is up rather than when you
-let go, so the machine going dead under your thumb is how you know it worked.
-That is what a real CoCo's single reset button does too: a warm start, unless
-the machine is too far gone — which is why pressing reset twice was the old
-remedy.</p>
-
 <!-- ============================ PART FOUR ============================ -->
 <h2 class="part" data-hue="blue" data-part="Part four · Using the machine" id="s-keyboard">The keyboard</h2>
 
@@ -1300,7 +1294,7 @@ to be right.</p>
 and leaves the tape after the recording, so one tape holds several programs one
 after another. It goes back to its beginning only when you pick it again in the
 TAPES list, press <kbd>F6</kbd> (at any time, menu open or closed), switch on,
-or reset (the reset button, RESET, HARD RESET or the ROM row). <kbd>F8</kbd>, also
+or reset (<kbd>Pause</kbd>, <kbd>End</kbd>, RESET, HARD RESET or the ROM row). <kbd>F8</kbd>, also
 at any time, fast-forwards it past its last recording. The tape you last loaded is
 remembered across power cycles.</p>
 
@@ -1474,20 +1468,19 @@ itself: choose 16:9. If it looks stretched wide, choose 4:3.</p>
 
 <h3 class="sec" id="s-reset">Resetting</h3>
 
-<p>The <b>RESET</b> button on the front of the case:</p>
+<p>Two keys on the keyboard, menu open or closed:</p>
 <table class="keep two">
-  <tr><th>Press</th><th>Does</th></tr>
-  <tr><td>Tap</td><td>Warm reset</td></tr>
-  <tr><td><b>Hold one second</b></td><td>Cold start</td></tr>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>Pause</kbd></td><td>Warm reset — the RESET button a real CoCo has</td></tr>
+  <tr><td><kbd>End</kbd></td><td>Cold start — HARD RESET, as if switched off and on</td></tr>
 </table>
 
-<p>That is exactly what a real CoCo's single reset button does: it is a warm
-start, and the machine only cold-starts when the warm-start flag fails its check
-— which is why the folk remedy for a wedged CoCo was pressing reset twice.</p>
-
-<p>Holding fires the cold start the moment the second elapses rather than on
-release, so <b>the machine going dead under your thumb is the feedback that it
-worked.</b></p>
+<p>A real CoCo's reset is a warm start: BASIC comes back to <code>OK</code> with
+your program still in memory, and the machine only cold-starts when the
+warm-start flag fails its check — which is why the folk remedy for a wedged
+CoCo was pressing reset twice. Here <kbd>End</kbd> does the cold start
+straight away. Neither key is a CoCo key, so nothing is taken from the
+machine. The board has no reset button.</p>
 
 <p>From the menu:</p>
 <table class="keep two">
@@ -1519,7 +1512,7 @@ machine does the switching for you.</p>
 
 <table class="keep two">
   <tr><th>To</th><th>Do</th></tr>
-  <tr><td>Start the cartridge again</td><td>Tap the reset button, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
+  <tr><td>Start the cartridge again</td><td><kbd>Pause</kbd>, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
   <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
   <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge, no disks, no tape</td></tr>
   <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>ROM SETS / CUSTOM ROMS</b> — a loose file in <code>/CUSTOM</code>, for this session only</td></tr>
@@ -1799,7 +1792,7 @@ for the next one.</p>
   <tr><th>Good for</th><th>For example</th></tr>
   <tr><td>Keeping a lot of data</td><td>A table of 500,000 numbers, a game's levels, a dictionary, every move of a chess game</td></tr>
   <tr><td>Keeping a picture to put back later</td><td>Save the text screen or a graphics screen, show something else, and bring it back in an instant</td></tr>
-  <tr><td>Passing things between programs</td><td>The extended memory keeps its contents through <code>NEW</code>, <code>RUN</code> and the RESET button, so one program can leave data for the next</td></tr>
+  <tr><td>Passing things between programs</td><td>The extended memory keeps its contents through <code>NEW</code>, <code>RUN</code> and a reset (<kbd>Pause</kbd>), so one program can leave data for the next</td></tr>
 </table>
 
 <p>A real CoCo 2 has nothing at those four addresses, so the programs in this
@@ -1871,7 +1864,7 @@ on it, line 30 points the hatch back at shelf 0, and line 40 reads it. Change
 the 42 to another number from 0 to 255 and run it again.</p>
 <p>Now delete line 20 (type <code>20</code> and press <kbd>Enter</kbd>) and
 <code>RUN</code> again. It still prints 42: the extended memory kept it.
-<code>NEW</code> does not clear it, and neither does the RESET button. Only
+<code>NEW</code> does not clear it, and neither does <kbd>Pause</kbd>. Only
 switching off does.</p>
 
 <h4>Lesson 3 · A row of bytes</h4>
@@ -1937,8 +1930,8 @@ for 524,288 numbers like this.</p>
 <div class="box tip">
   <span class="h">Make BASIC faster</span>
   <p><code>POKE 65495,0</code> makes BASIC run faster, and
-  <code>POKE 65497,0</code> runs everything at double speed; a tap of the
-  RESET button puts it back to normal. The extended memory keeps up at any
+  <code>POKE 65497,0</code> runs everything at double speed; a press of
+  <kbd>Pause</kbd> puts it back to normal. The extended memory keeps up at any
   speed. The menu's SPEED POKE setting can turn one on at every start-up
   (<a class="xref" href="#s-settings"></a>).</p>
 </div>
@@ -2109,7 +2102,7 @@ EXEC</pre>
   <li><b>Every read of DATA moves on.</b> To read a byte again, point the
       hatch at it again.</li>
   <li><b>It keeps its contents</b> through <code>NEW</code>,
-      <code>RUN</code>, the RESET button, the menu's reset, loading a
+      <code>RUN</code>, <kbd>Pause</kbd>, the menu's reset, loading a
       cartridge and switching ROM set. It loses them when the power goes off,
       and at power-up it holds whatever the memory chip happens to, so clear
       what you use before you rely on it.</li>
@@ -2382,9 +2375,9 @@ card.</p>
 
 <h3 class="sec" id="s-t09-buttons">Buttons and keys</h3>
 <table class="keep two">
-  <tr><td><b>S2</b></td><td><b>BREAK</b>: stops the running program and goes back to the prompt</td></tr>
-  <tr><td><b>S1</b>, or the panel's <b>RESET</b></td><td>Reset. The memory survives</td></tr>
-  <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd></td><td>Reset</td></tr>
+  <tr><td><b>S2</b>, or <kbd>Pause</kbd></td><td><b>BREAK</b>: stops the running program and goes back to the prompt</td></tr>
+  <tr><td><b>S1</b></td><td>Reset. The memory survives</td></tr>
+  <tr><td><kbd>Shift</kbd>+<kbd>End</kbd>, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd></td><td>Reset. Plain <kbd>End</kbd> stays TangOS's editing key</td></tr>
 </table>
 <p>The keyboard Pico is the same as for the CoCos and needs nothing new; a USB
 gamepad and the real joysticks are read too. Until a program takes over the

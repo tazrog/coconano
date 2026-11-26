@@ -78,8 +78,24 @@ module kbd_bridge #(
     // button but the second, and button 2 the second.
     output reg         pad_b1_right, pad_b1_left, pad_b2_right, pad_b2_left,
     output reg         pad2_ok,
-    output reg         pad_ok
+    output reg         pad_ok,
+    // Pause and End, held: the warm and the cold reset.  Neither is a CoCo
+    // key nor in any frame made for this machine; they are found in 0xA9,
+    // the keyboard's own HID report, which the Pico sends for Nano09 and
+    // has since October 2026 -- so no new Pico firmware is needed.
+    output reg         key_pause,
+    output reg         key_end
 );
+
+    function hid_has;
+        input [47:0] keys;
+        input [7:0]  usage;
+        begin
+            hid_has = keys[7:0]   == usage || keys[15:8]  == usage
+                   || keys[23:16] == usage || keys[31:24] == usage
+                   || keys[39:32] == usage || keys[47:40] == usage;
+        end
+    endfunction
 
     localparam DIV = CLK_HZ / BAUD;     // 234 at 27 MHz / 115200
 
@@ -129,6 +145,7 @@ module kbd_bridge #(
     // --- frame assembly ------------------------------------------------------
     reg [3:0]  idx;
     reg [1:0]  ftype;                  // 0 = 0xA5, 1 = modern, 2 = gamepad, 3 = extra
+    reg        f_hid;                  // ... or 0xA9, the HID report
     reg [63:0] buf_frame;
     reg [7:0]  csum;
     // One watchdog for the keyboard frames: the bridge sends 0xA5, 0xA6 and
@@ -191,6 +208,7 @@ module kbd_bridge #(
             pad_btn_right <= 1'b0; pad_btn_left <= 1'b0;
             pad_b1_right <= 1'b0; pad_b1_left <= 1'b0;
             pad_b2_right <= 1'b0; pad_b2_left <= 1'b0; pad2_ok <= 1'b0;
+            key_pause <= 1'b0; key_end <= 1'b0; f_hid <= 1'b0;
         end else begin
             // if the host goes quiet for ~0.5 s, release every key rather than
             // leaving one stuck down
@@ -202,6 +220,8 @@ module kbd_bridge #(
                 menu_keys  <= 8'd0;
                 extra_keys <= 11'd0;
                 link_ok    <= 1'b0;
+                key_pause  <= 1'b0;
+                key_end    <= 1'b0;
             end
 
             // A gamepad unplugged mid-game must centre, not stick at full
@@ -220,8 +240,10 @@ module kbd_bridge #(
                 if (idx == 4'd0) begin
                     if (byte_out == 8'hA5 || byte_out == 8'hA6
                                           || byte_out == 8'hA7
-                                          || byte_out == 8'hA8) begin
+                                          || byte_out == 8'hA8
+                                          || byte_out == 8'hA9) begin
                         idx   <= 4'd1;
+                        f_hid <= (byte_out == 8'hA9);
                         csum  <= 8'd0;
                         // Compared, not bit-tested.  An earlier version used
                         // byte_out[0], which selects the natural and modern
@@ -237,7 +259,11 @@ module kbd_bridge #(
                     idx       <= idx + 4'd1;
                 end else begin
                     if (byte_out == csum) begin
-                        if (ftype == 2'd3) begin
+                        if (f_hid) begin
+                            // modifiers, a reserved byte, six usages held
+                            key_pause <= hid_has(buf_frame[63:16], 8'h48);
+                            key_end   <= hid_has(buf_frame[63:16], 8'h4D);
+                        end else if (ftype == 2'd3) begin
                             // byte 0, and bits 0-2 of byte 1 (F8, Page Up,
                             // Page Down; a Pico from before them sends 0)
                             extra_keys     <= buf_frame[10:0];

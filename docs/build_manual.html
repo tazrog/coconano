@@ -86,8 +86,7 @@ you choose and flashes the board with its firmware
 <p>The board in this manual is <b>REV 6</b>, 100 mm square. It carries the
 FPGA module, a Raspberry Pi Pico that turns a USB keyboard into a CoCo key
 matrix, an MCP3008 converter for real joysticks, two DIN joystick sockets, a
-headphone jack, a microSD card slot, and two buttons: <b>RESET</b> and
-<b>DISPLAY</b>. It is laid out on one rule: <b>cables go in at the back, hands
+headphone jack, a microSD card slot, and a <b>DISPLAY</b> button. It is laid out on one rule: <b>cables go in at the back, hands
 reach in at the front.</b> One USB-C cable powers all of it, and a printed
 case in two halves closes round it.</p>
 
@@ -145,7 +144,7 @@ and power; what is different about each is in
   <tr><td>Printer</td><td>Virtual: each print job is filed on the card as a text file, which the SD card program also turns into a PDF</td></tr>
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
-  <tr><td>Buttons</td><td>RESET on the front (tap: warm, hold: cold); DISPLAY on the back</td></tr>
+  <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> cold</td></tr>
   <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
   <tr><td>Board</td><td>REV 6: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
   <tr><td>Case</td><td>Printed in two halves, top and bottom, 105.8 × 105.8 × 32.1 mm closed, five M3 × 16 countersunk screws from underneath</td></tr>
@@ -179,9 +178,8 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
   <tr><td>1</td><td>U3</td><td>Microchip MCP3008-I/P</td><td>DIP-16 <b>through-hole</b>. The <code>-I/SL</code> is the surface-mount version and will not fit</td></tr>
   <tr><td>1</td><td>—</td><td>DIP-16 socket, 7.62 mm rows, <b>machined (turned-pin)</b></td><td>So the converter is not soldered either. A stamped leaf socket can lose contact once warm, and the joystick then reads 31 mid-game</td></tr>
   <tr><td>2</td><td>J1, J2</td><td>Lumberg 0105 06</td><td>6-pin DIN 45322, 240°, right-angle PCB socket. The joystick ports</td></tr>
-  <tr><td>2</td><td>SW1, SW4</td><td>C&amp;K PTS645Vx31-2 LFS, or any 6 × 6 mm right-angle tactile with a round plunger</td><td>SW1 is RESET, SW4 is DISPLAY. <b>Right-angle</b>: the <code>31</code> is the right-angle body — a vertical one will not fit the pads. The case's holes are 5 mm round, 3.5 mm above the board</td></tr>
+  <tr><td>1</td><td>SW4</td><td>C&amp;K PTS645Vx31-2 LFS, or any 6 × 6 mm right-angle tactile with a round plunger</td><td>DISPLAY. <b>Right-angle</b>: the <code>31</code> is the right-angle body — a vertical one will not fit the pads. The case's hole is 5 mm round, 3.5 mm above the board. There is no reset button: <kbd>Pause</kbd> and <kbd>End</kbd> on the keyboard reset the machine</td></tr>
   <tr><td>1</td><td>J5</td><td>Adafruit 254, "MicroSD card breakout board+"</td><td>The card slot: a push-push socket with its own 3.3 V regulator and level shifter. Bought <b>without</b> its header fitted, or with the header taken off: it lies flat on the board on eight short wire links</td></tr>
-  <tr><td>1</td><td>J4</td><td>1 × 2 pin header, 2.54 mm pitch</td><td>Optional. For a second reset button off the board, on two wires with a Dupont housing. Leave it out if SW1 is enough</td></tr>
   <tr><td>4</td><td>C1–C4</td><td>10 nF ceramic disc, 5.00 mm lead pitch</td><td>The four joystick channels</td></tr>
   <tr><td>1</td><td>C5</td><td>100 nF ceramic disc, 5.00 mm lead pitch</td><td>The converter's supply</td></tr>
   <tr><td>1</td><td>C6</td><td>1 µF</td><td>Converter reference. Ceramic preferred; an electrolytic works — stripe toward ground</td></tr>
@@ -271,8 +269,7 @@ and every picture in this manual is traced from the same files.</p>
   <figcaption>The finished board from the front, rendered from its own design
   files by KiCad: the Pico and the Tang Nano along the back, the joystick
   sockets and the converter to their right, the headphone filter and jack on
-  the right-hand side, the microSD module in front of them, and RESET at the
-  front-left corner with J4 behind it.</figcaption>
+  the right-hand side, and the microSD module in front of them.</figcaption>
 </figure>
 
 <h4>Why it is laid out this way</h4>
@@ -283,7 +280,7 @@ sits under the HDMI socket, between the Nano's two header rows, so it is in
 reach of the hand that has just plugged the display in. The headphone jack and
 the microSD slot are on the right-hand side, because the rear edge has no room
 left: with the jack there too, the five parts would need 102.4 mm of a 100 mm
-edge. RESET is on the front.</p>
+edge.</p>
 
 <p><b>The Tang Nano's USB-C faces the front</b>, because HDMI is at its other
 end and only one end can be on the rear edge. A USB-C cable with a 90° plug goes
@@ -325,7 +322,7 @@ flat with its own solder joints against the board.</p>
   <figcaption>What is where, with both modules seated. The keyboard's
   micro-USB, HDMI and the joystick sockets are on the rear edge (the top here),
   with DISPLAY under the Nano's HDMI end; the headphone jack and the microSD
-  card are on the right; RESET is at the front.</figcaption>
+  card are on the right.</figcaption>
 </figure>
 
 
@@ -405,20 +402,15 @@ ones still to come are bare pads. The rear edge is at the top.</p>
 
 <div class="asm">
   <div>
-    <h4>Step 4 — The buttons: SW4, SW1 and J4</h4>
+    <h4>Step 4 — The DISPLAY button, SW4</h4>
     <p><b>SW4, DISPLAY, goes in now</b>, before the Nano's headers: it sits on
     the rear edge between the Nano's two header rows, under the module, and
     cannot be reached once the headers are on. Its plunger points out of the
-    rear edge.</p>
-    <p><b>SW1, RESET,</b> is at the front-left, its plunger out of the front
-    edge. Both hang 1.3 mm past the board's edge on purpose, so that the
-    plungers stand out of the case for a fingertip. Push each one fully down
-    and square to the edge before soldering.</p>
-    <p><b>J4 is optional</b>: a two-pin header behind SW1, wired in parallel
-    with it, for a second reset button on a pair of wires. The square pad is
-    reset, the other ground.</p>
+    rear edge, and it hangs 1.3 mm past the board's edge on purpose, so that
+    the plunger stands out of the case for a fingertip. Push it fully down and
+    square to the edge before soldering.</p>
   </div>
-  <figure><img src="img/asm_step4.svg" alt=""><figcaption>DISPLAY under the Nano's HDMI end, RESET at the front, J4 behind it.</figcaption></figure>
+  <figure><img src="img/asm_step4.svg" alt=""><figcaption>DISPLAY under the Nano's HDMI end.</figcaption></figure>
 </div>
 
 <div class="asm">
@@ -598,7 +590,7 @@ stays clean.</p>
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
   <tr><td>Back</td><td>Pico micro-USB, the keyboard (10 × 4.8 mm), with the USB-C cable's slot under it (6 × 6.5 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
   <tr><td>Right</td><td>PHONES (7 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
-  <tr><td>Front</td><td>RESET (5 mm round)</td></tr>
+  <tr><td>Front</td><td>— (no openings)</td></tr>
 </table>
 
 <p><b>The split.</b> The halves meet 3 mm above the board all round. That
@@ -783,7 +775,7 @@ the top half: take out the five screws underneath and lift the top half off firs
 <h2 class="part" data-hue="blue" data-part="Part six · A breadboard build" id="s-bb">Before you start</h2>
 
 <p class="lede">The same machine, wired up on a solderless breadboard in three
-stages — <b>first the FPGA, the keyboard bridge and the reset button, then the
+stages — <b>first the FPGA and the keyboard bridge, then the
 joysticks, then the headphone output.</b> Each stage ends with a test that
 fails loudly, so a mistake is found in the stage that made it rather than at
 the end with everything connected.</p>
@@ -892,12 +884,13 @@ supply, HDMI — plus a soldering iron for the socket and jack leads and a
 multimeter for the checks.</p>
 
 <!-- ---------------- stage 1 ---------------- -->
-<h3 class="sec newpage" data-stage="1" id="s-bb1">Stage 1 — the FPGA, the Pico and the reset button</h3>
+<h3 class="sec newpage" data-stage="1" id="s-bb1">Stage 1 — the FPGA and the Pico</h3>
 
 <p>The smallest machine that works: the Tang Nano producing a picture and
-reading its card, the Pico turning a USB keyboard into CoCo keystrokes, and a
-panel reset button. At the end of this stage it is a complete Color Computer
-with a keyboard.</p>
+reading its card, and the Pico turning a USB keyboard into CoCo keystrokes. At
+the end of this stage it is a complete Color Computer with a keyboard. There
+is no reset button to wire: <kbd>Pause</kbd> and <kbd>End</kbd> on the
+keyboard reset it.</p>
 
 <p>The Pico needs exactly three of its forty pins, all at the micro-USB end:
 <b>pin 1</b> (GP0, the serial line to the FPGA), <b>pin 3</b> (ground) and
@@ -908,21 +901,12 @@ wire.</p>
 <h4>The steps</h4>
 <!--BB:STEPS:1-->
 
-<div class="box tip">
-  <span class="h">Why the button uses opposite corners</span>
-  <p>A four-leg push button is two pairs of legs joined inside it, and which
-  pairs depends on which way round it went in. <b>Diagonally opposite legs are
-  always one from each pair</b>, so wiring to those works whichever way the
-  button was fitted. The FPGA pin has its own pull-up, so the button is just a
-  switch to ground — no resistor.</p>
-</div>
-
 
 <section class="wide">
 <figure>
   <img src="img/bb_stage1.svg" alt="">
   <figcaption>Stage 1. The Pico straddles the channel at the left-hand end,
-  the button at rows 24–26, and five jumpers come from the Nano. Each circled
+  and four jumpers come from the Nano. Each circled
   number is the step of that number on the page before.</figcaption>
 </figure>
 </section>
@@ -930,8 +914,7 @@ wire.</p>
 <figure class="detail fit">
   <img src="img/bb_stage1_detail.svg" alt="">
   <figcaption>Close-up of the left-hand end: the Pico across the channel at rows
-  1&ndash;20, pin 1 at c1, and the reset button across rows 24&ndash;26 with
-  its wires on diagonally opposite legs.</figcaption>
+  1&ndash;20, pin 1 at c1.</figcaption>
 </figure>
 
 <div class="box check">
@@ -949,8 +932,8 @@ wire.</p>
         <pre class="coco">PRINT 2+2
  4
 OK</pre></li>
-    <li><b>Tap</b> the button: a warm reset, back to <code>OK</code> with your
-        program kept. <b>Hold it a second</b>: a cold start, the banner again.
+    <li>Press <kbd>Pause</kbd>: a warm reset, back to <code>OK</code> with your
+        program kept. Press <kbd>End</kbd>: a cold start, the banner again.
         See <a class="xref" href="#s-reset"></a>.</li>
   </ol>
   <p>If the keyboard does nothing and the Pico blinks fast, the 5 V jumper
@@ -1227,7 +1210,6 @@ pin card; the joystick converter's own sixteen pins are charted in
   <tr><th>Signal</th><th>FPGA pin</th></tr>
   <tr><td>27 MHz clock</td><td>4 — LVCMOS18; that bank is locked to 1.8 V by the module's SDRAM</td></tr>
   <tr><td>S1 / S2 buttons (on the module)</td><td>88 / 87</td></tr>
-  <tr><td>RESET button (SW1, and J4 in parallel)</td><td>49</td></tr>
   <tr><td>DISPLAY button (SW4)</td><td>29</td></tr>
   <tr><td>HDMI clock ±</td><td>33, 34</td></tr>
   <tr><td>HDMI D0 / D1 / D2 ±</td><td>35, 36 / 37, 38 / 39, 40</td></tr>

@@ -44,9 +44,6 @@ module coco2_top (
     input  wire        btn_s1_n,     // pin 88, active low -- menu: next entry
     input  wire        btn_s2_n,     // pin 87, active low -- menu: open/select
 
-    // Panel switch on the right header, active low against the pin's own
-    // pull-up, so it is just a tactile switch to ground.
-    input  wire        btn_reset_n,  // pin 49: tap = warm reset, hold = cold
 
     // Extra copies of S1 and S2, in parallel with the module's own (the
     // first REV 6 had them on its front edge; nothing drives them now, and
@@ -251,6 +248,7 @@ module coco2_top (
     wire [6:0] act_idx;
     wire       decb_loaded;
     wire       dk_sig;
+    reg        key_reset, key_hard;    // Pause, End: see below
     reg [15:0] coco_rst_cnt = 16'hFFFF;
     wire       coco_rst_n = rst_n && (&coco_rst_cnt);
 
@@ -261,7 +259,7 @@ module coco2_top (
     // and run whatever the RAM powered up holding.
     always @(posedge pclk) begin
         if (!rst_n)                        coco_rst_cnt <= 16'd0;
-        else if (act_reset || act_basic || cart_busy_rst || panel_reset || panel_hard
+        else if (act_reset || act_basic || cart_busy_rst || key_reset || key_hard
                  || no_basic || rs_busy)
                                            coco_rst_cnt <= 16'd0;
         else if (!(&coco_rst_cnt))         coco_rst_cnt <= coco_rst_cnt + 16'd1;
@@ -286,62 +284,34 @@ module coco2_top (
     end
 
     // -----------------------------------------------------------------------
-    // Panel switches: RESET and soft POWER
+    // RESET and the cold start: Pause and End on the keyboard
     // -----------------------------------------------------------------------
     // A real CoCo's RESET is a warm start, and the machine only cold-starts
-    // when the warm-start flag at $0071 fails its check -- which is why the
-    // folk remedy for a wedged machine is to hold reset, or press it twice.
-    // The same distinction is worth having on a physical button, so a tap is
-    // the warm reset the hardware had and a hold is the cold start the menu
-    // offers.  One second is long enough not to be hit by accident and short
-    // enough not to feel broken.
-    wire       rst_btn_level;
-    reg [25:0] rst_hold;
-    reg        rst_hard_done;
-    reg        panel_reset, panel_hard;
-
-    localparam [25:0] HOLD_1S = 26'd27_000_000;
-
+    // when the warm-start flag at $0071 fails its check.  Pause is that warm
+    // reset and End the cold start the menu's HARD RESET is, each the moment
+    // the key goes down.  They were a panel switch -- tap warm, hold one
+    // second cold -- until 2026-11-25: its taps were missed too often, and the
+    // switch is off the board now.  kbd_bridge finds both keys in the
+    // keyboard's own HID report (0xA9).
+    wire kbd_pause, kbd_end;           // from kbd_bridge, below
+    reg  kbd_pause_d, kbd_end_d;
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
-            rst_hold      <= 26'd0;
-            rst_hard_done <= 1'b0;
-            panel_reset   <= 1'b0;
-            panel_hard    <= 1'b0;
+            kbd_pause_d <= 1'b0; kbd_end_d <= 1'b0;
+            key_reset   <= 1'b0; key_hard  <= 1'b0;
         end else begin
-            panel_reset <= 1'b0;
-            panel_hard  <= 1'b0;
-            if (rst_btn_level) begin
-                // Held.  Fire the cold start once, the moment the second
-                // elapses, rather than waiting for release: the machine going
-                // dead under your thumb is the feedback that it worked.
-                if (rst_hold != HOLD_1S) rst_hold <= rst_hold + 26'd1;
-                else if (!rst_hard_done) begin
-                    rst_hard_done <= 1'b1;
-                    panel_hard    <= 1'b1;
-                end
-            end else begin
-                // Released.  A tap is a warm reset; a hold has already acted.
-                if (|rst_hold && !rst_hard_done) panel_reset <= 1'b1;
-                rst_hold      <= 26'd0;
-                rst_hard_done <= 1'b0;
-            end
+            kbd_pause_d <= kbd_pause;
+            kbd_end_d   <= kbd_end;
+            key_reset   <= kbd_pause & ~kbd_pause_d;
+            key_hard    <= kbd_end   & ~kbd_end_d;
         end
     end
 
-    // Soft power lived here and is gone.  Two different pins were tried for a
-    // second switch and neither responded -- 55 turned out to be a
-    // configuration pin, and 79 did not work either -- so the one switch that
-    // does work carries both jobs, which is what a real CoCo's single reset
-    // button does anyway.
     // one millisecond tick times every button (see buttons.v)
     wire btn_tick;
     button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
     wire btn_arm;
     button_arm_tick barm (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm));
-
-    button_debounce btnr (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_reset_n),
-                          .level(rst_btn_level), .press());
 
     button_debounce btn1 (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm), .btn_n(btn_s1_n & btn2_s1_n),
                           .level(s1_level), .press(s1_press));
@@ -690,7 +660,7 @@ module coco2_top (
         // autostarted again and there was no way back to BASIC except the
         // BASIC row.  Forget the image as well and the cold start finds an
         // empty slot, which is what a power cycle looks like.
-        else if (act_hard || panel_hard || act_rset) cart_loaded <= 1'b0;
+        else if (act_hard || key_hard || act_rset) cart_loaded <= 1'b0;
         else if (cart_busy)               cart_loaded <= 1'b1;
         // A ROM that is not a disk ROM is not a cartridge: hold this clear and
         // the machine comes up on its built-in BASIC instead of autostarting
@@ -742,7 +712,8 @@ module coco2_top (
         .key_pos(br_key_pos), .key_pos_stb(br_key_stb),
         .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
         .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
-        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok)
+        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok),
+        .key_pause(kbd_pause), .key_end(kbd_end)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -1104,7 +1075,7 @@ module coco2_top (
     // A reset winds it back (a mount and the power-up do already).
     wire [31:0] tape_head, tape_seek_pos;
     wire        tape_moved, tape_seek, tape_home, tape_atend;
-    wire        tape_rew = act_reset || act_basic || act_hard || panel_reset || panel_hard
+    wire        tape_rew = act_reset || act_basic || act_hard || key_reset || key_hard
                         || act_trew;
 
     menu_overlay overlay (
@@ -1186,7 +1157,7 @@ module coco2_top (
         .tape_listed(tape_listed),
         .ren_req(act_ren), .ren_keys(ren_keys), .ren_ok(ren_ok),
         .ren_err(ren_err), .ren_why(ren_why),
-        .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || panel_hard),
+        .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || key_hard),
         .rset_req(act_rset), .rset_std(act_rstd), .rs_idx(rs_idx), .rs_seen(rs_seen),
         .rs_std(rs_std), .rs_busy(rs_busy),
         .act_idx(au_go ? au_idx : act_idx),

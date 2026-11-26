@@ -59,7 +59,6 @@ You supply the ROMs. Nothing in this project contains Color BASIC; see
 | 1 | U3 | **MCP3008-I/P** | DIP-16 **through-hole**. `-I/SL` is the SOIC and will not fit |
 | 1 | — | DIP-16 socket, 7.62 mm rows, **machined (turned-pin)** | so the ADC is not soldered either. A stamped leaf socket on the first board lost contact once warm: the stick worked cold and read 31 after some play |
 | 2 | J1, J2 | **Lumberg 0105 06** | 6-pin DIN 45322, 240°, right-angle PCB socket |
-| 1 | SW1 | **C&K PTS645Vx31-2 LFS** | 6 × 6 mm tactile, **right-angle**. The `31` is the right-angle body; a vertical one will not fit the pads |
 | 5 | C1–C5 | 10 nF ceramic disc, **5.00 mm lead pitch** | four joystick channels + ADC VDD |
 | 1 | C6 | 1 µF | ADC VREF. Ceramic preferred; electrolytic works — stripe toward ground |
 
@@ -202,11 +201,8 @@ that one pin 6.
 
 **7. J3, the headphone jack**, on the east edge, barrel out over the edge.
 
-**8. SW1, the reset switch**, at the south-east corner. It is **fitted turned
-through 180°** from the way the footprint draws it, so the plunger faces out
-of the south edge and can be pressed from outside a case.
-**J4**, just west of it, is optional: a 2-pin 2.54 mm header in parallel with
-SW1 for a reset button mounted off the board on two wires.
+(There is no reset switch to fit any more: SW1 and J4 were dropped on
+2026-11-25, and a board that has their pads can leave them empty.)
 
 ### Before you plug anything in
 
@@ -380,17 +376,15 @@ its USB socket belongs to the keyboard and it never appears on a PC:
 | slow blink, ~1 per 2 s | keyboard or gamepad attached and being read |
 | dark | not running, or no power |
 
-### The reset button
+### Resetting
 
-| Action | |
+| Key | |
 |---|---|
-| tap | warm reset |
-| **hold one second** | cold start |
+| **Pause** | warm reset, as a real CoCo's reset button |
+| **End** | cold start |
 
-That is what a real CoCo's single reset button does — which is why the folk
-remedy for a wedged machine was pressing reset twice. Holding fires the cold
-start the moment the second elapses rather than on release, so the machine
-going dead under your thumb is the feedback that it worked.
+On the Tang09, Pause is BREAK and **Shift+End** resets (plain End is TangOS's
+editing key).
 
 ---
 

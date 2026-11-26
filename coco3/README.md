@@ -181,7 +181,6 @@ it, the case and the wiring. This core drives the same pins:
 |---|---|
 | 27 MHz clock | 4 (LVCMOS33: the embedded SDRAM holds bank 7 at 3.3 V) |
 | S1 / S2 buttons (on the Nano) | 88 / 87 |
-| Reset switch | 49 |
 | DISPLAY button (REV 6 board) | 29 |
 | HDMI clock ± / D0 / D1 / D2 ± | 33,34 / 35,36 / 37,38 / 39,40 |
 | microSD CS / MOSI / CLK / MISO (the Nano's own slot) | 81 / 82 / 83 / 84 |
@@ -200,8 +199,10 @@ bind the in-package SDRAM to the top level's `O_sdram_*` ports.
 card comes up there, the board's socket is tried once, and the machine stays
 on whichever answered. The socket not in use gets no clock.
 
-**The reset switch** goes between pin 49 and ground. A **tap** is a warm
-reset; **held for a second** it is a cold start.
+**Reset** is two keys on the keyboard: **Pause** is a warm reset, as a real
+CoCo's button is, and **End** a cold start (the menu's HARD RESET).  The
+bridge forwards both in the keyboard's own report (frame 0xA9).  Pin 49 was a
+panel reset switch until 2026-11-25; the board no longer has one.
 
 **LEDs**, active low, pin 20 down to pin 15: PLL lock, CoCo running, menu
 open, keyboard bridge alive, S2 seen, S1 seen.

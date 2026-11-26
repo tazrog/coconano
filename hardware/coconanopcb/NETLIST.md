@@ -14,7 +14,7 @@ reach in at the front.
 |---|---|
 | **Rear edge**, left to right | **Pico** micro-USB (the keyboard, through its OTG adapter), **Tang Nano** HDMI with **SW4**, the **DISPLAY** button, under it, **J2 JOY LEFT**, **J1 JOY RIGHT** |
 | **Right side** | **J3 PHONES** near the rear corner; **J5**, the microSD module (Adafruit 254), its card slot out of the right edge further forward |
-| **Front edge** | **SW1 RESET** (a right-angle tactile) |
+| **Front edge** | nothing. RESET was SW1 here, a right-angle tactile with the J4 header in parallel; both went on 2026-11-25, when Pause and End on the keyboard took over the warm and cold reset |
 
 **The Nano's USB-C goes to the rear on a cable.** The Tang Nano has HDMI at
 one end and USB-C at the other, so only one of them can be on the rear edge;
@@ -99,7 +99,7 @@ takes a moment and makes that impossible.
 
 | Net | Goes to |
 |---|---|
-| `GND` | Nano pads 20, 22, 35; Pico pins 3, 8, 13, 18, 23, 28, 33, 38; U3 pins 9, 14 and 5–8 (CH4–CH7); J1/J2 pin 3 and both shield lugs; C1–C6 return; SW1 |
+| `GND` | Nano pads 20, 22, 35; Pico pins 3, 8, 13, 18, 23, 28, 33, 38; U3 pins 9, 14 and 5–8 (CH4–CH7); J1/J2 pin 3 and both shield lugs; C1–C6 return; SW4 |
 | `+3V3` | Nano pad 19 (3V3); U3 pin 16 (VDD) and pin 15 (VREF); C5, C6; **J1 pin 5 and J2 pin 5** |
 | `+5V` | Nano pad 21 (5 V); Pico pin 40 (VBUS); J5 pin 1 (SD module 5V) |
 
@@ -435,21 +435,12 @@ before. The one thing that does change: on REV 1-5 pin 6 was wired in
 parallel with fire 1, so a stick whose only working button is on pin 6 fired
 fire 1 there. On REV 6 that button is fire 2, which CoCo 2 games do not
 read.
-| `RESET_N` | SW1 pin 1 and J4 pin 1 (square); SW1 pin 2 and J4 pin 2 to GND | Nano pad 32 | 49 |
 
 No pull-ups: those three FPGA pins are constrained `PULL_MODE=UP`.
 
-SW1 is a **right-angle** tactile switch on the front edge, its plunger facing
-out of the board edge so it can be pressed from outside a case. It hangs
-**1.3 mm past the edge** (`TACT_OUT` in `build_pcb.py`), as SW4 does at the
-rear: the PTS645's plunger is only 0.56 mm proud of its body (7.35 mm deep
-overall), and the overhang is what lets it stand out of the case for a
-fingertip. That still keeps the pads' copper 0.67 mm inside the edge. The footprint
-draws its actuator toward -Y, so it is fitted turned through 180 degrees, and
-`build_pcb.py` checks that its contacts ended up in front of its pegs.
-
-J4 is wired in parallel: a push button across its two pins resets the machine
-exactly as SW1 does.
+Nano pad 32 (FPGA 49) was `RESET_N`, the front-edge RESET switch SW1 and
+the J4 header in parallel with it.  Both are gone (2026-11-25): Pause and End
+on the keyboard are the warm and the cold reset, and the pad is unconnected.
 
 ## The DISPLAY button
 
@@ -481,11 +472,11 @@ a display that shows nothing: press, wait a moment, press again. The menu's
 settings rows and the S1 / S2 holds change the same saved bits, so all of them
 agree; an S2 hold steps through the modes exactly as a press of DISPLAY does.
 
-It is a right-angle tactile, the same **PTS645Vx31-2LFS** as RESET, on the
+It is a right-angle tactile, a **PTS645Vx31-2LFS** (RESET's part, when there was one), on the
 **rear edge directly under the Tang Nano's HDMI socket**, between the module's
 two header rows, its plunger out of the rear edge below the HDMI plug. The
 Nano stands 8.5 mm up on its female headers and the switch is 3.9 mm tall, so
-it fits underneath. Like SW1 it hangs 1.3 mm past the edge, so it can be
+it fits underneath. It hangs 1.3 mm past the edge (`TACT_OUT` in `build_pcb.py`: the PTS645's plunger is only 0.56 mm proud of its body), so it can be
 pressed with a fingertip through the case. **Solder it before the Nano goes
 in.** Its courtyard
 overlaps the Nano's on purpose; `coconanopcb.kicad_dru` excuses exactly that
@@ -602,10 +593,10 @@ through-hole and the smallest feature is a 0.3 mm trace with 0.2 mm clearance.
 - Right side: J3, barrel out of the edge; its filter (R10-R12, C10-C12) south of it
 - Middle: U3 and C1-C6 below the DIN sockets
 - Rear edge, under the Nano's HDMI end: SW4, the DISPLAY button
-- Front edge: SW1; J4 just behind it
+- Front edge: nothing
 - Right side, front half: J5, the microSD module, slot out of the edge
 - In front of the Nano's USB-C: nothing, for the 90° plug
-- GND is a pour on both layers, except the top copper under the SD module (310 tracks, 33 vias, REV 6)
+- GND is a pour on both layers, except the top copper under the SD module (295 tracks, 33 vias, REV 6)
 
 `render.py` makes 3D pictures of the board, bare and populated, in
 `renders/` (the USB-C extension's 90° plug is drawn in, to show its space).
@@ -639,7 +630,7 @@ Generated entirely by `build_pcb.py` (placement, nets, routing, pour) with
 file *is* the source. `build_pcb.py` owns the board outline and hands the
 router its grid, so the two cannot drift apart.
 
-REV 6: 30 nets, 310 tracks, 32 vias, every net routed, **DRC clean: 0
+REV 6: 25 nets, 295 tracks, 33 vias, every net routed, **DRC clean: 0
 violations, 0 unconnected items**. `check_pcb.py` compares the finished board
 against `netlist.json` on top of that, `check_pins.py` checks the net table
 against Sipeed's labels, `coco2.cst` and the datasheets, and `make_fab.sh`
@@ -676,10 +667,8 @@ Distributor links, and why a cheaper DIN socket is a risk, are in
 | U2 | Raspberry Pi Pico | on 2 x 1x20 female header |
 | U3 | MCP3008-I/P | DIP-16, fit a **machined (turned-pin)** socket: a stamped one lost contact when warm on the first board |
 | J1, J2 | Lumberg 0105 06 | 6-pin DIN 45322 240° right-angle PCB socket |
-| SW1 | right-angle tactile, PTS645Vx31-2LFS | RESET; plunger out of the front edge |
 | SW4 | right-angle tactile, PTS645Vx31-2LFS | DISPLAY. Under the Nano's HDMI end, plunger out of the rear edge; fit before the Nano |
 | J5 | Adafruit 254 MicroSD card breakout board+ (push-push socket, regulator, 74HC4050), 8-pin 5V 3V GND CLK DO DI CS CD | **no header**: soldered flat with eight short wires, card slot out of the right edge |
-| J4 | 1x2 pin header, 2.54 mm | optional: off-board reset button, in parallel with SW1 |
 | C1–C4 | 10 nF ceramic disc | 5.00 mm lead pitch |
 | C5 | 100 nF ceramic disc | MCP3008 VDD decoupling (10 nF on REV 5; 100 nF is the datasheet's value) |
 | C6 | 1 µF | ceramic preferred; electrolytic works, mind the polarity |

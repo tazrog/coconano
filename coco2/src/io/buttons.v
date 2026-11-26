@@ -84,23 +84,39 @@ module button_debounce #(
             // with no pressed sample in it: 100-200 ms of rest.  The period
             // is timed by one counter for every button, not one each -- the
             // CoCo 3 fills its FPGA to the last LUT.
+            // The pin is looked at once a millisecond (tick), not every
+            // clock.  Seen every clock, a single-clock glitch -- noise on a
+            // long lead to a case switch -- in each 100 ms kept the button
+            // from ever arming: the CoCo 2's RESET did nothing at all, tap or
+            // hold.  A pin truly held low is still low at every tick.
             level <= 1'b0;
             press <= 1'b0;
-            if (sync)          dirty <= 1'b1;
+            if (sync && tick)  dirty <= 1'b1;
             else if (arm_tick) begin
                 if (!dirty)    armed <= 1'b1;
                 dirty <= 1'b0;
             end
         end else begin
+            // Looked at once a millisecond, and the count is an integrator,
+            // not a run length: a millisecond at the new level adds one, a
+            // millisecond back at the old one takes one away.  A run length
+            // -- any sample at the old level zeroes it -- needed 10 ms of
+            // unbroken contact, and a slightly chattery switch never gave a
+            // short tap that: the CoCo 2's RESET did a hold's cold start
+            // every time and a tap's warm one only now and then.  A press
+            // that is closed most of the time now gets through; a blip
+            // shorter than DEBOUNCE_MS still does not.
             press <= 1'b0;
-            if (sync == level) begin
-                count <= {CW{1'b0}};
-            end else if (count == DEBOUNCE_MS[CW-1:0]) begin
-                count <= {CW{1'b0}};
-                level <= sync;
-                press <= sync;          // pulse only on the press, not release
-            end else if (tick) begin
-                count <= count + {{(CW-1){1'b0}}, 1'b1};
+            if (tick) begin
+                if (sync != level) begin
+                    if (count == DEBOUNCE_MS[CW-1:0] - {{(CW-1){1'b0}}, 1'b1}) begin
+                        count <= {CW{1'b0}};
+                        level <= sync;
+                        press <= sync;  // pulse only on the press, not release
+                    end else
+                        count <= count + {{(CW-1){1'b0}}, 1'b1};
+                end else if (count != {CW{1'b0}})
+                    count <= count - {{(CW-1){1'b0}}, 1'b1};
             end
         end
     end

@@ -48,16 +48,8 @@ IO_PORT "led[5]" IO_TYPE=LVCMOS33 DRIVE=8;
 IO_LOC  "btn_s2_n" 87;
 IO_PORT "btn_s2_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 
-// Panel switch on the right header, position 12 from the USB-C end.  It uses
-// the pin's own pull-up, so it is a bare tactile switch to ground.
-//
-// This is pin 49 because it is the only one that responded.  55 is
-// SSPI_CS_N/D0, a dual-purpose configuration pin that Gowin leaves in its
-// configuration function unless the bitstream releases it, and 79 did not
-// work either -- so the second switch was dropped and this one does both
-// jobs, tap for a warm reset and hold for a cold start.
-IO_LOC  "btn_reset_n" 49;
-IO_PORT "btn_reset_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+// Pin 49 was the panel RESET switch.  It is gone (2026-11-25): Pause and End
+// on the keyboard reset the machine, and the board no longer has the switch.
 
 // --- the CoCo Nano board's panel switches (hardware/coconanopcb, REV 6) -----
 // Extra S1 and S2 inputs, each ANDed with the button on the module (the

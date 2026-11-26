@@ -110,10 +110,6 @@
 <circle cx="674.9" cy="263.9" r="5.2" fill="#1b2a20"/>
 <rect x="666.8" y="240.8" width="16.1" height="11.2" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="674.9" cy="246.3" r="5.2" fill="#1b2a20"/>
-<rect x="84.4" y="674.4" width="11.9" height="11.9" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="90.4" cy="680.4" r="3.5" fill="#1b2a20"/>
-<ellipse cx="90.4" cy="698.1" rx="6.0" ry="6.0" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="90.4" cy="698.1" r="3.5" fill="#1b2a20"/>
 <rect x="514.7" y="574.5" width="11.9" height="11.9" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="520.7" cy="580.5" r="3.9" fill="#1b2a20"/>
 <ellipse cx="520.7" cy="598.3" rx="6.0" ry="6.0" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
@@ -142,14 +138,6 @@
 <circle cx="541.8" cy="456.3" r="2.8" fill="#1b2a20"/>
 <ellipse cx="613.0" cy="456.3" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="613.0" cy="456.3" r="2.8" fill="#1b2a20"/>
-<ellipse cx="150.0" cy="764.1" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="150.0" cy="764.1" r="4.5" fill="#1b2a20"/>
-<ellipse cx="101.0" cy="764.1" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="101.0" cy="764.1" r="4.5" fill="#1b2a20"/>
-<ellipse cx="141.3" cy="781.5" rx="6.1" ry="6.1" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="141.3" cy="781.5" r="3.5" fill="#1b2a20"/>
-<ellipse cx="109.8" cy="781.5" rx="6.1" ry="6.1" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="109.8" cy="781.5" r="3.5" fill="#1b2a20"/>
 <ellipse cx="261.7" cy="120.6" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="261.7" cy="120.6" r="4.5" fill="#1b2a20"/>
 <ellipse cx="310.7" cy="120.6" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>

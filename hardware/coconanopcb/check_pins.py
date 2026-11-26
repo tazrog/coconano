@@ -40,7 +40,7 @@ cst = open(os.path.join(HERE, "..", "..", "coco2", "constraints", "coco2.cst")).
 port_at = {pin: port for port, pin in re.findall(r'^IO_LOC\s+"([^"]+)"\s+(\d+)', cst, re.M)}
 PORT_NET = {"adc_cs_n": "ADC_CS", "adc_sclk": "ADC_CLK", "adc_mosi": "ADC_DIN",
             "adc_miso": "ADC_DOUT", "kbd_serial": "KBD_TX", "joy_btn_right_n": "FIRE_R",
-            "joy_btn_left_n": "FIRE_L", "joy_btn2_right_n": "FIRE2_R", "joy_btn2_left_n": "FIRE2_L", "btn_reset_n": "RESET_N", "audio_pwm": "AUD_RAW",
+            "joy_btn_left_n": "FIRE_L", "joy_btn2_right_n": "FIRE2_R", "joy_btn2_left_n": "FIRE2_L", "audio_pwm": "AUD_RAW",
             "sd2_cs": "SD_CS", "sd2_mosi": "SD_MOSI", "sd2_clk": "SD_SCK", "sd2_miso": "SD_MISO",
             "btn_vid_n": "VID_BTN_N"}
 used = set()
@@ -94,9 +94,8 @@ for ref, side, fire, fire2 in (("J1", "1", "FIRE_R", "FIRE2_R"), ("J2", "2", "FI
     for p, n in (("1", "+3V3"), ("2", "GND"), ("3", "JOY%s_X" % side), ("4", fire),
                  ("5", "JOY%s_Y" % side), ("8", fire2), ("E1", "GND"), ("E2", "GND")):
         want(ref, p, n, "DIN hole %s" % p)
-# --- the reset switch and its header, in parallel ---------------------------------
-for ref in ("SW1", "J4"):
-    want(ref, "1", "RESET_N", "reset"); want(ref, "2", "GND", "reset return")
+# --- no reset switch: RESET is Pause on the keyboard (2026-11-25) -----------------
+want("U1", "32", None, "FPGA 49: the old RESET switch's pin, now free")
 for pad in ("23", "25"):          # FPGA 76, 42: the front S1/S2 of REV 6 before 2026-11-08
     want("U1", pad, None, "no front S1/S2")
 # --- the DISPLAY button, to ground ------------------------------------------------
@@ -147,5 +146,5 @@ for ref, gap, name in (("U1", 20.32, "Tang Nano"), ("U2", 17.78, "Pico"), ("U3",
 if fails:
     print("PIN CHECK FAILED:"); [print("  " + f) for f in fails]; sys.exit(1)
 print("pins: Nano pads match Sipeed's labels and coco2.cst (%d FPGA signals), Pico and MCP3008 "
-      "match their datasheets, J1/J2 match the buzzed-out DIN mapping, SW1 and J4 in parallel, the DISPLAY button and the SD module, "
+      "match their datasheets, J1/J2 match the buzzed-out DIN mapping, no reset switch, the DISPLAY button and the SD module, "
       "header rows 20.32 / 17.78 / 7.62 mm on 2.54 pitch" % len(used))

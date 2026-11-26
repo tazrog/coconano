@@ -35,7 +35,6 @@ module tang09_top (
     input  wire        clk27,
     input  wire        btn_s1_n,          // pin 88: reset
     input  wire        btn_s2_n,          // pin 87: break (NMI)
-    input  wire        btn_reset_n,       // pin 49: reset
     input  wire        btn2_s1_n,         // pin 76: reset (board copy)
     input  wire        btn2_s2_n,         // pin 42: break (board copy)
     input  wire        btn_vid_n,         // pin 29: DISPLAY -- readable at $FE0E
@@ -134,9 +133,10 @@ module tang09_top (
     // wired to something else, or a floating pin can never hold the machine
     // in reset (the Tang Nano's own S1/S2 and the board's copies differ).
     // Then two flops and 10 ms of agreement.
-    wire [2:0] rst_pins = {btn_s1_n, btn2_s1_n, btn_reset_n};
+    // (pin 49, the board's RESET switch, is gone: 2026-11-25)
+    wire [1:0] rst_pins = {btn_s1_n, btn2_s1_n};
     wire [1:0] nmi_pins = {btn_s2_n, btn2_s2_n};
-    reg  [2:0] rst_s0, rst_s1, rst_idle;
+    reg  [1:0] rst_s0, rst_s1, rst_idle;
     reg  [1:0] nmi_s0, nmi_s1, nmi_idle;
     always @(posedge sysclk) begin
         rst_s0 <= rst_pins; rst_s1 <= rst_s0;
@@ -166,12 +166,16 @@ module tang09_top (
     end
 
     wire kbd_cad;
+    // Shift+End resets, as Ctrl+Alt+Delete does; Pause is BREAK, as S2 is.
+    // The CoCos use plain End and Pause for their resets (2026-11-25); here
+    // plain End is the line editor's K_END, so it takes Shift.
+    wire kbd_shend, kbd_pause;          // from the keyboard, below
     reg  soft_rst;
     reg [7:0] warm_cnt;
     reg  crst_n;                         // CPU and I/O registers
     always @(posedge sysclk or negedge srst_n)
         if (!srst_n) begin warm_cnt <= 8'd0; crst_n <= 1'b0; end
-        else if (b_rst || soft_rst || kbd_cad) begin warm_cnt <= 8'd0; crst_n <= 1'b0; end
+        else if (b_rst || soft_rst || kbd_cad || kbd_shend) begin warm_cnt <= 8'd0; crst_n <= 1'b0; end
         else if (warm_cnt != 8'hFF) warm_cnt <= warm_cnt + 8'd1;
         else crst_n <= 1'b1;
 
@@ -413,6 +417,21 @@ module tang09_top (
         .pad_ax0(pad0), .pad_ax1(pad1), .pad_ax2(pad2), .pad_ax3(pad3),
         .pad_btn(pad_btn), .pad_ok(pad_ok), .cad(kbd_cad)
     );
+    function held;                       // is this usage among the keys held?
+        input [47:0] k;
+        input [7:0]  u;
+        begin
+            held = k[7:0] == u || k[15:8] == u || k[23:16] == u
+                || k[31:24] == u || k[39:32] == u || k[47:40] == u;
+        end
+    endfunction
+    reg kbd_shend_r, kbd_pause_r;        // registered: they fan out to resets
+    always @(posedge sysclk) begin
+        kbd_shend_r <= (held_mod[1] | held_mod[5]) && held(held_keys, 8'h4D);
+        kbd_pause_r <= held(held_keys, 8'h48);
+    end
+    assign kbd_shend = kbd_shend_r;
+    assign kbd_pause = kbd_pause_r;
 
     // --- joysticks ----------------------------------------------------------
     wire [7:0] adc0, adc1, adc2, adc3;
@@ -576,7 +595,7 @@ module tang09_top (
     wire [7:0] irq_vec = {irq_stat[7:3], ev_avail, irq_stat[1:0]};
     assign nIRQ  = ~|(irq_vec & irq_en);
     assign nFIRQ = ~|(irq_vec & firq_en);
-    always @(posedge sysclk) nmi_n <= !b_nmi;
+    always @(posedge sysclk) nmi_n <= !(b_nmi || kbd_pause);
 
     reg [9:0]  us_acc;
     reg [9:0]  ms_sub;

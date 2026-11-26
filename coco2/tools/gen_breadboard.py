@@ -89,7 +89,8 @@ def wire(stage, colour, a, b, text, lead=False):
     STEPS.append(dict(kind="wire", stage=stage, colour=colour, a=a, b=b,
                       text=text, lead=lead))
 
-# ---- stage 1: the Tang Nano, the Pico and the reset button -----------------
+# ---- stage 1: the Tang Nano and the Pico ---------------------------------------
+# (no reset button since 2026-11-25: Pause and End on the keyboard reset)
 wire(1, "black", nano("GND", ("A", 20)), ("rail", "T-", 52),
      "Ground from the Nano to the <b>top blue (&minus;)</b> rail, straight below it.")
 wire(1, "red", nano("3V3", ("A", 19)), ("rail", "T+", 51),
@@ -110,13 +111,6 @@ wire(1, "yellow", nano("31"), ("bb", 1, "a"),
 wire(1, "orange", nano("5V"), ("bb", 1, "j"),
      "5&nbsp;V: %s to <b>j1</b>, Pico pin 40 (VBUS). <b>Straight to the "
      "Pico &mdash; never to a rail.</b>" % nano_desc(nano("5V")))
-part(1, "SW1", "button",
-     "The <b>reset button</b> across the channel at rows 24&ndash;26, "
-     "legs in <b>e24 f24 e26 f26</b>.")
-wire(1, "white", nano("49"), ("bb", 24, "a"),
-     "%s to <b>a24</b>, one corner of the button." % nano_desc(nano("49")))
-wire(1, "black", ("bb", 26, "j"), ("rail", "T-", 26),
-     "The <b>diagonally opposite</b> corner, <b>j26</b>, to the top blue rail.")
 
 # ---- stage 2: the joystick converter and two sockets -----------------------
 part(2, "U3", "mcp3008",
@@ -620,7 +614,7 @@ def render(stage):
     s.add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">'
           % (W, H, W, H))
     s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
-    titles = {1: "STAGE 1  ·  THE TANG NANO, THE PICO AND THE RESET BUTTON",
+    titles = {1: "STAGE 1  ·  THE TANG NANO AND THE PICO",
               2: "STAGE 2  ·  THE JOYSTICK CONVERTER AND TWO SOCKETS",
               3: "STAGE 3  ·  THE HEADPHONE OUTPUT"}
     s.add('<rect x="0" y="0" width="%d" height="50" fill="#1c1a17"/>' % W)
@@ -704,7 +698,7 @@ def part_anchor(st):
 # Every pin, big enough to read at the bench, coloured by the stage that uses
 # it.  The functions are from constraints/coco2.cst.
 PIN_USE = {
-    "31": (1, "keyboard link"), "49": (1, "reset button"), "5V": (1, "5 V to Pico"),
+    "31": (1, "keyboard link"), "5V": (1, "5 V to Pico"),
     "73": (2, "SPI CS"), "74": (2, "SPI CLK"), "75": (2, "SPI DIN"), "77": (2, "SPI DOUT"),
     "51": (2, "right fire"), "48": (2, "left fire"), "86": (3, "audio out"),
     "85": ("x", "microSD — leave"), "80": ("x", "microSD — leave"),
@@ -1004,7 +998,6 @@ LEAD_NAME.update({lead: "pin %d (%s)" % (pin, lead) for pin, lead, *_ in DIN_PIN
 NOTES = [
     ("Nano", "3V3", "The only supply any rail ever carries."),
     ("Nano", "5V", "Straight to the Pico &mdash; never to a rail."),
-    ("text", "diagonally opposite", "The corner diagonally opposite step 10's &mdash; whichever way the button went in."),
     ("Nano", "77", "Header A's 4th pin, 85, is skipped: it belongs to the microSD slot."),
     ("ref", "C6", "If it is an electrolytic, its stripe goes to the blue rail."),
     ("lead", "V+", "3.3 V here &mdash; on a real CoCo this pin is 5 V."),
@@ -1030,10 +1023,6 @@ def occupants():
         put(k, "c", 1, "Pico pin %d%s" % (k, " (%s)" % PICO_NAME[k] if k in PICO_NAME else ""), "U2")
         p = 41 - k
         put(k, "h", 1, "Pico pin %d%s" % (p, " (%s)" % PICO_NAME[p] if p in PICO_NAME else ""), "U2")
-    put(24, "e", 1, "reset button, one leg", "SW1")
-    put(26, "f", 1, "reset button, opposite leg", "SW1")
-    put(24, "f", 1, "reset button (unused leg)", "SW1")
-    put(26, "e", 1, "reset button (unused leg)", "SW1")
     for pin, name, *_ in MCP_PINS:
         r, l = mcp_hole(pin)
         put(r, l, 1, "MCP3008 pin %d (%s)" % (pin, name), "U3")

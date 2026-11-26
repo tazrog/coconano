@@ -101,10 +101,6 @@
 <circle cx="674.9" cy="263.9" r="5.2" fill="#1b2a20"/>
 <rect x="666.8" y="240.8" width="16.1" height="11.2" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="674.9" cy="246.3" r="5.2" fill="#1b2a20"/>
-<rect x="84.4" y="674.4" width="11.9" height="11.9" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="90.4" cy="680.4" r="3.5" fill="#1b2a20"/>
-<ellipse cx="90.4" cy="698.1" rx="6.0" ry="6.0" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="90.4" cy="698.1" r="3.5" fill="#1b2a20"/>
 <rect x="514.7" y="574.5" width="11.9" height="11.9" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="520.7" cy="580.5" r="3.9" fill="#1b2a20"/>
 <ellipse cx="520.7" cy="598.3" rx="6.0" ry="6.0" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
@@ -133,14 +129,6 @@
 <circle cx="541.8" cy="456.3" r="2.8" fill="#1b2a20"/>
 <ellipse cx="613.0" cy="456.3" rx="5.6" ry="5.6" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="613.0" cy="456.3" r="2.8" fill="#1b2a20"/>
-<ellipse cx="150.0" cy="764.1" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="150.0" cy="764.1" r="4.5" fill="#1b2a20"/>
-<ellipse cx="101.0" cy="764.1" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="101.0" cy="764.1" r="4.5" fill="#1b2a20"/>
-<ellipse cx="141.3" cy="781.5" rx="6.1" ry="6.1" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="141.3" cy="781.5" r="3.5" fill="#1b2a20"/>
-<ellipse cx="109.8" cy="781.5" rx="6.1" ry="6.1" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
-<circle cx="109.8" cy="781.5" r="3.5" fill="#1b2a20"/>
 <ellipse cx="261.7" cy="120.6" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
 <circle cx="261.7" cy="120.6" r="4.5" fill="#1b2a20"/>
 <ellipse cx="310.7" cy="120.6" rx="7.4" ry="7.4" fill="#d4ab47" stroke="#7a5f1f" stroke-width="0.8"/>
@@ -360,9 +348,6 @@
 <circle cx="461.4" cy="137.5" r="23.8" fill="#3a3a3a"/>
 <rect x="660.9" y="240.4" width="81.8" height="81.8" rx="3" fill="#262626" stroke="#000" stroke-width="1.5"/>
 <rect x="738.5" y="260.4" width="23.8" height="42.0" rx="2" fill="#9aa0a6"/>
-<rect x="81.5" y="671.5" width="17.8" height="35.6" rx="1" fill="#232323"/>
-<rect x="87.6" y="677.6" width="5.6" height="5.6" fill="#d4ab47"/>
-<rect x="87.6" y="695.3" width="5.6" height="5.6" fill="#d4ab47"/>
 <rect x="512.5" y="555.4" width="219.0" height="176.3" rx="3" fill="#2456d6" stroke="#0f2c5c" stroke-width="1.5" opacity="0.92"/>
 <rect x="622.4" y="594.6" width="105.0" height="98.0" rx="2" fill="#e6e8ec"/>
 <circle cx="520.7" cy="580.5" r="5.6" fill="#d4ab47"/>
@@ -379,8 +364,6 @@
 <circle cx="639.9" cy="379.3" r="9.5" fill="#e0c98f" stroke="#8a7547" stroke-width="1.4"/>
 <line x1="541.8" y1="456.3" x2="613.0" y2="456.3" stroke="#b8b8b8" stroke-width="2.4"/>
 <circle cx="541.8" cy="456.3" r="9.5" fill="#e0c98f" stroke="#8a7547" stroke-width="1.4"/>
-<rect x="102.8" y="755.7" width="45.1" height="33.2" rx="2" fill="#e8e8e8" stroke="#555" stroke-width="1.5"/>
-<rect x="112.8" y="783.3" width="25.2" height="23.8" rx="1.5" fill="#1c1a17"/>
 <rect x="263.8" y="95.8" width="45.1" height="33.2" rx="2" fill="#e8e8e8" stroke="#555" stroke-width="1.5"/>
 <rect x="273.8" y="77.7" width="25.2" height="23.8" rx="1.5" fill="#1c1a17"/>
 <rect x="481.1" y="296.4" width="139.1" height="68.0" rx="2" fill="none" stroke="#1c1a17" stroke-width="3.2"/>
@@ -434,12 +417,4 @@
 <circle cx="622.0" cy="643.6" r="3.5" fill="#1c1a17"/>
 <rect x="758.7" y="445.0" width="232" height="26" rx="4" fill="#7fa7e8" stroke="#1c1a17" stroke-width="1.2"/>
 <text x="766.7" y="463.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J5 · microSD card</text>
-<polyline points="90.4,689.2 744.7,502.0 758.7,502.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
-<circle cx="90.4" cy="689.2" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="489.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="507.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >J4 · external reset (optional)</text>
-<polyline points="125.4,775.8 744.7,546.0 758.7,546.0" fill="none" stroke="#1c1a17" stroke-width="1.4" stroke-dasharray="3 2"/>
-<circle cx="125.4" cy="775.8" r="3.5" fill="#1c1a17"/>
-<rect x="758.7" y="533.0" width="232" height="26" rx="4" fill="#f07a18" stroke="#1c1a17" stroke-width="1.2"/>
-<text x="766.7" y="551.0" font-size="12.5" font-weight="900" fill="#1c1a17" text-anchor="start" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >SW1 · RESET</text>
 </svg>

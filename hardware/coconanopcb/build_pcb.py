@@ -12,7 +12,8 @@ front.  The REAR edge is y = 0.
   right side  PHONES, near the rear corner (the rear edge is full: the four
               parts above already take 89.5 of its 100 mm, and the jack is 13),
               and the SD card module, its slot out of the right edge
-  front edge  RESET (a right-angle tactile)
+  front edge  nothing: RESET and the cold start are Pause and End on the
+              keyboard (2026-11-25), so SW1 and its J4 header are gone
 
 The Tang Nano's USB-C faces the front.  A USB-C cable with a 90 degree plug
 goes in there, its cable leaving to the west, under the Pico (between its
@@ -144,8 +145,7 @@ TACT_OUT = 1.3
 def tact(ref, val, x):
     s = add('SW_Tactile_SPST_Angled_PTS645Vx31-2LFS', ref, val, 180)
     centre_x(s, x); flush_s(s, H + TACT_OUT); return s
-SW1 = tact('SW1', 'RESET', 13.0)
-# The DISPLAY button: a right-angle tactile, the same PTS645 as RESET, on
+# The DISPLAY button: a right-angle tactile, the PTS645 RESET used to be, on
 # the REAR edge directly under the Tang Nano's HDMI socket, between the
 # module's two header rows.  Each press steps to the next display mode (HDMI
 # 480p, HDMI 576p, MONITOR 480p, MONITOR 576p).  The Nano stands 8.5 mm up on
@@ -160,8 +160,6 @@ for _g in SW4.GraphicalItems():            # its outline is hidden under the Nan
     if _g.GetLayer() == pcbnew.F_SilkS:     # and would cross the Nano's own:
         _g.SetLayer(pcbnew.F_Fab)           # keep it on the fab layer only
 UNDER_MODULE = {('SW4', 'U1')}
-# J4: an off-board reset button in parallel with SW1, as on REV 3-5.
-J4 = add('PinHeader_1x02_P2.54mm', 'J4', 'RESET PANEL'); put_pad_at(J4, '1', 8.0, 84.0)
 
 # The SD card: an Adafruit 254 "MicroSD card breakout board+" (31.75 x 25.4
 # mm, a push-push microSD socket, its own 3.3 V regulator and a 74HC4050
@@ -195,7 +193,6 @@ for fp in [R10, R11, C10, C11, R12, C5, C6] + CAPS:
 mid_ref(C12, 2.1)
 for fp in [U3, J5]:
     small_ref(fp)
-J4.Reference().SetVisible(False); J4.Value().SetVisible(False)   # its label says J4
 
 # --- placement checks ---------------------------------------------------------
 clash = []
@@ -217,7 +214,7 @@ if not (_rows[0] < body['SW4'][0] and body['SW4'][1] < _rows[1]):
 for ref, (l, r, t, bo) in body.items():
     east = W + (4.0 if ref == 'J3' else 0.6)
     north = -(TACT_OUT + 0.01) if ref == 'SW4' else -0.6
-    south = H + (TACT_OUT + 0.01 if ref == 'SW1' else 0.6)
+    south = H + 0.6
     if l < -0.6 or r > east or t < north or bo > south:
         clash.append(('off-board', ref, (round(l, 2), round(r, 2), round(t, 2), round(bo, 2))))
 def mean(fp, axis):
@@ -226,8 +223,8 @@ def mean(fp, axis):
 _l, _r, _t, _b = body['J3']
 if mean(J3, 0) > (_l + _r) / 2: clash.append(('jack faces inward',))
 # a PTS645's contacts are at its plunger end and its two pegs behind them
-# (SW1 faces south, out of the front; SW4 north, out of the rear)
-for s, south in ((SW1, True), (SW4, False)):
+# (SW4 faces north, out of the rear)
+for s, south in ((SW4, False),):
     pegs = [TOMM(p.GetPosition().y) for p in s.Pads() if not p.GetNumber()]
     if (mean(s, 1) < sum(pegs) / len(pegs)) == south: clash.append(('button faces inward', s.GetReference()))
 _l, _r, _t, _b = body['J5']
@@ -253,15 +250,10 @@ for J, x, name in ((J1, X_J1, 'JOY RIGHT'), (J2, X_J2, 'JOY LEFT')):
     silk('1=V+ 2=GND 3=X', x, 7.4, 0.8)
     silk('4=FIRE 5=Y 8=FIRE2', x, 9.6, 0.8)
 small_ref(J3, 91.0, 34.5); silk('PHONES', 96.0, 34.5, 0.8)
-for s, name in ((SW1, 'RESET'),):
-    l, r, t, _ = body[s.GetReference()]
-    small_ref(s, (l + r) / 2, t - 2.6, 0.8)
-    silk(name, (l + r) / 2, t - 1.2, 1.0)
 # under the Nano: readable while fitting the button, hidden once it is in
 _l, _r, _t, _b = body['SW4']
 small_ref(SW4, (_l + _r) / 2, _b + 1.0, 0.8)
 silk('DISPLAY', (_l + _r) / 2, _b + 2.4, 0.8)
-silk('J4 EXT RESET', 8.0, 80.4, 0.8); silk('SQ=RST', 8.0, 89.0, 0.8)
 silk('USB-C: 90 DEG PLUG, CABLE WEST', X_NANO, 60.5, 0.9)
 silk('UNDER THE PICO, OUT THE REAR', X_NANO, 62.0, 0.9)
 silk('KEYBOARD', X_PICO, 2.4 + 52.6 + 1.6, 0.8)
@@ -271,7 +263,6 @@ silk(BOARD_REV, 30.0, 75.8, 1.4, pcbnew.B_SilkS, True)
 silk('BUZZ J1/J2 PINS BEFORE SOLDERING', 30.0, 68.5, 1.2, pcbnew.B_SilkS, True)
 silk('REAR: KEYBOARD  HDMI  DISPLAY  JOY L  JOY R', 30.0, 79.0, 1.0, pcbnew.B_SilkS, True)
 silk('RIGHT: PHONES  SD CARD', 30.0, 80.8, 1.0, pcbnew.B_SilkS, True)
-silk('FRONT: RESET', 30.0, 82.6, 1.0, pcbnew.B_SilkS, True)
 
 # --- nets ---------------------------------------------------------------------
 PICO_GND = ['3', '8', '13', '18', '23', '28', '33', '38']
@@ -280,7 +271,7 @@ NETS = {
         [('U3', p) for p in ['9', '14', '5', '6', '7', '8']] +
         [('J1', '2'), ('J1', 'E1'), ('J1', 'E2'), ('J2', '2'), ('J2', 'E1'), ('J2', 'E2')] +
         [('C%d' % i, '1') for i in (1, 2, 3, 4, 5, 6)] +
-        [('SW1', '2'), ('J4', '2'), ('SW4', '2'), ('J5', '3'),
+        [('SW4', '2'), ('J5', '3'),
          ('C10', '1'), ('C11', '1'), ('R12', '2'), ('J3', '1')] +
         [('H%d' % (i + 1), '1') for i in range(len(HOLES))],
  '+3V3': [('U1', '19'), ('U3', '16'), ('U3', '15'), ('C5', '2'), ('C6', '2'),
@@ -298,7 +289,6 @@ NETS = {
  # 6: the pin stays at its pull-up.  Holes 1-5 are unchanged.
  'FIRE2_R': [('J1', '8'), ('U1', '13')],
  'FIRE2_L': [('J2', '8'), ('U1', '26')],
- 'RESET_N': [('SW1', '1'), ('J4', '1'), ('U1', '32')],
  # the DISPLAY button, to ground, on FPGA 29 (btn_vid_n)
  'VID_BTN_N': [('SW4', '1'), ('U1', '12')],
  'KBD_TX': [('U2', '1'), ('U1', '14')],
@@ -331,7 +321,7 @@ route.resize(W, H)
 ORDER = ['+3V3', 'AUD_RAW', 'VID_BTN_N', 'JOY1_X', 'JOY1_Y', 'JOY2_X', 'JOY2_Y',
          'FIRE_L', 'FIRE_R', 'ADC_CS', 'ADC_CLK', 'ADC_DIN', 'ADC_DOUT',
          'SD_CS', 'SD_MOSI', 'SD_SCK', 'SD_MISO',
-         'AUD_A', 'AUD_B', 'PHONES', 'RESET_N', 'FIRE2_R', 'FIRE2_L',
+         'AUD_A', 'AUD_B', 'PHONES', 'FIRE2_R', 'FIRE2_L',
          'KBD_TX', '+5V', 'GND']
 if os.environ.get('ROUTE_ORDER'):
     head = os.environ['ROUTE_ORDER'].split(',')
@@ -386,7 +376,7 @@ for name in ORDER:
 # solid to the pour: the module and ADC grounds (as on REV 5), the mounting
 # holes, and the ground pads the thermal spokes could not all reach
 for ref, nums in (('U1', ['20', '22', '35']), ('U2', PICO_GND),
-                  ('U3', ['9', '14', '5', '6', '7', '8']), ('SW4', ['2']), ('SW1', ['2']), ('C11', ['1'])) + \
+                  ('U3', ['9', '14', '5', '6', '7', '8']), ('SW4', ['2']), ('C11', ['1'])) + \
                  tuple(('H%d' % (i + 1), ['1']) for i in range(len(HOLES))):
     for num in nums:
         for p in pads(ref, num): p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)

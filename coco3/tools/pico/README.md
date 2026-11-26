@@ -19,7 +19,7 @@ read:
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
-| `0xA9` | the keyboard's HID report as it is | Nano09 |
+| `0xA9` | the keyboard's HID report as it is | Nano09; the CoCo 2 and CoCo 3 for Pause and End (reset) |
 
 **This folder is the one source.** `coco3/tools/pico/` and `nano09/pico/`
 hold copies of `coco_kbd.c`, so each project still builds on its own; change
@@ -52,7 +52,7 @@ read:
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
-| `0xA9` | the keyboard's HID report as it is | Nano09 |
+| `0xA9` | the keyboard's HID report as it is | Nano09; the CoCo 2 and CoCo 3 for Pause and End (reset) |
 
 The CoCo 3's keys moved from byte 1 to byte 2 on 2026-10-20 when the three
 firmwares were made one (its FPGA reads byte 2 from build 20261020.01b).

@@ -899,48 +899,6 @@
    ]
   },
   {
-   "ref": "J4",
-   "value": "RESET PANEL",
-   "lib": "PinHeader_1x02_P2.54mm",
-   "at": [
-    8.05,
-    84.05
-   ],
-   "rot": 0.0,
-   "bbox": [
-    6.205,
-    82.205,
-    3.69,
-    6.23
-   ],
-   "pads": [
-    {
-     "num": "1",
-     "at": [
-      8.05,
-      84.05
-     ],
-     "w": 1.7,
-     "h": 1.7,
-     "round": false,
-     "drill": 1.0,
-     "net": "RESET_N"
-    },
-    {
-     "num": "2",
-     "at": [
-      8.05,
-      86.59
-     ],
-     "w": 1.7,
-     "h": 1.7,
-     "round": true,
-     "drill": 1.0,
-     "net": "GND"
-    }
-   ]
-  },
-  {
    "ref": "J5",
    "value": "ADAFRUIT 254",
    "lib": "SD_Adafruit_254_MicroSD",
@@ -1176,72 +1134,6 @@
      "h": 1.6,
      "round": true,
      "drill": 0.8,
-     "net": "GND"
-    }
-   ]
-  },
-  {
-   "ref": "SW1",
-   "value": "RESET",
-   "lib": "SW_Tactile_SPST_Angled_PTS645Vx31-2LFS",
-   "at": [
-    15.325,
-    98.505
-   ],
-   "rot": 180.0,
-   "bbox": [
-    8.23,
-    94.01,
-    9.64,
-    7.34
-   ],
-   "pads": [
-    {
-     "num": "",
-     "at": [
-      16.575,
-      96.015
-     ],
-     "w": 2.1,
-     "h": 2.1,
-     "round": true,
-     "drill": 1.3,
-     "net": ""
-    },
-    {
-     "num": "",
-     "at": [
-      9.565,
-      96.015
-     ],
-     "w": 2.1,
-     "h": 2.1,
-     "round": true,
-     "drill": 1.3,
-     "net": ""
-    },
-    {
-     "num": "1",
-     "at": [
-      15.325,
-      98.505
-     ],
-     "w": 1.75,
-     "h": 1.75,
-     "round": true,
-     "drill": 0.99,
-     "net": "RESET_N"
-    },
-    {
-     "num": "2",
-     "at": [
-      10.825,
-      98.505
-     ],
-     "w": 1.75,
-     "h": 1.75,
-     "round": true,
-     "drill": 0.99,
      "net": "GND"
     }
    ]
@@ -1710,7 +1602,7 @@
      "h": 1.7,
      "round": true,
      "drill": 1.0,
-     "net": "RESET_N"
+     "net": ""
     },
     {
      "num": "33",

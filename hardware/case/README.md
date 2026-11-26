@@ -18,11 +18,10 @@ tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
 | right | **PHONES** | 7 mm round | through it |
 | right | **microSD card**, in a finger dimple | 13 x 4 mm | through it |
-| front | **RESET** | 5 mm round | through it |
 
 **The split.** The halves meet in the middle of each port's window, so the
 board, with everything that pokes into or through a wall (the DIN rings, the
-headphone barrel, the two buttons' plungers), drops into the bottom half with
+headphone barrel, the DISPLAY button's plunger), drops into the bottom half with
 those parts in the lower halves of their windows, and the top half comes down
 over them. The line runs round the case 3 mm over the board's top (`SPLIT`),
 which is the middle of PHONES and within 0.6 mm (`SNAP`) of the middle of the
@@ -45,11 +44,12 @@ DINs) the wall is thinned from outside round the window to 1.2 mm, so the plug
 seats; at the microSD card it is thinned to 1.2 mm too, as a dimple for a
 finger.
 
-**The buttons.** RESET and DISPLAY are 6 x 6 mm right-angle tactiles with
-round plungers long enough to reach out through the wall, as on the REV 3
-case: each has a plain 5 mm round hole on the plunger's axis, 3.5 mm above the
+**The button.** DISPLAY is a 6 x 6 mm right-angle tactile with a
+round plunger long enough to reach out through the wall, as on the REV 3
+case (RESET was the second, until 2026-11-25: the keyboard's Pause and End
+reset now, and the front wall is plain): it has a plain 5 mm round hole on the plunger's axis, 3.5 mm above the
 board, and no dimple. The split passes 0.5 mm under the hole's centre, which
-the 4 mm plunger clears (checked). The board hangs each switch 1.3 mm past its
+the 4 mm plunger clears (checked). The board hangs the switch 1.3 mm past its
 edge, so its body pokes 0.7 mm into the wall; a 1.1 mm pocket in the wall's
 inside face takes it, through both halves.
 

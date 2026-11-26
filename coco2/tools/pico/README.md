@@ -19,7 +19,7 @@ read:
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
-| `0xA9` | the keyboard's HID report as it is | Nano09 |
+| `0xA9` | the keyboard's HID report as it is | Nano09; the CoCo 2 and CoCo 3 for Pause and End (reset) |
 
 **This folder is the one source.** `coco3/tools/pico/` and `nano09/pico/`
 hold copies of `coco_kbd.c`, so each project still builds on its own; change

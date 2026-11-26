@@ -998,13 +998,6 @@
 <text x="112.0" y="559.0" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >1</text>
 <text x="148.0" y="559.0" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >3</text>
 <text x="112.0" y="459.0" font-size="10.5" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >40</text>
-<rect x="518.8" y="479.8" width="50.4" height="50.4" rx="3" fill="#2b2b2b" stroke="#000"/>
-<circle cx="544.0" cy="505.0" r="11.7" fill="#d23" stroke="#711"/>
-<circle cx="526.0" cy="532.0" r="3.2" fill="#c4c4c4" stroke="#555"/>
-<circle cx="526.0" cy="478.0" r="3.2" fill="#c4c4c4" stroke="#555"/>
-<circle cx="562.0" cy="532.0" r="3.2" fill="#c4c4c4" stroke="#555"/>
-<circle cx="562.0" cy="478.0" r="3.2" fill="#c4c4c4" stroke="#555"/>
-<text x="544.0" y="546.4" font-size="11" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >RESET</text>
 <rect x="661.9" y="469.9" width="142.2" height="70.2" rx="3" fill="#2a2a2c" stroke="#000"/>
 <path d="M 661.9 497.0 a 8 8 0 0 1 0 16 Z" fill="#555"/>
 <text x="737.0" y="510.0" font-size="13" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >MCP3008</text>
@@ -1209,8 +1202,8 @@
 <text x="854.0" y="153.2" font-size="11.5" font-weight="800" fill="#ffffff" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 854.0 153.2)">48</text>
 <rect x="863.0" y="138.2" width="10" height="10" fill="#b99a45" stroke="#6b5720"/>
 <text x="872.0" y="153.2" font-size="11.5" font-weight="600" fill="#9fb3a5" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 872.0 153.2)">55</text>
-<rect x="881.0" y="138.2" width="10" height="10" fill="#ffd24a" stroke="#6b5720"/>
-<text x="890.0" y="153.2" font-size="11.5" font-weight="800" fill="#ffffff" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 890.0 153.2)">49</text>
+<rect x="881.0" y="138.2" width="10" height="10" fill="#b99a45" stroke="#6b5720"/>
+<text x="890.0" y="153.2" font-size="11.5" font-weight="600" fill="#9fb3a5" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 890.0 153.2)">49</text>
 <rect x="899.0" y="138.2" width="10" height="10" fill="#ffd24a" stroke="#6b5720"/>
 <text x="908.0" y="153.2" font-size="11.5" font-weight="800" fill="#ffffff" text-anchor="end" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" transform="rotate(-90 908.0 153.2)">86</text>
 <rect x="917.0" y="138.2" width="10" height="10" fill="#b99a45" stroke="#6b5720"/>
@@ -1257,14 +1250,6 @@
 <path d="M 688.0 143.2 C 688.0 100.0 112.0 298.0 112.0 406.0" fill="none" stroke="#f07a18" stroke-opacity="0.20" stroke-width="5.2" stroke-linecap="round"/>
 <rect x="684.5" y="139.7" width="7" height="7" fill="#111" opacity="0.20"/>
 <rect x="108.5" y="402.5" width="7" height="7" fill="#111" opacity="0.20"/>
-<path d="M 886.0 143.2 C 886.0 100.0 526.0 496.0 526.0 604.0" fill="none" stroke="#000" stroke-opacity="0.10" stroke-width="7.2" stroke-linecap="round"/>
-<path d="M 886.0 143.2 C 886.0 100.0 526.0 496.0 526.0 604.0" fill="none" stroke="#f4f1e8" stroke-opacity="0.20" stroke-width="5.2" stroke-linecap="round"/>
-<rect x="882.5" y="139.7" width="7" height="7" fill="#111" opacity="0.20"/>
-<rect x="522.5" y="600.5" width="7" height="7" fill="#111" opacity="0.20"/>
-<path d="M 562.0 406.0 Q 579.1 388.0 562.0 370.0" fill="none" stroke="#000" stroke-opacity="0.10" stroke-width="7.2" stroke-linecap="round"/>
-<path d="M 562.0 406.0 Q 579.1 388.0 562.0 370.0" fill="none" stroke="#1b1b1b" stroke-opacity="0.20" stroke-width="5.2" stroke-linecap="round"/>
-<rect x="558.5" y="402.5" width="7" height="7" fill="#111" opacity="0.20"/>
-<rect x="558.5" y="366.5" width="7" height="7" fill="#111" opacity="0.20"/>
 <path d="M 670.0 406.0 Q 687.1 379.0 670.0 352.0" fill="none" stroke="#000" stroke-opacity="0.10" stroke-width="7.2" stroke-linecap="round"/>
 <path d="M 670.0 406.0 Q 687.1 379.0 670.0 352.0" fill="none" stroke="#d8262e" stroke-opacity="0.20" stroke-width="5.2" stroke-linecap="round"/>
 <rect x="666.5" y="402.5" width="7" height="7" fill="#111" opacity="0.20"/>
@@ -1398,25 +1383,25 @@
 <rect x="1220.9" y="280.1" width="7" height="7" fill="#111" opacity="1.00"/>
 <rect x="1188.5" y="366.5" width="7" height="7" fill="#111" opacity="1.00"/>
 <circle cx="904.0" cy="333.0" r="10.2" fill="#ffffff" stroke="#1bb6c9" stroke-width="2.8" />
-<text x="904.0" y="337.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >44</text>
+<text x="904.0" y="337.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >41</text>
 <circle cx="940.0" cy="300.8" r="10.2" fill="#ffffff" stroke="#1b1b1b" stroke-width="2.8" />
-<text x="940.0" y="305.0" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >45</text>
+<text x="940.0" y="305.0" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >42</text>
 <circle cx="1147.3" cy="394.6" r="10.2" fill="#ffffff" stroke="#f2c21b" stroke-width="2.8" />
-<text x="1147.3" y="398.8" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >52</text>
+<text x="1147.3" y="398.8" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >49</text>
 <circle cx="1168.1" cy="376.0" r="10.2" fill="#ffffff" stroke="#f2c21b" stroke-width="2.8" />
-<text x="1168.1" y="380.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >53</text>
+<text x="1168.1" y="380.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >50</text>
 <circle cx="1202.5" cy="333.8" r="10.2" fill="#ffffff" stroke="#1b1b1b" stroke-width="2.8" />
-<text x="1202.5" y="338.0" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >54</text>
+<text x="1202.5" y="338.0" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >51</text>
 <circle cx="949.0" cy="423.1" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="949.0" y="427.3" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >46</text>
+<text x="949.0" y="427.3" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >43</text>
 <circle cx="975.1" cy="388.0" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="975.1" y="392.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >47</text>
+<text x="975.1" y="392.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >44</text>
 <circle cx="1039.0" cy="441.1" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="1039.0" y="445.3" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >48</text>
+<text x="1039.0" y="445.3" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >45</text>
 <circle cx="1065.1" cy="388.0" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="1065.1" y="392.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >49</text>
+<text x="1065.1" y="392.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >46</text>
 <circle cx="1084.0" cy="460.0" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="1084.0" y="464.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >50</text>
+<text x="1084.0" y="464.2" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >47</text>
 <circle cx="1160.5" cy="424.9" r="10.2" fill="#ffffff" stroke="#1f5fd0" stroke-width="2.8" />
-<text x="1160.5" y="429.1" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >51</text>
+<text x="1160.5" y="429.1" font-size="11.5" font-weight="900" fill="#1c1a17" text-anchor="middle" font-family="'Fira Sans', 'DejaVu Sans', sans-serif" >48</text>
 </svg>
