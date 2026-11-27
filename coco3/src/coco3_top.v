@@ -261,15 +261,19 @@ module coco3_top (
     // second cold -- until 2026-11-25: its taps were missed too often, and the
     // switch is off the board now.  kbd_bridge finds both keys in the
     // keyboard's own HID report (0xA9).
+    // one millisecond tick times every button (see buttons.v)
+    wire btn_tick;
+    button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
     wire kbd_pause, kbd_end;           // from kbd_bridge, below
     reg  kbd_pause_d, kbd_end_d;
-    reg  [23:0] end_win;               // counts down 0.5 s after the first tap
+    reg  [8:0]  end_win;               // counts down 0.5 s after the first tap, in ms
+                                       // (ms, not clocks: a 24-bit count did not fit)
     wire end_press = kbd_end & ~kbd_end_d;
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
             kbd_pause_d <= 1'b0; kbd_end_d <= 1'b0;
             key_reset   <= 1'b0; key_hard  <= 1'b0;
-            end_win     <= 24'd0;
+            end_win     <= 9'd0;
         end else begin
             kbd_pause_d <= kbd_pause;
             kbd_end_d   <= kbd_end;
@@ -278,17 +282,15 @@ module coco3_top (
             if (end_press) begin
                 if (|end_win) begin    // the second tap: cold start
                     key_hard <= 1'b1;
-                    end_win  <= 24'd0;
+                    end_win  <= 9'd0;
                 end else
-                    end_win  <= 24'd13_500_000;   // 0.5 s at 27 MHz
-            end else if (|end_win)
-                end_win <= end_win - 24'd1;
+                    end_win  <= 9'd500;           // 0.5 s of btn_tick
+            end else if (|end_win && btn_tick)
+                end_win <= end_win - 9'd1;
         end
     end
 
-    // one millisecond tick times every button (see buttons.v)
-    wire btn_tick;
-    button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
+    // (the one millisecond tick that times every button is above, with End)
     wire btn_arm;
     button_arm_tick barm (.clk(pclk), .rst_n(rst_n), .tick(btn_tick), .arm_tick(btn_arm));
 
