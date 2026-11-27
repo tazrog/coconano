@@ -23,7 +23,7 @@ extern uint32_t fb[FB_W * FB_H];        /* 0x00RRGGBB */
 extern int fb_h;                          /* 480 (NTSC) or 576 (PAL) */
 
 /* ---- which machine ------------------------------------------------------ */
-enum { M_COCO2, M_COCO3, M_NANO09, NMACHINE };
+enum { M_COCO2, M_COCO3, NMACHINE };
 extern int machine;
 extern const char *MACHINE_NAME[NMACHINE];
 
@@ -61,24 +61,6 @@ int  m_field_hz_x100(void);               /* fields a second x 100 */
 int  m_audio_take(int16_t *out, int max); /* the samples made since last time */
 uint8_t m_peek(uint16_t a);               /* a byte as the CPU sees it (for the tests) */
 
-/* nano09.c */
-extern uint8_t n09_rom[32768];
-extern int     n09_rom_ok;
-void n09_init(void);
-void n09_reset(int hard);
-void n09_run_field(void);
-int  n09_audio_take(int16_t *out, int max);
-uint8_t n09_peek(uint16_t a);
-void n09_key(int usage, int down, int mods);
-void n09_keys_clear(void);
-void n09_card(uint8_t *image, long len);
-int  n09_card_dirty(void);
-void n09_card_clean(void);
-void n09_text(char *out, int len);
-
-/* fat32.c: a folder as a FAT32 image, and back */
-uint8_t *fat_build(const char *root, long *size);
-int  fat_sync(void);
 #define AUDIO_RATE 48000
 
 /* disks: four drives */
@@ -133,7 +115,6 @@ int  card_prints_dir(char *out, int len);
 extern char rom_set[64];                  /* the ROM set in use, "" for STANDARD */
 int  card_detect_machine(void);           /* from the card's settings file and contents */
 void machine_select(int m);               /* let the old machine go, build the new one */
-void card_nano09_sync(void);              /* the Nano09 card's changes into the folder */
 extern int state_machine;                 /* the machine last used, -1 none */
 
 /* the emulator's own remembered state */
@@ -166,7 +147,6 @@ void emu_quit(void);
 const char *emu_choose_folder(const char *title);   /* a folder dialog, or NULL */
 int  emu_fullscreen(void);
 void emu_set_fullscreen(int on);
-void emu_tap_nano09(int usage);           /* a key pressed and let go, on the Nano09 */
 int  emu_choose_start(const char *title, const char *start);   /* the same, in the background */
 int  emu_have_chooser(void);
 

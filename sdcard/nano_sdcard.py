@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Nano SD Card -- set up one SD card for the Tang Nano 20K's machines: the
-CoCo 2, the CoCo 3 or the Tang09, each a profile with its own folders, settings
-and firmware.  Cartridges, disks, tapes and ROMs (or the Tang09's files) go on in
-the layout and names that machine's FPGA reads; what the machine saved comes
+CoCo 2 and the CoCo 3, each a profile with its own ROMs, settings and
+firmware.  Cartridges, disks, tapes and ROMs go on in the layout and names
+the FPGA reads; what the machine saved comes
 back first (sync); and the board and its keyboard Pico can be flashed with
 the profile's release.
 
@@ -30,7 +30,7 @@ APP_TITLE = "Nano SD Card"
 def cli(argv):
     ap = argparse.ArgumentParser(prog="nano_sdcard.py --cli",
                                  description="Lay out an SD card for the Tang Nano "
-                                             "20K's CoCo 2, CoCo 3 or Tang09.")
+                                             "20K's CoCo 2 or CoCo 3.")
     ap.add_argument("card", nargs="?", help="the card's mount point")
     ap.add_argument("--profile", choices=sdcore.PROFILE_ORDER,
                     help="the machine to set the card up for (default: the "
@@ -38,8 +38,6 @@ def cli(argv):
     for kind, label in sdcore.KIND_LABEL.items():
         ap.add_argument(f"--{kind}s", dest=kind, metavar="DIR",
                         help=f"{label} folder ('' to leave that folder alone)")
-    ap.add_argument("--files", dest="file", metavar="DIR",
-                    help="Tang09: the folder copied into the card's /TANG09")
     ap.add_argument("--no-blank-tapes", action="store_true",
                     help="do not add the ten blank tapes in /TAPES/BLANK")
     ap.add_argument("--no-folders", action="store_true",
@@ -188,21 +186,16 @@ def cli(argv):
         return 1 if res.problems else 0
 
     sources = dict(prof.get("sources") or {})
-    for kind in list(sdcore.FOLDERS) + ["file"]:
+    for kind in sdcore.FOLDERS:
         if getattr(a, kind, None) is not None:
             sources[kind] = getattr(a, kind)
-    if sdcore.PLATFORMS[key].layout == "files":
-        enabled = {"file": bool(sources.get("file"))}
-        items = sdcore.scan_files(sources.get("file"))
-        settings = sdcore.Settings()
-    else:
-        sources = {k: sources.get(k, "") for k in sdcore.FOLDERS}
-        enabled = {k: bool(sources.get(k)) for k in sdcore.FOLDERS}
-        settings = sdcore.Settings.from_dict(prof.get("settings") or {})
-        if a.settings is not None:
-            settings = sdcore.Settings.from_word(a.settings)
-        items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
-                                    folders=not a.no_folders)
+    sources = {k: sources.get(k, "") for k in sdcore.FOLDERS}
+    enabled = {k: bool(sources.get(k)) for k in sdcore.FOLDERS}
+    settings = sdcore.Settings.from_dict(prof.get("settings") or {})
+    if a.settings is not None:
+        settings = sdcore.Settings.from_word(a.settings)
+    items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
+                                folders=not a.no_folders)
 
     if not a.dry_run and on:
         res = sdcore.sync_card(a.card, on, conf["profiles"][on], log=lambda t: None,
@@ -212,11 +205,8 @@ def cli(argv):
         if res.problems:
             print("the sync had problems, so nothing is written to the card", file=sys.stderr)
             return 1
-        if sdcore.PLATFORMS[key].layout == "files":
-            items = sdcore.scan_files(sources.get("file"))
-        else:
-            items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
-                                        folders=not a.no_folders)
+        items = sdcore.scan_sources(sources, blank_tapes=not a.no_blank_tapes,
+                                    folders=not a.no_folders)
     plan_card = a.card
     plan = sdcore.make_plan(plan_card, items, tidy=a.tidy, prune=a.prune,
                             replace=not a.no_replace, write_cfg=a.cfg,
@@ -254,10 +244,9 @@ def gui():
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk, GLib, Pango, Gdk, Gio, GObject
 
-    # The tabs: the two CoCos are one screen (their folders shared, each its
-    # own ROM folder and settings), the Tang09 another.  A tab's id is the
-    # profile the window works on: the CoCo 2's for the CoCo screen.
-    MACHINE_TABS = (("coco2", "CoCo 2 / 3"), ("tang09", "Tang09"))
+    # The two CoCos are one screen (their folders shared, each its own ROM
+    # folder and settings); its id is the CoCo 2's profile.
+    MACHINE_TABS = (("coco2", "CoCo 2 / 3"),)
 
     def tab_of(key):
         return "coco2" if key in ("coco2", "coco3") else key
@@ -301,7 +290,6 @@ def gui():
             self.buttons[key].set_active(True)
 
     OFFSET3 = 1 << 20          # list rows past this are the CoCo 3's ROMs,
-    OFFSETT = 2 << 20          # and past this the Tang09's files
     STATUS_TEXT = {
         "new": "copy", "replace": "replace", "same": "already on card",
         "keep": "keep card's copy", "skip": "cannot use", "off": "not copied",
@@ -393,9 +381,8 @@ def gui():
             except OSError:
                 pass
             self.conf = sdcore.load_config()
-            # One screen for all three machines: the window works on the
-            # CoCo 2's profile (the CoCo 3's and the Tang09's beside it), and
-            # every transfer copies all of them.
+            # One screen for both CoCos: the window works on the CoCo 2's
+            # profile (the CoCo 3's beside it), and every transfer copies both.
             self.key = "coco2"
             self.conf["profile"] = self.key
             sdcore.mirror_coco(self.conf)
@@ -530,10 +517,8 @@ def gui():
             self.src_check, self.src_btn = {}, {}
             rows = [k for k in sdcore.ORDER]
             rows.insert(rows.index("rom") + 1, "rom3")
-            for r, kind in enumerate(rows + ["file"]):
-                if kind == "file":
-                    text = f"Tang09 files  →  /{sdcore.TANG09_DIR}  (optional)"
-                elif kind == "rom":
+            for r, kind in enumerate(rows):
+                if kind == "rom":
                     text = f"CoCo 2 ROMs  →  /{sdcore.ROM_DIRS['coco2']}"
                 elif kind == "rom3":
                     text = f"CoCo 3 ROMs  →  /{sdcore.ROM_DIRS['coco3']}"
@@ -545,9 +530,9 @@ def gui():
                            sdcore.KIND_LABEL.get(kind, 'Files')) + " folder",
                     action=Gtk.FileChooserAction.SELECT_FOLDER)
                 fc.set_hexpand(True)
-                if kind in ("rom3", "file"):
-                    # the CoCo 3's ROMs and the Tang09's files: saved into
-                    # their own profiles, then the plan again
+                if kind == "rom3":
+                    # the CoCo 3's ROMs: saved into its own profile, then
+                    # the plan again
                     chk.connect("toggled", lambda *_: (self.save_conf(), self.rescan()))
                     fc.connect("file-set", lambda *_: (self.save_conf(), self.rescan()))
                 else:
@@ -827,9 +812,9 @@ def gui():
         # --- helpers -------------------------------------------------------
         # The On the card tab's own tabs: the kinds of file each one shows
         GROUPS = [("disk", "Disks"), ("tape", "Tapes"), ("rom", "ROMs"),
-                  ("cart", "Carts"), ("file", "Tang09"), ("all", "All")]
+                  ("cart", "Carts"), ("all", "All")]
         GROUP_OF = {"disk": "disk", "tape": "tape", "cart": "cart",
-                    "rom": "rom", "custom": "rom", "romset": "rom", "file": "file"}
+                    "rom": "rom", "custom": "rom", "romset": "rom"}
 
         def file_list(self, model):
             """A list of the files going on the card, showing `model`."""
@@ -913,15 +898,15 @@ def gui():
             return sdcore.PLATFORMS[self.key].layout == "coco"
 
         def machine_name(self):
-            """What the window sets up: all three machines."""
-            return "CoCo 2, CoCo 3 and Tang09" if self.coco() else sdcore.PLATFORMS[self.key].name
+            """What the window sets up: both CoCos."""
+            return "CoCo 2 and CoCo 3"
 
         def cocos_held(self):
             """The CoCos the card holds, in order (the CoCo screen's part)."""
             return [k for k in ("coco2", "coco3") if k in getattr(self, "card_holds", [])]
 
         def kinds(self):
-            return sdcore.ORDER if self.coco() else ("file",)
+            return sdcore.ORDER
 
         def sources(self):
             return {k: (self.src_btn[k].get_filename() or "") for k in self.kinds()}
@@ -936,10 +921,10 @@ def gui():
             except OSError as e:
                 self.message(Gtk.MessageType.ERROR, "Could not make the default folders", str(e))
                 return
-            rows = list(self.kinds()) + (["rom3", "file"] if self.coco() else [])
+            rows = list(self.kinds()) + ["rom3"]
             self.loading = True
             for kind in rows:
-                key = {"rom3": "coco3", "file": "tang09"}.get(kind, self.key)
+                key = "coco3" if kind == "rom3" else self.key
                 self.src_btn[kind].set_filename(
                     sdcore.library_folder(key, "rom" if kind == "rom3" else kind))
                 self.src_check[kind].set_active(True)
@@ -999,14 +984,6 @@ def gui():
                     self.src_btn["rom3"].unselect_all()
                 self.src_check["rom3"].set_active((c3.get("enabled") or {}).get("rom", True))
                 self.opt_cfg3.set_active(c3.get("write_cfg", False))
-                # the Tang09's folder, from its profile
-                t9 = self.conf["profiles"]["tang09"]
-                path = (t9.get("sources") or {}).get("file") or ""
-                if path and os.path.isdir(path):
-                    self.src_btn["file"].set_filename(path)
-                else:
-                    self.src_btn["file"].unselect_all()
-                self.src_check["file"].set_active((t9.get("enabled") or {}).get("file", True))
                 self.settings3 = sdcore.Settings.from_dict(c3.get("settings") or {})
                 self.update_cfg_label("coco3")
             self.header.set_subtitle("Tang Nano 20K — " + self.machine_name())
@@ -1021,8 +998,8 @@ def gui():
                 w.set_visible(on)
                 if on:
                     w.show_all()
-            for kind in list(sdcore.ORDER) + ["rom3", "file"]:
-                on = True if coco else kind == "file"
+            for kind in list(sdcore.ORDER) + ["rom3"]:
+                on = coco
                 vis(self.src_check[kind], on)
                 vis(self.src_btn[kind], on)
             vis(self.cfgbox3.get_parent(), coco)
@@ -1124,11 +1101,6 @@ def gui():
                     pk["save_prints"] = self.opt_prints[k].get_active()
                     pk["prints_dir"] = self.prints_btn[k].get_filename() or pk.get("prints_dir", "")
                 sdcore.mirror_coco(self.conf)
-                t9 = self.conf["profiles"]["tang09"]
-                t9["sources"] = dict(t9.get("sources") or {},
-                                     file=self.src_btn["file"].get_filename() or "")
-                t9["enabled"] = dict(t9.get("enabled") or {},
-                                     file=self.src_check["file"].get_active())
             self.conf["profile"] = self.key
             if hasattr(self, "opt_syncall"):
                 self.conf["sync_all"] = self.opt_syncall.get_active()
@@ -1707,14 +1679,10 @@ def gui():
                 return
             old = {(it.kind, it.src, it.gen, it.sub, it.card_name): it.include
                    for it in self.items}
-            if self.coco():
-                self.items = sdcore.scan_sources(
-                    {k: v if self.enabled()[k] else "" for k, v in self.sources().items()},
-                    blank_tapes=self.opt_blank.get_active(),
-                    folders=self.opt_folders.get_active())
-            else:
-                self.items = sdcore.scan_files(
-                    self.sources()["file"] if self.enabled()["file"] else "")
+            self.items = sdcore.scan_sources(
+                {k: v if self.enabled()[k] else "" for k, v in self.sources().items()},
+                blank_tapes=self.opt_blank.get_active(),
+                folders=self.opt_folders.get_active())
             for it in self.items:
                 key = (it.kind, it.src, it.gen, it.sub, it.card_name)
                 if key in old:
@@ -1737,13 +1705,6 @@ def gui():
             self.plan3 = sdcore.coco3_rom_plan(card, self.conf, self.include3) \
                 if self.coco() else None
             items3 = [it for it in self.plan3.items if it.kind == "rom"] if self.plan3 else []
-            # ... and the Tang09's, as the transfer will copy them (adding and
-            # updating; see write_card)
-            self.plant = sdcore.profile_plan(card, self.conf, "tang09", prune=False) \
-                if self.coco() else None
-            itemst = list(self.plant.items) if self.plant else []
-            for it in itemst:
-                it.folder = sdcore.TANG09_DIR
             cut = {n for k, n in self.plan.hidden if k != "root"}
 
             def past_end(it):
@@ -1759,8 +1720,7 @@ def gui():
                 self.items[i].gen.startswith("blank"), self.items[i].card_name))
             # the CoCo 3's rows after the CoCo 2's, numbered past them
             rows = [(idx, self.items[idx]) for idx in shown] + \
-                   [(OFFSET3 + j, it) for j, it in enumerate(items3)] + \
-                   [(OFFSETT + j, it) for j, it in enumerate(itemst)]
+                   [(OFFSET3 + j, it) for j, it in enumerate(items3)]
             for idx, it in rows:
                 colour = ""
                 if it.status == "skip":
@@ -1787,8 +1747,6 @@ def gui():
                     can = not it.note.startswith("duplicate of")
                 else:
                     ticked, can = it.include and it.ok, it.ok
-                if idx >= OFFSETT:             # the Tang09's: its folder decides
-                    can = False
                 self.store.append([
                     ticked, it.where or "/", it.card_name,
                     f"{it.size / 1024:.1f} K", origin,
@@ -1805,8 +1763,6 @@ def gui():
             warn = list(self.plan.warnings)
             if self.plan3:
                 warn += [f"CoCo 3: {w}" for w in self.plan3.warnings if w not in warn]
-            if self.plant:
-                warn += [f"Tang09: {w}" for w in self.plant.warnings]
             self.warn_label.set_markup("\n".join(
                 f"<span foreground='#c64600'>⚠ {GLib.markup_escape_text(w)}</span>" for w in warn))
             self.go_btn.set_sensitive(self.busy or (getattr(self, "card_ok", False)
@@ -1815,8 +1771,6 @@ def gui():
 
         def on_toggle(self, cell, path, model):
             idx = model[path][8]
-            if idx >= OFFSETT:                  # the Tang09's: not ticked here
-                return
             if idx >= OFFSET3:                  # one of the CoCo 3's ROMs
                 rom3 = [i for i in self.plan3.items if i.kind == "rom"] if self.plan3 else []
                 j = idx - OFFSET3
@@ -1920,36 +1874,6 @@ def gui():
 
             holds3 = "coco3" in sdcore.card_holds(card)
             conf, include3 = self.conf, dict(self.include3)
-            others = ["tang09"] if self.coco() else ["coco"]
-
-            def run(key, make):
-                """Sync one machine (if the card holds it), plan it afresh,
-                and write it, unless there is nothing of it to put on."""
-                name = sdcore.PLATFORMS[key].name
-                plan_ = make()
-                held = key in sdcore.card_holds(card)
-                if not held and not sdcore.plan_has_work(plan_):
-                    log(f"--- nothing of the {name}'s to put on the card (its folders "
-                        "are empty or not set): left off")
-                    return []
-                out = []
-                log(f"--- the {name}'s part")
-                if held:
-                    res = sdcore.sync_card(card, key, conf["profiles"][key], log=log)
-                    out += [f"{name} sync: {p}" for p in res.problems]
-                    plan_ = make()                     # again, after the sync
-                with sdcore.platform(key):
-                    out += sdcore.execute(card, plan_, log=log, progress=progress,
-                                          cancel=lambda: self.cancel_flag)
-                    sdcore.record_card(card, key)
-                return [f"{name}: {p}" for p in out]
-
-            def other_part(part):
-                if part == "tang09":
-                    return run("tang09", lambda: sdcore.profile_plan(card, conf, "tang09",
-                                                                     prune=False))
-                out = run("coco2", lambda: sdcore.profile_plan(card, conf, "coco2", prune=False))
-                return out + run("coco3", lambda: sdcore.coco3_rom_plan(card, conf, prune=False))
 
             def work():
                 try:
@@ -1972,15 +1896,6 @@ def gui():
                                 card, p3, log=log, progress=progress,
                                 cancel=lambda: self.cancel_flag)
                             sdcore.record_card(card, "coco3")
-                    # ... and then every other machine's part, so one transfer
-                    # copies everything: the Tang09's from the CoCo tab, the
-                    # CoCos' from the Tang09 tab.  Each is synced first, and
-                    # only adds and updates -- removing is asked about, and
-                    # only for the tab's own part.
-                    for part in others:
-                        if self.cancel_flag:
-                            break
-                        problems += other_part(part)
                     GLib.idle_add(self.after_transfer, problems, None)
                 except sdcore.Cancelled:
                     try:

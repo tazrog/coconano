@@ -1,6 +1,6 @@
-# CoCo Nano: three cores for the same Tang Nano 20K board.
+# CoCo Nano: two cores for the same Tang Nano 20K board.
 #   coco2/   the CoCo 2 core       coco3/   the CoCo 3 core
-#   tang09/  the Tang09 machine    hardware/  the board and case they share
+#   hardware/  the board and case they share
 # Each core has its own .gitignore for its build output.
 
 # ROM images, disks, cartridges and tapes are NEVER in this repository.

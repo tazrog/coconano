@@ -17,8 +17,8 @@
                           and the licence notices
     LICENSE.txt           the GNU GPL v3, the project's licence
     coco_kbd.uf2          the keyboard Pico's firmware, when it has been built
-                          (tools/pico/build.sh): one firmware for the CoCo 2,
-                          the CoCo 3 and Nano09 alike
+                          (tools/pico/build.sh): one firmware for the CoCo 2
+                          and the CoCo 3 alike
 
 The SD card program's Flash Nano... takes the zip as it is, checks the
 manifest's SHA-256 against coco2.fs, and runs its flash.sh; Flash keyboard
@@ -56,8 +56,8 @@ manifest.json before it writes.
 The keyboard's Pico
 -------------------
 coco_kbd.uf2 is the firmware for the Pico that reads the USB keyboard.  It
-is the same for every machine the board runs -- the CoCo 2, the CoCo 3 and
-Nano09 -- so it only needs flashing when it is updated, not when the board
+is the same for both machines the board runs -- the CoCo 2 and the CoCo 3
+-- so it only needs flashing when it is updated, not when the board
 changes machine.  Take the keyboard off the Pico, hold its BOOTSEL button
 while plugging it into a computer, and copy coco_kbd.uf2 onto the RPI-RP2
 drive that appears (or use the SD card program's Flash keyboard Pico...).

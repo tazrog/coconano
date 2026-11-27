@@ -126,7 +126,7 @@ static int scan_char(SDL_Scancode s) {
 static unsigned emu_ms(void) { return (unsigned)(cycles * 1000 / 896900); }
 
 /* the reset button: Pause on every machine, and F5 on a CoCo 2 (on a CoCo 3 F5
-   is CARTS, as on the board; on Nano09 every F key is the OS's) */
+   is CARTS, as on the board) */
 static int is_reset_key(SDL_Scancode s) {
 	return s == SDL_SCANCODE_PAUSE || (s == SDL_SCANCODE_F5 && machine == M_COCO2);
 }
@@ -145,7 +145,6 @@ static void key_event(SDL_Scancode s, int down, int repeat, int shift) {
 	unsigned now = emu_ms();
 	int natural = !(settings & SET_KBD_PC), c3 = machine == M_COCO3;
 	track_mods(s, down);
-	int ctrl = (mods_held & 0x11) != 0;
 	if (is_reset_key(s)) {
 		if (down && !repeat) { f5_down = 1; f5_fired = 0; f5_at = SDL_GetTicks(); }
 		else if (!down) {
@@ -159,19 +158,15 @@ static void key_event(SDL_Scancode s, int down, int repeat, int shift) {
 		}
 		return;
 	}
-	/* the emulator's menu: Ctrl+F12 on every machine, F12 alone on a CoCo */
-	if (s == SDL_SCANCODE_F12 && down && !repeat && (ctrl || machine != M_NANO09 || menu_open)) {
+	/* the emulator's menu: F12 (or Ctrl+F12) */
+	if (s == SDL_SCANCODE_F12 && down && !repeat) {
 		int was = menu_open;
 		menu_key(MK_F12, 0);
-		if (menu_open && !was) { keys_clear(); n09_keys_clear(); }
-		return;
-	}
-	if (machine == M_NANO09 && !menu_open) {   /* everything else is the Nano09's */
-		if (!repeat) n09_key(s, down, mods_held);
+		if (menu_open && !was) keys_clear();
 		return;
 	}
 	if (s == SDL_SCANCODE_LSHIFT || s == SDL_SCANCODE_RSHIFT) { keys_shift(shift); return; }
-	if (down && !repeat && machine != M_NANO09) {   /* the Nano's own keys */
+	if (down && !repeat) {   /* the Nano's own keys */
 		int was = menu_open;
 		switch (s) {
 		case SDL_SCANCODE_F1: if (c3) goto other; menu_key(MK_F1, 0); break;
@@ -208,14 +203,6 @@ int emu_fullscreen(void) { return fullscreen; }
 void emu_set_fullscreen(int on) {
 	fullscreen = on;
 	if (win) SDL_SetWindowFullscreen(win, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-}
-
-/* a key tapped on the Nano09: down now, up a few fields later */
-static int tap_usage, tap_left;
-void emu_tap_nano09(int usage) {
-	if (machine != M_NANO09) return;
-	n09_key(usage, 1, 0);
-	tap_usage = usage; tap_left = 4;
 }
 
 /* ---- gamepads: the first is the right joystick, the second the left -------- */
@@ -336,7 +323,6 @@ static void shot(const char *fn) {
 	fclose(f);
 }
 static void print_screen(void) {
-	if (machine == M_NANO09) { static char t[4096]; n09_text(t, sizeof t); fputs(t, stdout); fflush(stdout); return; }
 	for (int r = 0; r < 16; r++) {
 		putchar('|');
 		for (int c = 0; c < 32; c++) {
@@ -395,7 +381,7 @@ static void present(void) {
 static void set_title(void) {
 	char t[1200];
 	const char *b = strrchr(card_root, '/');
-	snprintf(t, sizeof t, "CoCo Nano Emulator - %s - %s", machine == M_COCO2 ? "CoCo 2" : machine == M_COCO3 ? "CoCo 3" : "Nano09",
+	snprintf(t, sizeof t, "CoCo Nano Emulator - %s - %s", machine == M_COCO3 ? "CoCo 3" : "CoCo 2",
 	         card_ok ? (b ? b + 1 : card_root) : "no card");
 	SDL_SetWindowTitle(win, t);
 }
@@ -451,7 +437,7 @@ int main(int argc, char **argv) {
 	int same = state_machine >= 0 && state_machine < NMACHINE && !strcmp(state_card, card_root);
 	machine_select(same ? state_machine : card_detect_machine());
 	set_title();
-	if (machine != M_NANO09 && state_tape[0] && !strncmp(state_tape, card_root, strlen(card_root))) tape_mount(state_tape);
+	if (state_tape[0] && !strncmp(state_tape, card_root, strlen(card_root))) tape_mount(state_tape);
 	if (!card_ok) menu_card_missing();
 	else if (cpu_held) menu_no_basic();
 	if (card_ok) state_save();
@@ -482,8 +468,6 @@ int main(int argc, char **argv) {
 		}
 		if (script) run_script();
 		chooser_poll();
-		if (tap_left && --tap_left == 0) n09_key(tap_usage, 0, 0);
-		if (machine == M_NANO09 && n09_card_dirty()) card_nano09_sync();   /* the OS wrote: to the folder */
 		if (f5_down && !f5_fired && SDL_GetTicks() - f5_at >= 1000) {   /* held: cold */
 			if (cpu_held) card_build_machine(rom_set);
 			m_reset(1); f5_fired = 1;
@@ -513,7 +497,6 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (wav_out) fclose(wav_out);
-	if (machine == M_NANO09) card_nano09_sync();
 	tape_flush();
 	printer_flush();
 	state_save();

@@ -35,10 +35,12 @@ two windows is whole in the top half; neither socket reaches into the wall,
 so the top half comes down past them.
 
 The two halves screw together from UNDERNEATH, as a real CoCo 2's do, so the
-top is left clean for its vents.  The top half carries five posts, one over each of
-the board's mounting holes (H1-H5).  Five M3 x 16 countersunk screws go up through the
-bottom half's floor (flat heads in countersinks), through its standoffs and
-the board, and thread into 2.5 mm pilots in the top half's posts: each one
+top is left clean for its vents.  Their join is stepped (check 12 below): a
+lip on the bottom half's wall rises inside the top half's wall, so no gap
+shows through it.  The top half carries five posts, one over each of the
+board's mounting holes (H1-H5).  Five M3 x 16 countersunk screws go up through
+the bottom half's floor (flat heads in countersinks), through its standoffs
+and the board, and thread into 2.5 mm pilots in the top half's posts: each one
 clamps the board between a standoff and a post and holds the halves together.
 
 The top has two groups of vent slots toward the rear, one over each half of
@@ -96,6 +98,8 @@ HEAD = 22.0      # board top to the lid's underside: the DIN sockets are 19.5,
 LID = 2.5        # the vent band takes a lot out of it
 R_OUT = 2.5      # outer corner radius
 FIT = 0.25       # tongue to slot, each side
+TAB_FIT = 0.1    # the joystick tabs in the top half's notches: 0.1 at the sides, none
+                 # on top, so no gap shows round them (it was FIT, 0.25 all round)
 ZB = FLOOR + STAND           # board underside
 ZT = ZB + PCB                # board top
 ZW = ZT + HEAD               # wall top = the lid's underside
@@ -143,8 +147,14 @@ EXT_SR_D = 7.0                           # its strain relief, behind the housing
 EXT_FACE = 0.0                           # its face, back from the wall's outside
 EXT_MALE_W, EXT_MALE_H, EXT_MALE_L = 12.0, 6.5, 34.0  # the male end, housing and strain relief, out of the Nano
 EXT_BEND = 8.0                           # the cable's tightest bend, out of the male end
-i = window('rear', 'rect', px, EXT_FEM_H / 2, EXT_FEM_W + 0.7, EXT_FEM_H + 0.7, 'USB-C power port (extension)', 0, 0)
-PARTS.append((i, px - EXT_FEM_W / 2, px + EXT_FEM_W / 2, 0.0, EXT_FEM_H))
+# The power cable's exit: a round hole, 1 mm over the DISPLAY button's 5 mm,
+# for the 90 degree USB-C cable run out under the Pico (it was a 12.7 x 7.2 mm
+# window for the extension's female end, 2026-11-26).  Its centre is near
+# the split, so it is split on it: the cable lies in the bottom half's half of
+# the hole and the top half closes over it.  A cable up to CABLE_D fits.
+CABLE_HOLE, CABLE_Z, CABLE_D = 6.0, 2.6, 5.0
+i = window('rear', 'circle', px, CABLE_Z, CABLE_HOLE / 2, 0, 'USB-C cable exit', 0, 0)
+PARTS.append((i, px - CABLE_D / 2, px + CABLE_D / 2, CABLE_Z - CABLE_D / 2, CABLE_Z + CABLE_D / 2))
 # Tang Nano HDMI, 15 x 6 mm at 12.6-18.6 mm up
 i = window('rear', 'rect', nx, 15.6, 17.0, 8.0, 'Tang Nano HDMI', 3.0, KEEP)
 PARTS.append((i, nx - 7.5, nx + 7.5, 12.6, 18.6))
@@ -152,11 +162,11 @@ FLUSH[i] = 'U1'
 # The button (DISPLAY; RESET was the second): the owner's 6 x 6 mm right-angle tactiles (the ones REV 3
 # used, on the PTS645 footprint), with ROUND plungers long enough to reach out
 # through the wall.  Each gets a plain round hole on the plunger's axis, as the
-# REV 3 case had (5 mm, the plunger's centre 3.5 mm up), and no dimple.  The
+# REV 3 case had (5 mm then; 5.5 since 2026-11-26; the plunger's centre 3.5 mm up), and no dimple.  The
 # board hangs each switch 1.3 mm past its edge, so the switch's body pokes a
 # little into the wall: a POCKET in the wall's inside face takes it, deep
 # enough for the body and no deeper.
-BTN_HOLE, BTN_Z = 5.0, 3.5               # hole, and the plunger's centre above the board
+BTN_HOLE, BTN_Z = 5.5, 3.5               # hole, and the plunger's centre above the board
 BTN_PLUNGER = 4.0                        # the largest round plunger the hole is checked against
 BODY_W, BODY_H = 6.0, 7.0                # the switch's face: 6 mm wide, up to 7 mm tall
 BUTTONS = []; POCKETS = []
@@ -180,11 +190,11 @@ for j, name in (('J2', 'JOY LEFT'), ('J1', 'JOY RIGHT')):
     PARTS.append((i, jx - 7.2, jx + 7.2, 2.8, 17.2))
 # headphones: the 6 mm barrel, centre 3 mm up
 jy = at('J3')[1]
-i = window('right', 'circle', jy, 3.0, 3.5, 0, 'PHONES', 0, 0)
+i = window('right', 'circle', jy, 3.0, 3.75, 0, 'PHONES', 0, 0)   # 7.5 mm (7.0 until 2026-11-26)
 PARTS.append((i, jy - 3.0, jy + 3.0, 0.0, 6.0))
 # the microSD card: 11 mm wide, in the module's socket about 2-3 mm up
 # (module 0.15 off the board, 1.6 thick, socket 1.8 tall)
-SD_SHIFT = 1.0                           # the card sits 1 mm further front than the drawing (fitted)
+SD_SHIFT = 2.0                           # the card sits 2.0 mm further front than the drawing (fitted: 1.0, then 1.2 more, 2026-11-26; 0.2 back toward the joysticks, 2026-11-27)
 cy = at('J5')[1] + 8.877 + SD_SHIFT
 i = window('right', 'rect', cy, 2.8, 13.0, 4.0, 'microSD card', 4.0, KEEP)
 PARTS.append((i, cy - 5.5, cy + 5.5, 1.75, 3.55))
@@ -485,6 +495,58 @@ if CR_SR_W > CR_TUN_W - 2.0:
     fails.append('USB-C cradle: the shoulder behind the female end is under 1 mm')
 if abs(px - (HDR_X[0] + HDR_X[-1]) / 2) > 0.01:
     fails.append('USB-C cradle: the port window is not centred between the Pico\'s header rows')
+
+# 12. THE OVERLAP.  The inner LIP_T of the bottom half's wall carries on up
+#     past the split as a LIP, everywhere a window's slot does not cross the
+#     wall, and the top half's wall is cut back from inside over it, to a
+#     SKIRT 1.2 mm thick outside it.  So the join is stepped, not a plain butt
+#     joint: no light or gap shows through it, it lines the halves up, and it
+#     takes any sideways knock.  The screws hold the halves together.
+LIP_T, LIP_GAP = 1.15, 0.15      # the lip, and its clearance inside the skirt
+SKIRT = WALL - LIP_T - LIP_GAP   # the top half's wall outside the lip
+LIP_H = 6.4                      # the lip, over the split
+LIP_M = 0.5                      # the lip stops this short of a window's slot
+LIP_STEP_M = 2.0                 # and this short of a joystick tab's, or of a slot whose wall is thinned
+                                 # from outside (the microSD card's dimple): the top half's wall there is
+                                 # cut through, or thinned to its inner KEEP, so this leaves 1.5 mm of
+                                 # full wall between that and the skirt, not a 0.25 mm link
+LIP_MIN = 6.0                    # a stretch shorter than this, between two slots or into a corner, is left out
+ZS = ZT + SPLIT
+LIP_TOP = ZS + LIP_H
+LENGTH = {'rear': BW, 'front': BW, 'right': BH, 'left': BH}
+def lip_runs(wall, m):
+    # the stretches of lip on a wall, in board mm along it, the windows'
+    # slots (less a margin) cut out, and the short stretches dropped; a
+    # stretch that reaches a corner runs on round it
+    lo, hi = -CLR - WALL, LENGTH[wall] + CLR + WALL
+    cuts = sorted((c[1] - mm, c[2] + mm) for c in COL if c[0] == wall
+                  for mm in [LIP_STEP_M if c in STEPS or any(W[k][7] for k in c[4]) else LIP_M])
+    runs, a = [], lo
+    for c0, c1 in cuts:
+        if c0 > a: runs.append([a, c0])
+        a = max(a, c1)
+    if a < hi: runs.append([a, hi])
+    # (a stretch into a corner is measured to the inside corner)
+    runs = [r for r in runs if min(r[1], LENGTH[wall] + CLR) - max(r[0], -CLR) >= LIP_MIN]
+    return [(r0 + (m if r0 != lo else 0), r1 - (m if r1 != hi else 0)) for r0, r1 in runs]
+def lip_gaps(wall, m):                   # the complement: where there is no lip
+    lo, hi = -CLR - WALL - 1, LENGTH[wall] + CLR + WALL + 1
+    out, a = [], lo
+    for r0, r1 in lip_runs(wall, m):
+        if r0 > a: out.append((a, r0))
+        a = r1
+    if a < hi: out.append((a, hi))
+    return out
+if SKIRT < 1.2 - 1e-6:
+    fails.append('overlap: the skirt outside the lip is only %.2f mm' % SKIRT)
+if LIP_T < 1.0:
+    fails.append('overlap: the lip is only %.2f mm' % LIP_T)
+if LIP_TOP + 0.2 > ZW - 3.0:
+    fails.append('overlap: the lip runs too near the top')
+# the webs from the top half's posts come down beside the lip: clear of it
+for i, side, (x0, x1, y0, y1) in WEBS:
+    if min(x0 + CLR, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
+        fails.append('overlap: the web from H%d meets the lip' % (i + 1))
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
 
@@ -546,16 +608,57 @@ def step2d(c):
                     u0 - R, zp - 0.01, u1 - u0 + 2 * R, R + 0.01, u0 - R, zp + R, R, u1 + R, zp + R, R))
     return column2d(c, 0.0, zp + 1.0)
 
+# wall-local (u along the wall in board mm, e out from the wall's inside
+# face, z up) to OpenSCAD's coordinates, on all four walls
+WL = {
+    'rear':  '[[1,0,0,0],[0,1,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (BH + CLR),
+    'front': '[[1,0,0,0],[0,-1,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (-CLR),
+    'right': '[[0,1,0,%.3f],[-1,0,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (BW + CLR, BH),
+    'left':  '[[0,-1,0,%.3f],[-1,0,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (-CLR, BH),
+}
+def wall_box(wall, u0, u1, e0, e1, z0, z1):
+    return 'multmatrix(%s) translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
+        WL[wall], u0, e0, z0, u1 - u0, e1 - e0, z1 - z0)
+def wall_prism(wall, u0, u1, pts):       # a profile in (e, z), run along the wall from u0 to u1
+    return ('multmatrix(%s) multmatrix([[0,0,1,%.3f],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) '
+            'linear_extrude(%.3f) polygon([%s]);' % (
+                WL[wall], u0, u1 - u0, ', '.join('[%.3f, %.3f]' % p for p in pts)))
+def ring(inner, outer, z0, z1):          # a band round the inside of the walls, inner..outer out from them
+    return ('translate([0, 0, %.3f]) linear_extrude(%.3f) difference() { '
+            'offset(r = %.3f) translate([%.3f, %.3f]) square([%.3f, %.3f]); '
+            'offset(delta = %.3f) translate([%.3f, %.3f]) square([%.3f, %.3f]); }' % (
+                z0, z1 - z0, outer, -CLR, -CLR, BW + 2 * CLR, BH + 2 * CLR,
+                inner, -CLR, -CLR, BW + 2 * CLR, BH + 2 * CLR))
+def lip(cut):
+    # the bottom half's lip (cut = False), its top edges chamfered in three
+    # 0.2 mm steps (as the slicer would lay them), or the room the top half
+    # leaves for it (cut = True), FIT longer at each end and LIP_GAP all round
+    if cut:
+        bands = [ring(-1.0, LIP_T + LIP_GAP, ZS - 0.5, LIP_TOP + 0.2)]
+        m = -FIT
+    else:
+        bands = [ring(-1.0, LIP_T, ZS - 0.5, LIP_TOP - 0.6)] + [
+            ring(0.1 * (k + 1), LIP_T - 0.4 * (k + 1) / 3, LIP_TOP - 0.6 + 0.2 * k, LIP_TOP - 0.4 + 0.2 * k)
+            for k in range(3)]
+        m = 0.0
+    gaps = [wall_box(wall, g0, g1, -2.0, WALL + 1.0, ZS - 1.0, LIP_TOP + 1.0)
+            for wall in ('rear', 'front', 'right', 'left') for g0, g1 in lip_gaps(wall, m)]
+    return 'difference() { union() { %s } %s }' % (' '.join(bands), ' '.join(gaps))
 def lower(grow):
     # everything that belongs to the bottom half: below the split line, with
-    # its steps.  grow > 0 widens the tabs and narrows the slots, for the
-    # clearance the top half leaves round them; the flat of the line is
+    # its steps, and the lip above it.  grow > 0 widens the tabs and narrows
+    # the slots, for the clearance the top half leaves round them, and makes
+    # the lip the room the top half leaves for it; the flat of the line is
     # shared, so the halves sit on each other there.
     tabs = [c for c in STEPS if c[3] > SPLIT]
     slots = [c for c in STEPS if c[3] < SPLIT]
     out = ['difference() {', '  union() {',
-           '    translate([%.3f, %.3f, -1]) cube([%.3f, %.3f, %.3f]);' % (X0 - 1, Y0 - 1, X1 - X0 + 2, Y1 - Y0 + 2, ZT + SPLIT + 1)]
-    out += ['    ' + in_wall(c[0], 'offset(r = %.3f) { %s }' % (grow, step2d(c)), -0.5, WALL + 1.5) for c in tabs]
+           '    translate([%.3f, %.3f, -1]) cube([%.3f, %.3f, %.3f]);' % (X0 - 1, Y0 - 1, X1 - X0 + 2, Y1 - Y0 + 2, ZT + SPLIT + 1),
+           '    ' + lip(grow > 0)]
+    # the notch is the tab grown by TAB_FIT and dropped by it, so its sides
+    # clear the tab by TAB_FIT and its top sits on the tab's, as the flat does
+    tf = TAB_FIT if grow > 0 else 0.0
+    out += ['    ' + in_wall(c[0], 'translate([0, %.3f]) offset(r = %.3f) { %s }' % (-tf, tf, step2d(c)), -0.5, WALL + 1.5) for c in tabs]
     out += ['  }']
     out += ['  ' + in_wall(c[0], 'offset(r = %.3f) { %s }' % (-grow, step2d(c)), -0.5, WALL + 1.5) for c in slots]
     out += ['}']
@@ -614,7 +717,8 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_rev6_case.
     'translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, HEAD_D, SINK + 1)
     for hx, hy in HOLES] + [
     'translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = %.3f);' % (hx, BH - hy, SINK - 0.01, HEAD_D, CLEAR_D, CSK_DEPTH + 0.01)
-    for hx, hy in HOLES] + ['}']
+    for hx, hy in HOLES] + [
+    '}']
 
 # the top half, in place
 lid = body + ['module lid() {',

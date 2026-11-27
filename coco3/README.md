@@ -200,7 +200,8 @@ card comes up there, the board's socket is tried once, and the machine stays
 on whichever answered. The socket not in use gets no clock.
 
 **Reset** is two keys on the keyboard: **Pause** is a warm reset, as a real
-CoCo's button is, and **End** a cold start (the menu's HARD RESET).  The
+CoCo's button is, and **End** tapped twice within half a second a cold
+start (the menu's HARD RESET); a single tap of End does nothing.  The
 bridge forwards both in the keyboard's own report (frame 0xA9).  Pin 49 was a
 panel reset switch until 2026-11-25; the board no longer has one.
 
@@ -218,7 +219,7 @@ core uses: changing the board's machine never means reflashing the Pico.
 **One card serves all three machines.** This machine's ROMs go in **`/ROM3`**,
 which it reads in preference to `/ROMS` (still read on a card that has no
 `/ROM3`); `/CARTS`, `/DISKS`, `/TAPES`, and `/CUSTOM` are shared with
-the other CoCo, and the Tang09 keeps to `/TANG09`. Below, `/ROMS` means
+the other CoCo. Below, `/ROMS` means
 whichever of the two the card has. The SD card program (`sdcard/`) writes this
 layout.
 
@@ -731,7 +732,7 @@ src/sound/coco_audio.v   the analogue sound path
 src/video/               menu overlay, volume bar, raster, pillarbox, HDMI
 ../sdcard/               the SD card program, shared: its CoCo 3 profile
 docs/                    joysticks, headphones, the CoCo 2 Nano's manual
-../hardware/             the board and cases, shared with coco2/ and tang09/
+../hardware/             the board and cases, shared with coco2/
 sim/                     RTL testbenches, the 6809 tests, test cartridge and tape
 tools/                   build, card, firmware and test tools
 tools/pico/              the keyboard bridge firmware

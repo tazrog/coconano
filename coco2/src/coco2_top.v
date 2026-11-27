@@ -288,22 +288,34 @@ module coco2_top (
     // -----------------------------------------------------------------------
     // A real CoCo's RESET is a warm start, and the machine only cold-starts
     // when the warm-start flag at $0071 fails its check.  Pause is that warm
-    // reset and End the cold start the menu's HARD RESET is, each the moment
-    // the key goes down.  They were a panel switch -- tap warm, hold one
+    // reset, the moment the key goes down, and End, tapped twice within half a
+    // second, the cold start the menu's HARD RESET is -- one tap of End alone
+    // does nothing, so a stray press cannot wipe the machine.  They were a panel switch -- tap warm, hold one
     // second cold -- until 2026-11-25: its taps were missed too often, and the
     // switch is off the board now.  kbd_bridge finds both keys in the
     // keyboard's own HID report (0xA9).
     wire kbd_pause, kbd_end;           // from kbd_bridge, below
     reg  kbd_pause_d, kbd_end_d;
+    reg  [23:0] end_win;               // counts down 0.5 s after the first tap
+    wire end_press = kbd_end & ~kbd_end_d;
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
             kbd_pause_d <= 1'b0; kbd_end_d <= 1'b0;
             key_reset   <= 1'b0; key_hard  <= 1'b0;
+            end_win     <= 24'd0;
         end else begin
             kbd_pause_d <= kbd_pause;
             kbd_end_d   <= kbd_end;
             key_reset   <= kbd_pause & ~kbd_pause_d;
-            key_hard    <= kbd_end   & ~kbd_end_d;
+            key_hard    <= 1'b0;
+            if (end_press) begin
+                if (|end_win) begin    // the second tap: cold start
+                    key_hard <= 1'b1;
+                    end_win  <= 24'd0;
+                end else
+                    end_win  <= 24'd13_500_000;   // 0.5 s at 27 MHz
+            end else if (|end_win)
+                end_win <= end_win - 24'd1;
         end
     end
 

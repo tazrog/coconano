@@ -70,7 +70,7 @@ it, how to use it, and how it is put together.
 | Printer | virtual: `LLIST` and `PRINT #-2` are filed on the card as text |
 | Extended memory | 1 MB of the board's SDRAM through a port at `$FF50-$FF53` |
 | Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROMs and settings |
-| Settings | saved to `/COCO2.CFG` on the card |
+| Settings | saved to `/COCO2.CFG` on the card, with the disks in the drives and the tape on the deck |
 
 Resource use (build 20261012.05b): **99% logic, 39% registers, 10302/10368
 CLS, 46/46 block RAM**. `pclk` reaches 34.2 MHz against its 27 MHz
@@ -239,7 +239,8 @@ so it reads as a dead input. Pins 52, 54 and 56 need
 function in `impl/pnr/coco2.pin.html` before choosing it.
 
 **Reset** is two keys on the keyboard: **Pause** is a warm reset, as a real
-CoCo's button is, and **End** a cold start (the menu's HARD RESET).  The
+CoCo's button is, and **End** tapped twice within half a second a cold
+start (the menu's HARD RESET); a single tap of End does nothing.  The
 bridge forwards both in the keyboard's own report (frame 0xA9).  Pin 49 was a
 panel reset switch until 2026-11-25; the board no longer has one.
 
@@ -253,7 +254,7 @@ The keyboard is a modern USB keyboard on a **Raspberry Pi Pico** running
 to the FPGA over one wire, at every change and every 10 ms. The FPGA holds the
 matrix and answers the PIA at once, so the Pico has no real-time deadline. It
 relays USB gamepads the same way, and the same `coco_kbd.uf2` serves the
-CoCo 2, CoCo 3 and Nano09 cores.
+CoCo 2 and CoCo 3 cores.
 
 ### Joysticks
 
@@ -280,7 +281,7 @@ pin. See [`docs/headphones.md`](../docs/headphones.md).
 **One card serves all three machines.** This machine's ROMs go in **`/ROM2`**,
 which it reads in preference to `/ROMS` (still read on a card that has no
 `/ROM2`); `/CARTS`, `/DISKS`, `/TAPES`, and `/CUSTOM` are shared with
-the other CoCo, and the Tang09 keeps to `/TANG09`. Below, `/ROMS` means
+the other CoCo. Below, `/ROMS` means
 whichever of the two the card has. The SD card program (`sdcard/`) writes this
 layout.
 
@@ -307,7 +308,7 @@ which builds this layout:
 /CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
 /CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
 /PRINTS/              print jobs, one PRINTnn.TXT each
-/COCO2.CFG            the settings, 512 bytes
+/COCO2.CFG            the settings and what is in the drives, 512 bytes
 ```
 
 - The FPGA reads FAT32 **short names**: eight characters and an extension.
@@ -449,7 +450,7 @@ TAPES      >      /TAPES
 ROM SETS / CUSTOM ROMS >  /CUSTOM: sets and single ROMs
 SETTINGS   >
 RESET             reset, keeping whatever is loaded
-HARD RESET        reboot: nothing loaded, every drive empty
+HARD RESET        reboot: no cartridge; the disks and the tape stay
 EXIT
 ```
 
@@ -475,9 +476,10 @@ Left deletes, **Enter** saves, **Escape** cancels. Only the eight-character
 name changes, so a mounted disk or the tape on the deck carries on. A name
 already used in that folder is refused. Folders are not renamed.
 
-**HARD RESET** clears the warm-start flag, forgets the cartridge, ejects every
-drive and takes the tape off, then reloads the card's disk ROM, as a power
-cycle would.
+**HARD RESET** clears the warm-start flag, forgets the cartridge and reloads
+the card's disk ROM, as a power cycle would. The disks stay in their drives
+and the tape stays on the deck, rewound to its beginning -- as they do across
+a power cycle (see [Disks](#disks)).
 
 ### Cartridges
 
@@ -506,6 +508,19 @@ RUN"PROGRAM"
   35- and 40-track RS-DOS disk.
 - **A drive keeps its disk** when you move between folders: each drive holds
   its disk by its place on the card, not by its row in the list.
+- **Disks stay in across a power cycle and HARD RESET.** Each drive's disk
+  is saved in `COCO2.CFG` when it is mounted or ejected, and put back at
+  power-up, a moment after BASIC is up, whichever folder it came from. A disk
+  that is no longer in its folder -- deleted or moved on a PC -- is not put
+  back, and that drive comes up empty: the machine never writes to a file it
+  has not found again. Only **EJECT DISK** (or **Left**) forgets a disk; a
+  cartridge or a ROM set that empties the drives leaves them to come back at
+  the next power-up. The SD card program forgets them all whenever it writes
+  the settings, since a transfer can move files.
+- **A disk and the tape share one sector buffer.** Using a drive takes the
+  tape off the deck, as mounting a disk always has; pick the tape again to
+  play it. (Before build 20261126.01b a drive whose map had been dropped for
+  a tape answered every read with an I/O error.)
 - **NEW BLANK DISK** makes a 161280-byte disk of `$FF` -- a blank RS-DOS disk
   that needs no format -- in the folder shown. `blank_disks/BLANK0-3.DSK` are
   the same, ready to copy.
@@ -543,8 +558,9 @@ keys.
 and `TAPEnn`. A game's tape is never written to. Half a second after a save
 onto a `BLANKn`, the file is renamed `TAPEnn` (the next number free), and can
 still be recorded on; rename it to anything else to protect it. The tape last
-loaded from the top of `/TAPES` is remembered in `COCO2.CFG` and put back on
-the deck at power-up.
+picked, from `/TAPES` or any folder in it, is remembered in `COCO2.CFG` and
+put back on the deck, rewound, at power-up; HARD RESET leaves it on the deck.
+A tape that is no longer in its folder is not put back.
 
 A CoCo only sends the cassette to the speaker when a program selects it, so a
 `CLOAD` is silent, as on the real machine.
@@ -638,7 +654,7 @@ FS=impl/pnr/coco2_monitor.fs tools/flash.sh flash
 ```
 
 A second bitstream, `impl/pnr/coco2_monitor.fs`, with the same machine and a
-different video output: **1280x720 DVI**, as the Tang09 sends, for computer
+different video output: **1280x720 DVI**, for computer
 monitors that will not show the 480p/576p television modes. 720p59.94 when
 the CoCo is NTSC, 720p50 when it is PAL. ASPECT 4:3 draws the picture 960
 wide with black either side; 16:9 fills the screen. There is no HDMI sound
@@ -755,6 +771,13 @@ printer.
   rebuilds it, which costs a handful of card reads. While a read is in flight
   the controller holds the CPU on HALT, as a real Tandy controller does between
   bytes; NitrOS-9 depends on it.
+- **What is in the drives** is kept in `COCO2.CFG` bytes 64-127: a record
+  for each drive and one for the tape, eight bytes each -- the file's first
+  cluster and its folder's. They live in a 64-byte distributed RAM that the
+  settings writer sends straight out and the reader puts straight back, the
+  cheapest way to add 40 bytes on a part with no logic to spare. At power-up
+  each record's folder is listed as if opened in the menu, the file is found
+  there again by its cluster, and only then mounted the ordinary way.
 - **The WD1793** implements the seven status bits Disk BASIC tests, and
   generates the index pulse at 300 RPM; seeks and spin-up are instant.
 - **Creating files** (NEW BLANK DISK, `COCO2.CFG`, print jobs) uses contiguous

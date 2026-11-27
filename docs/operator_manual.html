@@ -32,7 +32,7 @@
   <div class="logo">
     <div class="bars"><i></i><i></i><i></i></div>
     <h1>CoCo <span>Nano</span></h1>
-    <div class="sub">One board, three machines &mdash; a Tandy Color Computer&nbsp;2, a Color Computer&nbsp;3 and the Tang09 &mdash; how to set them up and use them.</div>
+    <div class="sub">One board, two machines &mdash; a Tandy Color Computer&nbsp;2 and a Color Computer&nbsp;3 &mdash; how to set them up and use them.</div>
   </div>
   <div class="rainbow"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="board"><img src="img/case_3d_cover.png" alt=""></div>
@@ -40,24 +40,23 @@
     <b>The SD card, the on-screen menu page by page,</b> cartridges, disks and tapes,
     the printer, joysticks, sound and displays &mdash; <b>programming it in
     Color BASIC</b>, with every listing run on the real ROMs, and <b>a beginner's
-    guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b>, and <b>the
-    Tang09</b> and its TangOS. Building the board is in the companion
+    guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>CoCo&nbsp;2 20261115.04b &nbsp;·&nbsp; CoCo&nbsp;3 20261116.03b &nbsp;·&nbsp; TangOS 1.0 &nbsp;·&nbsp; board REV 6 &nbsp;·&nbsp; manual 16 November 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>CoCo&nbsp;2 20261115.04b &nbsp;·&nbsp; CoCo&nbsp;3 20261116.03b &nbsp;·&nbsp; board REV 6 &nbsp;·&nbsp; manual 16 November 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
 <h2 class="part plain" id="s-contents"><span class="eyebrow">Contents</span><span class="t">What is in this manual</span></h2>
 
 <p class="lede">This manual is for using a CoCo Nano that has already been built.
-<b>The board runs three machines</b>, one at a time, each from its own firmware:
-a <b>CoCo&nbsp;2</b>, a <b>CoCo&nbsp;3</b> and the <b>Tang09</b>, a new 6809
-computer (<a class="xref" href="#s-machines"></a>). Parts one to six are written
+<b>The board runs two machines</b>, one at a time, each from its own firmware:
+a <b>CoCo&nbsp;2</b> and a <b>CoCo&nbsp;3</b>
+(<a class="xref" href="#s-machines"></a>). Parts one to six are written
 for the CoCo&nbsp;2, and almost all of them hold for the CoCo&nbsp;3 as well,
 which shares its menu, its card and its way of working.
 Part one gets it running and the microSD card ready. <b>Part two is the SD card
-program</b>, which fills the card from your own folders for any of the three,
+program</b>, which fills the card from your own folders for both,
 brings back what the machine saved, and updates the firmware. <b>Part three is
 the on-screen menu, every page and every row of it, with the screens as the
 machine draws them.</b> Part four is everything the machine does — the keyboard,
@@ -65,8 +64,7 @@ cartridges, disks, tapes, the printer, joysticks, sound and displays — and par
 five is programs and Color BASIC. <b>Part six is a beginner's guide to the
 extended memory</b>, the megabyte a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
-about it. <b>Part eight is the Tang09</b> and TangOS. Part nine is for when
-something is wrong.</p>
+about it. Part eight is for when something is wrong.</p>
 
 <div class="toc">
 <!--TOC-->
@@ -128,29 +126,28 @@ mode its USB socket belongs to the keyboard and it never appears on a PC:</p>
   <tr><td>Dark</td><td>Firmware not running, or no power reaching the Pico</td></tr>
 </table>
 
-<h3 class="sec" id="s-machines">Three machines, one board</h3>
+<h3 class="sec" id="s-machines">Two machines, one board</h3>
 
-<p>The board is the same for all three — the Tang Nano 20K, HDMI, the Pico
+<p>The board is the same for both — the Tang Nano 20K, HDMI, the Pico
 keyboard bridge, the joystick sockets, the headphone jack and the microSD
 slots — and <b>what it is depends only on the firmware in its flash</b>. Each
-machine keeps its own part of the card, so <b>one card holds all three at
+machine keeps its own part of the card, so <b>one card holds both at
 once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 
 <table class="keep three">
-  <caption>The three machines</caption>
+  <caption>The two machines</caption>
   <tr><th>Machine</th><th>What it is</th><th>On the card</th></tr>
   <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code>, shared with the CoCo&nbsp;3; its own <code>/ROM2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROM3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
-  <tr><td><b>Tang09</b></td><td>A new 6809 computer, not a CoCo: 8&nbsp;MB, 1280&times;720, sprites, a blitter, four-voice sound, and <b>TangOS</b>, a command line with folders. No BASIC and no menu. <a class="xref" href="#s-tang09"></a></td><td>Your files, in folders, all inside <code>/TANG09</code>, which TangOS takes as its root; programs are <code>.BIN</code> files, usually in <code>/BIN</code></td></tr>
 </table>
 
 <p><b>To change machine</b>, flash its firmware from the SD card program's
 <b>Board</b> tab (<a class="xref" href="#s-sd-board"></a>). A card that holds
-all three needs nothing done to it; a card that does not yet hold that
+both needs nothing done to it; a card that does not yet hold that
 machine's part gets it from one <b>Transfer</b> with that machine chosen. The
-keyboard Pico runs the same firmware for all three and never needs changing. To see which CoCo
+keyboard Pico runs the same firmware for both and never needs changing. To see which CoCo
 firmware is on the board, open the menu: the build number is at the right of
-its title bar. The Tang09 says what it is on its first line.</p>
+its title bar.</p>
 
 <h3 class="sec" id="s-card">Preparing the microSD card</h3>
 
@@ -257,14 +254,13 @@ to arrange the card by hand.</p>
   <tr><td><b>Program the board</b></td><td>Flashes a firmware zip onto the FPGA and the keyboard firmware onto the Pico, and formats cards — <a class="xref" href="#s-sd-board"></a></td></tr>
 </table>
 
-<p>The board runs three machines, each from its own firmware, so the program
+<p>The board runs two machines, each from its own firmware, so the program
 keeps a <b>profile</b> for each — its folders, settings and firmware — and
-<b>one card holds all three</b>, each in its own part
+<b>one card holds both</b>, each in its own part
 (<a class="xref" href="#s-sd-switch"></a>):</p>
 <table class="keep two">
   <tr><td><b>CoCo&nbsp;2</b></td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code> (shared with the CoCo&nbsp;3), its own <code>/ROM2</code>, <code>COCO2.CFG</code>. This part describes this profile</td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td>The same shared folders, starting out with the CoCo&nbsp;2's cartridges, disks and tapes; its own <code>/ROM3</code> for the 32&nbsp;KB <code>coco3.rom</code>; cartridges up to 32&nbsp;KB; <code>COCO3.CFG</code> with the CoCo&nbsp;3's settings</td></tr>
-  <tr><td><b>Tang09</b></td><td><b>One</b> folder of yours, copied into the card's <code>/TANG09</code> as it is, folders and all, under 8.3 names — put programs in its <code>BIN</code> folder. A small <code>TANG09.CFG</code> in the root marks that the card holds the Tang09's part; TangOS ignores it. Whatever TangOS saved (<code>SAVE</code>, <code>COPY</code>, <code>EDIT</code>) comes back into that folder at every sync. No settings</td></tr>
 </table>
 
 <h3 class="sec" id="s-sd-install">Installing and starting it</h3>
@@ -297,7 +293,7 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
 
 <table class="two">
   <tr><th>Part of the window</th><th>What it is for</th></tr>
-  <tr><td><b>Machines</b></td><td>One screen for all three machines: no machine to choose. The line says which machines the card holds — by their settings files and folders, <code>/ROM2</code>, <code>/ROM3</code>, <code>/TANG09</code> — and <b>Transfer all to card</b> copies every machine's files from the <b>Folders</b> tab</td></tr>
+  <tr><td><b>Machines</b></td><td>One screen for both machines: no machine to choose. The line says which machines the card holds — by their settings files and ROM folders, <code>/ROM2</code>, <code>/ROM3</code> — and <b>Transfer all to card</b> copies both machines' files from the <b>Folders</b> tab</td></tr>
   <tr><td><b>SD card</b></td><td>Insert the card and pick it from the list; press the refresh button if it does not appear. <b>Folder…</b> uses any folder instead — a card you mounted yourself, or a staging folder to copy onto a card later. <b>Eject</b> unmounts the card so it can come out safely</td></tr>
   <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many of the machine&#8217;s printouts are waiting in its print folder (<code>/PRINTS</code> for the CoCo&nbsp;2, <code>/PRINTS3</code> for the CoCo&nbsp;3) — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
   <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
@@ -345,8 +341,8 @@ transfer takes a little longer.</p>
 <figure>
   <img src="img/sdtool/folders.png" alt="">
   <figcaption>The source folders, each with the card folder it fills: the
-  CoCos' shared ones once, a ROM folder for each CoCo, and the Tang09's
-  files. Untick one to leave that part of the card alone.</figcaption>
+  CoCos' shared ones once, and a ROM folder for each CoCo. Untick one to
+  leave that part of the card alone.</figcaption>
 </figure>
 
 <table class="three">
@@ -356,7 +352,6 @@ transfer takes a little longer.</p>
   <tr><td><b>Tapes</b></td><td><code>.cas</code> <code>.wav</code></td><td><code>/TAPES</code>. A WAV that is not 8-bit mono at a rate the machine plays is converted on the way</td></tr>
   <tr><td><b>CoCo 2 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM2</code>: the CoCo&nbsp;2 itself (below)</td></tr>
   <tr><td><b>CoCo 3 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM3</code>: the CoCo&nbsp;3 itself, its 32&nbsp;KB <code>coco3.rom</code> as <code>COCO3.ROM</code></td></tr>
-  <tr><td><b>Tang09 files</b> (optional)</td><td>any file, in folders</td><td><code>/TANG09</code>, under 8.3 names: TangOS's root. Leave it unset or unticked and the Tang09 is left off the card</td></tr>
   <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CUSTOM</code>: every other ROM, and ROM sets</td></tr>
 </table>
 
@@ -465,7 +460,6 @@ Cartridges and ROMs never come back, because the machine cannot write them.</p>
 <table class="keep two">
   <tr><td><b>CoCo&nbsp;2</b></td><td><code>coco2/release/coco2nano-firmware-&lt;version&gt;.zip</code></td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td><code>coco3/release/coco3nano-firmware-&lt;version&gt;.zip</code></td></tr>
-  <tr><td><b>Tang09</b></td><td><code>tang09/release/tang09-firmware-&lt;version&gt;.zip</code></td></tr>
 </table>
 <p><b>Flash Nano…</b> flashes the machine chosen at the top of the window, and
 starts in that machine's <code>release/</code> folder.
@@ -476,8 +470,7 @@ asks; then writes it to the board's flash memory
 over the Nano's USB-C. It takes about a minute, and cannot be cancelled once
 writing has begun, because a half-written flash leaves the board unable to
 start. <b>Unplug and replug the board's power afterwards</b> to start the new
-firmware. On a CoCo the build number in the menu's title bar shows it took; the
-Tang09 comes up in TangOS.</p>
+firmware. The build number in the menu's title bar shows it took.</p>
 <p>If it fails, the log says why. The usual three: the board is not plugged in;
 no programming tool is installed (<code>openFPGALoader</code>, from your
 distribution's packages); or Linux's serial driver has claimed the board's
@@ -500,8 +493,8 @@ the system's disk service, which formats a removable card for you without a
 password; only if that is refused does it ask for your password. Everything
 on the card is lost.</p>
 
-<h3 class="sec" id="s-sd-switch">One card, three machines</h3>
-<p>One card holds the CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09 at once.
+<h3 class="sec" id="s-sd-switch">One card, two machines</h3>
+<p>One card holds the CoCo&nbsp;2 and the CoCo&nbsp;3 at once.
 Each machine reads only its own part, so the board becomes another machine by
 flashing its firmware alone — the card stays in.</p>
 <table class="keep two">
@@ -509,26 +502,22 @@ flashing its firmware alone — the card stays in.</p>
   <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
   <tr><td><code>/ROM2</code>, <code>COCO2.CFG</code>, <code>/PRINTS</code></td><td>The CoCo&nbsp;2's</td></tr>
   <tr><td><code>/ROM3</code>, <code>COCO3.CFG</code>, <code>/PRINTS3</code></td><td>The CoCo&nbsp;3's</td></tr>
-  <tr><td><code>/TANG09</code>, <code>TANG09.CFG</code></td><td>The Tang09's. TangOS takes <code>/TANG09</code> as its root (<code>/</code>), so it sees nothing else, and MOUNT says <i>Root is the card's /TANG09</i></td></tr>
 </table>
 <p>The line at the top of the window says which machines the card holds.
-<b>Transfer all to card</b> copies <b>everything</b>: the CoCos' part — the shared folders, <code>/ROM2</code>,
-<code>/ROM3</code> and both settings files — and the Tang09's
-<code>/TANG09</code>, each machine synced first. The CoCos' part comes
-first, with the usual question before anything is removed; the Tang09's
-part only adds and updates files, never removes them. A machine whose
-folders are empty or not set is left off the card. It never takes another
+<b>Transfer all to card</b> copies <b>everything</b>: the shared folders,
+<code>/ROM2</code>, <code>/ROM3</code> and both settings files, each machine
+synced first, with the usual question before anything is removed. A machine
+whose folders are empty or not set is left off the card. It never takes another
 machine's files off. <b>Remove files not in your folders</b> on a
 CoCo keeps whatever the other CoCo's profile puts in the shared folders.
 There is no auto start any more: a card's <code>/AUTO</code> folder from
 before is not read by any machine, and nothing here touches it — delete it
-when you like.</p>
+when you like. The same goes for a <code>/TANG09</code> folder and
+<code>TANG09.CFG</code>, left by the Tang09 machine that this board used to
+run: nothing reads them and the program leaves them alone.</p>
 <p><b>A card from before</b> still works: a CoCo uses <code>/ROMS</code> when
-the card has no <code>/ROM2</code> or <code>/ROM3</code>, and TangOS the card's
-root when it has no <code>/TANG09</code>. The next transfer writes the new
-folders. For the Tang09 that means moving its files from the root into
-<code>/TANG09</code> — moved, not copied, after the usual sync, so nothing
-is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
+the card has no <code>/ROM2</code> or <code>/ROM3</code>. The next transfer
+writes the new folders. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
 <code>/ROM2</code> or <code>/ROM3</code> is there; delete it when you like.</p>
 
 <h3 class="sec" id="s-sd-examples">Worked examples</h3>
@@ -541,7 +530,7 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
   <li>Insert the card. If it is new and 64 GB or larger, use <b>Board → Format
       FAT32…</b> first.</li>
   <li>Choose the card at the top. On <b>Folders</b>, point each row at your
-      folder; leave the Tang09's unset if you have none.</li>
+      folder.</li>
   <li>Look at <b>On the card</b>: check there is no warning about
       <code>/ROM2</code>, and that the menu entries are under 128.</li>
   <li>Press <b>Transfer all to card</b>, then <b>Eject</b>, and put the card in
@@ -568,7 +557,7 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
 <h4>Updating the firmware</h4>
 <ol>
   <li>Download the new zip for the machine — <code>coco2nano-firmware-…zip</code>,
-      <code>coco3nano-firmware-…zip</code> or <code>tang09-firmware-…zip</code> —
+      or <code>coco3nano-firmware-…zip</code> —
       or build it (<a class="xref" href="#s-fpga"></a>).</li>
   <li>Plug the board's USB-C into the PC. <b>Board → Flash Nano…</b>, choose
       the zip, confirm.</li>
@@ -580,12 +569,12 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
 <ol>
   <li>If the card does not hold that machine's part yet, put it in the PC,
       set its folder on <b>Folders</b> and press <b>Transfer all to card</b>
-      (<a class="xref" href="#s-sd-switch"></a>). A card that holds all three
+      (<a class="xref" href="#s-sd-switch"></a>). A card that holds both
       needs nothing.</li>
   <li>Plug the board's USB-C into the PC and <b>Board → Flash Nano…</b> with
       that machine's zip.</li>
   <li>Power the board off and on. The keyboard Pico needs nothing: its
-      firmware is the same for all three.</li>
+      firmware is the same for both.</li>
 </ol>
 
 <h4>From a terminal</h4>
@@ -596,10 +585,8 @@ is lost. A CoCo's old <code>/ROMS</code> is left where it is, unused once its
 ./nano_sdcard.py --cli /media/$USER/COCO2 --sync       # bring saved disks and tapes back
 ./nano_sdcard.py --cli /media/$USER/COCO2 --prints ~/prints     # the printouts
 ./nano_sdcard.py --cli /media/$USER/COCO2 --profile coco3     # add or update the CoCo 3's part
-./nano_sdcard.py --cli /media/$USER/COCO2 --profile tang09 --files ~/tang09   # ... the Tang09's
 ./nano_sdcard.py --cli --flash                         # the newest firmware zip, last machine chosen
 ./nano_sdcard.py --cli --profile coco3 --flash         # ... the CoCo 3's
-./nano_sdcard.py --cli --profile tang09 --flash        # ... the Tang09's
 ./nano_sdcard.py --cli --pico                          # the keyboard Pico's firmware
 ./nano_sdcard.py --cli --help                          # everything else</code></pre>
 
@@ -705,7 +692,7 @@ value is green beside its name.</p>
   <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display, sound and speed (<a class="xref" href="#s-settings"></a>)</td></tr>
   <tr><td><b>PRINTS</b> &gt;</td><td><kbd>F4</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
   <tr><td><b>RESET</b></td><td><kbd>Pause</kbd></td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
-  <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>End</kbd></td><td>A reboot: forgets the cartridge, empties every drive, takes the tape off the deck, and starts the card's machine from cold. Memory is cleared</td></tr>
+  <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>End</kbd> twice</td><td>A reboot: forgets the cartridge and starts the card's machine from cold. Memory is cleared. The disks stay in their drives and the tape stays on the deck, rewound</td></tr>
   <tr><td><b>EXIT</b></td><td><kbd>Esc</kbd></td><td>Closes the menu and changes nothing</td></tr>
 </table>
 
@@ -770,7 +757,7 @@ files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></
 <table class="two">
   <tr><th>Row</th><th>What it shows, and what Enter does</th></tr>
   <tr><td><b>DRIVE</b></td><td>Shows a drive number, 0 to 3, and the disk in that drive, or <code>(EMPTY)</code>. <b>Enter steps to the next drive</b>: 0, 1, 2, 3, 0. The next disk you choose goes into this drive, and EJECT empties it. It always starts at 0 after a power-up, because drive 0 is where Disk BASIC looks</td></tr>
-  <tr><td><b>EJECT DISK</b></td><td>Shows <code>IN 0123</code> and a mark under each drive: <code>*</code> for a disk, <code>.</code> for empty — so <code>**..</code> is disks in drives 0 and 1. <b>Enter empties the drive the DRIVE row shows.</b> Nothing on the card changes; the disk is simply taken out</td></tr>
+  <tr><td><b>EJECT DISK</b></td><td>Shows <code>IN 0123</code> and a mark under each drive: <code>*</code> for a disk, <code>.</code> for empty — so <code>**..</code> is disks in drives 0 and 1. <b>Enter empties the drive the DRIVE row shows.</b> The disk file is not touched; the drive is simply emptied, and stays empty after the next power-up</td></tr>
   <tr><td><b>NEW BLANK DISK</b></td><td>Shows the name the new disk will get — <code>NEW03 (ENTER)</code>. <b>Enter makes it</b>: a blank 35-track <code>.DSK</code>, written to the card in the folder you are looking at. The row says <code>WRITING...</code> for about a second, then <code>MADE IT</code> — or <code>NO ROOM ON CARD</code> if the card has no space in one piece for it. The menu stays open</td></tr>
   <tr><td>A folder</td><td>Opens it, as in CARTS</td></tr>
   <tr><td>A disk</td><td><b>Puts it in the drive the DRIVE row shows</b>. The menu stays open, with the drive&#8217;s <code>*</code> on the disk, so you can put another disk in another drive; <kbd>Esc</kbd> takes you back. The machine does not reset: a program running carries on, and finds the disk the next time it reads &mdash; so a program that asks you to change disks can be answered from the menu</td></tr>
@@ -887,7 +874,7 @@ where the tape on the deck is:</p>
 </table>
 
 <p>The tape also rewinds when you choose it again in the list, at power-up, and
-at any reset — <kbd>Pause</kbd>, <kbd>End</kbd>, RESET, HARD RESET or the ROM row. With the menu
+at any reset — <kbd>Pause</kbd>, <kbd>End</kbd> twice, RESET, HARD RESET or the ROM row. With the menu
 closed, F6 and F8 show nothing on the screen; the tape simply moves, and the
 next <code>CLOAD</code> or <code>CSAVE</code> starts from there.</p>
 
@@ -1226,6 +1213,15 @@ empty drive, again to move it to the next, and <kbd>&larr;</kbd> to eject it. Th
 <pre class="coco">DIR
 RUN"PROGRAM"</pre>
 
+<p><b>Disks stay in when you switch off.</b> The disks in the drives are
+saved on the card each time you mount or eject one, and are put back a moment
+after the machine starts, whichever folder they came from — and HARD RESET
+leaves them in too. Only EJECT DISK (or <kbd>&larr;</kbd>) forgets a disk. A
+disk deleted or moved on a PC since is not put back: that drive comes up
+empty. The SD card program forgets them all when it writes the settings.
+A disk and the tape share the machine's one sector buffer, so using a drive
+takes the tape off the deck; pick it again in TAPES to play it.</p>
+
 <div class="box note">
   <span class="h">64K disk games</span>
   <p>A 64K game can switch the machine to all-RAM mode and keep its own
@@ -1294,9 +1290,10 @@ to be right.</p>
 and leaves the tape after the recording, so one tape holds several programs one
 after another. It goes back to its beginning only when you pick it again in the
 TAPES list, press <kbd>F6</kbd> (at any time, menu open or closed), switch on,
-or reset (<kbd>Pause</kbd>, <kbd>End</kbd>, RESET, HARD RESET or the ROM row). <kbd>F8</kbd>, also
-at any time, fast-forwards it past its last recording. The tape you last loaded is
-remembered across power cycles.</p>
+or reset (<kbd>Pause</kbd>, <kbd>End</kbd> twice, RESET, HARD RESET or the ROM row). <kbd>F8</kbd>, also
+at any time, fast-forwards it past its last recording. The tape you last loaded, from any
+folder, is remembered across power cycles and stays on the deck through HARD
+RESET.</p>
 
 <p>The TAPES list shows where the tape on the deck is:</p>
 <table class="keep two">
@@ -1472,20 +1469,21 @@ itself: choose 16:9. If it looks stretched wide, choose 4:3.</p>
 <table class="keep two">
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>Pause</kbd></td><td>Warm reset — the RESET button a real CoCo has</td></tr>
-  <tr><td><kbd>End</kbd></td><td>Cold start — HARD RESET, as if switched off and on</td></tr>
+  <tr><td><kbd>End</kbd> <kbd>End</kbd></td><td>Cold start — HARD RESET, as if switched off and on. Tap <kbd>End</kbd> twice within half a second; one tap does nothing</td></tr>
 </table>
 
 <p>A real CoCo's reset is a warm start: BASIC comes back to <code>OK</code> with
 your program still in memory, and the machine only cold-starts when the
 warm-start flag fails its check — which is why the folk remedy for a wedged
-CoCo was pressing reset twice. Here <kbd>End</kbd> does the cold start
-straight away. Neither key is a CoCo key, so nothing is taken from the
+CoCo was pressing reset twice. Here a double tap of <kbd>End</kbd> does the
+cold start straight away; a single tap is ignored, so a stray press cannot
+wipe your program. Neither key is a CoCo key, so nothing is taken from the
 machine. The board has no reset button.</p>
 
 <p>From the menu:</p>
 <table class="keep two">
   <tr><td><b>RESET</b></td><td>Resets, keeping whatever is loaded</td></tr>
-  <tr><td><b>HARD RESET</b></td><td>A reboot. Forgets the cartridge, ejects every drive, takes the tape off — then reloads the card's disk ROM, because a power cycle would</td></tr>
+  <tr><td><b>HARD RESET</b></td><td>A reboot. Forgets the cartridge and reloads the card's disk ROM, because a power cycle would. The disks and the tape stay where they are, as they do across a power cycle</td></tr>
 </table>
 </div>
 
@@ -1514,7 +1512,7 @@ machine does the switching for you.</p>
   <tr><th>To</th><th>Do</th></tr>
   <tr><td>Start the cartridge again</td><td><kbd>Pause</kbd>, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
   <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
-  <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge, no disks, no tape</td></tr>
+  <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge; then EJECT DISK for each drive you want empty</td></tr>
   <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>ROM SETS / CUSTOM ROMS</b> — a loose file in <code>/CUSTOM</code>, for this session only</td></tr>
   <tr><td>Switch to another machine and keep it</td><td><b>ROM SETS / CUSTOM ROMS</b> — a folder in <code>/CUSTOM</code>. <b>STANDARD</b> goes back to <code>/ROM2</code></td></tr>
 </table>
@@ -2180,6 +2178,7 @@ part lists.</p>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
   <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed just the same, in the CoCo&nbsp;3&#8217;s own <code>/PRINTS3</code>, so the two machines&#8217; printouts stay apart on a shared card (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
+  <tr><td><b>Disks and tape at power-up</b></td><td>The CoCo&nbsp;3 does not yet keep its disks: they are ejected by HARD RESET and gone at power-up, and only a tape picked from the top of <code>/TAPES</code> is remembered</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
@@ -2282,110 +2281,7 @@ firmware. The program remembers which edition you flashed last and offers
 that one first. To go back, flash the standard CoCo&nbsp;3 zip.</p>
 
 <!-- ============================ PART EIGHT ============================ -->
-<h2 class="part" data-hue="green" data-part="Part eight · The Tang09" id="s-tang09">The Tang09</h2>
-
-<p class="lede">With the Tang09 firmware the board is <b>a new 6809 computer</b>,
-not a CoCo: a 6809 at up to 8&nbsp;MHz, <b>8&nbsp;MB</b> of memory through an
-MMU, a <b>1280&times;720</b> HDMI picture in 256 colours, 32 hardware sprites, a
-blitter and four-voice sound. It starts in <b>TangOS</b>, a command line with
-folders, history and Tab completion. There is no BASIC and no menu: programs
-are written in 6809 assembly and run from <code>.BIN</code> files on the card.</p>
-
-<pre class="screen">Tang09  6809 Computer   TangOS 1.0
-MC6809 at 4.0 MHz    RAM 8 MB    Display 1280x720
-SD card in slot 1: SDHC, FAT32, clusters of 8 sectors
-Root is the card's /TANG09
-/&gt; DIR
-BIN                &lt;DIR&gt;
-GAMES              &lt;DIR&gt;
-HELLO.BIN             80
-2 files, 1 folders
-/&gt; CD GAMES
-/GAMES&gt; SPRITES</pre>
-
-<h3 class="sec" id="s-t09-card">The card</h3>
-<p>A FAT32 card, from either slot — the Nano's own first, then the board's.
-Files go anywhere, in folders, under 8.3 names. <b>Put programs in
-<code>/BIN</code></b>: a program's name typed at the prompt is looked for in
-the current folder and then in <code>/BIN</code>.</p>
-<p><b>A card shared with the CoCos keeps the Tang09's files in
-<code>/TANG09</code></b>, and TangOS takes that folder as its root: there
-<code>/</code> is <code>/TANG09</code>, <code>CD ..</code> stops at it, and the
-CoCos' folders beside it are never seen. MOUNT says so (<i>Root is the card's
-/TANG09</i>). A card without that folder is used from its own root, as
-before (<a class="xref" href="#s-sd-switch"></a>). With the SD card program,
-the Tang09 profile is one folder of yours, copied into <code>/TANG09</code> as
-it is (<a class="xref" href="#s-sdtool"></a>); anything TangOS saves comes back
-into that folder at the next sync. FAT16 and exFAT cards are not read.</p>
-<div class="box warn"><span class="h">Writing files</span>
-  <p>SAVE, COPY, DEL, REN, MKDIR and EDIT have been tested in the emulator and
-  checked with <code>fsck</code>, not yet on the board. Try them on a card you
-  have a copy of first.</p>
-</div>
-
-<h3 class="sec" id="s-t09-cmds">TangOS commands</h3>
-<p><code>HELP</code> lists them. Numbers are hexadecimal (<code>$</code>
-optional) except for MODE, SPEED and COLOR.</p>
-<table class="keep two">
-  <tr><th>Command</th><th></th></tr>
-  <tr><td><code>DIR [path]</code> · <code>LS [path]</code></td><td>List a folder; LS gives the names only, across the screen</td></tr>
-  <tr><td><code>CD path</code> · <code>PWD</code></td><td>Change folder — <code>CD GAMES</code>, <code>CD ..</code>, <code>CD /</code>, <code>CD A/B</code> — and show the current one</td></tr>
-  <tr><td><code>name [args]</code></td><td>Run <code>name.BIN</code> from here or <code>/BIN</code>; <code>RUN file [args]</code> too</td></tr>
-  <tr><td><code>LOAD file</code> · <code>GO [addr]</code></td><td>Load a program without running it; run it</td></tr>
-  <tr><td><code>TYPE file</code> (<code>CAT</code>) · <code>EDIT file</code></td><td>Show a text file; edit one (a new one if it is not there)</td></tr>
-  <tr><td><code>SAVE file [start end [exec]]</code></td><td>Memory to a file: what LOAD loaded, or any range. A <code>.BIN</code> gets the program format, anything else is saved byte for byte</td></tr>
-  <tr><td><code>COPY from to</code> (<code>CP</code>) · <code>REN old new</code></td><td>Copy a file, or into a folder; rename one in its folder</td></tr>
-  <tr><td><code>DEL file</code> (<code>RM</code>) · <code>MKDIR name</code> (<code>MD</code>)</td><td>Delete a file or an empty folder; make a folder</td></tr>
-  <tr><td><code>MEM addr [len]</code> · <code>POKE addr byte…</code></td><td>Memory in hex; change it</td></tr>
-  <tr><td><code>CLS</code> · <code>MODE 80|160</code> · <code>COLOR fg [bg]</code></td><td>Clear the screen; 80 or 160 columns; text colours</td></tr>
-  <tr><td><code>SPEED 0-3</code></td><td>The CPU clock: 1.8, 4.05, 5.4 or 8.1&nbsp;MHz (4.05 at power-up)</td></tr>
-  <tr><td><code>INFO</code> · <code>TIME</code> · <code>MOUNT</code> · <code>VER</code></td><td>The machine and the card; the time since power-up; read the card again after changing it; the TangOS version</td></tr>
-  <tr><td><code>ECHO text</code> · <code>REBOOT</code></td><td>Print a line; restart</td></tr>
-</table>
-<p><b>At the prompt</b>, the arrows, Home/End, Backspace and Delete edit the
-line; Up and Down bring back earlier ones; <kbd>Tab</kbd> finishes a file
-name; <kbd>Esc</kbd> clears the line. <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>C</kbd>
-stops a listing.</p>
-
-<h3 class="sec" id="s-t09-edit">EDIT, the text editor</h3>
-<p><code>EDIT NOTES.TXT</code> opens a full-screen editor on a text file of up
-to 42&nbsp;KB. The arrows, Home/End and Page Up/Down move; Enter, Backspace,
-Delete and Tab edit; <kbd>Ctrl</kbd>+<kbd>S</kbd> saves;
-<kbd>Ctrl</kbd>+<kbd>Q</kbd> or <kbd>Esc</kbd> quits, asking first if there are
-unsaved changes; <kbd>Ctrl</kbd>+<kbd>Y</kbd> deletes the line. It reads any
-line ending, turns tabs into spaces and saves with LF line endings.</p>
-
-<h3 class="sec" id="s-t09-progs">Programs</h3>
-<table class="keep two">
-  <tr><td><code>HELLO</code></td><td>The smallest program: prints a line</td></tr>
-  <tr><td><code>GFXDEMO</code></td><td>The 1280&times;720 bitmap</td></tr>
-  <tr><td><code>SPRITES</code></td><td>Hardware sprites, moved with the joystick</td></tr>
-  <tr><td><code>BEEP</code></td><td>The sound voices</td></tr>
-  <tr><td><code>EDIT</code></td><td>The text editor, in <code>/BIN</code></td></tr>
-  <tr><td><code>LEDGER</code></td><td><b>NANO LEDGER</b>, the CoCo Nano's personal-finance program moved to the Tang09: transactions, budgets, recurring payments, a register with search, reports, a forecast and colour charts. The ledger is saved in <code>/LEDGER</code> on the card</td></tr>
-</table>
-<p>A program is a <code>.BIN</code> in the CoCo's DECB format, made with
-<code>lwasm --format=decb</code> or the project's own
-<code>tang09/tools/as09.py</code>, and loaded anywhere in
-<code>$0000-$BFFF</code>. It starts with X pointing at its arguments and returns
-to the prompt with <code>RTS</code>. The registers, the TangOS calls and the
-memory map are in <code>docs/tang09/memory_map.md</code>; the
-<code>tang09/emu</code> emulator runs programs on a PC, with a folder as its
-card.</p>
-
-<h3 class="sec" id="s-t09-buttons">Buttons and keys</h3>
-<table class="keep two">
-  <tr><td><b>S2</b>, or <kbd>Pause</kbd></td><td><b>BREAK</b>: stops the running program and goes back to the prompt</td></tr>
-  <tr><td><b>S1</b></td><td>Reset. The memory survives</td></tr>
-  <tr><td><kbd>Shift</kbd>+<kbd>End</kbd>, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd></td><td>Reset. Plain <kbd>End</kbd> stays TangOS's editing key</td></tr>
-</table>
-<p>The keyboard Pico is the same as for the CoCos and needs nothing new; a USB
-gamepad and the real joysticks are read too. Until a program takes over the
-board's six LEDs they show the start-up: PLL locked, SDRAM ready, CPU running,
-a heartbeat, and I/O and video writes seen.</p>
-
-<!-- ============================ PART NINE ============================ -->
-<h2 class="part" data-hue="red" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
+<h2 class="part" data-hue="red" data-part="Part eight · Reference" id="s-trouble">If something is wrong</h2>
 
 <h4>The diagnostics disk</h4>
 

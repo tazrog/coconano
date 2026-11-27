@@ -664,7 +664,6 @@ static void ihook(void *sptr, uint32_t pc) {
 }
 
 int m_audio_take(int16_t *out, int max) {
-	if (machine == M_NANO09) return n09_audio_take(out, max);
 	int n = alen < max ? alen : max;
 	memcpy(out, abuf, n * sizeof *out);
 	memmove(abuf, abuf + n, (alen - n) * sizeof *abuf);
@@ -779,7 +778,6 @@ void m_init(void) {
 
 static void c3_reset(void);
 void m_reset(int cold) {
-	if (machine == M_NANO09) { n09_reset(cold); return; }
 	if (cold) { ram[0x71] = 0; big[0x70071] = 0; }   /* (the CoCo 3's $71, with its MMU off) */
 	if (machine == M_COCO3) c3_reset();
 	memset(&pia0, 0, sizeof pia0); memset(&pia1, 0, sizeof pia1);
@@ -794,14 +792,12 @@ void m_reset(int cold) {
 }
 
 int m_field_hz_x100(void) {
-	if (machine == M_NANO09) return 5994;
 	return (int)(100.0 * CPU_HZ / (lines_per_field() * CYC_PER_LINE));
 }
 
 static int g_il0_d;
 static void c3_int(uint8_t set);
 void m_run_field(void) {
-	if (machine == M_NANO09) { n09_run_field(); return; }
 	field_done = 0;
 	while (!field_done) {
 		/* the cartridge's CART line: edges for a cartridge that autostarts,
@@ -827,7 +823,6 @@ void m_run_field(void) {
 
 /* a byte as the CPU would read it, for the tests' screen dumps */
 uint8_t m_peek(uint16_t a) {
-	if (machine == M_NANO09) return n09_peek(a);
 	if (machine == M_COCO3) {
 		int ras, sel; uint32_t phys = c3_decode(a, &ras, &sel);
 		return ras ? big[phys] : 0xff;

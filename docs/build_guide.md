@@ -1,7 +1,7 @@
 # Building the CoCo Nano on a Tang Nano 20K
 
 A start-to-finish build of the board on the project's own PCB — one board
-that runs the CoCo 2, the CoCo 3 or the Tang09: order the
+that runs the CoCo 2 or the CoCo 3: order the
 board, buy the parts, solder it, program the two modules, write a card, and
 switch it on.
 
@@ -248,7 +248,7 @@ be two regulators fighting. Everything else on the board runs from the Nano's
 
 ## Programming the FPGA
 
-The board runs three machines, each its own FPGA project and its own
+The board runs two machines, each its own FPGA project and its own
 firmware zip. **You do not need to build one:** pick the machine in the
 SD card program (`sdcard/nano_sdcard.py`), press **Flash Nano…** on its Board
 tab and choose the zip as it is — or `--cli --profile <machine> --flash`.
@@ -257,7 +257,6 @@ tab and choose the zip as it is — or `--cli --profile <machine> --flash`.
 |---|---|---|---|
 | CoCo 2 | `coco2/` | `make` | `release/coco2nano-firmware-<version>.zip` |
 | CoCo 3 | `coco3/` | `make` | `release/coco3nano-firmware-<version>.zip` |
-| Tang09 | `tang09/` | `make bitstream` | `release/tang09-firmware-<version>.zip` |
 
 To build one yourself, from its folder, with the Nano's USB-C plugged into
 your PC, run the build above. It runs Gowin synthesis and place-and-route
@@ -381,10 +380,7 @@ its USB socket belongs to the keyboard and it never appears on a PC:
 | Key | |
 |---|---|
 | **Pause** | warm reset, as a real CoCo's reset button |
-| **End** | cold start |
-
-On the Tang09, Pause is BREAK and **Shift+End** resets (plain End is TangOS's
-editing key).
+| **End**, twice within half a second | cold start (one tap does nothing) |
 
 ---
 

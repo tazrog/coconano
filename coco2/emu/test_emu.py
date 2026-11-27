@@ -161,21 +161,6 @@ def main():
             px = open(shot, 'rb').read().split(b'\n', 3)[3]
             white = sum(1 for i in range(0, len(px), 3) if px[i:i + 3] == b'\xff\xff\xff')
             check(white > 100000, 'HSCREEN 2: the GIME 320 x 192 screen filled in colour 4 (%d pixels)' % white)
-
-        n9 = os.environ.get('NANO09_DIR', os.path.join(HERE, '..', '..', 'nano09'))
-        if os.path.exists(os.path.join(n9, 'sdcard_demo')):
-            print('Nano09')
-            card9 = os.path.join(tmp, 'card9'); cfg9 = os.path.join(tmp, 'cfg9'); os.makedirs(cfg9)
-            shutil.copytree(os.path.join(n9, 'sdcard_demo'), card9)
-            out = run(card9, ['200 screen', '210 text "copy hello.bin hi2.bin\\r"', '210 text "del star.bas\\r"',
-                              '210 text "mkdir mine\\r"', '210 text "copy readme.txt mine/notes.txt\\r"', '900 quit'], cfg9)
-            check('NANO09 OS' in out and 'SD READY' in out, 'Nano09 boots its OS and mounts the folder as a FAT32 card')
-            check('machine=2' in open(os.path.join(cfg9, 'coconano-emu', 'state')).read(), 'a folder of .BIN programs is taken for a Nano09 card')
-            h2 = os.path.join(card9, 'HI2.BIN')
-            check(os.path.exists(h2) and open(h2, 'rb').read() == open(os.path.join(card9, 'HELLO.BIN'), 'rb').read(),
-                  'a file the OS copied appears in the folder')
-            check(not os.path.exists(os.path.join(card9, 'STAR.BAS')), 'a file the OS deleted goes from the folder')
-            check(os.path.exists(os.path.join(card9, 'MINE', 'NOTES.TXT')), 'a folder the OS made, and a file in it')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('FAILS', len(FAILS))

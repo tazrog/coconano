@@ -19,6 +19,11 @@ cropped to what was drawn, into docs/img/: case_3d_cover.png (the board in
 the case under a see-through lid, both covers), case_3d_closed.png and
 case_3d_exploded.png (the case section) and board_3d_angle.png (the
 populated board, "The board in pictures").
+
+    python3 render.py icon
+
+renders only the SD card program's icon: the closed case, square, on
+nothing, 256 x 256, into docs/img/case_icon.png and sdcard/icon.png.
 """
 import math, os, subprocess, sys
 import pcbnew
@@ -234,8 +239,9 @@ def main():
         render(lids['closed'], 'closed_right', '-60,0,-100', 0.75)
         render(lids['exploded'], 'exploded_rear', '-50,0,150', 0.6)
 
-def manual():
-    """The manuals' pictures: transparent, cropped, into docs/img/."""
+def manual(icon=False):
+    """The manuals' pictures: transparent, cropped, into docs/img/.  With
+    icon, only the SD card program's icon."""
     from PIL import Image
     IMG = os.path.join(HERE, '..', '..', 'docs', 'img')
     paths = models()
@@ -243,8 +249,11 @@ def manual():
     if not case:
         sys.exit('needs ../case/rev6_case.stl: run gen_rev6_case.py first')
     boards = {}
-    for tag, lid in (('board', None), ('cover', (0.0, 0.22)), ('closed', (0.0, 1.0)),
-                     ('exploded', (38.0, 1.0))):
+    looks = (('board', None), ('cover', (0.0, 0.22)), ('closed', (0.0, 1.0)),
+             ('exploded', (38.0, 1.0)))
+    for tag, lid in looks:
+        if icon and tag != 'closed':
+            continue
         b = pcbnew.LoadBoard('coconanopcb.kicad_pcb')
         attach(b, paths)
         if tag != 'board':
@@ -266,6 +275,10 @@ def manual():
              ('cover', 'case_3d_cover', '-50,0,-25', 0.7),
              ('closed', 'case_3d_closed', '-55,0,160', 0.7),
              ('exploded', 'case_3d_exploded', '-50,0,150', 0.55))
+    if icon:
+        # from the front left, a little higher than the manual's views, so
+        # the case reads as a box at 32 pixels too
+        shots = (('closed', 'case_icon', '-50,0,-30', 0.7),)
     for tag, name, rot, zoom in shots:
         raw = os.path.join(OUT, 'raw_' + name + '.png')
         cmd = ['kicad-cli', 'pcb', 'render', '-o', raw, '-w', '2400', '-h', '1800',
@@ -287,7 +300,16 @@ def manual():
         m = 24
         box = (max(0, box[0] - m), max(0, box[1] - m), min(w, box[2] + m), min(h, box[3] + m))
         out = os.path.join(IMG, name + '.png')
-        im.crop(box).save(out, optimize=True)
+        im = im.crop(box)
+        if name == 'case_icon':
+            # centred on a square, then down to icon size
+            side = int(max(im.size) * 1.04)
+            sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+            sq.paste(im, ((side - im.size[0]) // 2, (side - im.size[1]) // 2))
+            im = sq.resize((256, 256), Image.LANCZOS)
+            box = (0, 0, 256, 256)
+            im.save(os.path.join(HERE, '..', '..', 'sdcard', 'icon.png'), optimize=True)
+        im.save(out, optimize=True)
         os.remove(raw)
         print('  %-24s %d x %d' % (name + '.png', box[2] - box[0], box[3] - box[1]), flush=True)
     for name in boards.values():
@@ -298,5 +320,7 @@ def manual():
 if __name__ == '__main__':
     if sys.argv[1:] == ['manual']:
         manual()
+    elif sys.argv[1:] == ['icon']:
+        manual(icon=True)
     else:
         main()

@@ -5,7 +5,7 @@ gamepads) and sends the CoCo's key matrix to the FPGA over one wire.
 
 ## One firmware for every machine on the board
 
-The same `coco_kbd.uf2` serves the CoCo 2, the CoCo 3 and Nano09, so changing
+The same `coco_kbd.uf2` serves the CoCo 2 and the CoCo 3, so changing
 the board's machine never means reflashing the Pico. The link only goes from
 the Pico to the FPGA, so the Pico cannot tell which machine it is talking to.
 Instead it sends what each machine needs, each in a place the others never
@@ -15,14 +15,14 @@ read:
 |---|---|---|
 | `0xA5` / `0xA6` | the key matrix, natural and modern | CoCo 2, CoCo 3 |
 | `0xA7` | gamepad axes; byte 4 bits 0/1 fire | all three |
-| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 2, CoCo 3, Tang09 |
+| `0xA7` | byte 4 bits 2-5, byte 6: the second button | CoCo 2, CoCo 3 |
 | `0xA8` | byte 0: volume and folder shortcuts | CoCo 2, CoCo 3 |
 | `0xA8` | byte 1: F8, Page Up, Page Down | CoCo 2 |
 | `0xA8` | byte 2: ALT, CTRL, F1, F2, F5, F6 | CoCo 3 |
-| `0xA9` | the keyboard's HID report as it is | Nano09; the CoCo 2 and CoCo 3 for Pause and End (reset) |
+| `0xA9` | the keyboard's HID report as it is | the CoCo 2 and CoCo 3, for Pause and End (reset) |
 
-**This folder is the one source.** `coco3/tools/pico/` and `nano09/pico/`
-hold copies of `coco_kbd.c`, so each project still builds on its own; change
+**This folder is the one source.** `coco3/tools/pico/` holds
+a copy of `coco_kbd.c`, so each project still builds on its own; change
 it here and copy it there.
 
 ## The Full CoCo's built-in keyboard
@@ -191,7 +191,7 @@ sync | 8 payload bytes | XOR of those 8
 | `0xA6` | modern PC layout — the key does what is printed on it, so SHIFT-2 is `@` |
 | `0xA7` | gamepad axes and buttons — sent only while a pad is attached |
 | `0xA8` | payload byte 0: bits 0-2 the volume keys (F9 mute, F10 down, F11 up), 3-5 CARTS/DISKS/TAPES (F1-F3; Super is DISKS too), 6 SETTINGS (F4), 7 Tab — SETTINGS only in the natural layout; in the modern one the FPGA ignores it and Tab types the right arrow. Byte 1: F8, Page Up, Page Down (CoCo 2); byte 2: the CoCo 3's keys |
-| `0xA9` | the keyboard's HID report as it is (Nano09) |
+| `0xA9` | the keyboard's HID report as it is (Pause and End) |
 
 For `0xA5`/`0xA6` the payload is seven bytes of the 7x8 matrix — bit *n* is
 matrix position `row*8+column` — then one byte of menu keys (F12, Up, Down,

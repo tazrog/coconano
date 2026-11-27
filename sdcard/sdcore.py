@@ -38,10 +38,7 @@ its own folders, settings and firmware (PLATFORMS below):
   * CoCo 2   the layout above, COCO2.CFG
   * CoCo 3   the same folders, SHARED with the CoCo 2 (coco3/src/sd/sd_store.v),
              32 KB cartridges, its own /ROM3 with the 32 KB CoCo 3 ROM, COCO3.CFG
-  * Tang09   everything in /TANG09, which TangOS takes as its root: programs
-             and files in folders under 8.3 names (tang09/os), TANG09.CFG in
-             the card's root -- a mark this
-             program writes; TangOS has no settings file and ignores it
+  A card's /TANG09 folder, from the Tang09 machine that was, is left as it is.
 
 The card says which machine it was last set up for by the .CFG file in its
 root.  Before anything is written to it, its disks and tapes are SYNCED back
@@ -137,7 +134,7 @@ class Platform:
     name: str             # "CoCo 2", as the window shows it
     cfg_name: str         # the settings file in the card's root, which also
     cfg_magic: bytes      # says which machine the card is set up for
-    layout: str           # "coco": CARTS DISKS TAPES ROMS CUSTOM; "files": the root
+    layout: str           # "coco": CARTS DISKS TAPES ROMS CUSTOM
     project: str          # its FPGA project's folder, beside coco2/
     zip_prefix: str       # its firmware zips are named <prefix><version>.zip
     bitstream: str        # the bitstream inside one
@@ -150,10 +147,8 @@ PLATFORMS = {
                       "coco2nano-firmware-", "coco2.fs", "CoCo 2 Nano", 0x0001),
     "coco3": Platform("coco3", "CoCo 3", "COCO3.CFG", b"CC3CFG01", "coco", "coco3",
                       "coco3nano-firmware-", "coco3.fs", "CoCo 3 Nano", 0x0009),
-    "tang09": Platform("tang09", "Tang09", "TANG09.CFG", b"T09CFG01", "files", "tang09",
-                       "tang09-firmware-", "tang09.fs", "Tang09", 0),
 }
-PROFILE_ORDER = ("coco2", "coco3", "tang09")
+PROFILE_ORDER = ("coco2", "coco3")
 
 # What differs between the two CoCos' cards.  The CoCo 3's ROM is one 32 KB
 # image with its RESET vector anywhere in $8000-$FFFF, and its cartridge
@@ -174,7 +169,8 @@ _COCO_RULES = {
 # machine's alone used for it
 ROM_DIRS = {"coco2": "ROM2", "coco3": "ROM3"}
 OLD_ROM_DIRS = ("ROMS", "ROM", "COCO")
-# the Tang09's folder on a shared card: TangOS takes it as its root
+# a card's /TANG09, from the Tang09 machine that was: never the CoCos', so a
+# transfer leaves it alone
 TANG09_DIR = "TANG09"
 DISK_ROM_MAX = 16384                # CoCo 3: a disk ROM is 8 KB, under 16 to the FPGA
 PLATFORM = PLATFORMS["coco2"]
@@ -225,7 +221,7 @@ PRINTS_FOLDER, PRINTS_ALIASES = PRINT_DIRS["coco2"]
 PRINT_RE = re.compile(r"^PRINT[0-9][0-9]\.TXT$", re.IGNORECASE)
 # /AUTO held the CoCo 2's auto-start program until 2026-11-16, when auto
 # start was taken out of the CoCos and of this program.  A card's /AUTO is
-# left where it is, and not the Tang09's.
+# left where it is.
 AUTO_FOLDER = "AUTO"
 TAPENN_RE = re.compile(r"^TAPE[0-9][0-9]\.CAS$")
 
@@ -347,7 +343,9 @@ def cfg_bytes(settings, boot_cluster=0):
     the CoCo builds its machine from, picked in its menu, or 0 for /ROMS.
     (They held a boot ROM's cluster before FPGA build 260921.03a, and were
     zero from then until ROM sets.)  Bytes 14-17 are the first cluster of the
-    last tape mounted.  Both are the FPGA's to write: this leaves them zero,
+    last tape mounted (the CoCo 3's; the CoCo 2 writes them as zero since
+    build 20261126.01b and keeps its drives and tape in bytes 64-127, which
+    a rewrite here clears on purpose: a transfer can move the files).  Both are the FPGA's to write: this leaves them zero,
     and execute() keeps an existing card's."""
     return (PLATFORM.cfg_magic + struct.pack("<HI", settings.word(), boot_cluster)
             ).ljust(512, b"\0")
@@ -417,7 +415,7 @@ def sub_parts(sub):
 @dataclasses.dataclass
 class Item:
     kind: str                 # cart / disk / tape / rom / custom; "romset", a
-                              # file of a ROM set folder in /CUSTOM; "file", Tang09's
+                              # file of a ROM set folder in /CUSTOM
     card_name: str            # 8.3 name on the card
     size: int
     src: str = ""             # source path, "" for generated content
@@ -432,12 +430,9 @@ class Item:
 
     @property
     def where(self):
-        """CARTS/ARCADE -- the card folder this goes in.  A Tang09 file's is
-        its folder from the card's root, "" in the root itself."""
+        """CARTS/ARCADE -- the card folder this goes in."""
         if self.folder:
             return join_sub(self.folder, self.sub)
-        if self.kind == "file":
-            return self.sub
         return join_sub(FOLDERS["custom" if self.kind == "romset" else self.kind][0],
                         self.sub)
 
@@ -564,7 +559,7 @@ def gather_sources(sources, left_out=None):
 
 def kind_rank(kind):
     """Where a kind sorts in the preview: the card's folders in menu order,
-    a ROM set's files after the custom ROMs, Tang09's files on their own."""
+    a ROM set's files after the custom ROMs."""
     return ORDER.index(kind) if kind in ORDER else {"romset": len(ORDER)}.get(kind, 0)
 
 
@@ -1170,11 +1165,22 @@ def item_size(item):
     return item.size
 
 
+UNREADABLE = []                     # card files that could not be read, this pass
+
+
 def _digest_file(path):
+    """The file's SHA-1, or -- when it cannot be read, a card with a damaged
+    folder whose entries point past its end -- a value no other file has, so
+    it counts as different and gets replaced, and the preview carries on
+    (it used to stop there, leaving Transfer greyed out)."""
     h = hashlib.sha1()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 16), b""):
-            h.update(chunk)
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 16), b""):
+                h.update(chunk)
+    except OSError as e:
+        UNREADABLE.append(f"{path}: {e.strerror}")
+        return b"unreadable:" + path.encode()
     return h.digest()
 
 
@@ -1214,10 +1220,6 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
     Card files not in the source folders are added to `items` with
     gen="card", so each can be unticked; "oncard" is one left as it is.
     """
-    if PLATFORM.layout == "files":
-        plan = files_plan(card, items, prune=prune, replace=replace,
-                         enabled=enabled, drop=drop, keep=keep)
-        return plan
     settings = settings or Settings()
     enabled = enabled or {k: True for k in FOLDERS}
     items[:] = [it for it in items if it.gen != "card"]
@@ -1519,6 +1521,12 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
             "bas13.rom in your ROMs folder and it becomes COCOBAS.ROM. With "
             "extbas11.rom beside it you get Extended BASIC too.")
 
+    if UNREADABLE:
+        warnings.insert(0, f"{len(UNREADABLE)} file(s) on the card could not be read "
+                        f"(e.g. {UNREADABLE[0]}): the card's folders are damaged. They "
+                        "will be written again; better still, Format FAT32 on the Board "
+                        "tab and transfer again.")
+        UNREADABLE.clear()
     hidden = catalogue[MAX_ENTRIES:]
     if hidden:
         warnings.insert(0,
@@ -1563,8 +1571,6 @@ def _write(path, data):
 
 def execute(card, plan, log=print, progress=None, cancel=None):
     """Carry out a plan.  Returns a list of problems (empty on success)."""
-    if PLATFORM.layout == "files":
-        return files_execute(card, plan, log=log, progress=progress, cancel=cancel)
     problems = []
     progress = progress or (lambda frac, text: None)
     cancel = cancel or (lambda: False)
@@ -1788,6 +1794,8 @@ def execute(card, plan, log=print, progress=None, cancel=None):
             # the machine keeps in it for itself stays: on a CoCo 2, bytes
             # 10-13 are the ROM set it was told to use and 14-17 the last tape
             # it mounted, both put back at power-up; a CoCo 3 has only the tape.
+            # The CoCo 2's drives and tape (64-127) are let go: the files
+            # they point at may be about to move.
             keep_from = 10 if PLATFORM.key == "coco2" else 14
             with open(cfg, "r+b") as f:
                 old = f.read(512)
@@ -1907,32 +1915,8 @@ def card_cfg_path(card, key=None):
 
 
 # --------------------------------------------------------------------------
-# Tang09: files anywhere on the card
+# A profile folder
 # --------------------------------------------------------------------------
-# TangOS (tang09/os) is a command line over FAT32 with folders: programs are
-# .BIN files run by name from the current folder or /BIN, and SAVE, COPY and
-# EDIT write files of their own.  So its profile is ONE folder, copied onto
-# the card's root as it is, folders and all, under 8.3 names.  The CoCos'
-# folders and settings files are not the Tang09's.
-COCO_DIRS = {a for _, alts in FOLDERS.values() for a in alts} \
-    | {a for _, alts in PRINT_DIRS.values() for a in alts} \
-    | {AUTO_FOLDER} | set(ROM_DIRS.values()) | set(OLD_ROM_DIRS) | {TANG09_DIR}
-NOT_FILES = COCO_DIRS | {p.cfg_name for p in PLATFORMS.values()}
-# TANG09.CFG: TangOS keeps no settings on the card, so this is only the mark
-# that says the card is set up for the Tang09.  It costs a directory entry
-# and DIR lists it; nothing reads it but this program.
-FILES_DEFAULT_CFG = b"T09CFG01".ljust(16, b"\0")
-
-
-def files_ext(ext):
-    return re.sub(r"[^A-Z0-9]", "", ext.upper())[:3]
-
-
-# A profile folder is meant to be a folder of cartridges, disks, programs:
-# one that is the home folder, or holds more files than a card's machine could
-# ever list, is almost certainly a wrong pick in the folder chooser -- and
-# scanning it, listing it and planning it froze the window for seconds at every
-# change of machine, and would have copied the whole of it onto the card.
 TOO_MANY_FILES = 4000
 
 
@@ -1959,256 +1943,6 @@ def folder_problem(path):
     return None
 
 
-def scan_files(source):
-    """Items for a Tang09 profile's folder: every file in it and its folders,
-    each with the 8.3 name and folder it gets on the card.  A file name and a
-    folder name share one directory, as they do in FAT."""
-    items = Items([])
-    if not source or not os.path.isdir(source):
-        return items
-    why = folder_problem(source)
-    if why:
-        items.problems = [why]
-        return items
-    taken = {}                      # card folder -> names used in it
-    card_dir = {"": ""}             # source rel dir -> card folder
-    for root, dirs, files in os.walk(source):
-        rel = os.path.relpath(root, source)
-        rel = "" if rel == "." else rel
-        here = card_dir.get(rel)
-        if here is None:
-            # a folder at the top named like one of the CoCos' (DISKS, ROMS):
-            # it would be taken for theirs, so it is listed and left out
-            top = rel.split(os.sep)[0]
-            for f in sorted(files, key=str.lower):
-                if not f.startswith("."):
-                    p = os.path.join(root, f)
-                    items.append(Item("file", f.upper()[:12], os.path.getsize(p), p,
-                                      ok=False, sub=short_base(top, "FOLDER"),
-                                      note=f"in {top}/, a folder name the card keeps "
-                                           "for the machines' own use: rename the "
-                                           "folder to copy it"))
-            continue
-        names = taken.setdefault(here.upper(), set())
-        dirs[:] = sorted((d for d in dirs if not _system(d)), key=str.lower)
-        for d in dirs:
-            name = folder_name(d, names)
-            if not here and name in NOT_FILES:
-                card_dir[os.path.join(rel, d) if rel else d] = None
-                continue
-            card_dir[os.path.join(rel, d) if rel else d] = join_sub(here, name)
-        for f in sorted(files, key=str.lower):
-            if f.startswith(".") or f.endswith("~") or f.endswith(".partial"):
-                continue
-            p = os.path.join(root, f)
-            if not os.path.isfile(p):
-                continue
-            stem, ext = os.path.splitext(f)
-            base, ext = short_base(stem, "FILE"), files_ext(ext[1:])
-            if ext:
-                name = unique_name(base, ext, names)
-            else:
-                name = folder_name(base, names)
-            it = Item("file", name, os.path.getsize(p), p, sub=here)
-            if not here and name in NOT_FILES:
-                it.ok, it.note = False, "a name the card keeps for a machine's own use"
-            items.append(it)
-    items.sort(key=lambda it: (it.sub, it.card_name))
-    return items
-
-
-def files_card_files(card):
-    """Tang09's files on the card: [CardFile] with `sub` the folder they are
-    in, as the card spells it."""
-    out = []
-    for rel, path in platform_files(card, "tang09", auto=False):
-        parts = rel.split("/")
-        out.append(CardFile("file", "", parts[-1], path, os.path.getsize(path),
-                            "/".join(parts[:-1])))
-    return out
-
-
-def files_plan(card, items, *, prune=False, replace=True, enabled=None,
-              drop=(), keep=()):
-    """make_plan() for a Tang09 card: each file new, same, replaced or left,
-    and the card's own files kept unless pruned or unticked."""
-    items[:] = [it for it in items if it.gen != "card"]
-    have_card = bool(card) and os.path.isdir(card)
-    on = {}
-    for f in (files_card_files(card) if have_card else []):
-        on.setdefault((f.sub.upper(), f.upper), f)
-    use = (enabled or {}).get("file", True)
-    used = set()
-    for it in items:
-        it._card = None
-        if not it.ok:
-            it.status = "skip"
-            continue
-        if not it.include or not use:
-            it.status = "off"
-            continue
-        f = on.get((it.sub.upper(), it.card_name))
-        if f is None:
-            it.status = "new"
-            continue
-        used.add((f.sub.upper(), f.upper))
-        it._card = f
-        if f.size == it.size and _digest_file(f.path) == _digest_file(it.src):
-            it.status = "same"
-        else:
-            it.status = "replace" if replace else "keep"
-    warnings = []
-    for k, f in on.items():
-        if k in used:
-            continue
-        if f.path in drop:
-            st, note = "remove", "unticked: deleted from the card"
-        elif prune and f.path not in keep:
-            st, note = "remove", "not in your folder"
-        else:
-            st, note = "oncard", "on the card"
-        items.append(Item("file", f.upper, f.size, f.path, gen="card", status=st,
-                          sub=f.sub, note=note))
-    if any(not is_short_name(f.name) for f in on.values()):
-        warnings.append("Some files on the card have long names; Tang09 lists "
-                        "them by their ~1-style short names.")
-    warnings[:0] = list(getattr(items, "problems", ()))     # a folder left out whole
-    return Plan(items, False, prune, replace, False, Settings(), [], [], warnings, {})
-
-
-def files_execute(card, plan, log=print, progress=None, cancel=None):
-    problems = []
-    progress = progress or (lambda frac, text: None)
-    cancel = cancel or (lambda: False)
-    work = [it for it in plan.items if it.status in ("new", "replace", "remove")]
-    # The Tang09's files go in /TANG09, the card's root being shared with the
-    # CoCos.  A card that has them in its root, from before, has them moved
-    # there first; the plan's paths are moved with them.
-    old = files_base(card)
-    if old == card and files_migrate(card, log=log):
-        new = files_root(card)
-        for it in plan.items:
-            if it.src.startswith(card + os.sep) and it.gen == "card":
-                it.src = os.path.join(new, os.path.relpath(it.src, card))
-            f = getattr(it, "_card", None)
-            if f is not None and f.path.startswith(card + os.sep):
-                f.path = os.path.join(new, os.path.relpath(f.path, card))
-    base = files_root(card) or os.path.join(card, TANG09_DIR)
-    os.makedirs(base, exist_ok=True)
-    real = {}                       # UPPER card folder -> as the card spells it
-    for rel, _ in platform_files(card, "tang09", dirs=True, auto=False):
-        real.setdefault(rel.upper(), rel)
-
-    def folder(sub):
-        out = ""
-        for part in sub_parts(sub):
-            want = join_sub(out, part)
-            out = real.get(want.upper(), want)
-            path = os.path.join(base, out)
-            if not os.path.isdir(path):
-                os.makedirs(path, exist_ok=True)
-                real[want.upper()] = out
-                log(f"made folder /{TANG09_DIR}/{out}")
-        return os.path.join(base, out) if out else base
-
-    emptied = set()
-    for i, it in enumerate(work):
-        if cancel():
-            raise Cancelled()
-        progress(i / max(1, len(work)), it.full)
-        try:
-            if it.status == "remove":
-                os.remove(it.src)
-                emptied.add(it.sub)
-                log(f"remove {it.full}")
-            else:
-                target = it._card.path if it._card else \
-                    os.path.join(folder(it.sub), it.card_name)
-                _write(target, read(it.src))
-                log(f"{'replace' if it.status == 'replace' else 'copy '} {it.full} <- "
-                    f"{os.path.basename(it.src)}")
-        except OSError as e:
-            problems.append(f"{it.full}: {e}")
-            log(f"FAILED {it.full}: {e}")
-    for sub in sorted(emptied, key=lambda q: -len(sub_parts(q))):
-        while sub:
-            try:
-                os.rmdir(os.path.join(base, real.get(sub.upper(), sub)))
-                log(f"removed the empty folder /{TANG09_DIR}/{sub}")
-            except OSError:
-                break
-            sub = "/".join(sub_parts(sub)[:-1])
-    if card_cfg_path(card) is None and plan.cfg_fallback:
-        _write(os.path.join(card, PLATFORM.cfg_name), plan.cfg_fallback)
-        log(f"write {PLATFORM.cfg_name}, so the card says it is set up for {PLATFORM.name}")
-    os.sync()
-    progress(1.0, "done")
-    return problems
-
-
-# --------------------------------------------------------------------------
-# Which machine a card is for, and what is the machine's on it
-# --------------------------------------------------------------------------
-def files_root(card):
-    """The Tang09's folder on the card, /TANG09 (as the card spells it), or
-    None if there is none yet.  TangOS takes it as its root when it is there
-    (tangos.asm, mount); a card from before it has the Tang09's files in the
-    card's own root -- see files_base."""
-    try:
-        for n in os.listdir(card):
-            if n.upper() == TANG09_DIR and os.path.isdir(os.path.join(card, n)):
-                return os.path.join(card, n)
-    except OSError:
-        pass
-    return None
-
-
-def files_legacy(card):
-    """A card set up for the Tang09 before /TANG09: no such folder, its
-    TANG09.CFG in the root, and so its files in the root too."""
-    if files_root(card):
-        return False
-    p = card_cfg_path(card, "tang09")
-    try:
-        with open(p, "rb") as f:
-            return f.read(8).startswith(PLATFORMS["tang09"].cfg_magic)
-    except (OSError, TypeError):
-        return False
-
-
-def files_base(card):
-    """Where the Tang09's files are on this card: /TANG09, or the card's root
-    on a card from before it (files_legacy) -- None if neither, a card that
-    has no Tang09 files yet (they go into /TANG09, files_execute)."""
-    root = files_root(card)
-    if root:
-        return root
-    return card if files_legacy(card) else None
-
-
-def files_migrate(card, log=print):
-    """Move a card's Tang09 files from its root into /TANG09 (files_legacy),
-    each folder and file as it is: a rename, so nothing is copied or lost and
-    the paths below the Tang09's root stay what the card's record has.
-    Returns the number moved."""
-    if not files_legacy(card):
-        return 0
-    dest = os.path.join(card, TANG09_DIR)
-    os.makedirs(dest, exist_ok=True)
-    n = 0
-    for e in list(os.scandir(card)):
-        up = e.name.upper()
-        if _system(e.name) or up in COCO_DIRS or up in NOT_FILES:
-            continue
-        if e.is_dir(follow_symlinks=False) or e.is_file(follow_symlinks=False):
-            os.rename(e.path, os.path.join(dest, e.name))
-            n += 1
-    os.sync()
-    log(f"moved the Tang09's {n} file(s) and folder(s) from the card's root into "
-        f"/{TANG09_DIR}, where TangOS now finds them")
-    return n
-
-
 def platform_files(card, key, dirs=False, auto=True):
     """[(path, absolute path)] of every file that belongs to a machine's
     layout, in directory order; dirs=True lists the folders instead.
@@ -2216,24 +1950,13 @@ def platform_files(card, key, dirs=False, auto=True):
     A CoCo: everything in its folders -- the ones the two CoCos share (any
     alias, any depth), its own ROM folder (/ROM2 or /ROM3, or a card's old
     /ROMS) -- and its cartridges loose in the root; paths below the card.
-    Never the other CoCo's ROM folder, /PRINTS, /AUTO or /TANG09.
-
-    The Tang09: everything in its folder (files_base), paths below THAT --
-    so a file is the same path whether the card keeps it in /TANG09 or, from
-    before, in its root.  The card reader's own folders and the settings
-    files are never in either.  (`auto` is taken and does nothing: it was for
-    /AUTO, the auto start that is no more.)"""
+    Never the other CoCo's ROM folder, /PRINTS, /AUTO or /TANG09.  The card
+    reader's own folders and the settings files are never in it.  (`auto` is
+    taken and does nothing: it was for /AUTO, the auto start that is no more.)"""
     out = []
-    coco = PLATFORMS[key].layout == "coco"
-    if coco:
-        base = card
-        mine = ({a for k, (_, alts) in FOLDERS.items() if k != "rom" for a in alts}
-                | {ROM_DIRS[key]} | set(OLD_ROM_DIRS))
-    else:
-        base = files_base(card)
-        if base is None:
-            return out
-        legacy = base == card
+    base = card
+    mine = ({a for k, (_, alts) in FOLDERS.items() if k != "rom" for a in alts}
+            | {ROM_DIRS[key]} | set(OLD_ROM_DIRS))
 
     def walk(rel):
         try:
@@ -2260,26 +1983,20 @@ def platform_files(card, key, dirs=False, auto=True):
         if _system(e.name):
             continue
         if e.is_dir(follow_symlinks=False):
-            if coco:
-                take = up in mine
-            else:
-                take = up not in COCO_DIRS if legacy else True
-            if take:
+            if up in mine:
                 if dirs:
                     out.append((e.name, e.path))
                 walk(e.name)
         elif e.is_file(follow_symlinks=False) and not dirs:
-            if coco and up.endswith(".CCC"):
-                out.append((e.name, e.path))
-            elif not coco and not (legacy and up in NOT_FILES):
+            if up.endswith(".CCC"):
                 out.append((e.name, e.path))
     return out
 
 
 def card_holds(card):
     """The machines a card holds something of, in PROFILE_ORDER: a CoCo by
-    its settings file or its ROM folder (/ROM2, /ROM3), the Tang09 by /TANG09
-    or TANG09.CFG -- and, on a card from before cards were shared, the one
+    its settings file or its ROM folder (/ROM2, /ROM3) -- and, on a card
+    from before cards were shared, the one
     machine card_platform takes it for."""
     held = set()
     for k in PROFILE_ORDER:
@@ -2292,8 +2009,6 @@ def card_holds(card):
             except OSError:
                 pass
     held |= {k for k, d in ROM_DIRS.items() if find_ci(card, (d,))}
-    if files_root(card):
-        held.add("tang09")
     if not held:
         on, _ = card_platform(card)
         if on:
@@ -2360,12 +2075,7 @@ def profile_plan(card, conf, key, prune=None):
     prof = (conf.get("profiles") or {}).get(key) or default_profile(key)
     with platform(key):
         en = prof.get("enabled") or {}
-        if PLATFORMS[key].layout == "files":
-            src = (prof.get("sources") or {}).get("file") or ""
-            items = scan_files(src if en.get("file", True) else "")
-            plan = make_plan(card, items, prune=prof.get("prune", False) if prune is None
-                             else prune, replace=prof.get("replace", True))
-        else:
+        if True:
             srcs = {k: v for k, v in (prof.get("sources") or {}).items()
                     if k in FOLDERS and v and en.get(k, True)}
             items = scan_sources(srcs, prof.get("blank_tapes", True), prof.get("folders", True))
@@ -2409,8 +2119,8 @@ def coco_shared_names(conf, key):
 def card_platform(card):
     """(key, how) for the machine a card is set up for.
 
-    how is "cfg" when its settings file says so -- COCO2.CFG, COCO3.CFG or
-    TANG09.CFG in the root, each starting with its machine's own mark --
+    how is "cfg" when its settings file says so -- COCO2.CFG or COCO3.CFG in
+    the root, each starting with its machine's own mark --
     "guess" when there is none but its files look like one machine's (the
     CoCo 2 only writes COCO2.CFG once a setting is saved), "several" when
     more than one settings file is there, and (None, "empty") for a card
@@ -2427,12 +2137,11 @@ def card_platform(card):
             if head.startswith(PLATFORMS[k].cfg_magic):
                 found.append(k)
     coco_files = bool(platform_files(card, "coco2"))
-    files_files = bool(platform_files(card, "tang09", auto=False))
     if len(found) == 1:
         return found[0], "cfg"
     if len(found) > 1:
         cocos = [k for k in found if PLATFORMS[k].layout == "coco"]
-        if cocos and (coco_files or not files_files):
+        if cocos:
             return cocos[0], "several"
         return found[0], "several"
     if coco_files:
@@ -2442,8 +2151,6 @@ def card_platform(card):
             if any(rom_role(p) == "basic" for p in roms):
                 return "coco3", "guess"
         return "coco2", "guess"
-    if files_files:
-        return "tang09", "guess"
     return None, "empty"
 
 
@@ -2556,7 +2263,7 @@ def record_card(card, key):
 # --------------------------------------------------------------------------
 PROFILE_HOME = os.path.join(os.path.expanduser("~"), "CoCo Nano profiles")
 SYNC_FOLDER = {"disk": "Disks", "tape": "Tapes", "custom": "Custom ROMs",
-               "file": "Files", "cart": "Cartridges", "rom": "System ROMs"}
+               "cart": "Cartridges", "rom": "System ROMs"}
 SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 
 
@@ -2569,7 +2276,7 @@ SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 # The CoCo 3 shares the CoCo 2's cartridges, disks, tapes and custom ROMs
 # (COCO_SHARED_KINDS), so it has only its own System ROMs and Prints.
 LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom", "custom"),
-                 "coco3": ("rom",), "tang09": ("file",)}
+                 "coco3": ("rom",)}
 LIBRARY_README = "README.txt"
 SETTINGS_BACKUP = "settings.json"
 
@@ -2608,7 +2315,6 @@ def make_library():
                 "  CoCo 2/Custom ROMs  -> /CUSTOM    (the CoCo 3 uses them too)\n"
                 "  CoCo 2/System ROMs  -> /ROM2\n"
                 "  CoCo 3/System ROMs  -> /ROM3\n"
-                "  Tang09/Files        -> /TANG09\n"
                 "  CoCo 2/Prints, CoCo 3/Prints: what each CoCo printed\n"
                 "\n"
                 "settings.json is a copy of the program's settings (the folders\n"
@@ -2643,10 +2349,6 @@ def default_profile(key):
     p = PLATFORMS[key]
     proj = fpga_project()
     fw = os.path.join(os.path.dirname(proj), p.project, "release") if proj else ""
-    if p.layout == "files":
-        return {"sources": {"file": _default_folder(key, "file")}, "enabled": {"file": True},
-                "replace": True, "prune": False, "firmware_dir": fw,
-                "card_cfg": ""}
     found = default_sources()
     if key == "coco2":
         sources = {k: _default_folder(key, k, v) for k, v in found.items()}
@@ -2698,8 +2400,6 @@ def profile_cfg(prof, key):
         data = bytes.fromhex(prof.get("card_cfg") or "")
     except ValueError:
         data = b""
-    if p.layout == "files":
-        return data[:16] if data.startswith(p.cfg_magic) else FILES_DEFAULT_CFG
     if data.startswith(p.cfg_magic) and len(data) >= 18:
         return (data[:10] + bytes(8) + data[18:512]).ljust(512, b"\0")
     with platform(key):
@@ -2821,7 +2521,7 @@ def sync_card(card, key, prof, log=print, progress=None, cancel=None, switching=
     if cfgp:
         res.cfg = read(cfgp)
     with platform(key):
-        if p.layout == "coco":
+        if True:
             srcs = profile_sources(prof, key, need=("disk", "tape"))
             _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switching,
                        all_disks, bases if merge else None)
@@ -2830,9 +2530,6 @@ def sync_card(card, key, prof, log=print, progress=None, cancel=None, switching=
                     res.prints = save_prints(card, prof["prints_dir"], log=log)
                 except (OSError, RuntimeError) as e:
                     res.problems.append(f"printouts: {e}")
-        else:
-            srcs = profile_sources(prof, key, need=("file",))
-            _sync_files(card, prof, srcs, rec, agree, res, log, progress, cancel)
     if res.cfg:
         prof["card_cfg"] = res.cfg[:512].hex()
     save_record(card, key, agree, disk_listings(card, key, agree))
@@ -3096,40 +2793,6 @@ def _move_named_tape(card, rel, path, tape_root, res, log, agree):
         res.problems.append(f"{rel}: {e}")
         log(f"FAILED {rel}: {e}")
 
-
-def _sync_files(card, prof, srcs, rec, agree, res, log, progress, cancel):
-    root = srcs["file"]
-    items = scan_files(root)
-    index, sub_dirs = {}, {}
-    for it in items:
-        index[(it.sub.upper(), it.card_name)] = it
-        if it.sub:
-            sub_dirs.setdefault(it.sub.upper(), os.path.dirname(it.src))
-    files = platform_files(card, "tang09", auto=False)
-    for i, (rel, path) in enumerate(files):
-        if cancel():
-            raise Cancelled()
-        progress(i / max(1, len(files)) * 0.95, f"comparing {rel}")
-        parts = rel.split("/")
-        sub, name = "/".join(parts[:-1]), parts[-1]
-        it = index.get((sub.upper(), name.upper()))
-        if it is not None:
-            what, c = _decide(rel, path, it.src, rec, res, log)
-            if what == "same":
-                agree[rel.upper()] = [os.path.getsize(path), c]
-            elif what == "copy":
-                _bring_back(rel, path, it.src, c, res, log, agree)
-            continue
-        c, size = _sha1_hex(path), os.path.getsize(path)
-        r = rec.get(rel.upper())
-        if r and r == [size, c]:
-            res.kept.append((rel, "deleted on this computer"))
-            continue
-        dest = _new_home(root, sub_dirs, sub, name, c)
-        if dest is None:
-            agree[rel.upper()] = [size, c]
-            continue
-        _bring_back(rel, path, dest, c, res, log, agree)
 
 
 def switch_clear(card, key, res, drop_leftovers=False, log=print, cancel=None):

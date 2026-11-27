@@ -28,10 +28,10 @@
 
 char card_root[1024];
 char card_ok;
-const char *MACHINE_NAME[NMACHINE] = {"COCO 2", "COCO 3", "NANO09"};
-static const char *CFG_NAME[NMACHINE] = {"COCO2.CFG", "COCO3.CFG", "NANO09.CFG"};
-static const char *CFG_MAGIC[NMACHINE] = {"CC2CFG01", "CC3CFG01", "N091"};
-static const unsigned CFG_DEFAULT[NMACHINE] = {0x0001, 0x0009, 0};
+const char *MACHINE_NAME[NMACHINE] = {"COCO 2", "COCO 3"};
+static const char *CFG_NAME[NMACHINE] = {"COCO2.CFG", "COCO3.CFG"};
+static const char *CFG_MAGIC[NMACHINE] = {"CC2CFG01", "CC3CFG01"};
+static const unsigned CFG_DEFAULT[NMACHINE] = {0x0001, 0x0009};
 char rom_set[64];
 static uint8_t machine_disk[8192];         /* the card's own disk ROM */
 static int have_machine_disk;
@@ -220,7 +220,6 @@ static int build_coco3(const char *dir) {
 int card_build_machine(const char *set) {
 	char dir[1024];
 	static uint8_t buf[32768];
-	if (machine == M_NANO09) return n09_rom_ok;
 	memset(basic_rom, 0, sizeof basic_rom); basic_lo = basic_hi = 0;
 	cart_size = 0; have_machine_disk = 0;
 	snprintf(rom_set, sizeof rom_set, "%s", set ? set : "");
@@ -391,13 +390,13 @@ static int cfg_path(char *out, int len) {
 static void load_settings(void) {
 	char p[1100]; uint8_t b[512];
 	settings = CFG_DEFAULT[machine];
-	if (machine == M_NANO09 || !cfg_path(p, sizeof p)) return;
+	if (!cfg_path(p, sizeof p)) return;
 	if (read_file(p, b, sizeof b) >= 10 && !memcmp(b, CFG_MAGIC[machine], 8))
 		settings = (b[8] | b[9] << 8) & SET_KEEP;
 }
 void card_save_settings(void) {
 	char p[1100]; uint8_t b[512];
-	if (!card_ok || machine == M_NANO09) return;   /* (Nano09's OS keeps its own) */
+	if (!card_ok) return;
 	int have = cfg_path(p, sizeof p);
 	memset(b, 0, sizeof b);
 	if (!have || read_file(p, b, sizeof b) < 10 || memcmp(b, CFG_MAGIC[machine], 8)) {
@@ -422,9 +421,8 @@ int card_open(const char *root) {
    settings file, then what it holds. */
 int card_detect_machine(void) {
 	char tmp[1100];
-	const char *n9[] = {"NANO09.CFG", NULL}, *c3[] = {"COCO3.CFG", NULL}, *c2[] = {"COCO2.CFG", NULL};
+	const char *c3[] = {"COCO3.CFG", NULL}, *c2[] = {"COCO2.CFG", NULL};
 	if (!card_ok) return M_COCO2;
-	if (find_ci(card_root, n9, tmp, sizeof tmp)) return M_NANO09;
 	int h3 = find_ci(card_root, c3, tmp, sizeof tmp), h2 = find_ci(card_root, c2, tmp, sizeof tmp);
 	if (h3 && !h2) return M_COCO3;
 	if (h2) return M_COCO2;
@@ -436,35 +434,17 @@ int card_detect_machine(void) {
 		free(e);
 		return big && !small ? M_COCO3 : M_COCO2;
 	}
-	/* no ROMS folder: programs in the root are a Nano09 card */
-	DIR *d = opendir(card_root); struct dirent *de; int bins = 0;
-	while (d && (de = readdir(d))) if (ext_in(de->d_name, "bin,bas,bat")) bins = 1;
-	if (d) closedir(d);
-	return bins ? M_NANO09 : M_COCO2;
-}
-
-/* ---- the Nano09's card: the folder as a FAT32 image, written back as it changes */
-static uint8_t *n09_img;
-void card_nano09_sync(void) {
-	if (n09_img && fat_sync()) {}
-	n09_card_clean();
-}
-static void card_nano09_start(void) {
-	long len = 0;
-	n09_img = card_ok ? fat_build(card_root, &len) : NULL;
-	n09_card(n09_img, len);
+	return M_COCO2;
 }
 
 /* the machine chosen: the old one let go, the new one built from the card */
 void machine_select(int m) {
-	if (machine == M_NANO09) card_nano09_sync();
 	tape_unmount(); printer_flush();
 	for (int d = 0; d < 4; d++) disk_eject(d);
 	cart_size = 0;
 	machine = m;
 	if (card_ok) load_settings();
-	if (m == M_NANO09) { n09_init(); card_nano09_start(); cpu_held = !n09_rom_ok; }
-	else card_build_machine(rom_set);
+	card_build_machine(rom_set);
 	m_reset(1);
 }
 

@@ -50,8 +50,8 @@
 
 <p class="lede">This manual builds the machine. Parts one to four build it on its
 own circuit board, REV 6, and close it in its printed case; part five programs
-its two modules with any of the three machines the board runs — the
-CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09. <b>Part six builds the
+its two modules with either of the two machines the board runs — the
+CoCo&nbsp;2 and the CoCo&nbsp;3. <b>Part six builds the
 same machine on a breadboard instead</b>, in three stages, each tested before the
 next. Part seven is the pin reference. Once it runs, the companion
 <b>Operator's Manual</b> takes over: the SD card, the menu, and everything the
@@ -70,15 +70,14 @@ gum. It is not an emulator. The 6809 CPU, the SAM, both PIAs and the 6847 video
 chip are all logic, clocked together, and software cannot tell the difference
 that matters.</p>
 
-<p><b>The same board runs three machines</b>, each a firmware of its own, and
+<p><b>The same board runs two machines</b>, each a firmware of its own, and
 changing machine is a matter of flashing another firmware and switching the
 card — no soldering, nothing to move:</p>
 <table class="keep two">
   <tr><td><b>CoCo&nbsp;2</b></td><td>The Color Computer 2, described in this part. Firmware <code>coco2nano-firmware-&lt;version&gt;.zip</code>, from <code>coco2/</code></td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td>The Color Computer 3: the GIME, 512&nbsp;KB or 2&nbsp;MB, 32&nbsp;KB cartridges. Firmware <code>coco3nano-firmware-&lt;version&gt;.zip</code>, from <code>coco3/</code></td></tr>
-  <tr><td><b>Tang09</b></td><td>A modern 6809 computer of the project's own, with TangOS built in and no Tandy ROM needed. Firmware <code>tang09-firmware-&lt;version&gt;.zip</code>, from <code>tang09/</code></td></tr>
 </table>
-<p>The hardware this manual builds is the same for all three. The
+<p>The hardware this manual builds is the same for both. The
 <b>Nano SD Card</b> program on the PC sets up a card for whichever machine
 you choose and flashes the board with its firmware
 (<a class="xref" href="#s-fpga"></a>; <a class="xref" href="#s-sdtool"></a>).</p>
@@ -126,10 +125,10 @@ ROM at all.</p>
 
 <h3 class="sec" id="s-spec">Specifications</h3>
 
-<p>These are the CoCo&nbsp;2's. The CoCo&nbsp;3 and the Tang09 run on the same
+<p>These are the CoCo&nbsp;2's. The CoCo&nbsp;3 runs on the same
 board, with the same video out, sound, storage, keyboard, joysticks, buttons
-and power; what is different about each is in
-<a class="xref" href="#s-coco3"></a> and <a class="xref" href="#s-tang09"></a>.</p>
+and power; what is different about it is in
+<a class="xref" href="#s-coco3"></a>.</p>
 
 <table class="two">
   <tr><td>CPU</td><td>MC6809E, the project's own cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
@@ -144,10 +143,10 @@ and power; what is different about each is in
   <tr><td>Printer</td><td>Virtual: each print job is filed on the card as a text file, which the SD card program also turns into a PDF</td></tr>
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
-  <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> cold</td></tr>
+  <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> twice cold</td></tr>
   <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
   <tr><td>Board</td><td>REV 6: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
-  <tr><td>Case</td><td>Printed in two halves, top and bottom, 105.8 × 105.8 × 32.1 mm closed, five M3 × 16 countersunk screws from underneath</td></tr>
+  <tr><td>Case</td><td>Printed in two halves, top and bottom, 105.8 × 105.8 × 32.1 mm closed, a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
 </table>
 
@@ -178,7 +177,7 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
   <tr><td>1</td><td>U3</td><td>Microchip MCP3008-I/P</td><td>DIP-16 <b>through-hole</b>. The <code>-I/SL</code> is the surface-mount version and will not fit</td></tr>
   <tr><td>1</td><td>—</td><td>DIP-16 socket, 7.62 mm rows, <b>machined (turned-pin)</b></td><td>So the converter is not soldered either. A stamped leaf socket can lose contact once warm, and the joystick then reads 31 mid-game</td></tr>
   <tr><td>2</td><td>J1, J2</td><td>Lumberg 0105 06</td><td>6-pin DIN 45322, 240°, right-angle PCB socket. The joystick ports</td></tr>
-  <tr><td>1</td><td>SW4</td><td>C&amp;K PTS645Vx31-2 LFS, or any 6 × 6 mm right-angle tactile with a round plunger</td><td>DISPLAY. <b>Right-angle</b>: the <code>31</code> is the right-angle body — a vertical one will not fit the pads. The case's hole is 5 mm round, 3.5 mm above the board. There is no reset button: <kbd>Pause</kbd> and <kbd>End</kbd> on the keyboard reset the machine</td></tr>
+  <tr><td>1</td><td>SW4</td><td>C&amp;K PTS645Vx31-2 LFS, or any 6 × 6 mm right-angle tactile with a round plunger</td><td>DISPLAY. <b>Right-angle</b>: the <code>31</code> is the right-angle body — a vertical one will not fit the pads. The case's hole is 5.5 mm round, 3.5 mm above the board. There is no reset button: <kbd>Pause</kbd> and <kbd>End</kbd> on the keyboard reset the machine</td></tr>
   <tr><td>1</td><td>J5</td><td>Adafruit 254, "MicroSD card breakout board+"</td><td>The card slot: a push-push socket with its own 3.3 V regulator and level shifter. Bought <b>without</b> its header fitted, or with the header taken off: it lies flat on the board on eight short wire links</td></tr>
   <tr><td>4</td><td>C1–C4</td><td>10 nF ceramic disc, 5.00 mm lead pitch</td><td>The four joystick channels</td></tr>
   <tr><td>1</td><td>C5</td><td>100 nF ceramic disc, 5.00 mm lead pitch</td><td>The converter's supply</td></tr>
@@ -588,8 +587,8 @@ stays clean.</p>
 
 <table class="keep two">
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
-  <tr><td>Back</td><td>Pico micro-USB, the keyboard (10 × 4.8 mm), with the USB-C cable's slot under it (6 × 6.5 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
-  <tr><td>Right</td><td>PHONES (7 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
+  <tr><td>Back</td><td>Pico micro-USB, the keyboard (10 × 4.8 mm), with the USB-C cable's 6 mm round hole under it · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
+  <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
   <tr><td>Front</td><td>— (no openings)</td></tr>
 </table>
 
@@ -627,13 +626,16 @@ bottom half, beside the ring: handle the empty bottom half by its floor.</p>
       the back wall. The joystick rings, the headphone jack and the button
       plungers settle into the lower halves of their windows. <b>Lay the USB-C
       cable in its slot</b> in the back wall, under the keyboard socket.</li>
-  <li>Put the top half on: its notches go over the joystick tabs, and its five
+  <li>Put the top half on: its notches go over the joystick tabs, its wall
+      goes down outside the lip on the bottom half's wall, and its five
       posts come down onto the board's mounting holes.</li>
   <li>Turn the case over and drive the five <b>M3 × 16 countersunk screws</b> up through
       the floor. Each goes through a standoff and the board and into a post in
       the top half, so each one holds the halves together and clamps the board. Snug them up
       and stop: their heads sit flush in countersinks, so the case stands flat.</li>
 </ol>
+
+
 
 <div class="box">
   <span class="h">What the top half covers</span>
@@ -667,7 +669,6 @@ repository. From that folder, with the Nano's USB-C plugged into your PC:</p>
   <tr><th>Machine</th><th>Folder</th><th>Build</th><th>Bitstream</th><th>Firmware zip, in <code>release/</code></th></tr>
   <tr><td>CoCo&nbsp;2</td><td><code>coco2/</code></td><td><code>make</code></td><td><code>impl/pnr/coco2.fs</code></td><td><code>coco2nano-firmware-&lt;version&gt;.zip</code></td></tr>
   <tr><td>CoCo&nbsp;3</td><td><code>coco3/</code></td><td><code>make</code></td><td><code>impl/pnr/coco3.fs</code></td><td><code>coco3nano-firmware-&lt;version&gt;.zip</code></td></tr>
-  <tr><td>Tang09</td><td><code>tang09/</code></td><td><code>make bitstream</code></td><td><code>impl/pnr/tang09.fs</code></td><td><code>tang09-firmware-&lt;version&gt;.zip</code></td></tr>
 </table>
 <p>The build runs synthesis and place-and-route headlessly and takes fifteen
 to twenty minutes. Every build that makes a bitstream packs the same build
@@ -694,29 +695,27 @@ GitHub releases page, at
 <a href="https://github.com/tazrog/coco2nano/releases">github.com/tazrog/coco2nano/releases</a>.
 Download the zip from a release's <b>Assets</b> list and flash it as below.
 The newest is the one marked <b>Latest</b>.</p>
-<p>The three machines' zips are alike. Inside each, with <code>coco2</code>
-read as <code>coco3</code> or <code>tang09</code>:</p>
+<p>The two machines' zips are alike. Inside each, with <code>coco2</code>
+read as <code>coco3</code>:</p>
 <table class="keep two">
   <tr><td><code>coco2.fs</code></td><td>The bitstream</td></tr>
   <tr><td><code>manifest.json</code></td><td>Which machine it is, its version, the board and FPGA it is for, its size and SHA-256 checksum</td></tr>
   <tr><td><code>flash.sh</code></td><td>The machine's own flashing script. It programs the bitstream beside it</td></tr>
   <tr><td><code>unbind-ftdi.sh</code>, <code>99-gowin-fpga.rules</code></td><td>The fixes for "Cable failed to open via the channel", below (the CoCos' zips)</td></tr>
   <tr><td><code>README.txt</code>, <code>LICENSE.txt</code></td><td>How to flash it, and its licence</td></tr>
-  <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo&nbsp;2, the CoCo&nbsp;3 and the Tang09 (<a class="xref" href="#s-pico"></a>)</td></tr>
+  <tr><td><code>coco_kbd.uf2</code></td><td>The keyboard Pico's firmware, the same for the CoCo&nbsp;2 and the CoCo&nbsp;3 (<a class="xref" href="#s-pico"></a>)</td></tr>
 </table>
 <p>The easy way to flash it is the SD card program's <b>Flash Nano…</b>
 button: choose the zip as it is, without unzipping it. The program checks
-that the zip is firmware for one of the three machines and for this board, and the bitstream against the manifest, before
+that the zip is firmware for one of the two machines and for this board, and the bitstream against the manifest, before
 anything is written. From a terminal it is
 <code>./nano_sdcard.py --cli --profile coco3 --flash</code> (or
-<code>coco2</code>, <code>tang09</code>) followed by the zip's path, or
+<code>coco2</code>) followed by the zip's path, or
 nothing for the newest zip in that machine's <code>release/</code> folder.
-Without the SD card program, unzip it and run <code>bash flash.sh flash</code>
-(the Tang09's: <code>FS=tang09.fs bash flash.sh flash</code>).</p>
-<p>The CoCos' script uses Gowin's <code>programmer_cli</code> if it can find
+Without the SD card program, unzip it and run <code>bash flash.sh flash</code>.</p>
+<p>The script uses Gowin's <code>programmer_cli</code> if it can find
 it, in the Gowin folder in your home folder or wherever <code>GOWIN</code>
-points, otherwise the open-source <code>openFPGALoader</code>; the Tang09's
-tries them the other way round. Most distributions package
+points, otherwise the open-source <code>openFPGALoader</code>. Most distributions package
 <code>openFPGALoader</code>:</p>
 <pre><code>sudo apt install openfpgaloader</code></pre>
 <p><code>make firmware</code>, in the machine's folder, remakes the zip for
@@ -765,7 +764,7 @@ the top half: take out the five screws underneath and lift the top half off firs
   <span class="h">Next: the microSD card</span>
   <p>With both modules programmed, the machine needs a card: FAT32, with the
   ROMs in <code>/ROM2</code> and <code>/ROM3</code>, your cartridges, disks
-  and tapes in their folders, and the Tang09's files in <code>/TANG09</code>. Preparing it, and the SD card program that does it for you — and can
+  and tapes in their folders. Preparing it, and the SD card program that does it for you — and can
   also flash the FPGA and the Pico from a firmware zip — are in
   <a class="xref" href="#s-card"></a> and <a class="xref" href="#s-sdtool"></a>.
   Then switch on: <a class="xref" href="#s-first"></a>.</p>
@@ -933,7 +932,7 @@ wire.</p>
  4
 OK</pre></li>
     <li>Press <kbd>Pause</kbd>: a warm reset, back to <code>OK</code> with your
-        program kept. Press <kbd>End</kbd>: a cold start, the banner again.
+        program kept. Tap <kbd>End</kbd> twice, quickly: a cold start, the banner again (one tap does nothing).
         See <a class="xref" href="#s-reset"></a>.</li>
   </ol>
   <p>If the keyboard does nothing and the Pico blinks fast, the 5 V jumper

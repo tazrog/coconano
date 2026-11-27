@@ -54,7 +54,7 @@ cat > "$DESKTOP" <<EOF
 Type=Application
 Name=Nano SD Card
 GenericName=SD card builder
-Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2, CoCo 3 or Tang09
+Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2 or CoCo 3
 Exec="$HERE/nano_sdcard.py"
 Path=$HERE
 Icon=$HERE/icon.png

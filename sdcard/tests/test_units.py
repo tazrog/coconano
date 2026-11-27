@@ -192,15 +192,9 @@ huge = os.path.join(tmp, "huge")
 os.makedirs(huge)
 for i in range(sdcore.TOO_MANY_FILES + 5):
     open(os.path.join(huge, f"f{i}.bin"), "wb").close()
-its = sdcore.scan_files(huge)
-check(len(its) == 0 and its.problems and "more than" in its.problems[0],
-      "a Tang09 folder of thousands of files is not scanned")
-with sdcore.platform("tang09"):
-    plan = sdcore.make_plan("", its)
-check(plan.warnings and plan.warnings[0] == its.problems[0], "and the preview says why, first")
 its = sdcore.scan_sources({"disk": huge})
 check(not any(it.kind == "disk" for it in its) and its.problems[0].startswith("Disks:"),
-      "the same for a CoCo's folder")
+      "a folder of thousands of files is not scanned, and the preview says why")
 check(sdcore.folder_problem(os.path.expanduser("~")) and "home folder" in
       sdcore.folder_problem(os.path.expanduser("~")), "the home folder itself is refused")
 

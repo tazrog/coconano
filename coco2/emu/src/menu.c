@@ -13,7 +13,7 @@ int menu_open;
 
 enum { L_ROOT, L_CARTS, L_DISKS, L_TAPES, L_ROMSETS, L_SET };
 enum { R_ROM, R_CAT, R_RESET, R_HARD, R_EXIT, R_BACK, R_DRIVE, R_EJECT, R_NEW, R_STD, R_FILE,
-       R_SETTING, R_CARD, R_MACHINE, R_FULL, R_VOLUME, R_SETUP };
+       R_SETTING, R_CARD, R_MACHINE, R_FULL };
 struct row { int kind, arg; };
 
 static int level, sel, scroll;
@@ -92,15 +92,6 @@ static void reload(void) {
 			nents += card_list(CAT_ROMS, "", ents + nents, MAX_ENTRIES);
 	}
 	nrows = 0;
-	if (level == L_ROOT && machine == M_NANO09) {  /* Nano09: its own OS does the rest */
-		rows[nrows++] = (struct row){R_SETUP, 0};
-		rows[nrows++] = (struct row){R_CAT, L_SET};
-		rows[nrows++] = (struct row){R_RESET, 0};
-		rows[nrows++] = (struct row){R_HARD, 0};
-		rows[nrows++] = (struct row){R_EXIT, 0};
-		first_file = nrows;
-		return;
-	}
 	if (level == L_ROOT) {
 		rows[nrows++] = (struct row){R_ROM, 0};
 		for (int c = 0; c < 4; c++) rows[nrows++] = (struct row){R_CAT, c == 3 ? L_ROMSETS : L_CARTS + c};
@@ -113,12 +104,10 @@ static void reload(void) {
 	}
 	rows[nrows++] = (struct row){R_BACK, 0};
 	if (level == L_SET) {
-		if (machine != M_NANO09)
-			for (int i = 0; i < 8; i++) rows[nrows++] = (struct row){R_SETTING, i};
+		for (int i = 0; i < 8; i++) rows[nrows++] = (struct row){R_SETTING, i};
 		rows[nrows++] = (struct row){R_MACHINE, 0};
 		rows[nrows++] = (struct row){R_CARD, 0};
 		rows[nrows++] = (struct row){R_FULL, 0};
-		if (machine == M_NANO09) rows[nrows++] = (struct row){R_VOLUME, 0};
 		first_file = nrows;
 		return;
 	}
@@ -163,7 +152,6 @@ void menu_card_chosen(const char *p) {
 	if (!p || !*p) { if (!msg_sticky) msg[0] = 0; return; }   /* cancelled */
 	char was[1024]; snprintf(was, sizeof was, "%s", card_root);
 	int was_ok = card_ok;
-	if (machine == M_NANO09) card_nano09_sync();   /* the old card's changes, first */
 	if (!card_open(p)) {                       /* not a folder: keep the card there was */
 		card_open(was);
 		menu_message("THAT FOLDER CANNOT BE OPENED"); msg_warn = 1;
@@ -181,12 +169,6 @@ void menu_card_chosen(const char *p) {
 
 void menu_no_basic(void) {
 	menu_open = 1;
-	if (machine == M_NANO09) {
-		go(L_SET, "");
-		snprintf(msg, sizeof msg, "THERE IS NO NANO09 OS ROM");
-		msg_sticky = 1; msg_warn = 1;
-		return;
-	}
 	go(L_ROMSETS, "");
 	snprintf(msg, sizeof msg, "THERE IS NO BASIC ROM -- CUSTOM ROM");
 	msg_sticky = 1; msg_warn = 1;
@@ -275,8 +257,6 @@ static void row_text(int i, char *lbl, char *val, uint32_t *fg) {
 		setting_value(r.arg, val); break;
 	case R_MACHINE: strcpy(lbl, "MACHINE"); strcpy(val, MACHINE_NAME[machine]); break;
 	case R_FULL: strcpy(lbl, "FULL SCREEN"); strcpy(val, emu_fullscreen() ? "ON" : "OFF"); break;
-	case R_VOLUME: strcpy(lbl, "VOLUME"); snprintf(val, 17, "%d", muted ? 0 : volume); break;
-	case R_SETUP: strcpy(lbl, "NANO09 SETUP  (ITS F12)"); *fg = K_MAGENTA; break;
 	case R_CARD: strcpy(lbl, "SD CARD FOLDER"); {
 		const char *b = base_of(card_root); int k = 0;
 		for (; b[k] && k < 16; k++) val[k] = b[k];
@@ -385,8 +365,7 @@ void menu_draw(void) {
 	} else if (cpu_held && !ren_on && card_ok) {   /* where the ROMs go (the emulator's own hint) */
 		char h[64], d[1024];
 		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/ROMS", card_root);
-		if (machine == M_NANO09) snprintf(h, sizeof h, "NANO09'S OS ROM IS NOT HERE: SEE THE README");
-		else snprintf(h, sizeof h, machine == M_COCO3 ? "PUT THE 32K COCO 3 ROM IN %s/ THEN PAUSE"
+		snprintf(h, sizeof h, machine == M_COCO3 ? "PUT THE 32K COCO 3 ROM IN %s/ THEN PAUSE"
 		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", base_of(d));
 		put_str(2, 18, h, K_DIM);
 	}
@@ -442,8 +421,6 @@ static void activate(void) {
 		if (cpu_held) menu_no_basic(); else { go(L_SET, ""); for (int i = 0; i < nrows; i++) if (rows[i].kind == R_MACHINE) sel = i; }
 		break; }
 	case R_FULL: emu_set_fullscreen(!emu_fullscreen()); break;
-	case R_VOLUME: muted = 0; volume = volume >= 10 ? 0 : volume + 1; break;
-	case R_SETUP: close_menu(); emu_tap_nano09(0x45); break;
 	case R_CARD:
 		if (emu_choose_start("Choose the CoCo Nano SD card folder (it holds ROMS, CARTS, DISKS ...)", card_root))
 			menu_message("CHOOSE THE SD CARD FOLDER IN ITS WINDOW");
@@ -577,12 +554,10 @@ void menu_key(int key, int ch) {
 	case MK_RIGHT:
 		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 1) & 3;
 		else if (rows[sel].kind == R_SETTING) setting_step(rows[sel].arg);
-		else if (rows[sel].kind == R_VOLUME) { muted = 0; if (volume < 10) volume++; }
 		else if (level == L_DISKS && can_rename()) disk_arrow(1);
 		break;
 	case MK_LEFT:
 		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 3) & 3;
-		else if (rows[sel].kind == R_VOLUME && volume > 0) volume--;
 		else if (level == L_DISKS && can_rename()) disk_arrow(0);
 		break;
 	case MK_CHAR:   /* R opens the editor empty; any other letter or digit goes in */

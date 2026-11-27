@@ -109,14 +109,12 @@ try:
     made = sdcore.make_library()
     check(os.path.isdir(sdcore.library_folder("coco2", "disk"))
           and os.path.isdir(sdcore.library_folder("coco3", "rom"))
-          and os.path.isdir(sdcore.library_folder("tang09", "file"))
           and os.path.isfile(os.path.join(sdcore.PROFILE_HOME, sdcore.LIBRARY_README)),
           f"make_library makes a folder for each machine and kind ({len(made)})")
     check(sdcore.library_folder("coco3", "disk") == sdcore.library_folder("coco2", "disk"),
           "the CoCo 3 shares the CoCo 2's disks")
     cfg = sdcore.load_config()
-    check(cfg["profiles"]["coco2"]["sources"]["tape"] == sdcore.library_folder("coco2", "tape")
-          and cfg["profiles"]["tang09"]["sources"]["file"] == sdcore.library_folder("tang09", "file"),
+    check(cfg["profiles"]["coco2"]["sources"]["tape"] == sdcore.library_folder("coco2", "tape"),
           "a new install starts out with the default folders")
     real_home = os.environ.get("HOME")
     os.environ["HOME"] = home = os.path.join(tmp, "home")    # not your own
@@ -258,36 +256,16 @@ try:
     check(sdcore.read(zork).startswith(b"MORE"), "an older-dated copy here takes the card's")
     check(sdcore.read(rebuilt) == b"\x22" * 161280, "a newer one here is left as it is")
 
-    # --- one card, all three machines -------------------------------------------
-    print("\nthe Tang09 goes on beside the CoCo 2, in /TANG09")
+    # --- a card's /TANG09, from the Tang09 machine that was ---------------------
+    print("\na card's /TANG09 is left alone")
     put(os.path.join(card, "CARTS", "ONLYHERE.CCC"), b"\x77" * 4096)
-    coco_before = sorted(r for r, _ in sdcore.platform_files(card, "coco2"))
-    nfiles = os.path.join(tmp, "nano")
-    put(os.path.join(nfiles, "hello.bin"), b"\x00\x00\x05\x0e\x00HELLO")
-    put(os.path.join(nfiles, "Games", "pacman.bin"), b"\x01" * 3000)
-    put(os.path.join(nfiles, "a very long name.bas"), b"10 PRINT 1\r")
-    nprof = sdcore.default_profile("tang09")
-    nprof["sources"]["file"] = nfiles
-    plan, problems = transfer(card, "tang09", nprof)
-    names = sorted(r for r, _ in sdcore.platform_files(card, "tang09"))
-    check(problems == [] and names == ["AVERYLON.BAS", "GAMES/PACMAN.BIN", "HELLO.BIN"]
-          and os.path.isfile(os.path.join(card, "TANG09", "GAMES", "PACMAN.BIN")),
-          f"Tang09's files go into /TANG09 under 8.3 names, folders kept ({names})")
-    check(sorted(r for r, _ in sdcore.platform_files(card, "coco2")) == coco_before
-          and sdcore.card_cfg_path(card, "coco2"),
-          "the CoCo 2's files and COCO2.CFG stay as they were")
-    check(sdcore.read(os.path.join(card, "TANG09.CFG")) == sdcore.FILES_DEFAULT_CFG,
-          "TANG09.CFG in the root marks the Tang09's part")
-    check(sdcore.card_holds(card) == ["coco2", "tang09"], "the card holds both")
-
-    # the Tang09 saves a program, which comes back
     put(os.path.join(card, "TANG09", "MYPROG.BAS"), b"10 GOTO 10\r")
-    res = sdcore.sync_card(card, "tang09", nprof, **quiet)
-    check(sdcore.read(os.path.join(nfiles, "MYPROG.BAS")) == b"10 GOTO 10\r",
-          "a program the Tang09 saved comes back into its profile")
+    plan, problems = transfer(card, "coco2", prof)
     res = sdcore.sync_card(card, "coco2", prof, **quiet)
-    check(res.problems == [] and not any("TANG09" in r.upper() for r, _ in res.copied),
-          "a CoCo 2 sync leaves /TANG09 alone")
+    check(problems == [] and res.problems == []
+          and not any("TANG09" in r.upper() for r, _ in res.copied)
+          and sdcore.read(os.path.join(card, "TANG09", "MYPROG.BAS")) == b"10 GOTO 10\r",
+          "a CoCo 2 transfer and sync leave it as it is")
 
     print("\nthe CoCo 3 goes on too, sharing the CoCo 2's folders")
     rom3 = os.path.join(tmp, "rom3")
@@ -305,13 +283,12 @@ try:
           "and the CoCo 2's /ROM2 is left as it was")
     check(os.path.isfile(os.path.join(card, "CARTS", "RAMPAGE.CCC")),
           "its cartridge goes in the shared /CARTS")
-    check(sdcore.card_holds(card) == ["coco2", "coco3", "tang09"], "the card holds all three")
-    check(names == sorted(r for r, _ in sdcore.platform_files(card, "tang09"))
-          or "MYPROG.BAS" in [r for r, _ in sdcore.platform_files(card, "tang09")],
-          "and the Tang09's part is untouched")
+    check(sdcore.card_holds(card) == ["coco2", "coco3"], "the card holds both")
+    check(os.path.isfile(os.path.join(card, "TANG09", "MYPROG.BAS")),
+          "and /TANG09 is still untouched")
 
     print("\na pruning CoCo 2 transfer keeps what the CoCo 3's profile puts there")
-    conf = {"profiles": {"coco2": prof, "coco3": c3, "tang09": nprof}}
+    conf = {"profiles": {"coco2": prof, "coco3": c3}}
     plan, problems = transfer(card, "coco2", prof, prune=True,
                               shared_keep=sdcore.coco_shared_names(conf, "coco2"))
     check(os.path.isfile(os.path.join(card, "CARTS", "RAMPAGE.CCC")),
@@ -344,21 +321,6 @@ try:
           "a CoCo 3 sync leaves /AUTO, the CoCo 2's auto start, alone")
     os.remove(os.path.join(card, "AUTO", "APEX.DSK"))
 
-    print("\na card from before: the Tang09's files in its root")
-    old = os.path.join(tmp, "oldcard")
-    put(os.path.join(old, "TANG09.CFG"), sdcore.FILES_DEFAULT_CFG)
-    put(os.path.join(old, "HELLO.BIN"), b"\x00\x00\x05\x0e\x00HELLO")
-    put(os.path.join(old, "GAMES", "PACMAN.BIN"), b"\x01" * 3000)
-    put(os.path.join(old, "MINE.TXT"), b"only on the card")
-    check(sorted(r for r, _ in sdcore.platform_files(old, "tang09"))
-          == ["GAMES/PACMAN.BIN", "HELLO.BIN", "MINE.TXT"],
-          "its files are still found in the root")
-    plan, problems = transfer(old, "tang09", nprof)
-    check(problems == [] and sorted(os.listdir(old)) == ["TANG09", "TANG09.CFG"],
-          f"the transfer moves them into /TANG09 ({sorted(os.listdir(old))})")
-    check(sdcore.read(os.path.join(old, "TANG09", "MINE.TXT")) == b"only on the card",
-          "nothing is lost on the way")
-
     # --- ROM sets --------------------------------------------------------------
     print("\nROM sets: folders in /CUSTOM")
     custom = os.path.join(pc, "custom")
@@ -387,12 +349,6 @@ try:
     os.makedirs(fwd)
     fs = b"\x5a" * 4000
     uf2 = b"UF2\n" + bytes(508)
-    with zipfile.ZipFile(os.path.join(fwd, "tang09-firmware-20261008.01.zip"), "w") as z:
-        z.writestr("tang09.fs", fs)
-        z.writestr("flash.sh", "exit 0\n")
-        z.writestr("nano09_kbd.uf2", uf2)
-        z.writestr("manifest.json", json.dumps(
-            {"version": "20261008.01", "sha256": hashlib.sha256(fs).hexdigest()}))
     for v in ("20261003.04b", "20261004.02b"):
         with zipfile.ZipFile(os.path.join(fwd, f"coco3nano-firmware-{v}.zip"), "w") as z:
             z.writestr("coco3.fs", fs)
@@ -401,11 +357,6 @@ try:
                 {"format": 1, "name": "CoCo 3 Nano", "version": v,
                  "device": "GW2AR-18C", "bitstream": "coco3.fs", "size": len(fs),
                  "sha256": hashlib.sha256(fs).hexdigest()}))
-    fw = sdcore.read_firmware(os.path.join(fwd, "tang09-firmware-20261008.01.zip"))
-    check(fw.platform == "tang09" and fw.bitstream == "tang09.fs" and fw.uf2 == "nano09_kbd.uf2",
-          "a Tang09 zip with an old-style manifest reads: its machine, bitstream and Pico firmware")
-    check(sdcore.pico_firmware("tang09", fw, project=os.path.join(tmp, "none")) is None,
-          "an old zip's own nano09_kbd.uf2 is a fork from before, never offered")
     with zipfile.ZipFile(os.path.join(fwd, "coco2nano-firmware-20261020.01b.zip"), "w") as z:
         z.writestr("coco2.fs", fs)
         z.writestr("flash.sh", "exit 0\n")
