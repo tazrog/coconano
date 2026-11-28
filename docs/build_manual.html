@@ -203,7 +203,7 @@ footprints were drawn around.</p>
 <h4>The case</h4>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
-  <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/case/rev6_case.stl</code> and <code>rev6_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
+  <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/coconano_case/coconano_case.stl</code> and <code>coconano_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
   <tr><td>5</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
   <tr><td>1</td><td>—</td><td>USB-C cable with a <b>90° (right-angle) plug</b></td><td>The power cable. Its plug turns sideways inside the case, and the cable runs out of the back. Up to 5 mm thick; USB 2.0 is enough, data included, for programming</td></tr>
 </table>
@@ -306,12 +306,12 @@ flat with its own solder joints against the board.</p>
 
 <div class="pair">
   <figure>
-    <img src="../hardware/coconanopcb/board_top_layout.png" alt="">
+    <img src="../hardware/coconano_pcb/board_top_layout.png" alt="">
     <figcaption>Front copper. Ground is a pour on both layers; the pale tracks
     are every signal net.</figcaption>
   </figure>
   <figure>
-    <img src="../hardware/coconanopcb/board_bottom_layout.png" alt="">
+    <img src="../hardware/coconano_pcb/board_bottom_layout.png" alt="">
     <figcaption>Back copper: ground, and a few crossings.</figcaption>
   </figure>
 </div>
@@ -331,8 +331,8 @@ flat with its own solder joints against the board.</p>
 <p class="lede">Rather prove the design before you order anything? Build it on a
 breadboard first — <a class="xref" href="#s-bb" data-cap></a> onward.</p>
 
-<p>Upload <code>coconanopcb-fab.zip</code> from the project's
-<code>hardware/coconanopcb/</code> folder. It holds both copper layers, both
+<p>Upload <code>coconano_pcb-fab.zip</code> from the project's
+<code>hardware/coconano_pcb/</code> folder. It holds both copper layers, both
 silkscreens, both solder masks, the board outline and separate plated and
 unplated Excellon drill files.</p>
 
@@ -572,8 +572,8 @@ halves screw together <b>from underneath</b>, as a real CoCo 2's do, so the top
 stays clean.</p>
 
 <table class="keep two">
-  <tr><td><code>hardware/case/rev6_case.stl</code></td><td>The bottom half, 10.6 mm tall (17.6 mm at the joystick sockets). Print it floor down</td></tr>
-  <tr><td><code>hardware/case/rev6_lid.stl</code></td><td>The top half, 21.5 mm tall. It is written upside down: print it as it comes, top on the bed</td></tr>
+  <tr><td><code>hardware/coconano_case/coconano_case.stl</code></td><td>The bottom half, 10.6 mm tall (17.6 mm at the joystick sockets). Print it floor down</td></tr>
+  <tr><td><code>hardware/coconano_case/coconano_lid.stl</code></td><td>The top half, 21.5 mm tall. It is written upside down: print it as it comes, top on the bed</td></tr>
 </table>
 <p>PETG or PLA, 0.2 mm layers, <b>no supports</b>, for both.</p>
 
@@ -649,7 +649,7 @@ bottom half, beside the ring: handle the empty bottom half by its floor.</p>
 inside its window with clearance, every part that crosses a wall able to pass
 the split line as the halves go together, the screws biting into the posts, the posts clear of every part
 and of the USB-C plug and cable. It reads the board's geometry, so if the board
-changes, <code>python3 gen_rev6_case.py</code> in <code>hardware/case/</code>
+changes, <code>python3 gen_coconano_case.py</code> in <code>hardware/coconano_case/</code>
 redraws the case to match.</p>
 
 <!-- ============================ PART FIVE ============================ -->
@@ -1246,8 +1246,8 @@ reasoning behind every decision in it.</p>
 
 <table class="two">
   <tr><th>For</th><th>See</th></tr>
-  <tr><td>The case: every window, and the checks the script makes</td><td><code>coco2/hardware/case/README.md</code></td></tr>
-  <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/coconanopcb/NETLIST.md</code></td></tr>
+  <tr><td>The case: every window, and the checks the script makes</td><td><code>hardware/coconano_case/README.md</code></td></tr>
+  <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/coconano_pcb/NETLIST.md</code></td></tr>
   <tr><td>The breadboard build: every wire, and the pictures</td><td><code>coco2/tools/gen_breadboard.py</code> — one table draws both</td></tr>
   <tr><td>Where to buy each part, and what can go wrong buying it</td><td><code>parts/README.md</code></td></tr>
   <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>docs/joysticks.md</code></td></tr>

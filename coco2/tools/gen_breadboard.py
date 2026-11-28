@@ -11,7 +11,7 @@ change together; there is no second copy to forget.
 
 Every connection is taken from the project's own sources, not re-derived:
 
-  * Tang Nano header order     hardware/coconanopcb/NETLIST.md, and the
+  * Tang Nano header order     hardware/coconano_pcb/NETLIST.md, and the
                                Sipeed datasheet v1.3 p.5 it was checked against
   * FPGA pin functions         constraints/coco2.cst
   * the Pico's three wires     tools/pico/README.md  (GP0, GND, VBUS)
@@ -225,7 +225,7 @@ SOCK = {"J1": (XB + 34 * P, YB + 23.6 * P), "J2": (XB + 49 * P, YB + 23.6 * P)}
 SOCK_LEADS = ["X", "Y", "GND", "V+", "SHIELD", "FIRE", "FIRE2"]
 
 # The 6-pin DIN 45322 socket, pin by pin: Tandy's numbers and functions
-# (hardware/coconanopcb/NETLIST.md, "The pin functions"), and where each
+# (hardware/coconano_pcb/NETLIST.md, "The pin functions"), and where each
 # contact sits, in degrees anticlockwise from 3 o'clock, seen from the BACK
 # (solder side, notch at the bottom): 3 top, 2 upper LEFT, 1 lower LEFT,
 # 4 upper RIGHT, 5 lower RIGHT, 6 centre.  From the front, left and right swap.
@@ -768,7 +768,7 @@ def render_pincard():
 # --- the MCP3008 pin card ----------------------------------------------------
 # Every pin of the converter, what it does and where it goes -- on the board
 # and on the breadboard.  check_mcp() holds this table to BOTH other sources:
-# each pin's net must match hardware/coconanopcb/netlist.json, and each
+# each pin's net must match hardware/coconano_pcb/netlist.json, and each
 # breadboard hole must be one the STEPS table above actually uses.
 #   (pin, name, net, function, board, breadboard, colour)
 MCP_PINS = [
@@ -796,7 +796,7 @@ def mcp_hole(pin):
 
 def check_mcp():
     import json
-    nl = json.load(open(os.path.join(HERE, "..", "..", "hardware", "coconanopcb", "netlist.json")))
+    nl = json.load(open(os.path.join(HERE, "..", "..", "hardware", "coconano_pcb", "netlist.json")))
     net_of = {int(pad[1]): net for net, pads in nl.items() for pad in pads if pad[0] == "U3"}
     used = set()
     for st in STEPS:

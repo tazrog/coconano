@@ -20,11 +20,11 @@ __pycache__/
 *~
 .DS_Store
 
-# hardware/coconanopcb/render.py scratch: rewritten on every run
-/hardware/coconanopcb/models3d/
-/hardware/coconanopcb/coconanopcb_*3d.kicad_pcb
-/hardware/coconanopcb/coconanopcb_*3d.kicad_pro
-/hardware/coconanopcb/coconanopcb_*3d.kicad_prl
+# hardware/coconano_pcb/render.py scratch: rewritten on every run
+/hardware/coconano_pcb/models3d/
+/hardware/coconano_pcb/coconano_pcb_*3d.kicad_pcb
+/hardware/coconano_pcb/coconano_pcb_*3d.kicad_pro
+/hardware/coconano_pcb/coconano_pcb_*3d.kicad_prl
 
 # The manuals' intermediate pages -- coco2/tools/build_manual.py writes them
 /docs/.*_built.html

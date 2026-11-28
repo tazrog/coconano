@@ -1,6 +1,6 @@
 // Two SD sockets on one sd_store, steered the way coco3_top steers them: the
 // Tang Nano's own slot (A, slot 0) and the carrier board's (B, slot 1 --
-// CoCo Nano REV 6 J5, the Full CoCo's J5).  tools/sdslot_sim.py runs it with
+// CoCo Nano REV 6 J5).  tools/sdslot_sim.py runs it with
 // a card in A only, in B only, in both and in neither.
 //
 //   +a=1 / +b=1   a card in that socket (otherwise the socket is empty and

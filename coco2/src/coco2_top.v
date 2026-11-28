@@ -68,8 +68,8 @@ module coco2_top (
     input  wire        sd_miso,
     output wire        sd_cs,
     // A second SD socket on four header pins (FPGA 27, 28, 25, 26 = Nano
-    // header pads 8-11): the CoCo Nano REV 6 board's J5 (Adafruit 254) and
-    // the Full CoCo board's corner socket.  Each socket has its own CS, and
+    // header pads 8-11): the CoCo Nano REV 6 board's J5 (Adafruit 254).
+    // Each socket has its own CS, and
     // the one not in use gets no clock either, so a card sitting in it never
     // sees a command.  sd_store picks the socket at power-up: the Nano's own
     // slot if a card comes up there, otherwise this one.  A card in both:

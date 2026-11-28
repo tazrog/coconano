@@ -24,11 +24,11 @@
 # Chromium: the system one (Arch: pacman -S chromium) if there is one,
 # otherwise Google Chrome's flatpak, which needs --filesystem to see the
 # project -- the whole coco2 tree, not just docs/, because the design section
-# shows the copper plots straight out of hardware/coconanopcb/.
+# shows the copper plots straight out of hardware/coconano_pcb/.
 #
 # If the board changes, re-export its geometry first so the assembly pictures
 # follow it:
-#     cd ../hardware/coconanopcb
+#     cd ../hardware/coconano_pcb
 #     flatpak run --command=python3 org.kicad.KiCad export_geometry.py
 set -e
 cd "$(dirname "$0")/.."

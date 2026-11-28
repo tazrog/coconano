@@ -148,7 +148,7 @@ key disables the whole file) and a `99-` prefix so it sorts after
 
 ### The PCB
 
-`hardware/coconanopcb/` holds the board: 100 x 55 mm, two layers, **REV 5**.
+`hardware/coconano_pcb/` holds the board: 100 x 55 mm, two layers, **REV 5**.
 It carries the Tang Nano 20K and the Raspberry Pi Pico on sockets, the
 MCP3008 joystick ADC, the two DIN joystick sockets (J1 right, J2 left), the
 headphone jack and its filter (J3) and one M3 mounting hole (H1).  (REV 6
@@ -157,8 +157,8 @@ dropped the reset switch, SW1 and J4: Pause and End on the keyboard reset.)
 | File | |
 |---|---|
 | `build_pcb.py` | places, routes and pours the board (KiCad's Python) and writes `netlist.json` |
-| `coconanopcb.kicad_pcb` | the board; `.kicad_pro` / `.kicad_prl` beside it |
-| `coconanopcb-fab.zip` | Gerbers and drill files to upload to a fab; `fab/` is the same unzipped |
+| `coconano_pcb.kicad_pcb` | the board; `.kicad_pro` / `.kicad_prl` beside it |
+| `coconano_pcb-fab.zip` | Gerbers and drill files to upload to a fab; `fab/` is the same unzipped |
 | `make_fab.sh` | rebuilds the board and everything made from it, and checks it |
 | `check_pcb.py` | the finished board read back against `netlist.json` |
 | `check_pins.py` | the net table against Sipeed's pin labels, `coco2.cst`, the Pico and MCP3008 data sheets and the drilled row spacing |
@@ -192,22 +192,11 @@ R11/C11.
 
 The silkscreen reads `CoCo2 Nano by tazrog` and the revision.
 
-### The Full CoCo board
-
-`hardware/fullcoco/` is the same machine as a whole computer: one 302 x 175 mm
-all-through-hole board with the Tang Nano, the Pico, the joystick and
-headphone parts **and a 61-key mechanical keyboard** (MX switches), in a
-four-part printed case. Every connector is in the rear wall and the microSD card
-is in the right side. The Pico scans the keyboard (`tools/pico/keymatrix.h`), so
-the FPGA build is unchanged. See
-[`hardware/fullcoco/README.md`](../hardware/fullcoco/README.md).
-
 ### The case
 
-`hardware/case/` generates two printable cases from `board_geometry.json`: a
-**thin** one the size of a Program Pak, with the joystick and HDMI sockets
-standing up through its top, and a **tall** one that covers everything. See
-[`hardware/case/README.md`](../hardware/case/README.md).
+`hardware/coconano_case/` generates the printable two-part case from the
+board's `board_geometry.json`, so its windows follow the parts. See
+[`hardware/coconano_case/README.md`](../hardware/coconano_case/README.md).
 
 ### Wiring
 
@@ -871,8 +860,8 @@ src/mem/xmem.v           the extended-memory port
 basic/                   COCO2 NANO BASIC and NANO DOS
 ../sdcard/               the SD card program (shared)
 emu/                     the CoCo Nano emulator for Linux
-hardware/coconanopcb/    the PCB
-hardware/case/           the printable cases
+hardware/coconano_pcb/    the PCB
+hardware/coconano_case/  the printable case
 docs/                    manual, build guide, joysticks, headphones
 sim/                     machine model and RTL testbenches
 tools/                   build, card, firmware and test tools

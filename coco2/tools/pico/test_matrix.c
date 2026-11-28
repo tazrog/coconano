@@ -1,4 +1,4 @@
-// Host test for the built-in keyboard (Full CoCo board): every switch in
+// Host test for the built-in keyboard (the archived Full CoCo design): every switch in
 // keymatrix.h means something to the bridge, and the scan / debounce /
 // merge code turns simulated switches into the right boot report.
 #include <stdint.h>

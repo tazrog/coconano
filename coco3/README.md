@@ -173,7 +173,7 @@ reload the rules, and replug the board.
 
 ## Hardware
 
-The board is the CoCo Nano's -- [`../hardware/coconanopcb/`](../hardware/coconanopcb/)
+The board is the CoCo Nano's -- [`../hardware/coconano_pcb/`](../hardware/coconano_pcb/)
 in this repository, shared with the CoCo 2 core, whose build manual covers
 it, the case and the wiring. This core drives the same pins:
 

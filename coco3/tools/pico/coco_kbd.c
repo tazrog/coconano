@@ -72,7 +72,7 @@
 #include "hardware/uart.h"
 #include "bsp/board.h"
 #include "tusb.h"
-#include "keymatrix.h"      // the Full CoCo board's built-in keyboard
+#include "keymatrix.h"      // a built-in key matrix (idle on the CoCo Nano)
 
 // Older TinyUSB does not define this.  The RP2040 has a single root hub port.
 #ifndef BOARD_TUH_RHPORT
@@ -924,12 +924,13 @@ static bool kbd_any(void) {
     return false;
 }
 // ---------------------------------------------------------------------------
-// The built-in mechanical keyboard (Full CoCo board, hardware/fullcoco/)
+// A built-in mechanical keyboard (from the archived Full CoCo board design;
+// on the CoCo Nano board these pins are unconnected and read as no keys)
 //
 // 61 switches in a 5 x 14 matrix with a 1N4148 per switch, anode at the
 // switch.  Each row is driven low in turn; the columns, pulled up, read low
 // where a switch on that row is closed.  keymatrix.h, generated from
-// hardware/fullcoco/layout.py, says which GPIOs and what each switch is: the
+// that design's layout.py, says which GPIOs and what each switch is: the
 // HID usage of the PC key that already does that job here, so the switches
 // become one more keyboard, merged with any USB ones into the same boot
 // report, and everything downstream -- typing, the menu, volume, the CoCo 3

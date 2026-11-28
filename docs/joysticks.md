@@ -95,7 +95,7 @@ worth a meter check either way.
 > drawing rather than a physical view. Identify pins from the numbers moulded
 > into the socket, or buzz out a known-good joystick with a meter — do not
 > infer them from the picture.
-> `hardware/coconanopcb/NETLIST.md` has the meter procedure: with a stick
+> `hardware/coconano_pcb/NETLIST.md` has the meter procedure: with a stick
 > plugged in, the plug identifies each contact by its resistance signature.
 
 ### Confirmed against Tandy's own jack drawings
@@ -200,7 +200,7 @@ not function with the colour computer or the colour computer 2": fire 2 is the
 centre contact, pin 6, and a CoCo 2 reads one button per port, on PIA0 PA0
 and PA1.
 
-The REV 6 board (`hardware/coconanopcb/`) reads it anyway, the way a CoCo 3
+The REV 6 board (`hardware/coconano_pcb/`) reads it anyway, the way a CoCo 3
 does: the centre contact has its own FPGA pin (30 right, 41 left), and fire 2
 appears on **PIA0 PA2** (right stick) and **PA3** (left), in parallel with
 keyboard rows 2 and 3. Programs written for two-button sticks see it; CoCo 2

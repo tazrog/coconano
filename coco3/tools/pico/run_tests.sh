@@ -40,7 +40,7 @@ cc -O1 -Wall -Wno-unused-variable -Wno-unused-function -o /tmp/coco_test_typing 
 /tmp/coco_test_typing
 rm -f typecore.h /tmp/coco_test_typing
 
-# The built-in keyboard of the Full CoCo board: its scan, debounce and merge
+# The built-in key matrix (archived Full CoCo design): its scan, debounce and merge
 # code and keymatrix.h, against simulated switches.
 python3 - <<'PY'
 src = open('coco_kbd.c').read()

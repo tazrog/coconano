@@ -51,14 +51,14 @@ IO_PORT "btn_s2_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 // Pin 49 was the panel RESET switch.  It is gone (2026-11-25): Pause and End
 // on the keyboard reset the machine, and the board no longer has the switch.
 
-// --- the CoCo Nano board's panel switches (hardware/coconanopcb, REV 6) -----
+// --- the CoCo Nano board's panel switches (hardware/coconano_pcb, REV 6) -----
 // Extra S1 and S2 inputs, each ANDed with the button on the module (the
 // Nano's own pins 87 and 88 are not on the header): the first REV 6 had them
 // as front-panel tactiles, the current one leaves header pads 23 and 25
 // unconnected.  And the DISPLAY button (rear, under the HDMI), a tactile to
 // ground on header pad 12: each press steps to the next display mode.  All
 // three are bare contacts to ground on the pins' own pull-ups, so a board
-// without them (REV 5, the Full CoCo) reads them as released and nothing
+// without them (REV 5) reads them as released and nothing
 // changes.  Pad 24 (pin 80) is skipped: it is shared with the Nano's microSD
 // slot.
 IO_LOC  "btn2_s1_n" 76;
@@ -80,9 +80,8 @@ IO_PORT "sd_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 IO_LOC  "sd_cs" 81;
 IO_PORT "sd_cs"   IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 
-// A second SD socket on the header: the CoCo Nano REV 6 board's J5 and the
-// Full CoCo board's corner socket (hardware/fullcoco: J5).  Nano header
-// pads 8-11.  Its own CS; sd_store uses it when the Nano's slot has no card.
+// A second SD socket on the header: the CoCo Nano REV 6 board's J5.  Nano
+// header pads 8-11.  Its own CS; sd_store uses it when the Nano's slot has no card.
 IO_LOC  "sd2_cs" 27;
 IO_PORT "sd2_cs"   IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
 IO_LOC  "sd2_mosi" 28;
@@ -146,7 +145,7 @@ IO_PORT "joy_btn_left_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 // Fire 2: the DIN socket's centre contact (Tandy pin 6, Lumberg hole 8), as
 // on a CoCo 3 -- right stick to PIA0 PA2, left to PA3.  A one-button stick
 // has no pin 6, so these sit at the pull-up and read released.  Header pads
-// 13 (east row, toward the sockets) and 26 (hardware/coconanopcb REV 6).
+// 13 (east row, toward the sockets) and 26 (hardware/coconano_pcb REV 6).
 IO_LOC  "joy_btn2_right_n" 30;
 IO_PORT "joy_btn2_right_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 IO_LOC  "joy_btn2_left_n" 41;

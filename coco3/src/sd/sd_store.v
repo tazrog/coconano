@@ -74,7 +74,7 @@ module sd_store #(
     input  wire        sd_miso,
     output reg         sd_cs,
     // Which socket the bus is talking to: 0 = the Tang Nano's own microSD
-    // slot, 1 = the carrier board's (CoCo Nano REV 6 J5, the Full CoCo's
+    // slot, 1 = the carrier board's (CoCo Nano REV 6
     // J5).  The top level steers CS, CLK, MOSI and MISO with it.  Power-up
     // tries slot 0; if that card cannot be brought up -- no card, no answer,
     // no FAT -- it tries slot 1, then each again (BRING_MAX attempts in all,
