@@ -1794,7 +1794,7 @@ def execute(card, plan, log=print, progress=None, cancel=None):
             # the machine keeps in it for itself stays: on a CoCo 2, bytes
             # 10-13 are the ROM set it was told to use and 14-17 the last tape
             # it mounted, both put back at power-up; a CoCo 3 has only the tape.
-            # The CoCo 2's drives and tape (64-127) are let go: the files
+            # Each CoCo's drives and tape (64-127) are let go: the files
             # they point at may be about to move.
             keep_from = 10 if PLATFORM.key == "coco2" else 14
             with open(cfg, "r+b") as f:

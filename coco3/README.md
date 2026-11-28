@@ -52,7 +52,7 @@ it, how to use it, and how it is put together.
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
 | Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
 | Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROM sets and settings |
-| Settings | saved to `/COCO3.CFG` on the card |
+| Settings | saved to `/COCO3.CFG` on the card, with the disks in the drives and the tape on the deck |
 
 The **virtual printer** is the CoCo 2 Nano's: `LLIST` and `PRINT #-2` (and
 any program that drives the serial printer, EDTASM+'s included) are filed on
@@ -117,13 +117,13 @@ modes on W, and the traps through $FFF0. How it is checked is in
 
 The core is twice the 6809's size, and the part was full, so this edition
 leaves out, to make room (`src/edition_6309.v` defines what goes), as well as
-the ROM sets that neither edition has now (`src/edition.v`):
+the ROM sets and the menu's rename that neither edition has now
+(`src/edition.v`):
 
 | Left out | Define |
 |---|---|
 | the cassette: playing tapes and `CSAVE` (tapes are still listed) | `NO_TAPE` |
 | the CoCo 2 Nano's extended memory port at $FF50 | `NO_XMEM` |
-| renaming files from the menu (the SD card program still renames) | `NO_RENAME` |
 
 `build_6309.tcl` is made from `build.tcl` by the `Makefile` every time, so the
 two editions are always the same sources but for those. Build 20261116.04b:
@@ -240,7 +240,7 @@ program with its CoCo 3 profile):
 /ROMS/*.ROM *.BIN     the machine: the 32 KB CoCo 3 ROM and a disk ROM
 /CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
 /CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
-/COCO3.CFG            the settings, 512 bytes
+/COCO3.CFG            the settings and what is in the drives, 512 bytes
 ```
 
 - The FPGA reads FAT32 **short names**: eight characters and an extension.
@@ -270,7 +270,7 @@ into Disk BASIC 2.1 itself; a 16128-byte dump of the patched `$C000-$FEFF`
 (often passed round as `Disk21.bin`) works the same way, since its first 8 KB
 is that ROM.
 
-**Nothing is remembered.** Every power-up rebuilds the machine from `/ROM3`
+**No ROM is remembered.** Every power-up rebuilds the machine from `/ROM3`
 (or `/ROMS`). A loose ROM picked from **ROM SETS / CUSTOM ROMS** (an HDB-DOS,
 EDTASM) runs until the power goes off.
 
@@ -363,7 +363,7 @@ TAPES      >      /TAPES
 ROM SETS / CUSTOM ROMS >  /CUSTOM: sets and single ROMs
 SETTINGS   >
 RESET             reset, keeping whatever is loaded
-HARD RESET        reboot: nothing loaded, every drive empty
+HARD RESET        reboot: no cartridge; the disks and the tape stay
 EXIT
 ```
 
@@ -388,14 +388,16 @@ first empty drive (drive 0 if all four are full), and on a disk that is
 already in drive *n* moves it to drive *n*+1, drive 3 going round to 0.
 **Left** takes it out of its drive.
 
-**Renaming.** On a file in CARTS, DISKS, TAPES or ROM SETS press **R**, or
-just start typing. Letters and digits type (eight at most), Backspace or Left
-deletes, **Enter** saves, **Escape** cancels. A name already used in that
-folder is refused. Folders are not renamed.
+**No renaming from the menu.** The CoCo 3's menu has no rename (`NO_RENAME`
+in `src/edition.v`): it was taken out of the standard edition on
+2026-11-27 for the room that keeping the disks across HARD RESET and a power
+cycle needed, and the 6309 edition never had it. Rename files on a PC, or on
+a disk with BASIC's `RENAME`.
 
-**HARD RESET** clears the warm-start flag, forgets the cartridge, ejects every
-drive and takes the tape off, then reloads the card's disk ROM, as a power
-cycle would.
+**HARD RESET** clears the warm-start flag, forgets the cartridge and reloads
+the card's disk ROM, as a power cycle would. The disks stay in their drives
+and the tape stays on the deck, rewound to its beginning -- as they do across
+a power cycle (see [Disks](#disks)).
 
 ### Cartridges
 
@@ -438,6 +440,19 @@ LOADM"MALCOM":EXEC
   on a real drive. Write protect is never raised.
 - **Images** up to 256 KB, headerless or with a JVC header: every single-sided
   35- and 40-track RS-DOS disk.
+- **Disks stay in across a power cycle and HARD RESET.** Each drive's disk
+  is saved in `COCO3.CFG` when it is mounted or ejected, and put back at
+  power-up, a moment after BASIC is up, whichever folder it came from. A disk
+  that is no longer in its folder -- deleted or moved on a PC -- is not put
+  back, and that drive comes up empty: the machine never writes to a file it
+  has not found again. Only **EJECT DISK** (or **Left**) forgets a disk; a
+  cartridge or a ROM that empties the drives leaves them to come back at the
+  next power-up. The SD card program forgets them all whenever it writes the
+  settings, since a transfer can move files. The 6309 edition keeps its disks
+  the same way (it has no tape).
+- **A disk and the tape share one sector buffer.** Using a drive takes the
+  tape off the deck, as mounting a disk always has; pick the tape again to
+  play it.
 - **NEW BLANK DISK** makes a 161280-byte disk of `$FF` -- a blank RS-DOS disk
   that needs no format -- in the folder shown.
 - **`DSKINI`** formats: the track data is accepted and discarded, and the
@@ -467,8 +482,10 @@ time, fast-forwards it to just past its last recording. TAPES shows `*` for a
 tape at its start, `<<<` along it and `>>>` at the end of the last recording.
 
 **Recording** goes only onto tapes meant for it: `CSAVE.CAS`, `BLANK0`-`9`
-and `TAPEnn`. A game's tape is never written to. The tape last loaded is
-remembered in `COCO3.CFG` and put back on the deck at power-up.
+and `TAPEnn`. A game's tape is never written to. The tape last
+picked, from `/TAPES` or any folder in it, is remembered in `COCO3.CFG` and
+put back on the deck, rewound, at power-up; HARD RESET leaves it on the deck.
+A tape that is no longer in its folder is not put back.
 
 ### Memory
 
@@ -648,6 +665,15 @@ start's file, renames and file creation. It is the CoCo 2 core's with the ROM
 rules above in place of that machine's 8/16/24 KB ones, and without the
 CoCo 2's print viewer (the printer itself is compiled out of the 6309
 edition only).
+
+**What is in the drives** is kept in `COCO3.CFG` bytes 64-127: a record for
+each drive and one for the tape, eight bytes each -- the file's first cluster
+and its folder's. They live in a 64-byte distributed RAM that the settings
+writer sends straight out and the reader puts straight back, the cheapest way
+to add 40 bytes on a part with no logic to spare. At power-up each record's
+folder is listed as if opened in the menu, the file is found there again by
+its cluster, and only then mounted the ordinary way. `tools/mountsave_sim.py`
+checks it on the real RTL.
 
 ### Implementation notes
 

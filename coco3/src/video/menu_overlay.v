@@ -558,12 +558,23 @@ module menu_overlay (
         endcase
     end
 
+    // (no "R RENAME" where the menu has no rename: src/edition.v)
+`ifdef NO_RENAME
+    localparam [8*40-1:0] HELPLINE =
+        "ENTER SELECT  ESC BACK                  ";
+`else
     localparam [8*40-1:0] HELPLINE =
         "ENTER SELECT  ESC BACK  R RENAME        ";
+`endif
     // In DISKS, the arrows: RIGHT puts the disk under the bar in a drive, or
     // moves it on to the next one (3 round to 0); LEFT takes it out.
+`ifdef NO_RENAME
+    localparam [8*40-1:0] HELPDISK =
+        "RIGHT NEXT DRIVE  LEFT EJECT            ";
+`else
     localparam [8*40-1:0] HELPDISK =
         "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME  ";
+`endif
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
     // In TAPES the two tape keys are what is worth knowing: F6 winds the tape

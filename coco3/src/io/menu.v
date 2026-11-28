@@ -602,7 +602,7 @@ module menu (
                 // typing the first character of the new name, which goes
                 // straight in.
 `ifdef NO_RENAME
-                // the 6309 edition has no rename: the editor never opens
+                // no rename from the menu (src/edition.v): the editor never opens
                 if (1'b0) begin
 `else
                 if ((ren_key || ren_ch) && can_ren) begin

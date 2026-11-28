@@ -62,6 +62,7 @@ millisecond is `1e6`.
 | `tools/tape_multi_sim.py` | `tb_tape.v` | a tape as a cassette: several saves, F6 and F8, the `<<<` and `>>>` marks |
 | `tools/rename_sim.py` | | renaming from the menu |
 | `tools/secfail_sim.py` | `tb_secfail.v` | a card that stops answering mid-read is answered and recovered from |
+| `tools/mountsave_sim.py` | `tb_mountsave.v` | disks and a tape from folders kept across HARD RESET and three power-ups of one FAT32 image; EJECT forgets; a deleted disk is not put back (no root or udisks; Verilator if there is no iverilog) |
 | `tools/mkfile_test.py` | | file creation against `fsck.vfat` |
 
 ## Module benches

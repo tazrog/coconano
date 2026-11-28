@@ -1049,8 +1049,9 @@ renamed from the menu.</p>
   help line changes to the editor's keys.</figcaption>
 </figure>
 
-<p>Any file in CARTS, DISKS, TAPES or ROM SETS can be renamed where it is, on the
-card. Put the bar on it and press <kbd>R</kbd> — or simply start typing the
+<p>On the CoCo&nbsp;2, any file in CARTS, DISKS, TAPES or ROM SETS can be
+renamed where it is, on the card (the CoCo&nbsp;3's menu has no rename:
+<a class="xref" href="#s-c3-diff"></a>). Put the bar on it and press <kbd>R</kbd> — or simply start typing the
 new name, and the first letter goes straight in (any letter but R, which opens
 the editor empty). The message line becomes an
 editor:</p>
@@ -2178,7 +2179,7 @@ part lists.</p>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
   <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed just the same, in the CoCo&nbsp;3&#8217;s own <code>/PRINTS3</code>, so the two machines&#8217; printouts stay apart on a shared card (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
-  <tr><td><b>Disks and tape at power-up</b></td><td>The CoCo&nbsp;3 does not yet keep its disks: they are ejected by HARD RESET and gone at power-up, and only a tape picked from the top of <code>/TAPES</code> is remembered</td></tr>
+  <tr><td><b>Renaming</b></td><td>The CoCo&nbsp;3's menu has no rename: <kbd>R</kbd> does nothing and the help line does not offer it. It made room for keeping the disks across HARD RESET and a power cycle. Rename files on the PC, or on a disk with BASIC's <code>RENAME</code></td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
@@ -2269,7 +2270,8 @@ gets its extra registers, its new instructions and its speed.</p>
 <ul>
   <li><b>No cassette.</b> Tapes are listed but cannot be played, and
       <code>CSAVE</code> records nothing.</li>
-  <li><b>No renaming from the menu.</b> Rename on the PC with the SD card
+  <li><b>No renaming from the menu</b> — on the standard CoCo&nbsp;3 neither
+      (<a class="xref" href="#s-c3-diff"></a>). Rename on the PC with the SD card
       program.</li>
   <li><b>No printer.</b> <code>LLIST</code> and <code>PRINT #-2</code>
       go nowhere, and <kbd>F4</kbd> is SETTINGS.</li>

@@ -520,10 +520,54 @@ module sd_store #(
     // and a custom ROM is a choice for this session only, so there is nothing
     // to remember and nothing that can go stale: bytes 10-13 of COCO3.CFG are
     // written as zero and never read.
-    // The last tape mounted, remembered the same way as the boot ROM -- by
-    // first cluster, in COCO3.CFG bytes 14-17 -- and put back on the deck at
-    // power-up.  Zero on a card written before this existed, which is no tape.
-    reg [31:0] tape_clust, cfg_tape;
+    // --- what is in the drives and on the deck, kept across a power cycle ---
+    // A record each for drives 0-3 and the tape (4), eight bytes at record*8:
+    // the file's first cluster (bytes 0-3, 0 = nothing) and the first cluster
+    // of the folder it was picked from (bytes 4-7), little endian.  Kept in a
+    // 64-byte distributed RAM that IS COCO3.CFG bytes 64-127, so the settings
+    // writer sends it straight out (W_DATA, by didx) and the reader puts it
+    // straight back (PH_CFG): no 40-byte mux of registers, which this part
+    // has no room for.  Both ports are addressed by didx; nothing else uses
+    // didx while the records are being read or written (H_REC*, H_RR*).
+    //
+    // Mounting a disk, picking a tape and EJECT DISK rewrite the record
+    // (mw_*, served from idle in H_RECW) and save the file.  At power-up,
+    // once the machine is built, each record's folder is listed as if it had
+    // been opened in the menu (H_CDSCAN with the folder as the open one), the
+    // file is looked for there by its first cluster (rr_hit), and if it is
+    // still there it is mounted the ordinary way -- so its name, its stars
+    // and everything else follow as for a menu pick.  A file gone from its
+    // folder is simply not mounted: a remembered cluster is never used
+    // without being found again, because another file may own it now.  The
+    // SD card program clears bytes 18 up whenever it writes the settings,
+    // which is when files move.  Bytes 14-17, the old one-tape memory, are
+    // written as zero.
+    reg [7:0]  mrec [0:63];
+    integer    mi;
+    initial for (mi = 0; mi < 64; mi = mi + 1) mrec[mi] = 8'h00;
+    reg        mr_we;
+    reg [5:0]  mr_wa;
+    reg [7:0]  mr_wd, mr_q;
+    always @(posedge clk) begin
+        if (mr_we) mrec[mr_wa] <= mr_wd;
+        mr_q <= mrec[didx[5:0]];
+    end
+    reg        mw_pending;             // a record to rewrite
+    reg [2:0]  mw_rec;                 // ... this one
+    reg [27:0] mw_file, mw_dir;        // ... with these
+    wire [63:0] mw_all  = {4'd0, mw_dir, 4'd0, mw_file};
+    wire [7:0]  mw_byte = mw_all[{didx[2:0], 3'b000} +: 8];
+    reg [27:0] ddir_cur;               // the folder /DISKS is listed from
+    reg        rr_ok;                  // COCO3.CFG was good: restore from it
+    reg        rr_on;                  // restoring, record rr_k
+    reg        rr_ph;                  // 0 read and list it, 1 mount it
+    reg [2:0]  rr_k;
+    reg [63:0] rr_sh;                  // the record read: file [27:0], folder [59:32]
+    reg        rr_hit;                 // ... found in its folder
+    reg [6:0]  rr_idx;                 // ... at this entry
+    // HARD RESET keeps what is in the drives: the reload of the disk ROM that
+    // follows must not empty them as any other non-DECB load does.
+    reg        hard_keep;
     // The ROM set: the first cluster of a folder in /CUSTOM, in COCO3.CFG
     // bytes 10-13 (which held a boot ROM's once, and were zero since), or 0
     // for /ROMS.  The power-up scan walks that folder in place of /ROMS and
@@ -539,8 +583,6 @@ module sd_store #(
     assign rs_std = (rs_clust == 28'd0) || rs_bad;
     wire rs_go    = (stage == 3'd3) && (rs_clust != 28'd0) && !rs_bad;
     wire rs_block = (stage == 3'd4) && rs_walk && (rs_first || rs_bad);
-    reg        tboot_found;            // the remembered tape is catalogued
-    reg [6:0]  tboot_idx;
     // The best thing in /ROMS to try as an operating system.  Ranked, because
     // "the first one in the folder" could be anything on a card that also
     // carries a CoCo 2's ROMs:
@@ -894,6 +936,8 @@ module sd_store #(
       // tape reader.  tools/check_states.py now fails the build on a repeat.
       T_MNTW=63, T_MNT=64, T_SEEK=65, T_SEEKFAT=66, T_DONE=67,
       H_MNTRST=68, H_MNTRST2=69, H_HARD=73, H_HARD2=74,
+      // the mount records: one rewritten, one read back at power-up
+      H_RECW=70, H_RRW=71, H_RRD=72, H_RRGO=75,
       H_SECWGO=77, H_SECWRD=78, H_SECWCMD=79, H_SECWDONE=80,
       T_RECDONE=82,
       H_REMAPDONE=83,
@@ -1273,7 +1317,6 @@ module sd_store #(
         input [8:0]  i;
         input [15:0] s;
         input [31:0] bc;
-        input [31:0] tc;       // bytes 14-17: the last tape mounted
         begin
             case (i)
                 9'd0: cfg_ch = "C"; 9'd1: cfg_ch = "C"; 9'd2: cfg_ch = "3";
@@ -1285,10 +1328,6 @@ module sd_store #(
                 9'd11: cfg_ch = bc[15:8];
                 9'd12: cfg_ch = bc[23:16];
                 9'd13: cfg_ch = bc[31:24];
-                9'd14: cfg_ch = tc[7:0];
-                9'd15: cfg_ch = tc[15:8];
-                9'd16: cfg_ch = tc[23:16];
-                9'd17: cfg_ch = tc[31:24];
                 default: cfg_ch = 8'h00;
             endcase
         end
@@ -1319,7 +1358,11 @@ module sd_store #(
     // because RS-DOS sits in a BUSY poll while it waits -- so a remap tested
     // after that branch would never run, and every access to drives 1 to 3
     // would come back as an error from the drive-0 map.
-    wire need_remap = drv_have[req_drive] && (req_drive != cur_drv);
+    // Also the drive whose map IS resident, if it has been put out of use:
+    // a tape mounted since (it takes the shared buffer), or a disk put back at
+    // power-up, which is mapped on its first use.  Before this, a drive whose
+    // map had been dropped answered every sector with an error.
+    wire need_remap = drv_have[req_drive] && ((req_drive != cur_drv) || !dsk_mounted);
 
     wire sec_ok = dsk_mounted && drv_have[req_drive] && (req_drive == cur_drv)
                && (req_track < 8'd80)
@@ -1392,7 +1435,11 @@ module sd_store #(
             tend_want <= 1'b0; tend_on <= 1'b0; tend_nz <= 1'b0; tend_z <= 1'b0;
             tend_q <= 1'b0; tape_last <= 22'd0;
             tape_seek <= 1'b0;
-            tape_clust <= 32'd0; tboot_found <= 1'b0; tboot_idx <= 6'd0;
+            mr_we <= 1'b0; mr_wa <= 6'd0; mr_wd <= 8'd0;
+            mw_pending <= 1'b0; mw_rec <= 3'd0; mw_file <= 28'd0; mw_dir <= 28'd0;
+            ddir_cur <= 28'd0; hard_keep <= 1'b0;
+            rr_ok <= 1'b0; rr_on <= 1'b0; rr_ph <= 1'b0; rr_k <= 3'd0;
+            rr_sh <= 64'd0; rr_hit <= 1'b0; rr_idx <= 7'd0;
             bas_rank   <= 2'd0;  bas_idx    <= 7'd0;   bas_ok    <= 1'b0;
             dk_found   <= 1'b0;  dk_idx     <= 7'd0;
             vec_hi     <= 8'd0;  boot_after <= 1'b0;
@@ -1490,6 +1537,7 @@ module sd_store #(
                 || mount_req || eject_req || !dsk_mounted)
                 sec_have <= 1'b0;
             ob_we      <= 1'b0;
+            mr_we      <= 1'b0;
             rbuf_we    <= 1'b0;
             tape_ready <= 1'b0;
 
@@ -1515,7 +1563,7 @@ module sd_store #(
                 mk_cfg     <= 1'b0;
                 mk_stat    <= 2'd1;
             end
-`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
             if (ren_req && !gren_busy) begin
                 gren_pending <= 1'b1;
                 gren_idx     <= act_idx;
@@ -1709,15 +1757,21 @@ module sd_store #(
                 endcase
                 std_cnt  <= std_cnt + 4'd1;
             end
+            // ... except that the disks in the drives and the tape on the
+            // deck stay where they are: HARD RESET reboots the machine, it
+            // does not empty it.  The tape is rewound (tape_rew_req, from the
+            // same key).  Loading the disk ROM again does not touch the
+            // sector buffer or the map, so both are still good afterwards.
             if (hard_req) begin
                 hard_pending <= 1'b1;
-                dsk_mounted  <= 1'b0;
-                drv_have     <= 4'd0;
-                tape_mounted <= 1'b0;
+                hard_keep    <= 1'b1;
                 decb_loaded  <= 1'b0;
             end
             if (eject_req) begin
                 drv_have[mount_drv] <= 1'b0;
+                mw_pending <= 1'b1;            // and forgotten
+                mw_rec     <= {1'b0, mount_drv};
+                mw_file    <= 28'd0;
                 // Only the resident map goes stale, and only if it was this
                 // drive's.  Ejecting drive 2 must not stop drive 0 reading.
                 if (mount_drv == cur_drv) dsk_mounted <= 1'b0;
@@ -1906,10 +1960,12 @@ module sd_store #(
                             dk_idx   <= found[6:0];
                             dk_found <= 1'b1;
                         end
-                        if ((stage == 3'd3) && (tape_clust != 32'd0)
-                            && (dclust == tape_clust)) begin
-                            tboot_idx   <= found[6:0];
-                            tboot_found <= 1'b1;
+                        // A record being restored, looked for in its own
+                        // folder -- the one listed as open (walk_ov).
+                        if (rr_on && walk_ov && !accept_dir
+                            && (dclust[27:0] == rr_sh[27:0])) begin
+                            rr_idx <= found[6:0];
+                            rr_hit <= 1'b1;
                         end
                         // the auto-start program, the first file in /AUTO
                         if ((stage == 3'd7) && !au_found) begin
@@ -2130,7 +2186,7 @@ module sd_store #(
                     // only all eight in order can reach 8.
                     if (didx <= 9'd7)
                         cfg_magic_ok <= (cfg_magic_ok == didx[7:0] &&
-                                         rx_data == cfg_ch(didx, 16'd0, 32'd0, 32'd0))
+                                         rx_data == cfg_ch(didx, 16'd0, 32'd0))
                                         ? (didx[7:0] + 8'd1) : 8'd0;
                     if (didx == 9'd8)  cfg_val[7:0]    <= rx_data;
                     if (didx == 9'd9)  cfg_val[15:8]   <= rx_data;
@@ -2138,10 +2194,13 @@ module sd_store #(
                     if (didx == 9'd11) cfg_rs[15:8]    <= rx_data;
                     if (didx == 9'd12) cfg_rs[23:16]   <= rx_data;
                     if (didx == 9'd13) cfg_rs[27:24]   <= rx_data[3:0];
-                    if (didx == 9'd14) cfg_tape[7:0]   <= rx_data;
-                    if (didx == 9'd15) cfg_tape[15:8]  <= rx_data;
-                    if (didx == 9'd16) cfg_tape[23:16] <= rx_data;
-                    if (didx == 9'd17) cfg_tape[31:24] <= rx_data;
+                    // bytes 64-127: the mount records, from a good file only
+                    // (the magic is all in by now)
+                    if ((didx[8:6] == 3'd1) && (cfg_magic_ok == 8'd8)) begin
+                        mr_we <= 1'b1;
+                        mr_wa <= didx[5:0];
+                        mr_wd <= rx_data;
+                    end
                 end
                 // Hunting the FAT for a run of free clusters.  Entries are
                 // 32-bit little-endian, so shifting each byte into the TOP of
@@ -2416,7 +2475,6 @@ module sd_store #(
                     status       <= ST_DIR;
                     phase        <= PH_CFG;
                     cfg_magic_ok <= 8'd0;
-                    cfg_tape     <= 32'd0;
                     lba          <= cluster_begin
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
@@ -2467,14 +2525,12 @@ module sd_store #(
                             boot_after   <= dk_found;
                         end
                         rs_new <= 1'b0;
-                        // and the last tape back on the deck
-`ifndef NO_TAPE   // the 6309 edition has no cassette (coco3_top.v)
-                        if (tboot_found) begin
-                            tapem_pending <= 1'b1;
-                            tapem_idx     <= tboot_idx;
-                            tape_auto     <= 1'b1;
-                        end
-`endif
+                        // and the drives and the tape as they were left,
+                        // once the machine is built (see "the mount records")
+                        rr_on  <= rr_ok;
+                        rr_ok  <= 1'b0;
+                        rr_k   <= 3'd0;
+                        rr_ph  <= 1'b0;
                         st <= H_IDLE;
                     end
                 end else if ((stage == 3'd4) && rs_walk && rs_bad) begin
@@ -2489,6 +2545,8 @@ module sd_store #(
                                   : ov_on ? ov_top : sub_clust[stage];
                     if (stage == 3'd2)
                         tdir_cur <= ov_on ? ov_top[27:0] : sub_clust[2][27:0];
+                    if (stage == 3'd1)
+                        ddir_cur <= ov_on ? ov_top[27:0] : sub_clust[1][27:0];
                     sec_in_clust <= 8'd0;
                     dir_end      <= 1'b0;
                     stage        <= stage + 3'd1;
@@ -2504,7 +2562,7 @@ module sd_store #(
                 if (cfg_magic_ok == 8'd8) begin
                     set_loaded <= cfg_val;
                     set_valid  <= 1'b1;
-                    tape_clust <= cfg_tape;
+                    rr_ok      <= 1'b1;
 `ifndef NO_RSETS   // without ROM sets the card's /ROMS, whatever COCO3.CFG says
                     rs_clust   <= cfg_rs;
 `endif
@@ -2547,10 +2605,18 @@ module sd_store #(
                 end else if (need_remap && (secr_pending || secw_pending)) begin
                     remap       <= 1'b1;
                     dsk_mounted <= 1'b0;
+                    // The drive is being used: the tape comes off the deck,
+                    // as it does when a disk is mounted.  They share dbuf.
+                    tape_mounted <= 1'b0;
                     cur_drv     <= req_drive;
                     dsk_idx     <= drv_idx[req_drive];
                     status      <= ST_MNT;
                     st          <= H_MNTW;
+                // A mount record to rewrite: eight clocks, then saved.
+                end else if (mw_pending) begin
+                    mw_pending <= 1'b0;
+                    didx       <= {3'd0, mw_rec, 3'd0};
+                    st         <= H_RECW;
                 end else if (load_pending && n_total != 8'd0) begin
                     load_pending <= 1'b0;
                     meta_raddr   <= pending_idx;
@@ -2704,7 +2770,7 @@ module sd_store #(
                         cdn_c    <= 4'd0;
                         st       <= H_CDN;
                     end
-`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
                 end else if (gren_pending && n_total != 8'd0 && fdc_idle && !prn_open
                              && !rec_live && !rec_pending && !rec_write) begin
                     gren_pending <= 1'b0;
@@ -2837,6 +2903,83 @@ module sd_store #(
                         mk_fill <= 8'hFF;
                     end
                     st <= H_MK;
+                // Putting back what was in the drives and on the deck, last of
+                // all, so the machine has been built (its loads come first, and
+                // one that is not a disk ROM empties the drives).  Each record
+                // is read, its folder listed, and what is found there mounted
+                // by the paths a menu pick takes; then the lists go back to
+                // the top of every category.
+                end else if (rr_on && !rr_ph) begin
+`ifdef NO_TAPE   // the 6309 edition: the four drives, and no tape record
+                    if (rr_k == 3'd4) begin
+`else
+                    if (rr_k == 3'd5) begin
+`endif
+                        rr_on <= 1'b0;
+                        if (fold_depth != 2'd0) begin
+                            fold_depth <= 2'd0;
+                            st         <= H_CDSCAN;
+                        end
+                    end else begin
+                        didx <= {3'd0, rr_k, 3'd0};
+                        st   <= H_RRW;
+                    end
+                end else if (rr_on) begin
+                    rr_ph <= 1'b0;
+                    rr_k  <= rr_k + 3'd1;
+                    if (rr_hit && rr_k[2]) begin
+                        tapem_pending <= 1'b1;
+                        tapem_idx     <= rr_idx;
+                        tape_auto     <= 1'b1;      // not remembered again
+                    end else if (rr_hit) begin
+                        mount_pending <= 1'b1;
+                        mount_idx     <= rr_idx;
+                        mount_into    <= rr_k[1:0];
+                    end
+                end
+            end
+
+            // ================= the mount records ===========================
+            // One record rewritten: byte didx[2:0] of {folder, file}.
+            H_RECW: begin
+                mr_we <= 1'b1;
+                mr_wa <= didx[5:0];
+                mr_wd <= mw_byte;
+                didx  <= didx + 9'd1;
+                if (didx[2:0] == 3'd7) begin
+                    // Saved only into a COCO2.CFG that is there.  Creating one
+                    // borrows the sector buffer and takes the tape off the
+                    // deck; the record goes out with the next settings save.
+                    if (set_present) save_pending <= 1'b1;
+                    st <= H_IDLE;
+                end
+            end
+            // One record read back, a byte a clock into the top of rr_sh.  The
+            // RAM's read is registered: H_RRW is the clock the first byte
+            // takes, and in H_RRD mr_q is the byte before didx.
+            H_RRW: begin
+                didx <= didx + 9'd1;
+                st   <= H_RRD;
+            end
+            H_RRD: begin
+                rr_sh <= {mr_q, rr_sh[63:8]};
+                didx  <= didx + 9'd1;
+                if (didx[2:0] == 3'd0) st <= H_RRGO;
+            end
+            // Nothing there (or no folder), or list its folder as the open
+            // one -- the scan looks for the file (rr_hit) -- and come back to
+            // idle, where rr_ph sends it to be mounted.
+            H_RRGO: begin
+                rr_hit <= 1'b0;
+                if ((rr_sh[27:1] == 27'd0) || (rr_sh[59:33] == 27'd0)) begin
+                    rr_k <= rr_k + 3'd1;
+                    st   <= H_IDLE;
+                end else begin
+                    ov_clust[0] <= rr_sh[59:32];
+                    fold_cat    <= rr_k[2] ? 2'd2 : 2'd1;
+                    fold_depth  <= 2'd1;
+                    rr_ph       <= 1'b1;
+                    st          <= H_CDSCAN;
                 end
             end
 
@@ -2972,10 +3115,11 @@ module sd_store #(
                 rom_nocart  <= was_rom && (to_rom || !decb_hit);
                 // Loading anything else ejects the disk: the ROM that knew how
                 // to reach it is gone.
-                if (to_rom || !decb_hit) begin
+                if ((to_rom || !decb_hit) && !hard_keep) begin
                     dsk_mounted <= 1'b0;
                     drv_have    <= 4'd0;
                 end
+                hard_keep   <= 1'b0;
                 status      <= ST_RDY;
                 st          <= H_IDLE;
             end
@@ -2994,6 +3138,13 @@ module sd_store #(
                 dsk_nsec     <= 10'd0;
                 sec_in_clust <= 8'd0;
                 if (!remap) begin
+                    // remembered, unless this is the power-up putting it back
+                    if (!rr_on) begin
+                        mw_pending <= 1'b1;
+                        mw_rec     <= {1'b0, cur_drv};
+                        mw_file    <= mc_q[27:0];
+                        mw_dir     <= ddir_cur;
+                    end
                     drv_clust[cur_drv] <= mc_q[27:0];
                     drv_size[cur_drv]  <= {(ms_q[31:20] != 12'd0) ? 12'hFFF : ms_q[19:8],
                                            ms_q[7:0]};
@@ -3105,6 +3256,7 @@ module sd_store #(
             end
             H_HARD2: begin
                 busy   <= 1'b0;
+                hard_keep <= 1'b0;
                 status <= ST_RDY;
                 st     <= H_IDLE;
             end
@@ -3225,13 +3377,12 @@ module sd_store #(
                     tape_last    <= ms_q[29:8];
                     // Remember it for the next power-up -- but not when this
                     // IS the power-up mount, which would rewrite the card for
-                    // nothing every time the machine is switched on, and not
-                    // on a card with no COCO3.CFG yet: creating one takes the
-                    // tape off the deck (it borrows the tape's buffer), which
-                    // would undo the very mount being remembered.
-                    if (!tape_auto && set_present && (mc_q != tape_clust)) begin
-                        tape_clust   <= mc_q;
-                        save_pending <= 1'b1;
+                    // nothing every time the machine is switched on.
+                    if (!tape_auto) begin
+                        mw_pending <= 1'b1;
+                        mw_rec     <= 3'd4;
+                        mw_file    <= mc_q[27:0];
+                        mw_dir     <= tdir_cur;
                     end
                     tape_auto    <= 1'b0;
                     st           <= H_IDLE;
@@ -3244,7 +3395,7 @@ module sd_store #(
             // The whole folder is walked before anything is written, because
             // a name already in use may come after the entry being renamed,
             // and two identical 8.3 names in one directory is a damaged card.
-`ifndef NO_RENAME   // the 6309 edition has no rename from the menu
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
             G_WAIT: st <= G_START;          // the catalogue read is registered
             G_START: begin
                 gren_clust   <= mc_q;
@@ -3493,7 +3644,6 @@ module sd_store #(
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
-                tboot_found   <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
                 rs_seen       <= 1'b0;
                 drv_lst       <= 4'd0;
@@ -3633,7 +3783,9 @@ module sd_store #(
                 WM_PRN:  tx_data <= name_q;
                 WM_FSI:  tx_data <= fsi_in ? 8'hFF : rmw_byte;
                 // bytes 10-13: the ROM set's folder (0 for /ROMS)
-                default: tx_data <= cfg_ch(didx, set_data, {4'd0, rs_std ? 28'd0 : rs_clust}, tape_clust);
+                // bytes 64-127: the mount records, out of their RAM
+                default: tx_data <= (didx[8:6] == 3'd1) ? mr_q
+                                  : cfg_ch(didx, set_data, {4'd0, rs_std ? 28'd0 : rs_clust});
                 endcase
                 tx_start  <= 1'b1;
                 st        <= W_DATA_W;
@@ -3930,7 +4082,6 @@ module sd_store #(
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
-                tboot_found   <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
                 rs_seen       <= 1'b0;
                 drv_lst       <= 4'd0;

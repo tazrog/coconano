@@ -6,4 +6,10 @@
 //                 viewer (F4) needed; the card's /ROM3 (or /ROMS) is always
 //                 the machine, and a loose ROM in /CUSTOM still loads for one
 //                 session.
+//   NO_RENAME     renaming files from the menu (R in DISKS, TAPES ...).
+//                 Taken out of the standard edition too (2026-11-27), for
+//                 the room keeping the disks across HARD RESET and a power
+//                 cycle needed; a file can still be renamed on a PC, or on a
+//                 disk with BASIC's RENAME.
 `define NO_RSETS
+`define NO_RENAME
