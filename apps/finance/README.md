@@ -130,7 +130,7 @@ date fields **T** fills in this month, **L** last month, **Y** this year,
 ### Backup and restore
 
 **B** on the summary copies the whole ledger to the disk in another drive
-(put one in drive 1 from the Nano's menu: F12, DISKS, DRIVE 1, then a disk
+(put one in drive 1 from the Nano's menu: F2 (DISKS), DRIVE 1, then a disk
 or NEW BLANK DISK), and **R** on the same screen brings a backup back into
 memory, for **S** to save as the ledger (a restore is never saved
 by itself on the way back to the summary, so leaving without saving undoes it). A backup disk carries
