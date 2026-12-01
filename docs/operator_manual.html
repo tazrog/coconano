@@ -137,7 +137,7 @@ once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 <table class="keep three">
   <caption>The two machines</caption>
   <tr><th>Machine</th><th>What it is</th><th>On the card</th></tr>
-  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code>, shared with the CoCo&nbsp;3; its own <code>/ROM2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code>, shared with the CoCo&nbsp;3; its own <code>/ROM2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROM3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
 </table>
 
@@ -171,8 +171,6 @@ empty</b> and use the one on the side.</p>
 /DISKS/*.DSK          RS-DOS floppy images
 /TAPES/*.CAS *.WAV    tapes
 /ROM2/*.ROM  *.CCC    the machine itself — see below
-/CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
-/CUSTOM/&lt;SET&gt;/      a ROM set: another whole machine, picked in the menu
 /PRINTS/PRINTnn.TXT   what the CoCo&nbsp;2 printed, one file a print job
 /PRINTS3/PRINTnn.TXT  what the CoCo&nbsp;3 printed
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
@@ -189,33 +187,16 @@ empty</b> and use the one on the side.</p>
 </table>
 
 <p><b>Nothing has to be chosen.</b> The machine reads <code>/ROM2</code> at
-every power-up and rebuilds itself, so it comes up the same way every time,
-unless you pick a ROM set.</p>
+every power-up and rebuilds itself, so it comes up the same way every time.</p>
 
-<p><code>/CUSTOM</code> is for everything else — an HDB-DOS, a second BASIC,
-EDTASM. A loose file there loads for <b>the current session only</b>; the next
-power cycle goes back to what the card describes. Keeping them out of
-<code>/ROM2</code> is what stops them being mistaken for part of the
-machine.</p>
-
-<h4>ROM sets</h4>
-<p>A <b>folder in <code>/CUSTOM</code></b> is a ROM set: a whole machine of its
-own, read exactly as <code>/ROM2</code> is. Give it a Color BASIC and an
-Extended half (or one 16 KB <code>COCOBAS.ROM</code>), and a disk ROM whose name
-begins <code>D</code> if you want drives:</p>
-<pre>/ROM2/COCOBAS.ROM             the standard machine
-/ROM2/DISK11.ROM
-/CUSTOM/NANO/COCOBAS.ROM      a second machine: NANO BASIC
-/CUSTOM/NANO/DOS.ROM          and its disk ROM
-/CUSTOM/EDTASM.ROM            a loose ROM: this session only</pre>
-<p>Pick it from <b>ROM SETS / CUSTOM ROMS</b> on the menu's home page. The
-machine switches to it at once, cold, and <b>remembers it</b>: every power-up
-comes up on that set until you pick <b>STANDARD</b>, the first row of that list,
-which goes back to <code>/ROM2</code>. The set in use is marked <code>*</code>.
-If the set's folder is deleted, the machine comes up on <code>/ROM2</code>
-instead. The SD card program makes a set from a folder in your Custom ROMs
-folder (<a class="xref" href="#s-sd-folders"></a>), and a set made on the card
-by hand comes back to your PC at the next sync.</p>
+<p>Anything else — an HDB-DOS, EDTASM+, a second DOS — is loaded the way a
+cartridge is: put it in <code>/CARTS</code> as a <code>.CCC</code> and pick it
+from CARTS. It is there until the next power cycle or the <b>ROM</b> row.
+Keeping it out of <code>/ROM2</code> is what stops it being mistaken for part
+of the machine. (Firmware before 20261130 also listed <code>/CUSTOM</code> on a
+ROM SETS / CUSTOM ROMS page, and could switch the whole machine to a folder of
+it. That page is gone, to make room in the chip; <code>/CUSTOM</code> is no
+longer read, and a ROM set saved by an older build is ignored.)</p>
 
 <h4>Names and the catalogue</h4>
 <p>The FPGA reads FAT32 <i>short</i> names, so
@@ -259,7 +240,7 @@ keeps a <b>profile</b> for each — its folders, settings and firmware — and
 <b>one card holds both</b>, each in its own part
 (<a class="xref" href="#s-sd-switch"></a>):</p>
 <table class="keep two">
-  <tr><td><b>CoCo&nbsp;2</b></td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code> (shared with the CoCo&nbsp;3), its own <code>/ROM2</code>, <code>COCO2.CFG</code>. This part describes this profile</td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> (shared with the CoCo&nbsp;3), its own <code>/ROM2</code>, <code>COCO2.CFG</code>. This part describes this profile</td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td>The same shared folders, starting out with the CoCo&nbsp;2's cartridges, disks and tapes; its own <code>/ROM3</code> for the 32&nbsp;KB <code>coco3.rom</code>; cartridges up to 32&nbsp;KB; <code>COCO3.CFG</code> with the CoCo&nbsp;3's settings</td></tr>
 </table>
 
@@ -352,7 +333,7 @@ transfer takes a little longer.</p>
   <tr><td><b>Tapes</b></td><td><code>.cas</code> <code>.wav</code></td><td><code>/TAPES</code>. A WAV that is not 8-bit mono at a rate the machine plays is converted on the way</td></tr>
   <tr><td><b>CoCo 2 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM2</code>: the CoCo&nbsp;2 itself (below)</td></tr>
   <tr><td><b>CoCo 3 ROMs</b></td><td><code>.rom</code></td><td><code>/ROM3</code>: the CoCo&nbsp;3 itself, its 32&nbsp;KB <code>coco3.rom</code> as <code>COCO3.ROM</code></td></tr>
-  <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CUSTOM</code>: every other ROM, and ROM sets</td></tr>
+  <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CARTS</code>, as cartridges: every ROM that is not part of the machine. (Before firmware 20261130 these went to <code>/CUSTOM</code>, which the machine no longer reads)</td></tr>
 </table>
 
 <p><b>Each folder supplies only its own kind,</b> and its subfolders are
@@ -379,8 +360,7 @@ each ROM to see what it is, and sorts it:</p>
   <tr><td><code>bas13.rom</code> (Color BASIC, 8 KB)</td><td><code>/ROM2/COCOBAS.ROM</code> — the least the machine needs to start</td></tr>
   <tr><td>… and <code>extbas11.rom</code> beside it</td><td>Joined with it into one 16 KB <code>COCOBAS.ROM</code>: Extended Color BASIC</td></tr>
   <tr><td><code>disk11.rom</code></td><td><code>/ROM2/DECB11.ROM</code>, which the machine loads on top of BASIC at every power-up, so it comes up with drives — and also <code>/CARTS/DISKBAS.CCC</code></td></tr>
-  <tr><td>Anything else — HDB-DOS, EDTASM+, another BASIC</td><td><code>/CUSTOM</code>, listed by the machine's ROM SETS / CUSTOM ROMS page, whichever folder you kept it in</td></tr>
-  <tr><td>A folder in your Custom ROMs folder</td><td>A <b>ROM set</b>: <code>custom/My Set/bas13.rom</code> becomes <code>/CUSTOM/MYSET/BAS13.ROM</code></td></tr>
+  <tr><td>Anything else — HDB-DOS, EDTASM+, a second DOS</td><td><code>/CARTS</code>, as a <code>.CCC</code>, whichever folder you kept it in: load it from CARTS. A BASIC in the Custom ROMs folder is left out — it is not a cartridge</td></tr>
 </table>
 <p>The program warns before the transfer if the card would end up with nothing
 in <code>/ROM2</code> that can start the machine.</p>
@@ -499,7 +479,7 @@ Each machine reads only its own part, so the board becomes another machine by
 flashing its firmware alone — the card stays in.</p>
 <table class="keep two">
   <tr><th>On the card</th><th>Whose</th></tr>
-  <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code> <code>/CUSTOM</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
+  <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
   <tr><td><code>/ROM2</code>, <code>COCO2.CFG</code>, <code>/PRINTS</code></td><td>The CoCo&nbsp;2's</td></tr>
   <tr><td><code>/ROM3</code>, <code>COCO3.CFG</code>, <code>/PRINTS3</code></td><td>The CoCo&nbsp;3's</td></tr>
 </table>
@@ -614,21 +594,23 @@ reaches the CoCo.</p>
 
 <h3 class="sec" id="s-menu-open">Opening it, moving, choosing</h3>
 
-<p>Press <kbd>F12</kbd> on the keyboard, or tap <b>S2</b> on the Tang Nano
-module if the case is open. The
-menu opens at its home page — except that if picking a tape is what closed it
-last time, it opens again in TAPES on that same tape, ready for the next one.</p>
+<p>Press <kbd>F12</kbd> on the keyboard and the menu opens at its home page;
+press <kbd>F12</kbd> again, on any page — the home page, DISKS, TAPES, SETTINGS
+or any other — and it closes. Tapping <b>S2</b> on the Tang Nano module, if the
+case is open, opens it at the home page too — except that if picking a tape is
+what closed it last time, S2 opens it again in TAPES on that same tape, ready
+for the next one.</p>
 
 <table class="keep keys">
   <tr><th>Key</th><th>In the menu</th></tr>
-  <tr><td><kbd>F12</kbd></td><td>Open the menu. Inside it: back to the home page, closing any folder you are in</td></tr>
+  <tr><td><kbd>F12</kbd></td><td>Open the menu, at the home page. Inside it, on any page: close the menu</td></tr>
   <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>Move the bar up or down a row. At the bottom it wraps round to the top, and the other way</td></tr>
   <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>Move 16 rows — a screenful — at a time, stopping at the top or bottom rather than wrapping</td></tr>
   <tr><td><kbd>Enter</kbd></td><td>Choose the row under the bar: open a folder, load a file, change a setting</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Back one level — out of a subfolder, then out of the category to the home page, then close the menu</td></tr>
-  <tr><td><kbd>R</kbd>, or just type</td><td>Rename the file under the bar (<a class="xref" href="#s-menu-rename"></a>)</td></tr>
   <tr><td><kbd>&rarr;</kbd></td><td>In DISKS: put the disk under the bar in a drive, and each press after that moves it on to the next drive — 0, 1, 2, 3, then round to 0</td></tr>
-  <tr><td><kbd>&larr;</kbd></td><td>In DISKS: take the disk under the bar out of its drive</td></tr>
+  <tr><td><kbd>&larr;</kbd></td><td>In DISKS: take the disk under the bar out of its drive — or, on the DRIVE row, empty the drive that row shows</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>In the menu: empty the drive the DRIVE row shows (with the menu closed it empties the drive in use instead). Twice within half a second: empty all four</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS, from anywhere — menu closed or open</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck — at any time, menu open or closed</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape on the deck past its last recording — at any time</td></tr>
@@ -644,8 +626,8 @@ they work whatever the machine is doing.</p>
   <p>For two seconds after power-on or a reset, F12 and S2 do nothing. The machine
   is meant to come up on BASIC's <code>OK</code>, and a menu nobody asked for
   would swallow the first things you type. The one exception is a card with no
-  BASIC on it: then the menu opens <b>by itself</b>, in the ROM list, because
-  there is nothing else the machine can do (<a class="xref" href="#s-menu-msgs"></a>).</p>
+  BASIC on it: then the menu opens <b>by itself</b>, on the home page, to say
+  so (<a class="xref" href="#s-menu-msgs"></a>).</p>
 </div>
 
 <h4>How a page is laid out</h4>
@@ -667,9 +649,9 @@ they work whatever the machine is doing.</p>
 </ul>
 
 <p><b>Each kind of row has its own color</b>, so the eye finds it without reading:
-CARTS orange, DISKS cyan, TAPES yellow, SETTINGS magenta and the ROM rows buff —
-the CoCo's own colors. Rows that throw something away — RESET, HARD RESET,
-EJECT DISK — are red, and NEW BLANK DISK is green. <code>&lt; BACK</code>,
+CARTS orange, DISKS cyan, TAPES yellow, SETTINGS magenta and the ROM row buff —
+the CoCo's own colors. Rows that throw something away — RESET and HARD RESET
+— are red, and NEW BLANK DISK is green. <code>&lt; BACK</code>,
 <code>&lt; UP</code> and folders are light blue. A disk that is in a drive, and
 the tape on the deck, show their whole row in cyan or yellow. In SETTINGS each
 value is green beside its name.</p>
@@ -688,16 +670,17 @@ value is green beside its name.</p>
   <tr><td><b>CARTS</b> &gt;</td><td><kbd>F1</kbd></td><td>The cartridges in <code>/CARTS</code> (<a class="xref" href="#s-menu-carts"></a>)</td></tr>
   <tr><td><b>DISKS</b> &gt;</td><td><kbd>F2</kbd>, <kbd>Super</kbd></td><td>The disks in <code>/DISKS</code>, the four drives, and making a blank disk (<a class="xref" href="#s-menu-disks"></a>)</td></tr>
   <tr><td><b>TAPES</b> &gt;</td><td><kbd>F3</kbd></td><td>The tapes in <code>/TAPES</code> (<a class="xref" href="#s-menu-tapes"></a>)</td></tr>
-  <tr><td><b>ROM SETS / CUSTOM ROMS</b> &gt;</td><td>—</td><td>Whole machines kept in <code>/CUSTOM</code>, and single ROMs to load for this session (<a class="xref" href="#s-menu-roms"></a>)</td></tr>
-  <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display, sound and speed (<a class="xref" href="#s-settings"></a>)</td></tr>
+  <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display and sound (<a class="xref" href="#s-settings"></a>)</td></tr>
   <tr><td><b>PRINTS</b> &gt;</td><td><kbd>F4</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
   <tr><td><b>RESET</b></td><td><kbd>Pause</kbd></td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
-  <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>End</kbd> twice</td><td>A reboot: forgets the cartridge and starts the card's machine from cold. Memory is cleared. The disks stay in their drives and the tape stays on the deck, rewound</td></tr>
+  <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>Pause</kbd> or <kbd>End</kbd> twice</td><td>A reboot: forgets the cartridge and starts the card's machine from cold. Memory is cleared. The disks stay in their drives and the tape stays on the deck, rewound</td></tr>
   <tr><td><b>EXIT</b></td><td><kbd>Esc</kbd></td><td>Closes the menu and changes nothing</td></tr>
 </table>
 
 <p>None of the shortcut keys is a CoCo key, so nothing is taken from the machine
-underneath. SETTINGS has no key of its own: it is the row on the home page.</p>
+underneath. SETTINGS has no key of its own: it is the row on the home page
+(in the CoCo&nbsp;3's 6309 edition, <kbd>F4</kbd>). <kbd>F12</kbd> closes the
+menu from any page.</p>
 
 <h3 class="sec" id="s-menu-carts">CARTS</h3>
 
@@ -751,13 +734,12 @@ be restarted without loading it again.</p>
   drive 1. The DRIVE row points at drive 0.</figcaption>
 </figure>
 
-<p>DISKS has three rows of its own between <code>&lt; BACK</code> and the
+<p>DISKS has two rows of its own between <code>&lt; BACK</code> and the
 files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></p>
 
 <table class="two">
   <tr><th>Row</th><th>What it shows, and what Enter does</th></tr>
-  <tr><td><b>DRIVE</b></td><td>Shows a drive number, 0 to 3, and the disk in that drive, or <code>(EMPTY)</code>. <b>Enter steps to the next drive</b>: 0, 1, 2, 3, 0. The next disk you choose goes into this drive, and EJECT empties it. It always starts at 0 after a power-up, because drive 0 is where Disk BASIC looks</td></tr>
-  <tr><td><b>EJECT DISK</b></td><td>Shows <code>IN 0123</code> and a mark under each drive: <code>*</code> for a disk, <code>.</code> for empty — so <code>**..</code> is disks in drives 0 and 1. <b>Enter empties the drive the DRIVE row shows.</b> The disk file is not touched; the drive is simply emptied, and stays empty after the next power-up</td></tr>
+  <tr><td><b>DRIVE</b></td><td>Shows a drive number, 0 to 3, and the disk in that drive, or <code>(EMPTY)</code>. <b>Enter steps to the next drive</b>: 0, 1, 2, 3, 0. The next disk you choose goes into this drive. <b><kbd>&larr;</kbd> empties it</b>: the disk file is not touched, the drive is simply emptied, and stays empty after the next power-up. It always starts at 0 after a power-up, because drive 0 is where Disk BASIC looks</td></tr>
   <tr><td><b>NEW BLANK DISK</b></td><td>Shows the name the new disk will get — <code>NEW03 (ENTER)</code>. <b>Enter makes it</b>: a blank 35-track <code>.DSK</code>, written to the card in the folder you are looking at. The row says <code>WRITING...</code> for about a second, then <code>MADE IT</code> — or <code>NO ROOM ON CARD</code> if the card has no space in one piece for it. The menu stays open</td></tr>
   <tr><td>A folder</td><td>Opens it, as in CARTS</td></tr>
   <tr><td>A disk</td><td><b>Puts it in the drive the DRIVE row shows</b>. The menu stays open, with the drive&#8217;s <code>*</code> on the disk, so you can put another disk in another drive; <kbd>Esc</kbd> takes you back. The machine does not reset: a program running carries on, and finds the disk the next time it reads &mdash; so a program that asks you to change disks can be answered from the menu</td></tr>
@@ -767,15 +749,16 @@ files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></
 <kbd>&rarr;</kbd> puts it in the first empty drive (drive 0 if every drive is
 full). Pressed again it moves the disk on to the next drive — out of drive 0
 and into drive 1, then 2, then 3, and from 3 round to 0 — and the stars after
-its name follow it. <kbd>&larr;</kbd> takes it out of its drive. The help line
-at the bottom of DISKS says so: <code>RIGHT NEXT DRIVE  LEFT EJECT  R
-RENAME</code>.</p>
+its name follow it. <kbd>&larr;</kbd> takes it out of its drive. (There is no
+EJECT DISK row any more: <kbd>&larr;</kbd> on a disk, or on the DRIVE row, is
+how a drive is emptied.) The help line at the bottom of DISKS says so:
+<code>RIGHT MOUNT/NEXT DRIVE  LEFT EJECT</code>.</p>
 
 <div class="pair">
 <figure class="screen">
   <img src="img/menu/disks_drive1.png" alt="">
   <figcaption>Enter on DRIVE has stepped it to drive 1, which holds
-  <code>MYWORK</code>. EJECT would now empty drive 1.</figcaption>
+  <code>MYWORK</code>. <kbd>&larr;</kbd> here would empty drive 1.</figcaption>
 </figure>
 <figure class="screen">
   <img src="img/menu/disks_new.png" alt="">
@@ -792,7 +775,7 @@ two drives at once.</p>
 <div class="box warn"><span class="h">Reading a disk needs a disk ROM</span>
   <p>The menu puts any disk in a drive, but only a disk operating system in the
   cartridge window can read it. If <code>/ROM2</code> has a disk ROM the machine
-  boots with drives; otherwise load one from CARTS or ROM SETS. Without one,
+  boots with drives; otherwise load one from CARTS. Without one,
   <code>DIR</code> answers <code>?SN ERROR</code>.</p>
 </div>
 
@@ -814,7 +797,7 @@ RUN"ADVENTUR"</pre>
   <li>The new <code>NEWnn</code> is in the list. Put the bar on it and press
       <kbd>Enter</kbd> to put it in drive 0.</li>
   <li>In BASIC, <code>SAVE"MYPROG"</code> writes your program onto it, on the
-      card. Rename the disk from the menu to something you will recognise
+      card. Give the disk a name you will recognise on the PC
       (<a class="xref" href="#s-menu-rename"></a>).</li>
 </ol>
 
@@ -885,7 +868,7 @@ card program puts in <code>/TAPES/BLANK</code> (<code>BLANK0</code> to
 <code>BLANK9</code>), and the <code>TAPEnn</code> each blank becomes. The first
 save on a <code>BLANKn</code> renames it to the next free
 <code>TAPEnn</code>, so the list shows which blanks are still unused. A tape
-renamed to anything else from the menu becomes an ordinary tape, to play but not
+renamed to anything else (on the PC) becomes an ordinary tape, to play but not
 to record on.</p>
 
 <h4>Example: load a program from tape</h4>
@@ -918,42 +901,6 @@ RUN</pre>
 <p>The same works for anything that saves to tape — EDTASM+ <code>W</code> and
 <code>L</code>, for example.</p>
 
-<h3 class="sec" id="s-menu-roms">ROM SETS / CUSTOM ROMS</h3>
-
-<div class="pair">
-<figure class="screen">
-  <img src="img/menu/romsets.png" alt="">
-  <figcaption>Two ROM sets (folders) and two single ROMs. The star marks the
-  set in use, <code>COCO1</code>.</figcaption>
-</figure>
-<figure class="screen">
-  <img src="img/menu/romsets_std.png" alt="">
-  <figcaption>The star on STANDARD: the machine is the one <code>/ROM2</code>
-  describes.</figcaption>
-</figure>
-</div>
-
-<p>This page lists <code>/CUSTOM</code> on the card. It holds two kinds of
-thing:</p>
-<table class="two">
-  <tr><th>Row</th><th>What it does</th></tr>
-  <tr><td><b>STANDARD</b></td><td>The machine <code>/ROM2</code> describes — the usual one. Choosing it switches back to it, resets, and is remembered</td></tr>
-  <tr><td>A <b>ROM set</b> — a folder, ending in <code>&gt;</code></td><td>A whole machine of its own: a folder in <code>/CUSTOM</code> holding a BASIC, perhaps an Extended BASIC and a disk ROM, arranged as <code>/ROM2</code> is. Choosing it builds the machine from that folder, starts it cold, and <b>remembers the choice</b> across power cycles — the machine comes up as that set from then on, until you choose another or STANDARD</td></tr>
-  <tr><td>A single <b>ROM file</b></td><td>Loaded into the cartridge window for this session only, like a cartridge — HDB-DOS, EDTASM+, a disk ROM of your own. It is gone at the next power-up</td></tr>
-</table>
-<p>The star marks the set in use. Folders inside a set are not listed: a set is
-a machine, chosen whole.</p>
-
-<h4>Example: keep a CoCo 1 and a CoCo 2 on one card</h4>
-<ol>
-  <li>On the card, make <code>/CUSTOM/COCO1</code> and put the Color BASIC 1.0
-      and Extended BASIC 1.0 ROM files in it. Leave your usual ROMs in
-      <code>/ROM2</code>.</li>
-  <li>From the menu, ROM SETS → <code>COCO1</code>: the machine restarts as a
-      CoCo 1, and stays one at every power-up.</li>
-  <li>ROM SETS → <b>STANDARD</b> brings the usual machine back.</li>
-</ol>
-
 <h3 class="sec" id="s-settings">SETTINGS</h3>
 
 <figure class="screen">
@@ -966,7 +913,7 @@ a machine, chosen whole.</p>
 first after the last. The change takes effect straight away, so you see a new
 artifact color or aspect ratio at once. <b>Nothing is written to the card until
 you leave the page</b> — by <code>&lt; BACK</code>, <kbd>Esc</kbd>,
-<kbd>F12</kbd>, a shortcut key, or closing the menu. Then, if anything changed,
+a shortcut key, or closing the menu (<kbd>F12</kbd> closes it). Then, if anything changed,
 the settings are saved to <code>/COCO2.CFG</code> once, and
 <code>SETTINGS SAVED TO COCO2.CFG</code> appears. They are read back at every
 power-up. A card without a <code>COCO2.CFG</code> gets one the first time.</p>
@@ -989,7 +936,6 @@ off and on instead, and the old setting comes back.</p>
   <tr><td><b>VIDEO STANDARD</b></td><td>480P NTSC 60HZ / 576P PAL 50HZ</td><td>The picture the machine sends: 720×480 at 60 Hz, or 720×576 at 50 Hz. PAL also runs the machine at PAL timing, so BASIC's <code>TIMER</code> and anything timed by the 50 Hz interrupt run as on a European CoCo. Keep NTSC for a PC monitor</td></tr>
   <tr><td><b>DISPLAY</b></td><td>HDMI TV / PC MONITOR (DVI)</td><td>HDMI TV is for a television: sound over the cable, the aspect ratio sent to the set. PC MONITOR is plain DVI at 640×480, which every monitor accepts — <b>with no sound over the cable</b>: use the headphone jack. Changing it puts the new mode on the message line, saying when there is no sound</td></tr>
   <tr><td><b>HDMI AUDIO</b></td><td>ON / OFF</td><td>OFF silences the sound sent to the television and nothing else — the headphone jack keeps playing. On a PC MONITOR the row adds <code>(USE JACK)</code>, as there is no sound on the cable to switch</td></tr>
-  <tr><td><b>SPEED POKE</b></td><td>OFF / POKE 65495,0 X2 / POKE 65497,0 X2</td><td>Runs the CPU faster from power-up, as if the poke had been typed: 65495 doubles the speed of everything but memory cycles, 65497 doubles every cycle. It drops back to normal speed by itself whenever the cassette motor runs, because tape timing is counted by the CPU</td></tr>
 </table>
 
 <figure class="screen detail">
@@ -1038,50 +984,15 @@ and press <kbd>Enter</kbd>:</p>
 
 <p>The job is read 512 bytes at a time, so a line that crosses from one part
 into the next is broken there. A job printed while you are reading one blanks
-the screen: press <kbd>&uarr;</kbd> to read it again. Print jobs cannot be
-renamed from the menu.</p>
+the screen: press <kbd>&uarr;</kbd> to read it again.</p>
 
 <h3 class="sec" id="s-menu-rename">Renaming a file</h3>
 
-<figure class="screen">
-  <img src="img/menu/rename.png" alt="">
-  <figcaption>Renaming <code>TAPE01</code>: four letters typed so far. The
-  help line changes to the editor's keys.</figcaption>
-</figure>
-
-<p>On the CoCo&nbsp;2, any file in CARTS, DISKS, TAPES or ROM SETS can be
-renamed where it is, on the card (the CoCo&nbsp;3's menu has no rename:
-<a class="xref" href="#s-c3-diff"></a>). Put the bar on it and press <kbd>R</kbd> — or simply start typing the
-new name, and the first letter goes straight in (any letter but R, which opens
-the editor empty). The message line becomes an
-editor:</p>
-
-<table class="keep keys">
-  <tr><th>Key</th><th>In the editor</th></tr>
-  <tr><td>Letters and digits</td><td>Type the new name, up to eight characters</td></tr>
-  <tr><td><kbd>Backspace</kbd> or <kbd>&larr;</kbd></td><td>Delete the last character</td></tr>
-  <tr><td><kbd>Enter</kbd></td><td>Save the new name</td></tr>
-  <tr><td><kbd>Esc</kbd></td><td>Cancel; nothing is changed</td></tr>
-</table>
-
-<p>Only the eight-character name changes. The extension, what is in the file,
-and anything using it stay as they were — a disk in a drive and the tape on the
-deck carry on as if nothing had happened.</p>
-
-<div class="pair">
-<figure class="screen">
-  <img src="img/menu/rename_ok.png" alt="">
-  <figcaption><code>RENAMED</code>: the new name is on the card.</figcaption>
-</figure>
-<figure class="screen">
-  <img src="img/menu/rename_used.png" alt="">
-  <figcaption><code>RENAME FAILED: NAME USED</code>: another file in that folder
-  already has the name. Nothing was written.</figcaption>
-</figure>
-</div>
-
-<p>Folders cannot be renamed, and neither can a name be left empty — Enter on an
-empty editor just closes it. A <code>BLANKn</code>, <code>CSAVE</code> or
+<p>The menu has no rename, on the CoCo&nbsp;2 or the CoCo&nbsp;3: the room it
+took went to keeping the disks and the tape across HARD RESET and a power cycle.
+Rename files on the PC, with the card in it, or on a disk with BASIC's
+<code>RENAME</code> (<a class="xref" href="#s-diskcmd"></a>). Keep to 8.3
+names in capitals. A <code>BLANKn</code>, <code>CSAVE</code> or
 <code>TAPEnn</code> tape renamed to anything else becomes an ordinary tape, no
 longer one to record on.</p>
 
@@ -1100,25 +1011,21 @@ seconds. These are all of them:</p>
   <tr><td><code>COCO2.CFG UNREADABLE - CHECK THE CARD</code></td><td>The settings file is there but could not be read back. Suspect the card; the SD card program can rewrite it</td></tr>
   <tr><td><code>HDMI 480P</code>, <code>HDMI 576P</code></td><td>The display mode just chosen — by the DISPLAY button, the DISPLAY row, or by holding S1 or S2</td></tr>
   <tr><td><code>MONITOR 480P, AUDIO JACK</code></td><td>The same, in PC MONITOR mode: the sound is on the headphone jack only</td></tr>
-  <tr><td><code>RENAMED</code></td><td>The new name was written</td></tr>
-  <tr><td><code>RENAME FAILED: NAME USED</code></td><td>Another file in the folder has that name</td></tr>
-  <tr><td><code>RENAME FAILED: NOT FOUND</code></td><td>The file could not be found in its folder on the card. Switch off and on, so the card is read again, and try once more</td></tr>
-  <tr><td><code>THERE IS NO BASIC ROM -- CUSTOM ROM</code></td><td>The card gave the machine no BASIC, so it cannot start (below)</td></tr>
+  <tr><td><code>NO BASIC ROM -- PUT ONE IN /ROM2, RESET</code></td><td>The card gave the machine no BASIC, so it cannot start (below)</td></tr>
 </table>
 
 <h4>When the card has no BASIC</h4>
 <figure class="screen detail">
   <img src="img/menu/no_basic.png" alt="">
-  <figcaption>No BASIC on the card: the menu opens itself in the ROM list, which
-  now shows every ROM on the card, <code>/ROM2</code> included.</figcaption>
+  <figcaption>No BASIC on the card: the menu opens itself on the home page,
+  with the message in orange.</figcaption>
 </figure>
 <p>The firmware contains no BASIC: it reads Color BASIC from <code>/ROM2</code>
 on the card at power-up. If it finds none, the CPU is held still and the menu
-opens <b>by itself</b>, in the ROM list, with this message in orange. The list
-then shows every ROM on the card, so a BASIC the card scan did not recognise can
-be chosen by hand. Choose one and the machine starts, and the menu gets out of
-the way. The lasting cure is a card with the ROMs in <code>/ROM2</code>
-(<a class="xref" href="#s-card"></a>).</p>
+opens <b>by itself</b>, on the home page, with this message in orange. Put
+Color BASIC in <code>/ROM2</code> on the card
+(<a class="xref" href="#s-card"></a>) and choose <b>HARD RESET</b>, or switch
+off and on: the machine finds it, starts, and the menu gets out of the way.</p>
 
 <h3 class="sec" id="s-menu-buttons">The buttons on the board</h3>
 
@@ -1163,6 +1070,26 @@ right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a
 space. (There used to be a second, positional layout, COCO NATURAL, in
 SETTINGS. It was removed on 2026-11-15.)</p>
 
+<h4>Every hotkey</h4>
+<p>None of these is a CoCo key, so none takes anything from the machine. Unless
+it says otherwise, a key works whether the menu is open or closed.</p>
+<table class="keep keys">
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS. <kbd>Super</kbd> (the Windows key) opens DISKS too</td></tr>
+  <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck</td></tr>
+  <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape past its last recording, ready for the next <code>CSAVE</code></td></tr>
+  <tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></td><td>Mute or un-mute, volume down, volume up (<a class="xref" href="#s-sound"></a>)</td></tr>
+  <tr><td><kbd>Pause</kbd></td><td>Warm reset, the RESET button a real CoCo has. <b>Twice</b> within half a second: cold start, HARD RESET (<a class="xref" href="#s-reset"></a>)</td></tr>
+  <tr><td><kbd>End</kbd> <kbd>End</kbd></td><td>Cold start too; one tap of End does nothing</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>Empty a drive. With the menu closed, the drive the CoCo is using (the one Disk BASIC last read or wrote); with it open, the drive the DISKS page's DRIVE row shows. <b>Twice</b> within half a second: empty all four drives</td></tr>
+  <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>In the menu: 16 rows at a time</td></tr>
+  <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd></td><td>In the menu: move, choose, back one level. With the menu closed, <kbd>Esc</kbd> is the CoCo's BREAK and the arrows and Enter are the CoCo's own</td></tr>
+  <tr><td><kbd>&rarr;</kbd> <kbd>&larr;</kbd></td><td>In DISKS: a disk into the first empty drive and on round the drives; out of its drive (on the DRIVE row, empty that drive)</td></tr>
+  <tr><td><kbd>Home</kbd></td><td>The CoCo's CLEAR</td></tr>
+  <tr><td><kbd>Backspace</kbd> · <kbd>Tab</kbd></td><td>The CoCo's left arrow (how a CoCo deletes a character) · its right arrow</td></tr>
+</table>
+
 <p><b>Fast typing and Shift.</b> A CoCo does not receive characters; it scans
 the key switches and needs to see a key, and then Shift, for some milliseconds
 before it decides, so a quick <kbd>Shift</kbd> let go just after the key could
@@ -1193,15 +1120,14 @@ card tools rather than half-loaded.</p>
 
 <p><b>Reading a disk takes a disk operating system in the cartridge
 window.</b> Put a disk ROM in <code>/ROM2</code> so the machine boots with
-drives, or load one from CARTS or ROM SETS / CUSTOM ROMS. Any disk ROM works,
+drives, or load one from CARTS. Any disk ROM works,
 your own included: the menu mounts the disk whatever is loaded, and with no
 disk ROM <code>DIR</code> answers <code>?SN ERROR</code>.</p>
 
-<p>The DISKS folder has three rows of its own above the file list:</p>
+<p>The DISKS folder has two rows of its own above the file list:</p>
 <pre class="menu">&lt; BACK
-DRIVE             0   GAMES          which drive the two rows below act on,
-                                     and the disk in it (or (EMPTY))
-EJECT DISK        IN 0123 *...       empties that drive
+DRIVE             0   GAMES          which drive a disk goes into, and the
+                                     disk in it (or (EMPTY)); &larr; empties it
 NEW BLANK DISK    NEW03 (ENTER)      makes that NEWnn.DSK in the folder shown
 - - - - - - - - - - - - - - - - -    the disks start under the dotted line
 |- GAMES     &gt;
@@ -1217,7 +1143,7 @@ RUN"PROGRAM"</pre>
 <p><b>Disks stay in when you switch off.</b> The disks in the drives are
 saved on the card each time you mount or eject one, and are put back a moment
 after the machine starts, whichever folder they came from — and HARD RESET
-leaves them in too. Only EJECT DISK (or <kbd>&larr;</kbd>) forgets a disk. A
+leaves them in too. Only <kbd>&larr;</kbd> (on the disk, or on the DRIVE row) forgets a disk. A
 disk deleted or moved on a PC since is not put back: that drive comes up
 empty. The SD card program forgets them all when it writes the settings.
 A disk and the tape share the machine's one sector buffer, so using a drive
@@ -1309,7 +1235,7 @@ any of the ten blanks the card tool writes in <code>/TAPES/BLANK</code>, or a
 <code>TAPEnn</code> one of those became. It records at the point the tape has
 reached, so to add a program to a tape, play to its end or simply
 <code>CSAVE</code> again after the last one. <b>It cannot name its own
-tape</b>, so rename it from the menu afterwards. The program's own name is
+tape</b>, so rename it on the PC afterwards. The program's own name is
 inside the file anyway, since a cassette file begins with a filename block.</p>
 
 <h3 class="sec" id="s-printer">The printer</h3>
@@ -1466,19 +1392,23 @@ itself: choose 16:9. If it looks stretched wide, choose 4:3.</p>
 
 <h3 class="sec" id="s-reset">Resetting</h3>
 
-<p>Two keys on the keyboard, menu open or closed:</p>
+<p>Keys on the keyboard, menu open or closed:</p>
 <table class="keep two">
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>Pause</kbd></td><td>Warm reset — the RESET button a real CoCo has</td></tr>
-  <tr><td><kbd>End</kbd> <kbd>End</kbd></td><td>Cold start — HARD RESET, as if switched off and on. Tap <kbd>End</kbd> twice within half a second; one tap does nothing</td></tr>
+  <tr><td><kbd>Pause</kbd> <kbd>Pause</kbd></td><td>Cold start — HARD RESET, as if switched off and on. Tap <kbd>Pause</kbd> twice within half a second (the first tap's warm reset happens on the way)</td></tr>
+  <tr><td><kbd>End</kbd> <kbd>End</kbd></td><td>Cold start too. Tap <kbd>End</kbd> twice within half a second; one tap does nothing</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>Empties a drive. With the menu closed, the drive the CoCo is using — the one Disk BASIC last read or wrote. With the menu open, the drive the DISKS page's DRIVE row points at</td></tr>
+  <tr><td><kbd>Delete</kbd> <kbd>Delete</kbd></td><td>Empties all four drives. Tap twice within half a second</td></tr>
 </table>
 
 <p>A real CoCo's reset is a warm start: BASIC comes back to <code>OK</code> with
 your program still in memory, and the machine only cold-starts when the
 warm-start flag fails its check — which is why the folk remedy for a wedged
-CoCo was pressing reset twice. Here a double tap of <kbd>End</kbd> does the
-cold start straight away; a single tap is ignored, so a stray press cannot
-wipe your program. Neither key is a CoCo key, so nothing is taken from the
+CoCo was pressing reset twice. Here a double tap of <kbd>Pause</kbd> or
+<kbd>End</kbd> does the cold start straight away; a single tap of End is
+ignored, so a stray press of it cannot wipe your program. None of these keys
+is a CoCo key, so nothing is taken from the
 machine. The board has no reset button.</p>
 
 <p>From the menu:</p>
@@ -1513,9 +1443,8 @@ machine does the switching for you.</p>
   <tr><th>To</th><th>Do</th></tr>
   <tr><td>Start the cartridge again</td><td><kbd>Pause</kbd>, or <b>RESET</b> in the menu. The cartridge stays in</td></tr>
   <tr><td>Take the cartridge out</td><td><b>ROM</b>, the first entry on the menu's home page. The card's own BASIC comes back, cold</td></tr>
-  <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge; then EJECT DISK for each drive you want empty</td></tr>
-  <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td><b>ROM SETS / CUSTOM ROMS</b> — a loose file in <code>/CUSTOM</code>, for this session only</td></tr>
-  <tr><td>Switch to another machine and keep it</td><td><b>ROM SETS / CUSTOM ROMS</b> — a folder in <code>/CUSTOM</code>. <b>STANDARD</b> goes back to <code>/ROM2</code></td></tr>
+  <tr><td>Start from nothing at all</td><td><b>HARD RESET</b> — no cartridge; then, in DISKS, <kbd>&larr;</kbd> on each drive you want empty</td></tr>
+  <tr><td>Run a program ROM such as EDTASM or a second DOS</td><td>Put it in <code>/CARTS</code> as a <code>.CCC</code> and pick it from <b>CARTS</b></td></tr>
 </table>
 
 <div class="box">
@@ -1620,8 +1549,9 @@ often, the wrong tape is on the deck.</p>
       so the next <code>CSAVE</code> goes on after the first. Recording over the
       middle of a tape leaves the rest of the old program after the new one,
       as on a real cassette.</li>
-  <li><b>A speed poke drops back</b> to normal speed while the motor runs, because
-      the CPU does the tape timing.</li>
+  <li><b>The power-up double speed drops back</b> to normal while the motor
+      runs, because the CPU does the tape timing. A speed poke you type
+      yourself does not: poke it back to normal before <code>CLOAD</code>.</li>
 </ul>
 
 <h3 class="sec" id="s-basic">Programming in Color BASIC</h3>
@@ -1931,8 +1861,8 @@ for 524,288 numbers like this.</p>
   <p><code>POKE 65495,0</code> makes BASIC run faster, and
   <code>POKE 65497,0</code> runs everything at double speed; a press of
   <kbd>Pause</kbd> puts it back to normal. The extended memory keeps up at any
-  speed. The menu's SPEED POKE setting can turn one on at every start-up
-  (<a class="xref" href="#s-settings"></a>).</p>
+  speed. (The menu's SPEED POKE setting, which turned one on at every
+  start-up, went in firmware 20261130.)</p>
 </div>
 
 <h4>Lesson 8 · When BASIC is too slow: a machine-code helper</h4>
@@ -2102,7 +2032,7 @@ EXEC</pre>
       hatch at it again.</li>
   <li><b>It keeps its contents</b> through <code>NEW</code>,
       <code>RUN</code>, <kbd>Pause</kbd>, the menu's reset, loading a
-      cartridge and switching ROM set. It loses them when the power goes off,
+      cartridge and HARD RESET. It loses them when the power goes off,
       and at power-up it holds whatever the memory chip happens to, so clear
       what you use before you rely on it.</li>
   <li><b>The address wraps round.</b> After the last shelf, 1,048,575
@@ -2179,7 +2109,6 @@ part lists.</p>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
   <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed just the same, in the CoCo&nbsp;3&#8217;s own <code>/PRINTS3</code>, so the two machines&#8217; printouts stay apart on a shared card (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
-  <tr><td><b>Renaming</b></td><td>The CoCo&nbsp;3's menu has no rename: <kbd>R</kbd> does nothing and the help line does not offer it. It made room for keeping the disks across HARD RESET and a power cycle. Rename files on the PC, or on a disk with BASIC's <code>RENAME</code></td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
 
@@ -2191,22 +2120,25 @@ part lists.</p>
 </table>
 <p>Unlike the CoCo&nbsp;2, the CoCo&nbsp;3 has no ROM sets: the card's
 <code>/ROM3</code> is always the machine (the room went to the print viewer on
-<kbd>F4</kbd>). A loose ROM in <code>/CUSTOM</code> still loads from ROM SETS /
-CUSTOM ROMS for one session. The CoCo&nbsp;2's 16&nbsp;KB BASIC
-on the same card is never taken for the CoCo&nbsp;3's ROM: each machine reads
-only what is its own. With no ROM at all the menu opens by itself on the ROM
-list and says so.</p>
+<kbd>F4</kbd>), and since firmware 20261130 there is no ROM SETS / CUSTOM ROMS
+page either: load another ROM as a cartridge, from CARTS. The CoCo&nbsp;2's
+16&nbsp;KB BASIC on the same card is never taken for the CoCo&nbsp;3's ROM:
+each machine reads only what is its own. With no ROM at all the menu opens by
+itself on the home page and says so.</p>
 
 <h3 class="sec" id="s-c3-keys">The keyboard</h3>
 <table class="keep keys">
   <tr><th>Key</th><th>On the CoCo&nbsp;3</th></tr>
-  <tr><td><kbd>F12</kbd></td><td>Open the menu; inside it, back to the home page</td></tr>
+  <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, PRINTS — the same shortcuts as on the CoCo&nbsp;2 (<a class="xref" href="#s-menu-prints"></a>). <kbd>Super</kbd> opens DISKS too. In the 6309 edition, which has no printer, <kbd>F4</kbd> is SETTINGS</td></tr>
   <tr><td><kbd>F5</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b> In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd></td><td>The CoCo&nbsp;3's CTRL and ALT (left Alt; AltGr is left to type symbols)</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Wind the tape on past its last recording, at any time</td></tr>
   <tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></td><td>Mute, volume down, volume up</td></tr>
   <tr><td><kbd>Home</kbd> · <kbd>Esc</kbd></td><td>CLEAR · BREAK (in the menu, back one level)</td></tr>
+  <tr><td><kbd>Pause</kbd></td><td>Warm reset; <b>twice</b> within half a second, a cold start (HARD RESET). <kbd>End</kbd> twice is a cold start too</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>Empty a drive: the one in use with the menu closed, the DRIVE row's with it open. <b>Twice</b>: all four</td></tr>
+  <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>In the menu: 16 rows at a time</td></tr>
 </table>
 <p>Everything else is as on the CoCo&nbsp;2 (<a class="xref" href="#s-keyboard"></a>):
 keys type what is printed on them, and the Pico firmware is the same one.</p>
@@ -2220,8 +2152,8 @@ effect at once and is saved to <code>COCO3.CFG</code> when you leave the page.</
   <tr><td><b>Memory</b></td><td>512K · 2&nbsp;MB</td><td>512K is the machine as Tandy's upgrade left it. 2&nbsp;MB widens the MMU's bank registers to eight bits, as the memory boards of the day did; a program that writes stray top bits into them lands in other memory, which is why 512K is the default</td></tr>
   <tr><td><b>Artifact color</b></td><td>OFF · PHASE A · PHASE B</td><td>As on the CoCo&nbsp;2, for the PMODE&nbsp;4 screens of CoCo&nbsp;2 programs</td></tr>
 </table>
-<p>The video standard, display (HDMI or PC monitor), aspect ratio, HDMI audio
-and speed poke are as on the CoCo&nbsp;2 (<a class="xref" href="#s-settings"></a>).
+<p>The video standard, display (HDMI or PC monitor), aspect ratio and HDMI
+audio are as on the CoCo&nbsp;2 (<a class="xref" href="#s-settings"></a>).
 There is no VDG setting: the GIME draws every screen, the CoCo&nbsp;2 ones
 included.</p>
 
@@ -2270,9 +2202,6 @@ gets its extra registers, its new instructions and its speed.</p>
 <ul>
   <li><b>No cassette.</b> Tapes are listed but cannot be played, and
       <code>CSAVE</code> records nothing.</li>
-  <li><b>No renaming from the menu</b> — on the standard CoCo&nbsp;3 neither
-      (<a class="xref" href="#s-c3-diff"></a>). Rename on the PC with the SD card
-      program.</li>
   <li><b>No printer.</b> <code>LLIST</code> and <code>PRINT #-2</code>
       go nowhere, and <kbd>F4</kbd> is SETTINGS.</li>
   <li>No CoCo&nbsp;2 Nano extended memory port.</li>
@@ -2356,7 +2285,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
   <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROM2</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
   <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
-  <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROM2</code> or load one from CARTS or ROM SETS / CUSTOM ROMS — <a class="xref" href="#s-disks"></a></td></tr>
+  <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROM2</code> or load one from CARTS — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>A socket fitted wrongly, or a bad joint on it. Buzz it out — <a class="xref" href="#s-before"></a></td></tr>
