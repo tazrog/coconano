@@ -17,7 +17,7 @@ tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | rear | **DISPLAY** button, under the HDMI | 5.5 mm round | through it |
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
 | right | **PHONES** | 7.5 mm round | through it |
-| right | **microSD card**, in a finger dimple | 13 x 4 mm | through it |
+| right | **microSD card**, in a finger dimple | 13 x 3.9 mm | through it |
 
 **The split.** The halves meet in the middle of each port's window, so the
 board, with everything that pokes into or through a wall (the DIN rings, the
@@ -103,10 +103,14 @@ their notches, 0.1 mm clear at the sides and sitting on top, do the same job.
 - **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
   (H1 and H2 8.5, H3 7.3, H4 and H5 7.5; they were all 7), for more plastic
   round each screw's pilot, and still flared into the top.
-- **Webs tie the posts near a wall to that wall**: 2 mm thick, the full
-  height under the top, from H1, H3, H4 and H5 to the side walls and from H3
-  and H4 to the front, each clear of every part by 0.3 mm. A post is no longer
-  a lone pillar.
+- **The four outer posts are moulded into the walls** (2026-11-29; they were
+  tied to them by 2 mm webs). Each has a brace as wide as the post running
+  from it to its wall, the full height under the top: H1 to the left wall,
+  H5 to the right, and H3 and H4 to the side wall and the front, filling the
+  corner. Below the top of the bottom half's lip the brace stops 0.25 mm short
+  of the wall, so the lip still rises past it; above, it runs 1 mm into the
+  wall itself. H1 and H3 are 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
+  stay 0.3 mm clear of the microSD module, as every brace is of every part.
 - **The centre post (H2) is gusseted.** It has no wall near enough for a web,
   and a print snapped it where it meets the top. It now flares deeper and
   wider (6 mm down, 15 mm across, `LONE_FLARE_*`), and four tapered gussets,
@@ -154,7 +158,7 @@ is under 3 mm, that no standoff touches a pad, that the top half's posts miss
 every part and the USB-C plug and its cable, that each screw bites 8 mm or
 more into its post without reaching the pilot's end, that the vents miss
 the posts, and that the overlap
-works: the lip 1.0 mm or more, the skirt 1.2 mm or more, and the webs from
+works: the lip 1.0 mm or more, the skirt 1.2 mm or more, and the braces from
 the posts clear of the lip. Then `../coconano_pcb/render.py`
 renders the board in it, open (`case_*.png`), closed (`closed_*.png`) and
 with the top half lifted off (`exploded_rear.png`). Without `openscad` it

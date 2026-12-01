@@ -194,9 +194,10 @@ i = window('right', 'circle', jy, 3.0, 3.75, 0, 'PHONES', 0, 0)   # 7.5 mm (7.0 
 PARTS.append((i, jy - 3.0, jy + 3.0, 0.0, 6.0))
 # the microSD card: 11 mm wide, in the module's socket about 2-3 mm up
 # (module 0.15 off the board, 1.6 thick, socket 1.8 tall)
-SD_SHIFT = 2.0                           # the card sits 2.0 mm further front than the drawing (fitted: 1.0, then 1.2 more, 2026-11-26; 0.2 back toward the joysticks, 2026-11-27)
+SD_SHIFT = 1.8                           # the card sits 1.8 mm further front than the drawing (fitted: 1.0, then 1.2 more, 2026-11-26; 0.2 back toward the joysticks, 2026-11-27, and 0.2 more, 2026-11-29)
 cy = at('J5')[1] + 8.877 + SD_SHIFT
-i = window('right', 'rect', cy, 2.8, 13.0, 4.0, 'microSD card', 4.0, KEEP)
+# 0.8 to 4.7 mm up: the top edge lowered 0.1 (it was 4.0 tall, to 4.8), 2026-11-29
+i = window('right', 'rect', cy, 2.75, 13.0, 3.9, 'microSD card', 4.0, KEEP)
 PARTS.append((i, cy - 5.5, cy + 5.5, 1.75, 3.55))
 
 def extent(w):                   # u0, u1, z0, z1 of a window
@@ -231,7 +232,8 @@ HOLES = [at('H%d' % i) for i in range(1, 6)]
 SO_D, PILOT = 6.5, 2.5                   # standoff, and an M3 self-tapping pilot
 POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.8  # lid posts (at least), the screw's clearance, the countersink's mouth
 POST_MAX = 8.5                           # a post grows to this where its neighbours leave room
-WEB_T, WEB_REACH = 2.0, 6.0              # webs from posts within WEB_REACH of a wall to the wall
+WEB_T, WEB_REACH = 2.0, 6.0              # posts within WEB_REACH of a wall are moulded into it, no thinner than WEB_T
+FUSE = 1.0                               # how far a post's brace runs into the wall above the lip
 BOSS_D, SINK = 9.0, 0.2                  # floor boss round each countersink; the head sits this far in
 CSK_DEPTH = (HEAD_D - CLEAR_D) / 2       # a 90 degree countersink, for an M3 flat head (ISO 10642 / DIN 7991)
 SCREW = 16.0                             # M3 x 16 countersunk: overall, head included, up into the lid's post
@@ -371,23 +373,47 @@ for i in range(len(HOLES)):
     if d < POST_D:
         fails.append('lid post H%d: room for only %.1f mm' % (i + 1, d))
     PD.append(max(d, POST_D))
-# 6b. a web from each post near a wall to that wall, under the lid, so the
-#     post is not a lone pillar: WEB_T thick, from the post's centre to FIT
-#     short of the wall, clear of every part's courtyard by 0.3 mm
-WEBS = []
+# 6b. each post near a wall is moulded into it (it was tied to it by a 2 mm
+#     web, 2026-11-29): a BRACE as wide as the post, from its centre to the
+#     wall (to both, at a corner, filling the corner), the full height under
+#     the top.  Below the lip's top it stops FIT short of the wall's inside
+#     face, so the bottom half's lip still rises past it; above, it runs FUSE
+#     into the wall itself.  Narrowed (no thinner than WEB_T) where a part's
+#     courtyard needs it, to stay 0.3 mm clear of every one.
+WEBS = []                        # (post, sides, (x0, x1, y0, y1) below the lip, width)
+def brace(i, sides, w, inset):
+    hx, hy = HOLES[i]
+    x0, x1, y0, y1 = hx - w / 2, hx + w / 2, hy - w / 2, hy + w / 2
+    if 'left' in sides:  x0 = -CLR + inset
+    if 'right' in sides: x1 = BW + CLR - inset
+    if 'rear' in sides:  y0 = -CLR + inset
+    if 'front' in sides: y1 = BH + CLR - inset
+    return x0, x1, y0, y1
 for i, (hx, hy) in enumerate(HOLES):
-    for side, dist in (('left', hx), ('right', BW - hx), ('rear', hy), ('front', BH - hy)):
-        if dist > WEB_REACH:
-            continue
-        if side == 'left':  r_ = (-CLR + FIT, hx, hy - WEB_T / 2, hy + WEB_T / 2)
-        if side == 'right': r_ = (hx, BW + CLR - FIT, hy - WEB_T / 2, hy + WEB_T / 2)
-        if side == 'rear':  r_ = (hx - WEB_T / 2, hx + WEB_T / 2, -CLR + FIT, hy)
-        if side == 'front': r_ = (hx - WEB_T / 2, hx + WEB_T / 2, hy, BH + CLR - FIT)
-        others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
-        others.update(EXTRA)
+    sides = [side for side, dist in (('left', hx), ('right', BW - hx), ('rear', hy), ('front', BH - hy))
+             if dist <= WEB_REACH]
+    if not sides:
+        continue
+    others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
+    others.update(EXTRA)
+    w = PD[i]
+    while w >= WEB_T - 1e-6:
+        r_ = brace(i, sides, w, FIT)
         if all(r_[1] + 0.3 <= l or r_[0] - 0.3 >= rr or r_[3] + 0.3 <= t or r_[2] - 0.3 >= b
                for l, rr, t, b in others.values()):
-            WEBS.append((i, side, r_))
+            WEBS.append((i, sides, r_, round(w, 2))); break
+        w -= 0.1
+    else:
+        fails.append('lid post H%d: no room for a brace to the %s wall' % (i + 1, ' and '.join(sides)))
+#     where a brace runs into a wall, the wall there is whole: no window's
+#     slot along it
+for i, sides, r_, w in WEBS:
+    x0, x1, y0, y1 = brace(i, sides, w, -FUSE)
+    for side in sides:
+        a0, a1 = (y0, y1) if side in ('left', 'right') else (x0, x1)
+        for c in COL:
+            if c[0] == side and a0 < c[2] and a1 > c[1]:
+                fails.append('lid post H%d: its brace meets a window in the %s wall' % (i + 1, side))
 # 6c. gussets for the posts with no web, each arm cut short to stay 0.3 mm
 #     clear of every courtyard; an arm shorter than the flare is dropped
 GUSSETS = []
@@ -544,9 +570,9 @@ if LIP_T < 1.0:
 if LIP_TOP + 0.2 > ZW - 3.0:
     fails.append('overlap: the lip runs too near the top')
 # the webs from the top half's posts come down beside the lip: clear of it
-for i, side, (x0, x1, y0, y1) in WEBS:
+for i, sides, (x0, x1, y0, y1), w in WEBS:
     if min(x0 + CLR, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
-        fails.append('overlap: the web from H%d meets the lip' % (i + 1))
+        fails.append('overlap: the brace from H%d meets the lip' % (i + 1))
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
 
@@ -739,9 +765,12 @@ lid = body + ['module lid() {',
         HOLES[i][0] + dx * L - (GUS_T / 2 if dx == 0 else 0.05), BH - HOLES[i][1] - dy * L - (GUS_T / 2 if dy == 0 else 0.05), ZW - RIB_H,
         GUS_T if dx == 0 else 0.1, GUS_T if dy == 0 else 0.1, RIB_H + 0.01)
     for i, side, dx, dy, L in GUSSETS] + [
-    '      // webs tying the posts near a wall to the wall'] + [
-    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        x0, BH - y1, ZT + 0.5, x1 - x0, y1 - y0, HEAD - 0.5 + 0.01) for i, side, (x0, x1, y0, y1) in WEBS] + [
+    '      // the posts near a wall moulded into it: a brace as wide as the post,',
+    '      // FIT clear of the wall beside the lip, run into the wall above it'] + [
+    '      hull() { translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f); translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]); }' % (
+        HOLES[i][0], BH - HOLES[i][1], z0, w, z1 - z0, x0, BH - y1, z0, x1 - x0, y1 - y0, z1 - z0)
+    for i, sides, r_, w in WEBS
+    for z0, z1, (x0, x1, y0, y1) in ((ZT + 0.5, LIP_TOP + 0.2, r_), (LIP_TOP + 0.2, ZW + 0.01, brace(i, sides, w, -FUSE)))] + [
     '      // ribs under the top: round the inside of the walls, either side',
     '      // of the vent band, and between its two groups',
     '      difference() {',
@@ -836,7 +865,7 @@ for name, d in PROUD.items():
     print('  %s: %.1f mm round hole, %.1f mm up; the body in a %.1f mm pocket in the wall' % (name, BTN_HOLE, BTN_Z, d))
 print('  top half posts: ' + ', '.join('H%d %.1f mm' % (i + 1, d) for i, d in enumerate(PD)))
 print('  gussets: ' + (', '.join('H%d %s %.1f mm' % (i + 1, side, L) for i, side, dx, dy, L in GUSSETS) or 'none'))
-print('  webs, post to wall: ' + (', '.join('H%d %s' % (i + 1, side) for i, side, r_ in WEBS) or 'none'))
+print('  posts moulded into the walls: ' + (', '.join('H%d %s %.1f mm' % (i + 1, '+'.join(sides), w) for i, sides, r_, w in WEBS) or 'none'))
 print('  thinnest wall where a plug needs it thinned: %.1f mm; step corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
 print('  USB-C cradle: %.1f x %.1f x %.1f mm between header rows %.2f mm apart, for a %.1f x %.1f x %.1f mm female end'
       % (CR_W + 2 * CR_RIB, CR_L, CR_TOP + CR_PIP, HDR_GAP, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L))
