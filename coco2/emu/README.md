@@ -55,7 +55,7 @@ The folder is the Nano's card layout:
 ```
 CARTS/  DISKS/  TAPES/    cartridges, disks and tapes; folders two levels deep
 ROMS/                     the machine: Color BASIC, the Extended half, a disk ROM
-CUSTOM/                   ROM sets (folders) and single ROMs
+CUSTOM/                   not read (ROM sets went on 2026-11-30, as on the Nano)
 PRINTS/                   print jobs land here
 COCO2.CFG                 the settings, shared with a real card
 ```
@@ -63,7 +63,7 @@ COCO2.CFG                 the settings, shared with a real card
 - **Your ROMs.** None comes with it. `ROMS/` is read by the Nano's rules: a
   16 KB `COCOBAS.ROM`, or `bas13.rom` and `extbas11.rom` as two files, and a
   disk ROM whose name begins `D` (`DECB11.ROM`, `DISK11.ROM`) for drives.
-  With no BASIC the menu opens on ROM SETS and says so: put one in `ROMS/`
+  With no BASIC the menu opens on its home page and says so: put one in `ROMS/`
   and press **F5**.
 - **Any card works**: a mounted microSD card, a folder the
   [SD card program](../../sdcard/README.md) staged with **Folder…**, or a
@@ -79,7 +79,7 @@ for the menu, ROM sets, disks, tapes and settings. In short:
 
 | Key | |
 |---|---|
-| **F12** | the menu; in it, back to the home page |
+| **F12** | the menu, at the home page; in it, from any page, close it |
 | **F1 F2 F3 F4** (or **Super** for DISKS, **Tab** in COCO NATURAL for SETTINGS) | CARTS, DISKS, TAPES, SETTINGS |
 | **F6 / F8** in TAPES | rewind / wind past the last recording |
 | **Page Up / Down** | a page of the menu |
@@ -95,7 +95,7 @@ stick, if it has one, the left), the second the left. Any button is fire.
 DISPLAY picks the picture's width (HDMI TV 720, PC MONITOR 640), ASPECT RATIO
 the window's shape, and HDMI AUDIO OFF mutes the sound.
 
-What it remembers between runs -- the card, the ROM set, the last tape -- is
+What it remembers between runs -- the card, the last tape -- is
 in `~/.config/coconano-emu/state`. The Nano keeps the last two in `COCO2.CFG`
 by cluster number; the emulator leaves those bytes as they are.
 
@@ -104,7 +104,7 @@ by cluster number; the emulator leaves those bytes as they are.
 It runs the Nano's machine, from `basic/tools/cocomini.c` and the Nano's RTL:
 
 - the SAM's map types, P1 (only with the 64K memory size set, as the Nano
-  gates it) and both rate bits, the speed poke setting, and the boot turbo;
+  gates it) and both rate bits, and the boot turbo;
 - the VDG drawn into the Nano's 720-wide raster, each line in its own mode,
   with the MC6847T1's lower case, artifact colour from a five-pixel window,
   and the graphics modes' blend;
@@ -145,9 +145,9 @@ python3 test_emu.py
 runs the emulator headless (`--script`) against cards it lays out from your
 own ROMs (`$COCO_ROMS`, or `../../coco2nano/roms`): BASIC from three ROM files,
 typing, NEW BLANK DISK and a program saved and read back in a new session,
-`CSAVE` onto a blank tape and `CLOAD` back after F6, the printer, a rename,
+`CSAVE` onto a blank tape and `CLOAD` back after F6, the printer, no rename from the menu,
 the T1 setting in `COCO2.CFG`, the pitch of `SOUND`, a card with no BASIC,
-and a ROM set.
+and a ROM set in `CUSTOM/` being ignored.
 
 A script is lines of `FIELD COMMAND ...`: `key NAME`, `keydown NAME`,
 `keyup NAME`, `text "..."` (`\r` for ENTER), `shot FILE.ppm`, `screen`,

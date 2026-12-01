@@ -600,10 +600,7 @@ static uint8_t g_irqp, g_firqp, g_ctrl[16];
 static void tick(uint16_t a, int fetch) {
 	(void)fetch;
 	int fast = machine == M_COCO3 ? (SAM_R1 || SAM_R0) : (SAM_R1 || (SAM_R0 && !is_ram(a)));
-	if (!motor()) {
-		int sp = SET_SPEED(settings);
-		if (boot_turbo || sp == 2 || (sp == 1 && !is_ram(a))) fast = 1;
-	}
+	if (!motor() && boot_turbo) fast = 1;        /* (SPEED POKE went on 2026-11-30) */
 	int step = fast ? 1 : 2;
 	hcyc += step;
 	if (machine == M_COCO3) c3_half_cycles(step);

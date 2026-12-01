@@ -11,8 +11,10 @@
 
 int menu_open;
 
-enum { L_ROOT, L_CARTS, L_DISKS, L_TAPES, L_ROMSETS, L_SET };
-enum { R_ROM, R_CAT, R_RESET, R_HARD, R_EXIT, R_BACK, R_DRIVE, R_EJECT, R_NEW, R_STD, R_FILE,
+/* (ROM SETS / CUSTOM ROMS, SPEED POKE and the EJECT DISK row went on
+ * 2026-11-30, as on the Nano: LEFT ejects, on a disk or on the DRIVE row.) */
+enum { L_ROOT, L_CARTS, L_DISKS, L_TAPES, L_SET };
+enum { R_ROM, R_CAT, R_RESET, R_HARD, R_EXIT, R_BACK, R_DRIVE, R_NEW, R_FILE,
        R_SETTING, R_CARD, R_MACHINE, R_FULL };
 struct row { int kind, arg; };
 
@@ -25,7 +27,6 @@ static int nrows, first_file;
 static int act_drive, reopen_tapes;
 static char msg[48]; static int msg_frames, msg_sticky, msg_warn;
 static int vol_frames;
-static int ren_on; static char ren_buf[9]; static int ren_row;
 static char new_state[20];
 
 /* palette (menu_overlay.v) */
@@ -50,7 +51,7 @@ static char new_state[20];
 static int px0, py0;
 
 static int cat_of(int lv) {
-	return lv == L_CARTS ? CAT_CARTS : lv == L_DISKS ? CAT_DISKS : lv == L_TAPES ? CAT_TAPES : CAT_CUSTOM;
+	return lv == L_DISKS ? CAT_DISKS : lv == L_TAPES ? CAT_TAPES : CAT_CARTS;
 }
 
 /* ---- drawing -------------------------------------------------------------- */
@@ -86,15 +87,10 @@ static void reload(void) {
 	nents = 0;
 	if (level == L_CARTS || level == L_DISKS || level == L_TAPES)
 		nents = card_list(cat_of(level), sub, ents, MAX_ENTRIES);
-	else if (level == L_ROMSETS) {
-		nents = card_list(CAT_CUSTOM, "", ents, MAX_ENTRIES);
-		if (cpu_held)                          /* no BASIC: every ROM on the card, a way back */
-			nents += card_list(CAT_ROMS, "", ents + nents, MAX_ENTRIES);
-	}
 	nrows = 0;
 	if (level == L_ROOT) {
 		rows[nrows++] = (struct row){R_ROM, 0};
-		for (int c = 0; c < 4; c++) rows[nrows++] = (struct row){R_CAT, c == 3 ? L_ROMSETS : L_CARTS + c};
+		for (int c = 0; c < 3; c++) rows[nrows++] = (struct row){R_CAT, L_CARTS + c};
 		rows[nrows++] = (struct row){R_CAT, L_SET};
 		rows[nrows++] = (struct row){R_RESET, 0};
 		rows[nrows++] = (struct row){R_HARD, 0};
@@ -104,7 +100,7 @@ static void reload(void) {
 	}
 	rows[nrows++] = (struct row){R_BACK, 0};
 	if (level == L_SET) {
-		for (int i = 0; i < 8; i++) rows[nrows++] = (struct row){R_SETTING, i};
+		for (int i = 0; i < 7; i++) rows[nrows++] = (struct row){R_SETTING, i};
 		rows[nrows++] = (struct row){R_MACHINE, 0};
 		rows[nrows++] = (struct row){R_CARD, 0};
 		rows[nrows++] = (struct row){R_FULL, 0};
@@ -113,10 +109,8 @@ static void reload(void) {
 	}
 	if (level == L_DISKS) {
 		rows[nrows++] = (struct row){R_DRIVE, 0};
-		rows[nrows++] = (struct row){R_EJECT, 0};
 		rows[nrows++] = (struct row){R_NEW, 0};
 	}
-	if (level == L_ROMSETS) rows[nrows++] = (struct row){R_STD, 0};
 	first_file = nrows;
 	for (int i = 0; i < nents; i++) rows[nrows++] = (struct row){R_FILE, i};
 }
@@ -124,7 +118,7 @@ static void reload(void) {
 static void go(int lv, const char *s) {
 	char keep[512]; snprintf(keep, sizeof keep, "%s", s ? s : "");   /* (s may be sub itself) */
 	level = lv; snprintf(sub, sizeof sub, "%s", keep);
-	ren_on = 0; new_state[0] = 0;
+	new_state[0] = 0;
 	reload();
 	sel = (lv == L_ROOT || lv == L_SET) ? 0 : (first_file < nrows ? first_file : 0);
 	scroll = 0;
@@ -169,12 +163,12 @@ void menu_card_chosen(const char *p) {
 
 void menu_no_basic(void) {
 	menu_open = 1;
-	go(L_ROMSETS, "");
-	snprintf(msg, sizeof msg, "THERE IS NO BASIC ROM -- CUSTOM ROM");
+	go(L_ROOT, "");
+	snprintf(msg, sizeof msg, "NO BASIC ROM -- PUT ONE IN /ROMS, RESET");
 	msg_sticky = 1; msg_warn = 1;
 }
 
-static void close_menu(void) { menu_open = 0; ren_on = 0; }
+static void close_menu(void) { menu_open = 0; }
 
 static void open_at(int lv) {
 	menu_open = 1;
@@ -187,8 +181,8 @@ static void open_at(int lv) {
 }
 
 /* ---- what the rows say ----------------------------------------------------- */
-static const char *SETNAME[8] = {"ARTIFACT COLOR", "ASPECT RATIO", "VDG CHIP", "VIDEO STANDARD",
-	"KEYBOARD LAYOUT", "DISPLAY", "HDMI AUDIO", "SPEED POKE"};
+static const char *SETNAME[7] = {"ARTIFACT COLOR", "ASPECT RATIO", "VDG CHIP", "VIDEO STANDARD",
+	"KEYBOARD LAYOUT", "DISPLAY", "HDMI AUDIO"};
 static void setting_value(int i, char *v) {
 	switch (i) {
 	case 0: strcpy(v, SET_ARTIFACT(settings) == 0 ? "OFF" : SET_ARTIFACT(settings) == 1 ? "PHASE A" : "PHASE B"); break;
@@ -200,8 +194,7 @@ static void setting_value(int i, char *v) {
 	case 3: strcpy(v, (settings & SET_PAL) ? "576P PAL 50HZ" : "480P NTSC 60HZ"); break;
 	case 4: strcpy(v, (settings & SET_KBD_PC) ? "PC MODERN" : "COCO NATURAL"); break;
 	case 5: strcpy(v, (settings & SET_DVI) ? "PC MONITOR (DVI)" : "HDMI TV"); break;
-	case 6: strcpy(v, (settings & SET_HDMI_MUTE) ? "OFF" : "ON"); break;
-	default: strcpy(v, SET_SPEED(settings) == 0 ? "OFF" : SET_SPEED(settings) == 1 ? "POKE 65495,0" : "POKE 65497,0");
+	default: strcpy(v, (settings & SET_HDMI_MUTE) ? "OFF" : "ON"); break;
 	}
 }
 static void setting_step(int i) {
@@ -212,8 +205,7 @@ static void setting_step(int i) {
 	case 3: settings ^= SET_PAL; break;
 	case 4: settings ^= SET_KBD_PC; break;
 	case 5: settings ^= SET_DVI; break;
-	case 6: settings ^= SET_HDMI_MUTE; break;
-	default: settings = (settings & ~0xC000u) | (((SET_SPEED(settings) + 1) % 3) << 14);
+	default: settings ^= SET_HDMI_MUTE; break;
 	}
 	card_save_settings();
 }
@@ -236,9 +228,9 @@ static void row_text(int i, char *lbl, char *val, uint32_t *fg) {
 	case R_ROM: strcpy(lbl, "ROM"); *fg = K_BUFF; break;
 	case R_CAT:
 		strcpy(lbl, r.arg == L_CARTS ? "CARTS" : r.arg == L_DISKS ? "DISKS" : r.arg == L_TAPES ? "TAPES"
-		          : r.arg == L_ROMSETS ? (machine == M_COCO3 ? "LOAD CUSTOM ROM" : "ROM SETS / CUSTOM ROMS") : "SETTINGS");
+		          : "SETTINGS");
 		*fg = r.arg == L_CARTS ? K_ORANGE : r.arg == L_DISKS ? K_CYAN : r.arg == L_TAPES ? K_YELLOW
-		    : r.arg == L_ROMSETS ? K_BUFF : K_MAGENTA;
+		    : K_MAGENTA;
 		break;
 	case R_RESET: strcpy(lbl, "RESET"); *fg = K_RED; break;
 	case R_HARD: strcpy(lbl, "HARD RESET  (COLD START)"); *fg = K_RED; break;
@@ -246,13 +238,8 @@ static void row_text(int i, char *lbl, char *val, uint32_t *fg) {
 	case R_BACK: strcpy(lbl, depth() ? "< UP" : "< BACK"); *fg = K_NAV; break;
 	case R_DRIVE: { char n[12]; disk_short(act_drive, n); strcpy(lbl, "DRIVE");
 		snprintf(val, 17, "%d   %s", act_drive, n); *fg = K_CYAN; break; }
-	case R_EJECT: strcpy(lbl, "EJECT DISK"); *fg = K_RED;
-		snprintf(val, 17, "IN 0123 %c%c%c%c", drives[0].data ? '*' : '.', drives[1].data ? '*' : '.',
-		         drives[2].data ? '*' : '.', drives[3].data ? '*' : '.');
-		break;
 	case R_NEW: strcpy(lbl, "NEW BLANK DISK"); *fg = K_GREEN;
 		snprintf(val, 17, "%s", new_state[0] ? new_state : "(ENTER)"); break;
-	case R_STD: strcpy(lbl, "STANDARD"); *fg = K_BUFF; break;
 	case R_SETTING: strcpy(lbl, (machine == M_COCO3 && r.arg == 2) ? "MONITOR" : SETNAME[r.arg]);
 		setting_value(r.arg, val); break;
 	case R_MACHINE: strcpy(lbl, "MACHINE"); strcpy(val, MACHINE_NAME[machine]); break;
@@ -292,7 +279,7 @@ void menu_draw(void) {
 	fill_cells(0, COLS, 0, K_BLUE);
 	char title[80];
 	const char *cat = level == L_ROOT ? "" : level == L_CARTS ? "  >  CARTS" : level == L_DISKS ? "  >  DISKS"
-	                : level == L_TAPES ? "  >  TAPES" : level == L_ROMSETS ? "  >  ROM SETS" : "  >  SETTINGS";
+	                : level == L_TAPES ? "  >  TAPES" : "  >  SETTINGS";
 	snprintf(title, sizeof title, "%s%s", MACHINE_NAME[machine], cat);
 	if (*sub) {                                /* the folders open */
 		char s[512]; snprintf(s, sizeof s, "%s", sub);
@@ -327,7 +314,7 @@ void menu_draw(void) {
 			last_file_y = y;
 			hline(tree_x, tree_x + 10, y, K_DIM, 0);   /* the branch */
 			if (e->is_dir) put_char(col + 9, tr, '>', is_sel ? K_WHITE : K_NAV);
-			/* what is in use: the tape and its place, the disks, the set */
+			/* what is in use: the tape and its place, the disks */
 			if (tape_path() && !strcmp(e->path, tape_path())) {
 				int w = tape_where();
 				if (w == 1) put_char(3, tr, '*', f);
@@ -335,43 +322,32 @@ void menu_draw(void) {
 			}
 			for (int d = 0; d < 4; d++)
 				if (drives[d].data && !strcmp(drives[d].path, e->path)) put_char(col + 13 + d, tr, '*', f);
-			if (level == L_ROMSETS && e->is_dir && rom_set[0] && !strcasecmp(base_of(e->path), rom_set))
-				put_char(3, tr, '*', f);
 		}
-		if (rows[i].kind == R_STD && !rom_set[0]) put_char(3, tr, '*', f);
 		if (rows[i].kind == R_CAT) put_char(4 + 30, tr, '>', is_sel ? K_WHITE : fg);
 		put_str(col, tr, lbl, f);
 		if (val[0]) put_str(32, tr, val, is_sel ? K_WHITE : K_GREEN);
-		if (ren_on && i == ren_row) {          /* the new name being typed */
-			fill_cells(col, col + 9, tr, K_PANEL);
-			char b[12]; snprintf(b, sizeof b, "%s_", ren_buf);
-			put_str(col, tr, b, K_AMBER);
-		}
 	}
 	if (first_file_y >= 0) {                   /* the files hang from a dotted line */
 		hline(px0 + 4 * 8, px0 + (COLS - 4) * 8, first_file_y, K_DIM, 1);
 		vline(tree_x, first_file_y, last_file_y + 1, K_DIM);
 	}
 	/* the message row and the help line */
-	if (ren_on) {
-		char m[48]; snprintf(m, sizeof m, "RENAME %-8s TO %s", rows[ren_row].kind == R_FILE ? ents[rows[ren_row].arg].base : "", ren_buf);
-		put_str(2, 19, m, K_AMBER);
-	} else if (msg[0]) put_str(2, 19, msg, msg_warn ? K_AMBER : K_TEXT);
+	if (msg[0]) put_str(2, 19, msg, msg_warn ? K_AMBER : K_TEXT);
 	if (sel < nrows && rows[sel].kind == R_CARD) {   /* the whole path of the card */
 		char h[64]; int l = (int)strlen(card_root);
 		if (l <= 56) snprintf(h, sizeof h, "%s", card_root);
 		else snprintf(h, sizeof h, "...%s", card_root + l - 53);
 		put_str(2, 18, h, K_DIM);
-	} else if (cpu_held && !ren_on && card_ok) {   /* where the ROMs go (the emulator's own hint) */
+	} else if (cpu_held && card_ok) {   /* where the ROMs go (the emulator's own hint) */
 		char h[64], d[1024];
 		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/ROMS", card_root);
 		snprintf(h, sizeof h, machine == M_COCO3 ? "PUT THE 32K COCO 3 ROM IN %s/ THEN PAUSE"
 		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", base_of(d));
 		put_str(2, 18, h, K_DIM);
 	}
-	put_str(2, 20, ren_on ? "ENTER SAVE  ESC CANCEL  LEFT DELETE"
-	             : level == L_DISKS ? "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME"
-	             : "ENTER SELECT  ESC BACK  R RENAME", K_DIM);
+	/* no "R RENAME": the Nano's menu has no rename (src/edition.v) */
+	put_str(2, 20, level == L_DISKS ? "RIGHT MOUNT/NEXT DRIVE  LEFT EJECT"
+	             : "ENTER SELECT  ESC BACK", K_DIM);
 }
 
 /* ---- keys -------------------------------------------------------------------- */
@@ -394,14 +370,13 @@ static void activate(void) {
 	case R_ROM: cart_size = 0; card_disk_rom_back(); m_reset(1); close_menu(); break;
 	case R_CAT: go(r.arg, ""); break;
 	case R_RESET: case R_HARD:
-		if (cpu_held) card_build_machine(rom_set);  /* no BASIC: look on the card again */
+		if (cpu_held) card_build_machine("");     /* no BASIC: look on the card again */
 		if (r.kind == R_RESET) m_reset(0); else hard_reset();
 		if (cpu_held) menu_no_basic(); else close_menu();
 		break;
 	case R_EXIT: close_menu(); break;
 	case R_BACK: menu_key(MK_ESC, 0); break;
 	case R_DRIVE: act_drive = (act_drive + 1) & 3; break;
-	case R_EJECT: disk_eject(act_drive); break;
 	case R_NEW: {
 		char dir[1024], made[16];
 		if (file_dir(dir, sizeof dir) && card_new_disk(dir, made, sizeof made)) {
@@ -409,11 +384,6 @@ static void activate(void) {
 			int keep = sel; reload(); sel = keep;
 		} else snprintf(new_state, sizeof new_state, "NO ROOM ON CARD");
 		break; }
-	case R_STD:
-		card_build_machine("");
-		for (int d = 0; d < 4; d++) disk_eject(d);
-		m_reset(1); state_save(); close_menu();
-		break;
 	case R_SETTING: setting_step(r.arg); break;
 	case R_MACHINE: {
 		machine_select((machine + 1) % NMACHINE);
@@ -429,15 +399,8 @@ static void activate(void) {
 	case R_FILE: {
 		struct entry *e = &ents[r.arg];
 		if (e->is_dir) {
-			if (level == L_ROMSETS) {              /* a ROM set: the whole machine, now */
-				card_build_machine(base_of(e->path));
-				for (int d = 0; d < 4; d++) disk_eject(d);
-				m_reset(1); state_save();
-				if (cpu_held) menu_no_basic(); else close_menu();
-			} else {
-				char ns[512]; snprintf(ns, sizeof ns, "%s%s%s", sub, *sub ? "/" : "", base_of(e->path));
-				go(level, ns);
-			}
+			char ns[512]; snprintf(ns, sizeof ns, "%s%s%s", sub, *sub ? "/" : "", base_of(e->path));
+			go(level, ns);
 			break;
 		}
 		if (level == L_CARTS) { card_load_cart(e->path); close_menu(); }
@@ -450,32 +413,9 @@ static void activate(void) {
 				snprintf(state_tape, sizeof state_tape, "%s", e->path); state_save();
 				reopen_tapes = 1; close_menu();
 			}
-		} else if (level == L_ROMSETS) {
-			card_load_rom_file(e->path);
-			if (!cpu_held) { msg_sticky = 0; msg[0] = 0; close_menu(); }
 		}
 		break; }
 	}
-}
-
-static void rename_done(void) {
-	ren_on = 0;
-	if (!ren_buf[0]) return;
-	struct entry *e = &ents[rows[ren_row].arg];
-	char np[1100], old[1024];
-	snprintf(old, sizeof old, "%s", e->path);
-	int r = card_rename(old, ren_buf, np, sizeof np);
-	if (r == 1) {
-		for (int d = 0; d < 4; d++) if (drives[d].data && !strcmp(drives[d].path, old))
-			snprintf(drives[d].path, sizeof drives[d].path, "%s", np);
-		if (tape_path() && !strcmp(tape_path(), old)) {
-			tape_set_path(np);
-			snprintf(state_tape, sizeof state_tape, "%s", np); state_save();
-		}
-		menu_message("RENAMED");
-		reload();
-		for (int i = first_file; i < nrows; i++) if (!strcmp(ents[rows[i].arg].path, np)) sel = i;
-	} else { menu_message(r == 0 ? "RENAME FAILED: NAME USED" : "RENAME FAILED: NOT FOUND"); msg_warn = 1; }
 }
 
 /* The lowest drive holding the disk on row `sel`, or -1: the drive its stars
@@ -501,31 +441,30 @@ static void disk_arrow(int right) {
 	} else menu_message("THAT DISK CANNOT BE READ");
 }
 
-static int can_rename(void) {
+/* a file (not a folder) under the bar: what RIGHT and LEFT act on in DISKS */
+static int on_file(void) {
 	return sel < nrows && rows[sel].kind == R_FILE && !ents[rows[sel].arg].is_dir
-	       && (level == L_CARTS || level == L_DISKS || level == L_TAPES || level == L_ROMSETS);
+	       && (level == L_CARTS || level == L_DISKS || level == L_TAPES);
 }
 
 void menu_key(int key, int ch) {
 	if (!menu_open) {
-		if (key == MK_F12) open_at(reopen_tapes ? L_TAPES : L_ROOT);
+		if (key == MK_F12) open_at(L_ROOT);           /* F12 opens on the home page */
 		else if (key == MK_F1) open_at(L_CARTS);
 		else if (key == MK_F2) open_at(L_DISKS);
 		else if (key == MK_F3) open_at(L_TAPES);
 		else if (key == MK_F4) open_at(L_SET);
 		return;
 	}
-	if (ren_on) {
-		if (key == MK_ENTER) rename_done();
-		else if (key == MK_ESC) ren_on = 0;
-		else if (key == MK_BACKSPACE || key == MK_LEFT) { size_t l = strlen(ren_buf); if (l) ren_buf[l - 1] = 0; }
-		else if (key == MK_CHAR && isalnum(ch) && strlen(ren_buf) < 8) {
-			size_t l = strlen(ren_buf); ren_buf[l] = toupper(ch); ren_buf[l + 1] = 0;
-		}
+	/* F12 in the menu closes it, from any page.  With
+	 * no BASIC the menu is all there is, so it stays (as on the Nano, where
+	 * it opens again at once). */
+	if (key == MK_F12) {
+		reopen_tapes = 0;
+		if (cpu_held) menu_no_basic(); else close_menu();
 		return;
 	}
 	switch (key) {
-	case MK_F12: reopen_tapes = 0; go(L_ROOT, ""); break;
 	case MK_F1: go(L_CARTS, ""); break;
 	case MK_F2: go(L_DISKS, ""); break;
 	case MK_F3: go(L_TAPES, ""); break;
@@ -554,18 +493,11 @@ void menu_key(int key, int ch) {
 	case MK_RIGHT:
 		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 1) & 3;
 		else if (rows[sel].kind == R_SETTING) setting_step(rows[sel].arg);
-		else if (level == L_DISKS && can_rename()) disk_arrow(1);
+		else if (level == L_DISKS && on_file()) disk_arrow(1);
 		break;
 	case MK_LEFT:
-		if (rows[sel].kind == R_DRIVE) act_drive = (act_drive + 3) & 3;
-		else if (level == L_DISKS && can_rename()) disk_arrow(0);
-		break;
-	case MK_CHAR:   /* R opens the editor empty; any other letter or digit goes in */
-		if (can_rename() && isalnum(ch)) {
-			ren_on = 1; ren_row = sel;
-			if (toupper(ch) == 'R') ren_buf[0] = 0;
-			else { ren_buf[0] = toupper(ch); ren_buf[1] = 0; }
-		}
+		if (rows[sel].kind == R_DRIVE) disk_eject(act_drive);   /* the drive shown */
+		else if (level == L_DISKS && on_file()) disk_arrow(0);
 		break;
 	case MK_F6: if (level == L_TAPES) tape_rewind(); break;
 	case MK_F8: if (level == L_TAPES) tape_wind_end(); break;

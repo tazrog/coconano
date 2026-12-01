@@ -92,7 +92,7 @@ def main():
         print('Tape')
         out = run(card, ['100 key F3', '110 key Return', '120 key Return',
                          '140 text "10 PRINT \\"FROM TAPE\\"\\r"', '400 text "CSAVE\\"T\\"\\r"',
-                         '1100 key F12', '1110 key F6', '1120 key Escape', '1125 key Escape', '1130 key Escape',
+                         '1100 key F3', '1110 key F6', '1120 key Escape', '1125 key Escape', '1130 key Escape',
                          '1140 text "NEW\\r"', '1250 text "CLOAD\\r"', '2200 text "RUN\\r"',
                          '2300 screen', '2301 quit'], cfg)
         check(os.path.exists(os.path.join(card, 'TAPES', 'BLANK', 'TAPE01.CAS')), 'CSAVE onto BLANK0: it becomes TAPE01')
@@ -104,14 +104,17 @@ def main():
         check(os.path.exists(p) and b'10 PRINT "PRINTED"\r\n' in open(p, 'rb').read(), 'LLIST is filed as PRINTS/PRINT01.TXT')
 
         print('Menu')
-        run(card, ['100 key F2', '120 key M', '122 key Y', '124 key D',          # (on NEW01, the first file)
-                   '126 key K', '130 key Return', '140 quit'], cfg)
+        before = sorted(os.listdir(os.path.join(card, 'DISKS')))
+        run(card, ['100 key F2', '120 key R', '122 key M', '124 key Y',          # (on NEW01, the first file)
+                   '126 key D', '128 key K', '140 quit'], cfg)
         names = sorted(os.listdir(os.path.join(card, 'DISKS')))
-        check('MYDK.DSK' in names, 'a disk renamed from the menu (%s)' % ' '.join(names))
+        check(names == before, 'no rename from the menu: R and typing in DISKS change nothing (%s)' % ' '.join(names))
         run(card, ['100 key F4', '110 key Down', '112 key Down', '114 key Down', '116 key Return', '130 quit'], cfg)
         cfgb = open(os.path.join(card, 'COCO2.CFG'), 'rb').read()
         check(cfgb[:8] == b'CC2CFG01' and cfgb[8] & 8, 'VDG CHIP set to the T1, saved in COCO2.CFG as the Nano saves it')
 
+        out = run(card, ['100 key F2', '110 key F12', '150 text "PRINT 6*7\\r"', '400 screen', '401 quit'], cfg)
+        check(screen_has(out, '| 42'), 'F12 in DISKS closes the menu: BASIC has the keyboard again')
         print('Sound')
         raw = os.path.join(tmp, 'snd.raw')
         run(card, ['150 wav ' + raw, '150 text "SOUND 89,30\\r"', '400 quit'], cfg)
@@ -130,12 +133,13 @@ def main():
 
         nb = os.path.join(HERE, '..', 'basic', 'build', 'nanobdos.rom')
         if os.path.exists(nb):
-            print('ROM sets')
+            # ROM SETS / CUSTOM ROMS went on 2026-11-30: a set in /CUSTOM is
+            # not offered, and the machine is still the one /ROMS describes
+            print('No ROM sets')
             os.makedirs(os.path.join(card, 'CUSTOM', 'NANO'), exist_ok=True)
             shutil.copy(nb, os.path.join(card, 'CUSTOM', 'NANO', 'NANOBDOS.ROM'))
-            out = run(card, ['100 key F12'] + ['%d key Down' % (110 + 2 * i) for i in range(4)]
-                      + ['120 key Return', '130 key Return', '400 screen', '401 quit'], cfg)
-            check(screen_has(out, 'COCO2 NANO BASIC') and screen_has(out, 'NANO DOS'), 'the NANO set: NANO BASIC and NANO DOS from one 24 KB file')
+            out = run(card, ['300 screen', '301 quit'], cfg)
+            check(not screen_has(out, 'COCO2 NANO BASIC'), 'a ROM set in /CUSTOM is ignored: /ROMS is the machine')
         print('Machines')
         cfgm = os.path.join(tmp, 'cfgm'); os.makedirs(cfgm)
         run(card, ['100 key F4', '110 key Up', '112 key Up', '114 key Up', '120 key Return', '140 quit'], cfgm)

@@ -35,8 +35,8 @@ extern const char *MACHINE_NAME[NMACHINE];
 #define SET_KBD_PC      (1 << 5)
 #define SET_HDMI_MUTE   (1 << 6)
 #define SET_DVI         (1 << 13)
-#define SET_SPEED(s)    (((s) >> 14) & 3) /* 0 off, 1 POKE 65495, 2 POKE 65497 */
-#define SET_KEEP        0xE07F            /* bits the Nano keeps from a card */
+/* bits 15:14 were SPEED POKE, removed 2026-11-30: masked off by SET_KEEP */
+#define SET_KEEP        0x207F            /* bits the Nano keeps from a card */
 #define SET_DEFAULT     0x0001
 extern unsigned settings;
 

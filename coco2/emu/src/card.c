@@ -222,17 +222,11 @@ int card_build_machine(const char *set) {
 	static uint8_t buf[32768];
 	memset(basic_rom, 0, sizeof basic_rom); basic_lo = basic_hi = 0;
 	cart_size = 0; have_machine_disk = 0;
-	snprintf(rom_set, sizeof rom_set, "%s", set ? set : "");
-	int found = 0;
-	if (*rom_set) {
-		char cd[1024];
-		if (cat_dir(CAT_CUSTOM, cd, sizeof cd)) {
-			snprintf(dir, sizeof dir, "%s/%s", cd, rom_set);
-			found = is_dir(dir);
-		}
-		if (!found) rom_set[0] = 0;            /* the set has gone: the standard machine */
-	}
-	if (!found) found = cat_dir(CAT_ROMS, dir, sizeof dir);
+	/* ROM sets (folders of /CUSTOM) went on 2026-11-30, as on the Nano:
+	 * the machine is always /ROMS. */
+	(void)set;
+	rom_set[0] = 0;
+	int found = cat_dir(CAT_ROMS, dir, sizeof dir);
 	if (!found) { if (machine == M_COCO3) { cpu_held = 1; return 0; } basic_check(); return 0; }
 	if (machine == M_COCO3) return build_coco3(dir);
 	struct entry *e = calloc(MAX_ENTRIES, sizeof *e);
@@ -473,7 +467,7 @@ void state_load(void) {
 		else if (!strncmp(ln, "machine=", 8)) state_machine = atoi(ln + 8);
 	}
 	fclose(f);
-	snprintf(rom_set, sizeof rom_set, "%s", state_set);
+	rom_set[0] = 0;                            /* a saved ROM set is ignored now */
 }
 void state_save(void) {
 	char d[1024], p[1100];
