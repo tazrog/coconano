@@ -19,7 +19,7 @@ tape recorded with `CSAVE` (see [Sync](#sync) and
 
 | Profile | On the card | Its settings file | Firmware zips |
 |---|---|---|---|
-| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` `/CUSTOM` (shared with the CoCo 3); its own `/ROM2` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
+| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` (shared with the CoCo 3); its own `/ROM2` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
 | CoCo 3 | the same shared folders; 32 KB cartridges; its own `/ROM3`, the 32 KB `coco3.rom` in it as `COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip`, or the 6309 edition's `coco3nano-6309-firmware-*.zip` (same card; the program remembers which edition was flashed last and offers it first) |
 
 **The card says which machines it holds**: each CoCo by its settings file or its
@@ -43,12 +43,17 @@ those three files comes up as a CoCo with drives, the first time, with nothing
 chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROM2`
 every time it is switched on.
 
-**`/ROM2` is the machine; `/CUSTOM` is everything else.** The two are separate
-folders, and only `/CUSTOM` is listed by the
-CoCo's `ROM SETS / CUSTOM ROMS` row. This program sorts them for you — a Color BASIC,
-the Extended half and an 8 KB disk ROM named `DECB11`/`DISK11` go to `/ROM2`;
-an HDB-DOS, an EDTASM, anything else goes to `/CUSTOM`, whichever source
-folder you kept it in. The preview shows where each file is going before
+**`/ROM2` is the machine; every other ROM is a cartridge.** This program sorts
+them for you — a Color BASIC, the Extended half and an 8 KB disk ROM named
+`DECB11`/`DISK11` go to `/ROM2`; an HDB-DOS, an EDTASM, anything else goes to
+`/CARTS` as a `.CCC`, whichever source folder (the ROM folder or the Custom
+ROMs folder) you kept it in, and the CoCo loads it from CARTS. A ROM already in
+your Cartridges folder byte for byte is copied once. A BASIC in the Custom ROMs
+folder is not a cartridge and is left out. (Until firmware 20261130 these ROMs
+went to `/CUSTOM`, listed by the CoCo's `ROM SETS / CUSTOM ROMS` page; that page
+went to make room in the chip, the FPGA no longer reads `/CUSTOM`, and this
+program leaves a card's `/CUSTOM` exactly as it is — nothing is written,
+listed, synced back or removed there.) The preview shows where each file is going before
 anything is written. Keeping them apart is what stops an HDB-DOS being taken
 for part of the machine.
 
@@ -127,7 +132,7 @@ size, the log's height and the tab it was on.
 4. **Options** — see below.
 5. **On the card** — every file, what will happen to it, and how
    many menu entries the card will have, in tabs of their own: **Disks**,
-   **Tapes**, **ROMs** (`/ROM2`/`/ROM3` and `/CUSTOM`, ROM sets too), **Carts**, and
+   **Tapes**, **ROMs** (`/ROM2`/`/ROM3`), **Carts**, and
    **All**, each with how many files it holds. **A tick means "on the card after
    the transfer"**, and every row can be unticked:
    - a file from your folders is not copied — and if the card already has it,
@@ -211,8 +216,7 @@ the log says so.
 Each copy is read back and compared before it replaces anything. Nothing on
 the card is deleted by a sync; the one thing it changes there is moving a
 recorded tape to `/TAPES/SAVES`. Cartridges and ROMs never come back: the
-machine cannot write them. ROM set folders in `/CUSTOM` do, into folders of
-your custom folder, and the machine's printouts (`/PRINTS`, the CoCo 3's
+machine cannot write them. The machine's printouts (`/PRINTS`, the CoCo 3's
 `/PRINTS3`) are saved too (below). The
 card's settings file is kept in the profile, so a card that has lost it gets
 the same settings back.
@@ -224,7 +228,7 @@ changes machine by **Flash Nano…** alone, the card staying in:
 
 | On the card | Whose |
 |---|---|
-| `/CARTS` `/DISKS` `/TAPES` `/CUSTOM` | both CoCos': a disk saved on one is there on the other |
+| `/CARTS` `/DISKS` `/TAPES` | both CoCos': a disk saved on one is there on the other |
 | `/ROM2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
 | `/ROM3`, `COCO3.CFG`, `/PRINTS3` | the CoCo 3's |
 
@@ -290,21 +294,16 @@ copies are left where they are; delete them on the card when you are done.
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
 | Remove card files that are not in my folders | Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders, **inside the card's folders as well as at the top**. You are shown the list, with the folder each file is in, and asked first. A folder left empty by this is removed too, so the menu has no empty page. Disks the CoCo made (`NEWnn.DSK`) and tapes it records into (`CSAVE.CAS`, `BLANK0-9.CAS`, and `TAPEnn.CAS` -- a blank the CoCo renamed after a save), and the blank disks `BLANK0-9.DSK`, are always kept. |
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
-| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor), HDMI audio and speed poke. **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. |
+| Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor) and HDMI audio. (Speed poke went from the CoCo's menu, and from here, on 2026-11-30; its bits are written as zero.) **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. |
 
 **The ROMs are not a setting.** The CoCo builds its machine out of `/ROM2` (`/ROM3` on the CoCo 3) at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
 disk ROM named `DECB11.ROM` or `DISK11.ROM` on top. Anything else — an
-HDB-DOS, a second BASIC — is loaded from **ROM SETS / CUSTOM ROMS** on the
-CoCo's own menu, for that session. A **folder** in `/CUSTOM` is a ROM set, a
-second machine. Picking one there is remembered in `COCO2.CFG` bytes 10-13,
-which this program keeps as they are whenever it writes the file. **A folder
-in your custom folder is a ROM set** (CoCo 2): `custom/My Set/bas13.rom` goes
-to `/CUSTOM/MYSET/BAS13.ROM`. A set's folder is only ever added to, never
-removed and made again, because the CoCo remembers the set by where its
-folder is on the card; nothing in one is ever deleted. A set made on the card
-by hand comes back into your custom folder at the next sync. Writing
-`COCO2.CFG` never asks for your password.
+HDB-DOS, an EDTASM — goes to `/CARTS` and is loaded from CARTS. **There are no ROM sets
+any more**: firmware since 20261130 has no ROM SETS / CUSTOM ROMS page and
+ignores `COCO2.CFG` bytes 10-13, which once named one; this program writes
+them as zero. A folder in your Custom ROMs folder is simply searched, its ROMs
+sorted like the rest. Writing `COCO2.CFG` never asks for your password.
 
 ### Flash Nano… and Flash keyboard Pico…
 
@@ -364,7 +363,7 @@ in your home folder holding everything the program copies from:
   CoCo 2/Cartridges    → /CARTS    (the CoCo 3 uses these too)
   CoCo 2/Disks         → /DISKS    (the CoCo 3 uses these too)
   CoCo 2/Tapes         → /TAPES    (the CoCo 3 uses these too)
-  CoCo 2/Custom ROMs   → /CUSTOM   (the CoCo 3 uses these too)
+  CoCo 2/Custom ROMs   → /CARTS    (as cartridges; the CoCo 3 uses these too)
   CoCo 2/System ROMs   → /ROM2
   CoCo 3/System ROMs   → /ROM3
   CoCo 2/Prints, CoCo 3/Prints     each CoCo's printouts
@@ -392,7 +391,7 @@ first. `./install.sh --remove` leaves the folder alone.
 | `/DISKS` | `.dsk` `.jvc` `.vdk` → `.DSK` | at most 256 KB (35/40-track single-sided); bigger disks are refused because the FPGA cannot mount them |
 | `/TAPES` | `.cas` `.wav` | WAV must be 8-bit mono PCM at 8000/11025/22050/44100/48000 Hz — anything else is **converted** on the way |
 | `/ROM2` (`/ROM3` on the CoCo 3) | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
-| `/CUSTOM` | `.rom` `.ccc` | **Every other ROM** — HDB-DOS, EDTASM, a replacement BASIC. This is the folder the CoCo's `ROM SETS / CUSTOM ROMS` row lists, and nothing in it is ever taken for part of the machine. A ROM goes here whichever source folder you kept it in, decided by reading the image, so you do not have to sort them yourself. |
+| `/CUSTOM` | — | **Not written** since firmware 20261130, which does not read it. Every ROM that is not part of the machine goes to `/CARTS` as a `.CCC` instead. A card's existing `/CUSTOM` is left exactly as it is |
 
 - **Subfolders are searched too**, however deep, and **each folder supplies
   only its own kind**: the Cartridges folder `.ccc` `.bin` `.rom`, the Disks
@@ -402,7 +401,7 @@ first. `./install.sh --remove` leaves the folder alone.
   folder (MYCARTS)" -- so move such files to the right folder to copy them.
   A `.rom` under the cartridge folder is a cartridge and a
   `.ccc` under a ROM folder stays a ROM; anything from the **custom** folder
-  stays custom. Hidden folders are skipped, a file reached through two chosen
+  is never part of the machine, and goes to `/CARTS`. Hidden folders are skipped, a file reached through two chosen
   folders is copied once, and an unticked folder is not searched at all.
 - **Your subfolders become folders on the card**, which the CoCo's menu opens:
   `disks/Games/zork.dsk` becomes `/DISKS/GAMES/ZORK.DSK`. Folder names are
@@ -498,7 +497,7 @@ in each folder, its folders first and then its files, with the blank tapes
 last. FAT puts a new file in the first free directory slot, which may be a hole
 left by a file deleted earlier, so a file can only be put in its place by
 rewriting its folder. So each category -- `/CARTS`, `/DISKS`, `/TAPES`,
-`/ROM2` (`/ROM3` on the CoCo 3), `/CUSTOM` -- is planned plainly first, and rewritten in order if the
+`/ROM2` (`/ROM3` on the CoCo 3) -- is planned plainly first, and rewritten in order if the
 transfer adds or removes anything in it, or if it is out of order on the card
 already. Every file is kept; the preview says which categories are rewritten,
 because those transfers take longer. A category with nothing to change is not

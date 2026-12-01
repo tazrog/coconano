@@ -12,7 +12,7 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
     /ROM2   *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
             (/ROMS on a card from before, read when there is no /ROM2)
-    /COCO2.CFG      settings: "CC2CFG01", settings word, the ROM set (10-13)
+    /COCO2.CFG      settings: "CC2CFG01", settings word, then zero (10-13, once the ROM set)
     Singular folder names (CART, DISK, TAPE) also work,
     so a card that already uses them keeps them.
   * Folders inside /CARTS, /DISKS and /TAPES, two levels deep, which the menu
@@ -92,10 +92,14 @@ MAX_DEPTH = 2
 
 # folder kind -> (preferred card folder, accepted alternative names)
 # /ROMS holds the machine itself -- Color BASIC, the Extended half, the disk
-# ROM -- which the FPGA loads at power-up without being asked.  /CUSTOM holds
-# everything else, and is the only one the CoCo's ROM SETS / CUSTOM ROMS row lists.
-# Keeping them apart is what stops an HDB-DOS being mistaken for part of the
-# machine (FPGA build 260921.04a on).
+# ROM -- which the FPGA loads at power-up without being asked.  Any other ROM
+# is run as a cartridge, from /CARTS.  "custom" is a SOURCE kind only: the
+# Custom ROMs folder on this computer, whose ROMs go to /CARTS (or /ROMS, if
+# one is part of the machine).  Until firmware 20261130 they went to /CUSTOM,
+# which the CoCo's ROM SETS / CUSTOM ROMS page listed; that page is gone and
+# the FPGA no longer reads /CUSTOM, so this program leaves a card's /CUSTOM
+# alone -- it neither writes, lists, syncs nor removes anything in it.  The
+# entry stays here so the folder is still known by name.
 FOLDERS = {
     "cart": ("CARTS", ("CARTS", "CART")),
     "disk": ("DISKS", ("DISKS", "DISK")),
@@ -103,7 +107,8 @@ FOLDERS = {
     "rom":  ("ROM2",  ("ROM2",)),        # /ROM2 or /ROM3: see use_platform
     "custom": ("CUSTOM", ("CUSTOM", "CUSTOMS")),
 }
-ORDER = ("cart", "disk", "tape", "rom", "custom")   # catalogue order after root
+ORDER = ("cart", "disk", "tape", "rom")   # the card's folders, catalogue order after root
+SOURCE_ORDER = ORDER + ("custom",)        # the folders on this computer copied from
 ACCEPT = {                                   # extensions the FPGA lists
     "cart": ("CCC",),
     "disk": ("DSK",),
@@ -185,7 +190,7 @@ def use_platform(key):
     PLATFORM = PLATFORMS[key]
     globals().update(_COCO_RULES.get(key, _COCO_RULES["coco2"]))
     # One card holds all three machines: the CoCos share /CARTS /DISKS /TAPES
-    # /CUSTOM and /AUTO, and each has its own ROM folder, /ROM2 or /ROM3,
+    # and /AUTO, and each has its own ROM folder, /ROM2 or /ROM3,
     # which its FPGA prefers to /ROMS (the folder of a card that was one
     # machine's alone, still read by the FPGA when there is no /ROMn).
     rom = ROM_DIRS.get(key, "ROM2")
@@ -305,14 +310,14 @@ class Settings:
     # 2026-09-28, when the matrix pins came out of the FPGA.  Both are retired
     # like 9-12 and written as zero.
     dvi: bool = False          # bit 13    DVI, no audio
-    speed: int = 0             # bits 15:14 0 off, 1 POKE 65495,0, 2 POKE 65497,0
+    # Bits 15:14 were SPEED POKE until 2026-11-30, when the row came out of
+    # the CoCo's menu; the FPGA masks them to zero, so they are written so.
 
     def word(self):
         return ((self.artifact & 3)
                 | self.aspect_169 << 2 | self.vdg_t1 << 3 | self.pal << 4
                 | self.kbd_pc << 5 | self.hdmi_mute << 6
-                | self.dvi << 13
-                | (min(self.speed, 2) & 3) << 14)
+                | self.dvi << 13)
 
     @classmethod
     def from_dict(cls, d):
@@ -327,8 +332,7 @@ class Settings:
         return cls(artifact=min(w & 3, 2), aspect_169=bool(w >> 2 & 1),
                    vdg_t1=bool(w >> 3 & 1), pal=bool(w >> 4 & 1),
                    kbd_pc=bool(w >> 5 & 1), hdmi_mute=bool(w >> 6 & 1),
-                   dvi=bool(w >> 13 & 1),
-                   speed=min(w >> 14 & 3, 2))
+                   dvi=bool(w >> 13 & 1))
 
     @classmethod
     def default(cls):
@@ -339,7 +343,8 @@ class Settings:
 def cfg_bytes(settings, boot_cluster=0):
     """The 512 bytes of COCO2.CFG, laid out as sd_store.v's cfg_ch().
 
-    Bytes 10-13 are the ROM set: the first cluster of the folder of /CUSTOM
+    Bytes 10-13 were the ROM set (the FPGA no longer reads them, since
+    2026-11-30): the first cluster of the folder of /CUSTOM
     the CoCo builds its machine from, picked in its menu, or 0 for /ROMS.
     (They held a boot ROM's cluster before FPGA build 260921.03a, and were
     zero from then until ROM sets.)  Bytes 14-17 are the first cluster of the
@@ -414,8 +419,7 @@ def sub_parts(sub):
 # --------------------------------------------------------------------------
 @dataclasses.dataclass
 class Item:
-    kind: str                 # cart / disk / tape / rom / custom; "romset", a
-                              # file of a ROM set folder in /CUSTOM
+    kind: str                 # cart / disk / tape / rom (a card folder, ORDER)
     card_name: str            # 8.3 name on the card
     size: int
     src: str = ""             # source path, "" for generated content
@@ -433,8 +437,7 @@ class Item:
         """CARTS/ARCADE -- the card folder this goes in."""
         if self.folder:
             return join_sub(self.folder, self.sub)
-        return join_sub(FOLDERS["custom" if self.kind == "romset" else self.kind][0],
-                        self.sub)
+        return join_sub(FOLDERS[self.kind][0], self.sub)
 
     @property
     def full(self):
@@ -491,8 +494,9 @@ def file_kind(ext, from_kind):
 # LEFT OUT, not filed across: a folder of cartridges kept among the disks
 # (the user's DISKS/MYCARTS, 2026-10-01) went to the card as /CARTS/MYCARTS
 # beside the same games from the cartridge folder -- every cartridge twice.
-# The ROM folder's images may still land in /CUSTOM, and the custom folder's
-# in /ROMS never: that split is decided per file later, by reading them.
+# The ROM folder's images may still land in /CARTS (a ROM that is not part of
+# the machine runs as a cartridge), and the custom folder's in /ROMS never:
+# that split is decided per file later, by reading them.
 SUPPLIES = {"cart": {"cart"}, "disk": {"disk"}, "tape": {"tape"},
             "rom": {"rom"}, "custom": {"custom"}}
 
@@ -517,9 +521,9 @@ def gather_sources(sources, left_out=None):
     out = {k: [] for k in FOLDERS}
     seen = set()
     strays = {}                     # realpath -> (path, kind, from_kind, rel)
-    tops = {os.path.realpath(sources[k]) for k in ORDER
+    tops = {os.path.realpath(sources[k]) for k in SOURCE_ORDER
             if sources.get(k) and os.path.isdir(sources[k])}
-    for from_kind in ORDER:
+    for from_kind in SOURCE_ORDER:
         top = sources.get(from_kind)
         if not top or not os.path.isdir(top):
             continue
@@ -559,8 +563,8 @@ def gather_sources(sources, left_out=None):
 
 def kind_rank(kind):
     """Where a kind sorts in the preview: the card's folders in menu order,
-    a ROM set's files after the custom ROMs."""
-    return ORDER.index(kind) if kind in ORDER else {"romset": len(ORDER)}.get(kind, 0)
+    anything else first."""
+    return ORDER.index(kind) if kind in ORDER else 0
 
 
 class Items(list):
@@ -783,35 +787,16 @@ def scan_sources(sources, blank_tapes=True, folders=True):
             items.append(Item("tape", name, BLANK_TAPE_SIZE, gen="blank",
                               sub=BLANK_FOLDER, note="blank tape for CSAVE"))
 
-    # A folder in the custom folder is a ROM SET (CoCo 2 only): a whole
-    # machine the CoCo's ROM SETS row switches to, so it goes on the card as
-    # a folder of /CUSTOM, not flattened in among the custom ROMs.
-    sets = []
-    if folders and PLATFORM.key == "coco2":
-        set_names = {}
-        for p, _, rel, came in found["custom"]:
-            if not rel:
-                continue
-            top = rel.split(os.sep)[0]
-            d = set_names.setdefault(top.upper(), folder_name(top, names_in("romset-dirs")))
-            sets.append(p)
-            stem, ext = os.path.splitext(os.path.basename(p))
-            ext = "CCC" if ext.lower() == ".ccc" else "ROM"
-            size = os.path.getsize(p)
-            base = ROM_NAMES.get(os.path.basename(p).lower()) or short_base(stem, "ROM")
-            it = Item("romset", unique_name(base, ext, names_in("romset", d)), size, p,
-                      sub=d, note="part of a ROM set")
-            if size == 0:
-                it.ok, it.note = False, "empty file"
-            elif size > ROM_MAX:
-                it.ok, it.note = False, f"{size // 1024} KB, larger than {ROM_MAX // 1024} KB"
-            items.append(it)
-
-    # /ROMS and /CUSTOM are gathered together, because both hold ROM images
-    # and which folder each one lands in is decided here: by the source folder
-    # it came from first, then by what the image actually is.
+    # The ROM folder and the custom folder are gathered together, because both
+    # hold ROM images and where each one lands is decided here: by the source
+    # folder it came from first, then by what the image actually is.  The
+    # machine's own go to /ROM2 (/ROM3); everything else is run as a
+    # cartridge, from /CARTS.  (Until 2026-11-30 the rest went to /CUSTOM, and
+    # a folder of the custom folder became a ROM set there; the FPGA reads
+    # neither any more.  A subfolder of the custom folder is just searched.)
     roms = [(p, "rom") for p, _, _, _ in found["rom"]] \
-         + [(p, "custom") for p, _, _, _ in found["custom"] if p not in sets]
+         + [(p, "custom") for p, _, _, _ in found["custom"]]
+    cart_digests = None              # the cartridges' bytes, to skip a ROM twice
     # shallowest copy of each file name wins (roms/x.rom over roms/Backup/x.rom)
     roms.sort(key=lambda t: (t[0].count(os.sep), t[0].lower()))
     seen = {}
@@ -829,11 +814,10 @@ def scan_sources(sources, blank_tapes=True, folders=True):
         stem, ext = os.path.splitext(os.path.basename(p))
         ext = "CCC" if ext.lower() == ".ccc" else "ROM"
         base = ROM_NAMES.get(low) or short_base(stem, "ROM")
-        # /ROMS or /CUSTOM?  /ROMS is the machine the FPGA builds for itself
+        # /ROMS or /CARTS?  /ROMS is the machine the FPGA builds for itself
         # at power-up: a BASIC, the Extended half, and the 8 KB disk ROM it
-        # looks for under a D name.  Anything else is a custom ROM and goes
-        # where the CoCo's ROM SETS / CUSTOM ROMS row can see it.  Read from the
-        # file, the same way the FPGA reads it -- see rom_role().
+        # looks for under a D name.  Anything else is run as a cartridge.
+        # Read from the file, the same way the FPGA reads it -- see rom_role().
         role = rom_role(p) if BASIC_MIN <= size <= ROM_MAX else "cart"
         if coco3:
             system = (src == "rom"
@@ -845,7 +829,32 @@ def scan_sources(sources, blank_tapes=True, folders=True):
                       and (role in ("basic", "extended")
                            or (role == "cart" and size < BASIC_SIZE
                                and base.startswith("D"))))
-        kind = "rom" if system else "custom"
+        if not system:
+            # the same bytes already going in as a cartridge: once is enough
+            if cart_digests is None:
+                cart_digests = {_digest_file(c.src) for c in items
+                                if c.kind == "cart" and c.ok and not c.gen and c.src}
+            if size and size <= CART_MAX and _digest_file(p) in cart_digests:
+                continue
+            it = Item("cart", unique_name(base, "CCC", names_in("cart")), size, p)
+            if size == 0:
+                it.ok, it.note = False, "empty file"
+            elif role == "basic" and coco3:
+                it.ok, it.note = False, ("a CoCo 3 ROM, not a cartridge: put it in the "
+                                         "CoCo 3 ROM folder to start the machine on it")
+            elif role in ("basic", "extended"):
+                it.ok, it.note = False, ("a BASIC, not a cartridge: put it in the "
+                                         "ROM folder to start the machine on it")
+            elif size > CART_MAX:
+                it.ok, it.note = False, (f"{size // 1024} KB, larger than the "
+                                         f"{CART_MAX // 1024} KB cartridge window")
+            else:
+                it.note = "a ROM, run as a cartridge: pick it from CARTS"
+            if it.ok:
+                cart_digests.add(_digest_file(p))
+            items.append(it)
+            continue
+        kind = "rom"
         it = Item(kind, unique_name(base, ext, names_in(kind)), size, p)
         if size == 0:
             it.ok, it.note = False, "empty file"
@@ -857,10 +866,8 @@ def scan_sources(sources, blank_tapes=True, folders=True):
             elif size > CART_MAX:
                 it.ok, it.note = False, (f"{size // 1024} KB, not a CoCo 3 ROM and "
                                          "too big for a cartridge")
-            elif system:
-                it.note = "a disk ROM: loaded on top of BASIC at every power-up"
             else:
-                it.note = "a custom ROM: load it from the CoCo's menu"
+                it.note = "a disk ROM: loaded on top of BASIC at every power-up"
         elif size > BASIC_SIZE and role != "basic":
             it.ok, it.note = False, (f"{size // 1024} KB, and its first 16 KB "
                                      "is not a BASIC")
@@ -871,13 +878,10 @@ def scan_sources(sources, blank_tapes=True, folders=True):
                                  if size >= BASIC_SIZE
                                  else "Color BASIC: the FPGA starts on this"),
                        "extended": "Extended BASIC only -- needs a Color BASIC with it",
-                       "cart": ("a disk ROM: loaded on top of BASIC at "
-                                "every power-up"
-                                if system else
-                                "a custom ROM: load it from the CoCo's menu")
+                       "cart": "a disk ROM: loaded on top of BASIC at every power-up"
                        }[role]
         else:
-            it.note = "a custom ROM: load it from the CoCo's menu"
+            it.note = "a disk ROM: loaded on top of BASIC at every power-up"
         items.append(it)
         # Disk BASIC is also a cartridge, and bootable from CARTS like a game
         if low == "disk11.rom" and it.ok and cart_dir is not None:
@@ -1433,45 +1437,6 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                 plan_kind(kind, True)
             tidy_kinds.add(kind)
 
-    # --- ROM sets: folders of /CUSTOM, each a whole machine ---------------
-    # Written into, never rewritten: the CoCo remembers the set it uses by
-    # its folder's first cluster (COCO2.CFG 10-13), so a set's folder is never
-    # removed and made again, and nothing in one is ever deleted.
-    sets = [it for it in items if it.kind == "romset"]
-    cust = fpga_folder(card, "custom") if have_card else None
-    on_card_sets = {}
-    if cust:
-        top = os.path.join(card, cust)
-        for n in os.listdir(top):
-            if os.path.isdir(os.path.join(top, n)) and not n.startswith("."):
-                on_card_sets.setdefault(n.upper(), n)
-    for it in sets:
-        it._card = None
-        if not it.ok:
-            it.status = "skip"
-            continue
-        if not it.include or not enabled.get("custom"):
-            it.status = "off"
-            continue
-        d = on_card_sets.get(it.sub.upper())
-        f = None
-        if d:
-            sd = os.path.join(card, cust, d)
-            n = next((n for n in os.listdir(sd) if n.upper() == it.card_name), None)
-            if n and os.path.isfile(os.path.join(sd, n)):
-                q = os.path.join(sd, n)
-                f = CardFile("custom", cust, n, q, os.path.getsize(q), d)
-        if f is None:
-            it.status = "new"
-        elif f.size == it.size and _digest_file(f.path) == _item_digest(it):
-            it.status = "same"
-        else:
-            it.status = "replace" if replace else "keep"
-        it._card = f
-    set_dirs = list(on_card_sets)
-    set_dirs += sorted({it.sub.upper() for it in sets if it.status == "new"} - set(set_dirs))
-    tops["custom"] = tops.get("custom", []) + [("custom", d + "/") for d in set_dirs]
-
     for kind in ORDER:
         catalogue += tops[kind]
 
@@ -1751,30 +1716,6 @@ def execute(card, plan, log=print, progress=None, cancel=None):
         emit("")
         shutil.rmtree(stage, ignore_errors=True)
 
-    # ROM sets: into their folders in /CUSTOM, which are only ever added to
-    sets = [it for it in items if it.kind == "romset" and it.status in ("new", "replace")]
-    if sets:
-        folder, _ = card_folder(card, "custom")
-        top = os.path.join(card, folder)
-        os.makedirs(top, exist_ok=True)
-        have = {n.upper(): n for n in os.listdir(top)
-                if os.path.isdir(os.path.join(top, n))}
-        for it in sets:
-            step(f"{folder}/{it.full}")
-            d = have.get(it.sub.upper())
-            if d is None:
-                d = have[it.sub.upper()] = it.sub
-                os.makedirs(os.path.join(top, d), exist_ok=True)
-                log(f"made folder /{folder}/{d} (a ROM set)")
-            try:
-                target = it._card.path if it._card else os.path.join(top, d, it.card_name)
-                _write(target, it.content())
-                what = "replace" if it.status == "replace" else "copy "
-                log(f"{what} {folder}/{d}/{it.card_name} <- {os.path.basename(it.src)}")
-            except OSError as e:
-                problems.append(f"{folder}/{d}/{it.card_name}: {e}")
-                log(f"FAILED {folder}/{d}/{it.card_name}: {e}")
-
     # A CoCo only prints to the card when its print folder is there: both
     # are made, /PRINTS for the CoCo 2 and /PRINTS3 for the CoCo 3, as the
     # card holds both machines
@@ -1791,12 +1732,12 @@ def execute(card, plan, log=print, progress=None, cancel=None):
         data = cfg_bytes(plan.settings)
         if cfg and os.path.getsize(cfg) >= 512:
             # Rewrite in place: same clusters, as the FPGA itself does.  What
-            # the machine keeps in it for itself stays: on a CoCo 2, bytes
-            # 10-13 are the ROM set it was told to use and 14-17 the last tape
-            # it mounted, both put back at power-up; a CoCo 3 has only the tape.
-            # Each CoCo's drives and tape (64-127) are let go: the files
-            # they point at may be about to move.
-            keep_from = 10 if PLATFORM.key == "coco2" else 14
+            # the machine keeps in it for itself stays: bytes 14-17, the last
+            # tape it mounted.  Bytes 10-13 held a CoCo 2's ROM set until
+            # firmware 20261130, which ignores them and writes them as zero:
+            # they are written as zero here too.  Each CoCo's drives and tape
+            # (64-127) are let go: the files they point at may be about to move.
+            keep_from = 14
             with open(cfg, "r+b") as f:
                 old = f.read(512)
                 if old[:8] == PLATFORM.cfg_magic:
@@ -1950,12 +1891,13 @@ def platform_files(card, key, dirs=False, auto=True):
     A CoCo: everything in its folders -- the ones the two CoCos share (any
     alias, any depth), its own ROM folder (/ROM2 or /ROM3, or a card's old
     /ROMS) -- and its cartridges loose in the root; paths below the card.
-    Never the other CoCo's ROM folder, /PRINTS, /AUTO or /TANG09.  The card
+    Never the other CoCo's ROM folder, /PRINTS, /AUTO, /TANG09 or /CUSTOM
+    (which no firmware since 20261130 reads: it is left as it is).  The card
     reader's own folders and the settings files are never in it.  (`auto` is
     taken and does nothing: it was for /AUTO, the auto start that is no more.)"""
     out = []
     base = card
-    mine = ({a for k, (_, alts) in FOLDERS.items() if k != "rom" for a in alts}
+    mine = ({a for k, (_, alts) in FOLDERS.items() if k not in ("rom", "custom") for a in alts}
             | {ROM_DIRS[key]} | set(OLD_ROM_DIRS))
 
     def walk(rel):
@@ -2098,7 +2040,7 @@ def plan_has_work(plan):
 
 def coco_shared_names(conf, key):
     """(kind, folder, NAME) of every file the OTHER CoCo's profile puts in the
-    folders the two share on a card -- /CARTS /DISKS /TAPES /CUSTOM -- so a
+    folders the two share on a card -- /CARTS /DISKS /TAPES -- so a
     pruning transfer of this one's leaves them (make_plan shared_keep)."""
     other = {"coco2": "coco3", "coco3": "coco2"}.get(key)
     prof = (conf.get("profiles") or {}).get(other) if other else None
@@ -2113,7 +2055,7 @@ def coco_shared_names(conf, key):
         except OSError:
             return frozenset()
     return frozenset((it.kind, it.sub.upper(), it.card_name.upper()) for it in items
-                     if it.kind in ("cart", "disk", "tape", "custom") and it.ok)
+                     if it.kind in ("cart", "disk", "tape") and it.ok)
 
 
 def card_platform(card):
@@ -2312,7 +2254,7 @@ def make_library():
                 "  CoCo 2/Cartridges   -> /CARTS     (the CoCo 3 uses them too)\n"
                 "  CoCo 2/Disks        -> /DISKS     (the CoCo 3 uses them too)\n"
                 "  CoCo 2/Tapes        -> /TAPES     (the CoCo 3 uses them too)\n"
-                "  CoCo 2/Custom ROMs  -> /CUSTOM    (the CoCo 3 uses them too)\n"
+                "  CoCo 2/Custom ROMs  -> /CARTS     (as cartridges; the CoCo 3 too)\n"
                 "  CoCo 2/System ROMs  -> /ROM2\n"
                 "  CoCo 3/System ROMs  -> /ROM3\n"
                 "  CoCo 2/Prints, CoCo 3/Prints: what each CoCo printed\n"
@@ -2490,8 +2432,8 @@ def sync_card(card, key, prof, log=print, progress=None, cancel=None, switching=
     A tape in /TAPES/BLANK that is not a blank any more -- the CoCo renames a
     blank TAPEnn when it records into it -- is MOVED: into SAVES in the
     profile's tape folder and into /TAPES/SAVES on the card, so the blank
-    folder gets its blank back on the next transfer.  ROM set folders in
-    /CUSTOM come back too.  Cartridges and ROMs are never written by the
+    folder gets its blank back on the next transfer.  (/CUSTOM is not looked
+    at: no firmware since 20261130 reads it.)  Cartridges and ROMs are never written by the
     machine and do not come back; ones on the card only are listed in
     `leftovers`, which a switch must ask about before it deletes them.  The
     settings file comes back as bytes in result.cfg, for the profile.
@@ -2669,7 +2611,7 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
     items = scan_sources(srcs, blank_tapes=True, folders=folders)
     index, sub_dirs = {}, {}
     for it in items:
-        kind = "custom" if it.kind == "romset" else it.kind
+        kind = it.kind
         index[(it.kind, it.sub.upper(), it.card_name)] = it
         if it.sub and it.src and not it.gen:
             root = srcs.get(kind) or ""
@@ -2692,14 +2634,12 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
         depth = len(parts) - 2
         if kind in FOLDER_KINDS and depth <= MAX_DEPTH and ext in ACCEPT[kind]:
             pass
-        elif kind == "custom" and depth == 1 and ext in ACCEPT[kind]:
-            kind = "romset"
-        elif kind in ("rom", "custom") and depth <= 0 and ext in ACCEPT[kind]:
+        elif kind == "rom" and depth <= 0 and ext in ACCEPT[kind]:
             pass
         else:
             res.leftovers.append((rel, "a file the machine does not list"))
             continue
-        syncable = kind in ("disk", "tape", "romset")
+        syncable = kind in ("disk", "tape")
 
         # a tape the machine recorded into, still in the blank folder
         if kind == "tape" and sub.upper() == BLANK_FOLDER:
@@ -2747,9 +2687,8 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
         if not syncable:
             res.leftovers.append((rel, f"a {KIND_NAME.get(kind, kind)} on the card only"))
             continue
-        root_kind = "custom" if kind == "romset" else kind
-        dest = _new_home(srcs[root_kind] if srcs.get(root_kind)
-                         else profile_sources(prof, PLATFORM.key, need=(root_kind,))[root_kind],
+        dest = _new_home(srcs[kind] if srcs.get(kind)
+                         else profile_sources(prof, PLATFORM.key, need=(kind,))[kind],
                          {s: d for (k, s), d in sub_dirs.items() if k == kind},
                          sub, name, c)
         if dest is None:

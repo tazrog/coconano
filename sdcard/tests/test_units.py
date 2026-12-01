@@ -32,9 +32,10 @@ check(sdcore.Settings(artifact=2).word() == 2, "artifact phase B is settings[1:0
 # the way in, so a card carrying them would silently disagree with the machine.
 check(sdcore.Settings(artifact=0).word() & 0b0001_1111_1000_0000 == 0,
       "retired settings bits are written as zero")
-check(sdcore.Settings(artifact=0, speed=2).word() == 2 << 14, "speed poke is settings[15:14]")
-check(sdcore.Settings.from_word(1 << 14).speed == 1, "speed poke reads back")
-RETIRED = 0b0001_1111_1000_0000     # 7 (joystick ports), 8 (real keyboard), 9-12
+# Bits 15:14 were SPEED POKE until 2026-11-30: retired, read and written as zero.
+check(sdcore.Settings.from_word(0xC001).word() == 0x0001,
+      "the old speed poke bits (15:14) are dropped on the way through")
+RETIRED = 0b1101_1111_1000_0000     # 7 (joystick ports), 8 (real keyboard), 9-12, 14-15 (speed poke)
 for w in (0x0001, 0x2612, 0x3FFE, 0x0000, 0x8001, 0x4000, 0x0081):
     back = sdcore.Settings.from_word(w).word()
     # The retired bits are dropped on the way through, exactly as the FPGA
@@ -113,7 +114,7 @@ items = sdcore.scan_sources(sources, **FLAT)
 got = {(it.kind, it.card_name) for it in items if it.ok}
 for want in [("cart", "MEGABUG.CCC"), ("cart", "DIGDUG.CCC"), ("cart", "PACMAN.CCC"),
              ("cart", "ZAXXON.CCC"), ("disk", "ZORK.DSK"), ("tape", "BOUNCE.CAS"),
-             ("custom", "EDTASM.CCC")]:
+             ("cart", "EDTASM.CCC")]:      # a ROM that is not the machine: a cartridge
     check(want in got, f"{want[1]} goes to {sdcore.FOLDERS[want[0]][0]}")
 # Each source folder supplies its own kind only (2026-10-01: a MYCARTS folder
 # of cartridges kept among the disks doubled every cartridge on the card).
@@ -141,7 +142,8 @@ n_both = sum(1 for it in sdcore.scan_sources(both, **FLAT) if it.kind == "disk")
 check(n_both == 1, "a folder chosen for two kinds is not read twice")
 nested = dict(sources, disk=src)                           # a source inside another
 cards = [it for it in sdcore.scan_sources(nested, **FLAT) if it.kind == "cart" and it.ok]
-check(len(cards) == 5, f"a folder nested in another source is not read twice ({len(cards)} carts)")
+# five cartridges, and roms/edtasm.ccc, a ROM that is not the machine (a cartridge too)
+check(len(cards) == 6, f"a folder nested in another source is not read twice ({len(cards)} carts)")
 
 print("\nthe same subfolders on the card")
 fold = sdcore.scan_sources(sources, blank_tapes=False)

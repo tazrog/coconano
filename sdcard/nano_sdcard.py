@@ -309,8 +309,7 @@ def gui():
             # carries no sound -- the headphone jack still plays.
             ("dvi", "Display", ["HDMI TV", "PC monitor (DVI, sound on the jack)"]),
             ("hdmi_mute", "HDMI audio", ["On", "Off (headphones only)"]),
-            ("speed", "Speed poke", ["Off", "POKE 65495,0 (ROM at 2x)",
-                                     "POKE 65497,0 (all at 2x)"]),
+            # (SPEED POKE went from the CoCo's menu on 2026-11-30)
         ]
 
         def __init__(self, parent, settings):
@@ -340,15 +339,15 @@ def gui():
             note.set_markup(
                 "<small>There is no boot ROM to set: the CoCo 3 starts on the "
                 "32 KB ROM in /ROM3 at every power-up, with a disk ROM named "
-                "DECB11 or DISK11 on top. LOAD CUSTOM ROM on the CoCo loads "
-                "anything in /CUSTOM, for that session.</small>"
+                "DECB11 or DISK11 on top. Other ROMs can be loaded as "
+                "cartridges from /CARTS.</small>"
                 if sdcore.PLATFORM.key == "coco3" else
                 "<small>There is no boot ROM to set: the CoCo builds its machine "
                 "from what is in /ROM2 at every power-up -- Color BASIC, the "
                 "Extended half if the card has it, and a disk ROM named DECB11 "
-                "or DISK11 on top. ROM SETS / CUSTOM ROMS on the CoCo loads "
-                "anything else, for that session, or switches to a ROM set (a "
-                "folder in /CUSTOM) and remembers it.</small>")
+                "or DISK11 on top. The CoCo's menu no longer lists /CUSTOM "
+                "(ROM sets and custom ROMs went on 2026-11-30): load other ROMs "
+                "as cartridges from /CARTS.</small>")
             grid.attach(note, 0, r, 2, 1)
             self.load(settings)
             self.show_all()
@@ -515,13 +514,16 @@ def gui():
             box.pack_start(self.heading("Copy from"), False, False, 0)
             grid = Gtk.Grid(column_spacing=10, row_spacing=6)
             self.src_check, self.src_btn = {}, {}
-            rows = [k for k in sdcore.ORDER]
+            rows = [k for k in sdcore.SOURCE_ORDER]
             rows.insert(rows.index("rom") + 1, "rom3")
             for r, kind in enumerate(rows):
                 if kind == "rom":
                     text = f"CoCo 2 ROMs  →  /{sdcore.ROM_DIRS['coco2']}"
                 elif kind == "rom3":
                     text = f"CoCo 3 ROMs  →  /{sdcore.ROM_DIRS['coco3']}"
+                elif kind == "custom":
+                    # (to /CUSTOM until firmware 20261130, which no longer reads it)
+                    text = f"{sdcore.KIND_LABEL[kind]}  →  /CARTS, as cartridges"
                 else:
                     text = f"{sdcore.KIND_LABEL[kind]}  →  /{sdcore.FOLDERS[kind][0]}"
                 chk = Gtk.CheckButton(label=text)
@@ -583,7 +585,7 @@ def gui():
             self.opt_folders.set_tooltip_text(
                 "disks/Games/zork.dsk goes to /DISKS/GAMES/ZORK.DSK, and the CoCo "
                 "menu opens the folder. Two levels deep, and not for ROMs, which is "
-                "all the FPGA lists; a folder in the custom ROMs folder is a ROM set. "
+                "all the FPGA lists. "
                 "Off: every file goes straight into /CARTS, /DISKS, /TAPES and the ROM folder, "
                 "which is what builds before 260919.01a need.")
             self.opt_replace = Gtk.CheckButton(label="Replace card files that differ")
@@ -814,7 +816,7 @@ def gui():
         GROUPS = [("disk", "Disks"), ("tape", "Tapes"), ("rom", "ROMs"),
                   ("cart", "Carts"), ("all", "All")]
         GROUP_OF = {"disk": "disk", "tape": "tape", "cart": "cart",
-                    "rom": "rom", "custom": "rom", "romset": "rom"}
+                    "rom": "rom"}
 
         def file_list(self, model):
             """A list of the files going on the card, showing `model`."""
@@ -906,7 +908,7 @@ def gui():
             return [k for k in ("coco2", "coco3") if k in getattr(self, "card_holds", [])]
 
         def kinds(self):
-            return sdcore.ORDER
+            return sdcore.SOURCE_ORDER
 
         def sources(self):
             return {k: (self.src_btn[k].get_filename() or "") for k in self.kinds()}
@@ -998,7 +1000,7 @@ def gui():
                 w.set_visible(on)
                 if on:
                     w.show_all()
-            for kind in list(sdcore.ORDER) + ["rom3"]:
+            for kind in list(sdcore.SOURCE_ORDER) + ["rom3"]:
                 on = coco
                 vis(self.src_check[kind], on)
                 vis(self.src_btn[kind], on)

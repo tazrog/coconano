@@ -189,7 +189,7 @@ def main():
         check(sdcore.read(cfgp)[:14] == b"CC2CFG01" + bytes([settings.word() & 255,
               settings.word() >> 8]) + bytes(4), "CFG bytes as sd_store.v reads them")
 
-        print("\nrewriting COCO2.CFG keeps the ROM set and the tape the CoCo remembered")
+        print("\nrewriting COCO2.CFG keeps the tape the CoCo remembered, zeroes the old ROM set")
         with open(cfgp, "r+b") as f:
             f.seek(10); f.write((678).to_bytes(4, "little"))
             f.seek(14); f.write((12345).to_bytes(4, "little"))
@@ -197,7 +197,8 @@ def main():
                                   settings=sdcore.Settings(pal=True))
         sdcore.execute(card, plan_c, log=lambda t: None)
         cfgb = sdcore.read(cfgp)
-        check(cfgb[10:14] == (678).to_bytes(4, "little"), "ROM set bytes 10-13 kept")
+        check(cfgb[10:14] == bytes(4),
+              "bytes 10-13, once the ROM set, written as zero (firmware 20261130 ignores them)")
         check(cfgb[14:18] == (12345).to_bytes(4, "little"), "tape cluster bytes 14-17 kept")
         check(sdcore.parse_cfg(cfgb)[0].pal, "new settings written")
 

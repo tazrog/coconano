@@ -321,27 +321,40 @@ try:
           "a CoCo 3 sync leaves /AUTO, the CoCo 2's auto start, alone")
     os.remove(os.path.join(card, "AUTO", "APEX.DSK"))
 
-    # --- ROM sets --------------------------------------------------------------
-    print("\nROM sets: folders in /CUSTOM")
+    # --- custom ROMs: to /CARTS; /CUSTOM left alone ---------------------------
+    # Firmware 20261130 dropped the menu's ROM SETS / CUSTOM ROMS page and no
+    # longer reads /CUSTOM: a ROM that is not the machine runs as a cartridge.
+    print("\ncustom ROMs go to /CARTS; a card's /CUSTOM is left as it is")
     custom = os.path.join(pc, "custom")
     put(os.path.join(custom, "nanobasic.rom"), b"\x05" * 8192)
-    put(os.path.join(custom, "My Set", "bas13.rom"), bas)
-    put(os.path.join(custom, "My Set", "extbas11.rom"), ext)
+    put(os.path.join(custom, "My Set", "mybasic.rom"), bas)     # a BASIC: no cartridge
+    put(os.path.join(custom, "My Set", "hdbdos.rom"), b"\x07" * 8192)
     prof["sources"]["custom"] = custom
     card2 = os.path.join(tmp, "card2")
     os.makedirs(card2)
-    plan, problems = transfer(card2, "coco2", prof)
-    have = sorted(r for r, _ in sdcore.platform_files(card2, "coco2") if r.startswith("CUSTOM"))
-    check(have == ["CUSTOM/MYSET/BAS13.ROM", "CUSTOM/MYSET/EXTBAS11.ROM",
-                   "CUSTOM/NANOBASI.ROM"], f"a folder of the custom folder is a set ({have})")
-    check(("custom", "MYSET/") in plan.catalogue, "and takes a menu entry")
-    put(os.path.join(card2, "CUSTOM", "HDB", "HDBDOS.ROM"), b"\x09" * 8192)
+    put(os.path.join(card2, "CUSTOM", "HDB", "HDBDOS.ROM"), b"\x09" * 8192)  # an old card's
+    plan, problems = transfer(card2, "coco2", prof, prune=True)
+    carts = sorted(n for n in os.listdir(os.path.join(card2, "CARTS")))
+    check("NANOBASI.CCC" in carts and "HDBDOS.CCC" in carts,
+          f"each custom ROM is a cartridge in /CARTS, subfolders searched ({carts})")
+    check(sdcore.read(os.path.join(card2, "CARTS", "NANOBASI.CCC")) == b"\x05" * 8192,
+          "byte for byte")
+    check(not any(n.startswith("MYBASIC") for n in carts)
+          and any(not it.ok and it.src.endswith("mybasic.rom") for it in plan.items),
+          "a BASIC in the custom folder is left out, not made a cartridge")
+    check(not any(it.kind not in sdcore.ORDER for it in plan.items),
+          "nothing is planned for /CUSTOM")
+    check(sorted(os.listdir(os.path.join(card2, "CUSTOM"))) == ["HDB"]
+          and sdcore.read(os.path.join(card2, "CUSTOM", "HDB", "HDBDOS.ROM")) == b"\x09" * 8192,
+          "the card's own /CUSTOM is left exactly as it was, even by a pruning transfer")
+    check(not any(r.upper().startswith("CUSTOM") for r, _ in sdcore.platform_files(card2, "coco2")),
+          "and it is not counted as the machine's")
     res = sdcore.sync_card(card2, "coco2", prof, **quiet)
-    check(sdcore.read(os.path.join(custom, "HDB", "HDBDOS.ROM")) == b"\x09" * 8192,
-          "a set made on the card by hand comes back")
+    check(not os.path.exists(os.path.join(custom, "HDB")),
+          "a sync brings nothing back from /CUSTOM")
     plan, _ = transfer(card2, "coco2", prof)
-    check(all(it.status == "same" for it in plan.items if it.kind == "romset"),
-          "and the sets are then the same on both sides")
+    check(not any(it.status in ("new", "replace", "remove") for it in plan.items),
+          "and a second transfer has nothing to do")
 
     # --- firmware zips ------------------------------------------------------------
     print("\nfirmware for each machine")
