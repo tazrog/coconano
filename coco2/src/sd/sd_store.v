@@ -79,14 +79,11 @@ module sd_store #(
     output reg  [7:0]  n_total,        // entries catalogued
     output reg  [7:0]  b_disk,         // first .DSK entry
     output reg  [7:0]  b_tape,         // first tape entry
-    output reg  [7:0]  b_rom,          // first /ROMS entry
-    output reg  [7:0]  b_cust,         // first /CUSTOM entry: where the menu
-                                       // starts listing, /ROMS being the
-                                       // machine's own and not a choice
+    output reg  [7:0]  b_rom,          // first /ROMS entry (not listed)
     output reg  [7:0]  b_prn,          // first /PRINTS entry: the PRINTS list
                                        // is b_prn up to n_total
     // {0, entry[6:0], char[2:0]} for the catalogue; {5'b10101, slot[2:0],
-    // char} for the name slots -- the folders open (0, 1), STANDARD (2), the
+    // char} for the name slots -- the folders open (0, 1), the
     // drives' disks (4-7); and the menu's labels and the print viewer's page
     // (see the name RAM's map below).
     input  wire [10:0] name_addr,
@@ -98,6 +95,7 @@ module sd_store #(
     input  wire [1:0]  mount_drv,      // which of the four drives to put it in
     input  wire        tape_req,       // mount entry `act_idx` as the tape
     input  wire        eject_req,      // take the disk out of `mount_drv`
+    input  wire        eject_all_req,  // ... or out of all four drives
     input  wire        mkdisk_req,     // create a blank .DSK in /DISKS
     // 0 idle, 1 running, 2 made it, 3 could not
     output reg  [1:0]  mk_stat,
@@ -122,17 +120,9 @@ module sd_store #(
 
     input  wire        forget_req,     // back to bare Color BASIC
     input  wire        hard_req,       // cold start: reset and clear $0071
-    // ROM sets: a folder of /CUSTOM picked off the COCO ROMS list (rset_req,
-    // the folder at act_idx), or the card's own /ROMS (rset_req with
-    // rset_std).  Saved in COCO2.CFG, then the machine is built again from it
-    // as at power-up.  rs_idx/rs_seen: the catalogue entry of the set in use;
-    // rs_std: the set in use is /ROMS.
-    input  wire        rset_req,
-    input  wire        rset_std,
-    output reg  [6:0]  rs_idx,
-    output reg         rs_seen,
-    output wire        rs_std,
-    output reg         rs_busy,        // the machine is being built from a set
+    // (ROM sets, folders of /CUSTOM picked from the menu, were removed on
+    // 2026-11-30 to make room on the part.  /CUSTOM is no longer read, and
+    // COCO2.CFG bytes 10-13, which held the set, are written as zero.)
     input  wire [6:0]  act_idx,
     // Rename act_idx.  The name comes as eight CoCo matrix positions (1-26 A-Z,
     // 32-41 0-9, 0 = no character, which pads with spaces).  Only the eight
@@ -572,6 +562,9 @@ module sd_store #(
     reg        mw_pending;             // a record to rewrite
     reg [2:0]  mw_rec;                 // ... this one
     reg [27:0] mw_file, mw_dir;        // ... with these
+    // Records still to clear after eject_all_req, a bit a drive.  One pending
+    // slot (mw_*) cannot take four at once, so these go out one at a time.
+    reg [3:0]  ej_all;
     wire [63:0] mw_all  = {4'd0, mw_dir, 4'd0, mw_file};
     wire [7:0]  mw_byte = mw_all[{didx[2:0], 3'b000} +: 8];
     reg [27:0] ddir_cur;               // the folder /DISKS is listed from
@@ -585,20 +578,6 @@ module sd_store #(
     // HARD RESET keeps what is in the drives: the reload of the disk ROM that
     // follows must not empty them as any other non-DECB load does.
     reg        hard_keep;
-    // The ROM set: the first cluster of a folder in /CUSTOM, in COCO2.CFG
-    // bytes 10-13 (which held a boot ROM's once, and were zero since), or 0
-    // for /ROMS.  The power-up scan walks that folder in place of /ROMS and
-    // builds the machine from it the same way -- the ranked BASIC, the
-    // Extended half, the disk ROM.  Its first entry must be "." -- every
-    // folder's is -- or the cluster is stale (the folder went, or it is an
-    // old card's boot ROM file) and /ROMS is walked after all (rs_bad).
-    reg [27:0] rs_clust, cfg_rs;
-    reg        rs_bad, rs_walk, rs_first, rs_new, rs_rebuild;
-    reg        rset_pending, rset_stdq;
-    reg [6:0]  rset_ix;
-    assign rs_std = (rs_clust == 28'd0) || rs_bad;
-    wire rs_go    = (stage == 3'd3) && (rs_clust != 28'd0) && !rs_bad;
-    wire rs_block = (stage == 3'd4) && rs_walk && (rs_first || rs_bad);
     // The best thing in /ROMS to try as an operating system.  Ranked, because
     // "the first one in the folder" picks a cartridge ROM on a card that has
     // one listed before the BASIC:
@@ -922,7 +901,7 @@ module sd_store #(
     wire [2:0]  gren_cat = ({1'b0, gren_idx} < b_disk) ? 3'd0
                          : ({1'b0, gren_idx} < b_tape) ? 3'd1
                          : ({1'b0, gren_idx} < b_rom)  ? 3'd2
-                         : ({1'b0, gren_idx} < b_cust) ? 3'd3 : 3'd4;
+                         : ({1'b0, gren_idx} < b_prn)  ? 3'd3 : 3'd4;
     // A recording in progress owns dbuf.  The player keeps running while CSAVE
     // runs -- the motor is on -- and each window it fetched landed in the same
     // buffer the CSAVE bytes are collected in, overwriting part of the save.
@@ -989,8 +968,6 @@ module sd_store #(
       H_CDW0=113, H_CDW=114, H_CDN=115, H_CDSCAN=116, T_BACK=117,
       // the virtual printer: a job's run found, a sector of it written
       P_OPEN2=118, P_WDONE=119,
-      // a ROM set picked
-      H_RSETW=120, H_RSET2=121, H_RSCAN=122,
       // the menu's print viewer: one page of a /PRINTS file into names[]
       V_W=123, V_GO=124, V_GO2=125, V_DONE=126;
 
@@ -1252,13 +1229,9 @@ module sd_store #(
     wire hit_roms  = ent_live && ent_dir &&
                      ((name8 == "ROMS    ") || (name8 == "ROM     ") ||
                       (name8 == "COCO    "));
-    // Custom ROMs: anything that is not part of the machine the card
-    // describes.  A separate folder so that /ROMS holds exactly the operating
-    // system -- Color BASIC, the Extended half, the disk ROM -- and the menu
-    // lists only this one.
-    wire hit_cust  = ent_live && ent_dir &&
-                     ((name8 == "CUSTOM  ") || (name8 == "CUSTOMS "));
-    // Where the virtual printer's jobs go.  Catalogued last, after /CUSTOM,
+    // (/CUSTOM, the menu's custom ROMs and ROM sets, is not read since
+    // 2026-11-30.)
+    // Where the virtual printer's jobs go.  Catalogued last, after /ROMS,
     // for the menu's PRINTS list and its viewer.
     wire hit_prints = ent_live && ent_dir &&
                       ((name8 == "PRINTS  ") || (name8 == "PRINT   "));
@@ -1427,7 +1400,6 @@ module sd_store #(
             b_disk    <= 8'd0;
             b_tape    <= 8'd0;
             b_rom     <= 8'd0;
-            b_cust    <= 8'd0;
             b_prn     <= 8'd0;
             status    <= ST_INIT;
             err       <= E_NONE;
@@ -1475,6 +1447,7 @@ module sd_store #(
             tape_seek <= 1'b0;
             mr_we <= 1'b0; mr_wa <= 6'd0; mr_wd <= 8'd0;
             mw_pending <= 1'b0; mw_rec <= 3'd0; mw_file <= 28'd0; mw_dir <= 28'd0;
+            ej_all     <= 4'd0;
             ddir_cur <= 28'd0; hard_keep <= 1'b0;
             rr_ok <= 1'b0; rr_on <= 1'b0; rr_ph <= 1'b0; rr_k <= 3'd0;
             rr_sh <= 64'd0; rr_hit <= 1'b0; rr_idx <= 7'd0;
@@ -1485,11 +1458,6 @@ module sd_store #(
             to_half    <= 1'b0;  vec_hi     <= 8'd0;   rl_mode   <= 2'd0;
             boot_after <= 1'b0;  ecb_sig    <= 2'd0;
             ecb_ok     <= 1'b0;
-            rs_clust   <= 28'd0; cfg_rs <= 28'd0; rs_bad <= 1'b0; rs_walk <= 1'b0;
-            rs_first   <= 1'b0;  rs_new <= 1'b0;  rs_rebuild <= 1'b0;
-            rset_pending <= 1'b0; rset_stdq <= 1'b0; rset_ix <= 7'd0;
-            rs_idx     <= 7'd0;  rs_seen <= 1'b0;
-            rs_busy    <= 1'b0;
             tape_auto <= 1'b0;
             tape_scratch <= 1'b0; meta_scr <= 1'b0; meta_blank <= 1'b0;
             tape_blank <= 1'b0; rec_any <= 1'b0; ren_want <= 1'b0;
@@ -1602,10 +1570,12 @@ module sd_store #(
                 mk_cfg     <= 1'b0;
                 mk_stat    <= 2'd1;
             end
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
             if (ren_req && !gren_busy) begin
                 gren_pending <= 1'b1;
                 gren_idx     <= act_idx;
             end
+`endif
             if (wbuf_we || sec_req || secw_req) fdc_quiet <= 24'd0;
             else if (!fdc_idle)                 fdc_quiet <= fdc_quiet + 24'd1;
             if (tape_req)  begin
@@ -1762,17 +1732,6 @@ module sd_store #(
             // no disk in the drive, no tape on the deck, and no disk ROM in
             // the cartridge window.  Whatever the reboot is supposed to bring
             // back gets put back by the reload below, not left over from here.
-            // A ROM set picked: a whole new machine, so it starts as empty as
-            // HARD RESET leaves one, and is built from the set at the end.
-            if (rset_req) begin
-                rset_pending <= 1'b1;
-                rset_stdq    <= rset_std;
-                rset_ix      <= act_idx;
-                dsk_mounted  <= 1'b0;
-                drv_have     <= 4'd0;
-                tape_mounted <= 1'b0;
-                decb_loaded  <= 1'b0;
-            end
             // ... except that the disks in the drives and the tape on the
             // deck stay where they are: HARD RESET reboots the machine, it
             // does not empty it.  The tape is rewound (tape_rew_req, from the
@@ -1782,6 +1741,13 @@ module sd_store #(
                 hard_pending <= 1'b1;
                 hard_keep    <= 1'b1;
                 decb_loaded  <= 1'b0;
+            end
+            // Delete tapped twice: every drive empty, and every record
+            // forgotten (served one by one from idle, below).
+            if (eject_all_req) begin
+                drv_have    <= 4'd0;
+                dsk_mounted <= 1'b0;
+                ej_all      <= 4'b1111;
             end
             if (eject_req) begin
                 drv_have[mount_drv] <= 1'b0;
@@ -1832,15 +1798,6 @@ module sd_store #(
             // for this plus the eight catalogue writes it may start.
             if (eval) begin
                 eval <= 1'b0;
-                // A ROM set's folder must begin with "."; otherwise it is not
-                // a folder at all, and /ROMS is walked instead (H_STAGE).
-                if (rs_first && (stage == 3'd4)) begin
-                    rs_first <= 1'b0;
-                    if (!(ent_dir && (dname[0] == "."))) begin
-                        rs_bad  <= 1'b1;
-                        dir_end <= 1'b1;
-                    end
-                end
                 // Anywhere in /DISKS, keep the next unused NEWnn.
                 if (stage == 3'd3 && is_tapenn
                     && {dname[4][3:0], dname[5][3:0]} >= {nt_d1, nt_d0}) begin
@@ -1931,8 +1888,6 @@ module sd_store #(
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1; rom_pref <= 1'b1;
                 end else if (stage == 3'd0 && hit_roms && !rom_pref) begin
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
-                end else if (stage == 3'd0 && hit_cust) begin
-                    sub_clust[4] <= dclust; sub_have[4] <= 1'b1;
                 end else if (stage == 3'd0 && hit_prints) begin
                     sub_clust[5] <= dclust; sub_have[5] <= 1'b1;
                 end else if (stage == 3'd0 && hit_auto) begin
@@ -1940,15 +1895,9 @@ module sd_store #(
                 end else if (stage == 3'd0 && hit_cfg) begin
                     cfg_clust   <= dclust;
                     set_present <= 1'b1;
-                end else if ((accept_file || accept_dir) && !rs_block) begin
+                end else if (accept_file || accept_dir) begin
                     if (found < cat_lim) begin
                         is_dir_v[found[6:0]] <= accept_dir;
-                        // the ROM set in use, among /CUSTOM's folders
-                        if ((stage == 3'd5) && accept_dir && !rs_std
-                            && (dclust[27:0] == rs_clust)) begin
-                            rs_idx  <= found[6:0];
-                            rs_seen <= 1'b1;
-                        end
                         // Whatever is in a drive or on the deck is found again
                         // by cluster, so its name, stars and the tape's star
                         // follow it to its new position -- or go, if this
@@ -2229,10 +2178,6 @@ module sd_store #(
                                         ? (didx[7:0] + 8'd1) : 8'd0;
                     if (didx == 9'd8)  cfg_val[7:0]    <= rx_data;
                     if (didx == 9'd9)  cfg_val[15:8]   <= rx_data;
-                    if (didx == 9'd10) cfg_rs[7:0]     <= rx_data;
-                    if (didx == 9'd11) cfg_rs[15:8]    <= rx_data;
-                    if (didx == 9'd12) cfg_rs[23:16]   <= rx_data;
-                    if (didx == 9'd13) cfg_rs[27:24]   <= rx_data[3:0];
                     // bytes 64-127: the mount records, from a good file only
                     // (the magic is all in by now)
                     if ((didx[8:6] == 3'd1) && (cfg_magic_ok == 8'd8)) begin
@@ -2497,7 +2442,6 @@ module sd_store #(
                 if (stage == 3'd1) b_disk <= found;
                 if (stage == 3'd2) b_tape <= found;
                 if (stage == 3'd3) b_rom  <= found;
-                if (stage == 3'd4) b_cust <= found;
                 if (stage == 3'd5) b_prn  <= found;
 
                 // Settings are read between the root scan and the
@@ -2514,7 +2458,7 @@ module sd_store #(
                                     + ((cfg_clust - 32'd2) * {24'd0, spc});
                     sec_ret      <= H_CFG;
                     st           <= S_SEC;
-                // /PRINTS is walked after /CUSTOM, and its files end the
+                // /PRINTS is walked after /ROMS, and its files end the
                 // catalogue: n_total is where they stop.  Then /AUTO, at
                 // power-up only, whose file goes in past n_total.
                 end else if ((stage[2:1] == 2'b11) && (stage[0] || !sub_have[6])) begin
@@ -2557,7 +2501,6 @@ module sd_store #(
                             pending_idx  <= bas_idx;
                             boot_after   <= dk_found;
                         end
-                        rs_new <= 1'b0;
                         // and the drives and the tape as they were left,
                         // once the machine is built (see "the mount records")
                         rr_on  <= rr_ok;
@@ -2566,16 +2509,9 @@ module sd_store #(
                         rr_ph  <= 1'b0;
                         st <= H_IDLE;
                     end
-                end else if ((stage == 3'd4) && rs_walk && rs_bad) begin
-                    // the set's cluster was no folder: /ROMS after all
-                    stage   <= 3'd3;
-                    rs_walk <= 1'b0;
-                end else if (sub_have[stage] || rs_go) begin
+                end else if (sub_have[stage]) begin
                     if (stage == 3'd6) n_total <= found;
-                    rs_walk      <= rs_go;
-                    rs_first     <= rs_go;
-                    cur_cluster  <= rs_go ? {4'd0, rs_clust}
-                                  : ov_on ? ov_top : sub_clust[stage];
+                    cur_cluster  <= ov_on ? ov_top : sub_clust[stage];
                     if (stage == 3'd2)
                         tdir_cur <= ov_on ? ov_top[27:0] : sub_clust[2][27:0];
                     if (stage == 3'd1)
@@ -2596,7 +2532,6 @@ module sd_store #(
                     set_loaded <= cfg_val;
                     set_valid  <= 1'b1;
                     rr_ok      <= 1'b1;
-                    rs_clust   <= cfg_rs;
                 end
                 phase <= PH_NONE;
                 st    <= H_STAGE;      // carry on into the subdirectories
@@ -2607,10 +2542,6 @@ module sd_store #(
             // because DECB is sitting in a BUSY poll while it waits.
             H_IDLE: begin
                 busy <= 1'b0;
-                // a set's machine is built once its boot chain has run out
-                if (rs_busy && !rs_rebuild && !rs_new && !load_pending
-                    && !save_pending && !mk_pending && !mk_busy)
-                    rs_busy <= 1'b0;
                 if (secr_pending && !need_remap) begin
                     secr_pending <= 1'b0;
                     if (sec_ok && sec_have && (sec_cd == req_drive)
@@ -2648,6 +2579,15 @@ module sd_store #(
                     mw_pending <= 1'b0;
                     didx       <= {3'd0, mw_rec, 3'd0};
                     st         <= H_RECW;
+                // After eject_all_req: the next drive's record, cleared.
+                end else if (ej_all != 4'd0) begin
+                    mw_file <= 28'd0;
+                    mw_dir  <= 28'd0;
+                    if (ej_all[0])      begin ej_all[0] <= 1'b0; didx <= {6'd0, 3'd0}; end
+                    else if (ej_all[1]) begin ej_all[1] <= 1'b0; didx <= {6'd1, 3'd0}; end
+                    else if (ej_all[2]) begin ej_all[2] <= 1'b0; didx <= {6'd2, 3'd0}; end
+                    else                begin ej_all[3] <= 1'b0; didx <= {6'd3, 3'd0}; end
+                    st      <= H_RECW;
                 end else if (load_pending && n_total != 8'd0) begin
                     load_pending <= 1'b0;
                     meta_raddr   <= pending_idx;
@@ -2799,6 +2739,7 @@ module sd_store #(
                         cdn_c    <= 4'd0;
                         st       <= H_CDN;
                     end
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
                 end else if (gren_pending && n_total != 8'd0 && fdc_idle && !prn_open
                              && !rec_live && !rec_pending && !rec_write) begin
                     gren_pending <= 1'b0;
@@ -2806,6 +2747,7 @@ module sd_store #(
                     gren_root    <= 1'b0;
                     meta_raddr   <= gren_idx;
                     st           <= G_WAIT;
+`endif
                 // Entering and leaving a folder both end in a re-scan.  Not
                 // while a recording owns the buffer, and not while either
                 // rename is waiting: the menu's entry number belongs to this
@@ -2838,15 +2780,15 @@ module sd_store #(
                     ren_busy     <= 1'b1;
                     tape_mounted <= 1'b0;
                     st           <= R_START;
-                end else if (secw_pending && dsk_mounted && !need_remap) begin
+                // Not gated on dsk_mounted, as reads are not: with the
+                // current drive emptied it stays low, and a write to an empty
+                // drive would wait here for good.  H_SECWRD refuses one for a
+                // drive without its map loaded (sec_ok), so nothing is written
+                // to the wrong image.
+                end else if (secw_pending && !need_remap) begin
                     secw_pending <= 1'b0;
                     dl_raddr     <= tbl_index;
                     st           <= H_SECWGO;
-                end else if (rset_pending && n_total != 8'd0) begin
-                    // the picked folder's first cluster, a clock from now
-                    rset_pending <= 1'b0;
-                    meta_raddr   <= rset_ix;
-                    st           <= H_RSETW;
                 end else if (hard_pending) begin
                     hard_pending <= 1'b0;
                     // A power cycle puts the card's disk ROM back, so a
@@ -2875,9 +2817,6 @@ module sd_store #(
                     mk_pending   <= 1'b1;
                     mk_cfg       <= 1'b1;
                     mk_stat      <= 2'd1;
-                end else if (rs_rebuild && !save_pending && !mk_pending && !mk_busy) begin
-                    rs_rebuild <= 1'b0;
-                    st         <= H_RSCAN;
                 // A page for the print viewer, while no print job holds the
                 // buffer it goes into.  A job opens only from here, so none
                 // can start while the page is being read.
@@ -3454,6 +3393,7 @@ module sd_store #(
             end
 
 
+`ifndef NO_RENAME   // no rename from the menu (src/edition.v)
             // ================= renaming from the menu =======================
             // The whole folder is walked before anything is written, because
             // a name already in use may come after the entry being renamed,
@@ -3558,6 +3498,7 @@ module sd_store #(
                     st <= H_IDLE;
                 end else ren_c <= ren_c + 3'd1;
             end
+`endif
 
             // ================= renaming a used blank tape ===================
             R_START: begin
@@ -3705,7 +3646,6 @@ module sd_store #(
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
-                rs_seen       <= 1'b0;
                 drv_lst       <= 4'd0;
                 tape_listed   <= 1'b0;
                 tdir_cur      <= 28'd0;
@@ -3840,10 +3780,10 @@ module sd_store #(
                 WM_FILL: tx_data <= mk_fill;
                 WM_PRN:  tx_data <= name_q;
                 WM_FSI:  tx_data <= fsi_in ? 8'hFF : rmw_byte;
-                // bytes 10-13: the ROM set's folder (0 for /ROMS)
+                // bytes 10-13: zero (they held the ROM set's folder)
                 // bytes 64-127: the mount records, out of their RAM
                 default: tx_data <= (didx[8:6] == 3'd1) ? mr_q
-                                  : cfg_ch(didx, set_data, {4'd0, rs_std ? 28'd0 : rs_clust});
+                                  : cfg_ch(didx, set_data, 32'd0);
                 endcase
                 tx_start  <= 1'b1;
                 st        <= W_DATA_W;
@@ -4103,38 +4043,10 @@ module sd_store #(
             // Everything the scan derives is cleared first.  Left alone, a
             // stale index or a stale free-slot address survives into the new
             // catalogue and points at an entry that has moved.
-            // A ROM set picked: remember it, save it, then build the machine
-            // again from it -- the power-up scan, with its ending (the BASIC
-            // loaded, the CPU reset) and not a re-scan's.
-            H_RSETW: st <= H_RSET2;
-            H_RSET2: begin
-                rs_clust     <= rset_stdq ? 28'd0 : mc_q[27:0];
-                rs_bad       <= 1'b0;
-                rs_busy      <= 1'b1;
-                save_pending <= 1'b1;
-                rs_rebuild   <= 1'b1;
-                st           <= H_IDLE;
-            end
-            // As at power-up, nothing counts as a BASIC until one is loaded:
-            // that holds the CPU, and is what the boot chain's choices assume.
-            H_RSCAN: begin
-                bas_ok     <= 1'b0;
-                rs_new     <= 1'b1;
-                rs_walk    <= 1'b0;
-                rs_first   <= 1'b0;
-                rs_seen    <= 1'b0;
-                bas_rank   <= 2'd0;
-                ext_found  <= 1'b0;
-                ecb_ok     <= 1'b0;
-                ecb_sig    <= 2'd0;
-                boot_after <= 1'b0;
-                busy       <= 1'b1;
-                st         <= H_MKRESCAN;
-            end
             H_MKRESCAN: begin
                 wr_meta       <= 1'b0;
                 wmode         <= WM_CFG;
-                rescan        <= !rs_new;
+                rescan        <= 1'b1;
                 found         <= 8'd0;
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
@@ -4143,7 +4055,6 @@ module sd_store #(
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
-                rs_seen       <= 1'b0;
                 drv_lst       <= 4'd0;
                 tape_listed   <= 1'b0;
                 tdir_cur      <= 28'd0;

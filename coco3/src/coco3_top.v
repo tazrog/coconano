@@ -192,13 +192,9 @@ module coco3_top (
     wire       rom_nocart;
     wire       bas_ok;            // a BASIC ROM has come off the card
     wire       no_basic = !bas_ok;
-    // ROM sets: the menu's pick, and sd_store's answer -- which set is in
-    // use, and whether the machine is being built from one right now.  While
-    // it is, the CPU is held and the menu does not count the ROM, emptied
-    // for the rebuild, as a card with no BASIC.
-    wire       act_rset, act_rstd, rs_seen, rs_std, rs_busy;
-    wire [6:0] rs_idx;
-    wire       menu_nobas = no_basic && !rs_busy;
+    // (ROM sets, and the rs_busy hold that went with them, were removed on
+    // 2026-11-30.)
+    wire       menu_nobas = no_basic;
     wire [6:0] act_idx;
     wire       decb_loaded;
     wire       dk_sig;
@@ -227,7 +223,7 @@ module coco3_top (
     always @(posedge pclk) begin
         if (!rst_n)                        coco_rst_cnt <= 16'd0;
         else if (act_reset || act_basic || cart_busy_rst || key_reset || key_hard
-                 || no_basic || rs_busy)
+                 || no_basic)
                                            coco_rst_cnt <= 16'd0;
         else if (!(&coco_rst_cnt))         coco_rst_cnt <= coco_rst_cnt + 16'd1;
     end
@@ -255,38 +251,61 @@ module coco3_top (
     // -----------------------------------------------------------------------
     // A real CoCo's RESET is a warm start, and the machine only cold-starts
     // when the warm-start flag at $0071 fails its check.  Pause is that warm
-    // reset, the moment the key goes down, and End, tapped twice within half a
-    // second, the cold start the menu's HARD RESET is -- one tap of End alone
-    // does nothing, so a stray press cannot wipe the machine.  They were a panel switch -- tap warm, hold one
+    // reset, the moment the key goes down; tapped twice within half a second
+    // it is the cold start the menu's HARD RESET is.  End, tapped twice, is
+    // the cold start too -- one tap of End alone does nothing.  Delete empties
+    // drives the same way: one tap one drive -- the DRIVE row's with the menu
+    // open, otherwise the one the CoCo is using -- and two taps all four.  They were a panel switch -- tap warm, hold one
     // second cold -- until 2026-11-25: its taps were missed too often, and the
     // switch is off the board now.  kbd_bridge finds both keys in the
     // keyboard's own HID report (0xA9).
     // one millisecond tick times every button (see buttons.v)
     wire btn_tick;
     button_ms_tick btick (.clk(pclk), .rst_n(rst_n), .tick(btn_tick));
-    wire kbd_pause, kbd_end;           // from kbd_bridge, below
-    reg  kbd_pause_d, kbd_end_d;
-    reg  [8:0]  end_win;               // counts down 0.5 s after the first tap, in ms
-                                       // (ms, not clocks: a 24-bit count did not fit)
-    wire end_press = kbd_end & ~kbd_end_d;
+    wire kbd_pause, kbd_end, kbd_del;  // from kbd_bridge, below
+    reg  kbd_pause_d, kbd_end_d, kbd_del_d;
+    // One half-second window for all three, in ms, and which key opened it:
+    // a second tap of the SAME key inside it is the double tap.  (One count
+    // rather than one a key: the 6309 edition stopped routing with three.)
+    reg  [8:0]  tap_win;
+    reg  [1:0]  tap_key;               // 1 Pause, 2 End, 3 Delete
+    reg         key_ej1, key_ejall;    // Delete: one drive, or all four
+    wire end_press   = kbd_end   & ~kbd_end_d;
+    wire pause_press = kbd_pause & ~kbd_pause_d;
+    wire del_press   = kbd_del   & ~kbd_del_d;
+    wire [1:0] tap_now = pause_press ? 2'd1 : end_press ? 2'd2 : 2'd3;
+    wire       tap_2nd = (tap_win != 9'd0) && (tap_key == tap_now);
     always @(posedge pclk or negedge rst_n) begin
         if (!rst_n) begin
-            kbd_pause_d <= 1'b0; kbd_end_d <= 1'b0;
+            kbd_pause_d <= 1'b0; kbd_end_d <= 1'b0; kbd_del_d <= 1'b0;
             key_reset   <= 1'b0; key_hard  <= 1'b0;
-            end_win     <= 9'd0;
+            key_ej1     <= 1'b0; key_ejall <= 1'b0;
+            tap_win     <= 9'd0; tap_key   <= 2'd0;
         end else begin
             kbd_pause_d <= kbd_pause;
             kbd_end_d   <= kbd_end;
-            key_reset   <= kbd_pause & ~kbd_pause_d;
+            kbd_del_d   <= kbd_del;
+            key_reset   <= 1'b0;
             key_hard    <= 1'b0;
-            if (end_press) begin
-                if (|end_win) begin    // the second tap: cold start
-                    key_hard <= 1'b1;
-                    end_win  <= 9'd0;
-                end else
-                    end_win  <= 9'd500;           // 0.5 s of btn_tick
-            end else if (|end_win && btn_tick)
-                end_win <= end_win - 9'd1;
+            key_ej1     <= 1'b0;
+            key_ejall   <= 1'b0;
+            if (pause_press || end_press || del_press) begin
+                if (tap_2nd) begin
+                    // the second tap: Pause or End, the cold start; Delete,
+                    // every drive
+                    if (tap_now == 2'd3) key_ejall <= 1'b1;
+                    else                 key_hard  <= 1'b1;
+                    tap_win <= 9'd0;
+                end else begin
+                    // the first: Pause a warm reset at once, Delete one drive
+                    // (which: see sd_store's mount_drv below), End nothing
+                    if (tap_now == 2'd1) key_reset <= 1'b1;
+                    if (tap_now == 2'd3) key_ej1   <= 1'b1;
+                    tap_win <= 9'd500;            // 0.5 s of btn_tick
+                    tap_key <= tap_now;
+                end
+            end else if ((tap_win != 9'd0) && btn_tick)
+                tap_win <= tap_win - 9'd1;
         end
     end
 
@@ -327,7 +346,7 @@ module coco3_top (
     wire [2:0]  menu_msg;
     wire [10:0] menu_name_addr;
     wire [7:0]  menu_name_char;
-    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_cust, b_prn;
+    wire [7:0]  n_total, b_disk, b_tape, b_rom, b_prn;
     // the menu's print viewer (menu.v, sd_store.v, menu_overlay.v)
     wire        view_on, view_req, view_ready, view_more;
     wire [7:0]  view_page;
@@ -562,11 +581,11 @@ module coco3_top (
         .cpu_e(cpu_e), .cpu_q(cpu_q),
         .e_falling(e_falling), .q_falling(q_falling), .mem_wait(mem_wait),
         .line_start(line_start), .pal(pal_mode), .line_cyc(line_cyc),
-        // Double speed from SETTINGS, except while the cassette motor runs:
-        // Colour BASIC times tape bits with CPU loops, so CLOAD and CSAVE
-        // fail at double speed on a real machine too.  Here it steps down by
-        // itself.  The boot turbo is the same bit, and steps down the same way.
-        .force_rate((settings[15:14] | {bt_on, 1'b0}) & {2{~(pia1_cra[5] & pia1_ca2)}}),
+        // The boot turbo (R1), except while the cassette motor runs: Colour
+        // BASIC times tape bits with CPU loops, so CLOAD and CSAVE fail at
+        // double speed.  (SETTINGS > SPEED POKE also drove this until it was
+        // removed on 2026-11-30; a program can still POKE the rate itself.)
+        .force_rate({bt_on, 1'b0} & {2{~(pia1_cra[5] & pia1_ca2)}}),
         .vdg_base(vdg_base), .sam_v(sam_v), .ty(map_ty)
     );
 
@@ -869,7 +888,7 @@ module coco3_top (
         // HARD RESET is a reboot, and a reboot of this machine is a machine
         // with nothing plugged into it.  Clearing the cold-start flag alone
         // would autostart the loaded cartridge again.
-        else if (act_hard || key_hard || act_rset) cart_loaded <= 1'b0;
+        else if (act_hard || key_hard)    cart_loaded <= 1'b0;
         // Only an image written into the cartridge window makes a cartridge.
         // This used to be any `cart_busy`, and sd_store is busy for other
         // things too -- HARD RESET's own $0071 write (H_HARD) on a card with
@@ -914,7 +933,7 @@ module coco3_top (
         .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
         .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
         .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok),
-        .key_pause(kbd_pause), .key_end(kbd_end)
+        .key_pause(kbd_pause), .key_end(kbd_end), .key_del(kbd_del)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -1222,7 +1241,14 @@ module coco3_top (
         .sec_ack(fdc_sec_ack), .sec_err(fdc_sec_err),
         .secw_req(fdc_secw_req), .secw_ack(fdc_secw_ack), .secw_err(fdc_secw_err),
         .wbuf_we(fdc_wbuf_we), .wbuf_addr(fdc_wbuf_addr), .wbuf_data(fdc_wbuf_data),
-        .media_present(dsk_mounted),
+        // Any drive holding a disk, not dsk_mounted: that says only that the
+        // CURRENT drive's map is loaded, and emptying the current drive
+        // (Delete, or LEFT in DISKS) left it low, so every read -- of a drive
+        // that still held a disk too -- failed here before sd_store, which
+        // loads another drive's map on demand, ever saw it (owner's report,
+        // 2026-11-30: drive 0 ejected, then DIR 1 found nothing).  A read of
+        // an empty drive is refused by sd_store instead (sec_err).
+        .media_present(|drv_have),
         .buf_addr(fdc_buf_addr), .buf_data(fdc_buf_data),
         .irq(fdc_irq), .drq(fdc_drq),
         .halt_req(fdc_halt), .nmi_req(fdc_nmi)
@@ -1343,7 +1369,6 @@ module coco3_top (
         .ren_idx(act_idx), .ren_fail(ren_fail), .ren_why(ren_why),
         .drv_have(drv_have), .drv_idxs(drv_idxs), .act_drive(act_drive), .mk_stat(mk_stat), .new_num(new_num),
         .msg(menu_msg), .no_basic(menu_nobas),
-        .rs_idx(rs_idx), .rs_seen(rs_seen), .rs_std(rs_std),
         .cfg_present(cfg_present), .cfg_valid(set_valid),
         .view_on(view_on), .view_ready(view_ready), .view_start(view_start),
         .view_len(view_len), .view_end(view_end),
@@ -1424,14 +1449,17 @@ module coco3_top (
         .sd_clk(spi_clk), .sd_mosi(spi_mosi), .sd_miso(spi_miso), .sd_cs(spi_cs),
         .slot(sd_slot),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust), .b_prn(b_prn),
+        .b_prn(b_prn),
         .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
         .view_len(view_len), .view_more(view_more),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
         .load_req(act_load || (au_go && (au_kind == 2'd0))),
         .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
         .tape_req(act_tape || (au_go && (au_kind == 2'd2))),
-        .mount_drv(au_go ? 2'd0 : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
+        // Delete with the menu closed empties the drive the CoCo is using
+        // (cur_drv: the one Disk BASIC last read, wrote or had mounted),
+        // not the menu's DRIVE row, which nobody can see then.
+        .mount_drv(au_go ? 2'd0 : (key_ej1 && !menu_open) ? cur_drv : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
         .mkdisk_req(act_mkdisk), .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(act_cd), .cd_up(act_cdup), .cd_home(act_cdhome), .cd_cat(act_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(cat_dir_bits),
@@ -1439,9 +1467,8 @@ module coco3_top (
         .tape_listed(tape_listed),
         .ren_req(act_ren), .ren_keys(ren_keys), .ren_ok(ren_ok),
         .ren_err(ren_err), .ren_why(ren_why),
-        .eject_req(act_eject), .forget_req(act_basic), .hard_req(act_hard || key_hard),
-        .rset_req(act_rset), .rset_std(act_rstd), .rs_idx(rs_idx), .rs_seen(rs_seen),
-        .rs_std(rs_std), .rs_busy(rs_busy),
+        .eject_req(act_eject || key_ej1), .eject_all_req(key_ejall),
+        .forget_req(act_basic), .hard_req(act_hard || key_hard),
         .act_idx(au_go ? au_idx : act_idx),
         .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
         .au_name(au_name), .au_go(au_go),
@@ -1578,7 +1605,7 @@ module coco3_top (
         .act_ren(act_ren), .ren_keys(ren_keys), .ren_edit(ren_edit),
         .ren_pos(ren_pos), .ren_fail(ren_fail),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust), .b_prn(b_prn),
+        .b_prn(b_prn),
         .view_ready(view_ready), .view_len(view_len), .view_more(view_more),
         .view_end(view_end), .view_on(view_on), .view_req(view_req),
         .view_page(view_page), .view_start(view_start),
@@ -1596,7 +1623,6 @@ module coco3_top (
         .cd_busy(cd_busy),
         .act_cd(act_cd), .act_cdup(act_cdup), .act_cdhome(act_cdhome), .act_cat(act_cat),
         .act_reset(act_reset), .act_hard(act_hard), .act_basic(act_basic),
-        .act_rset(act_rset), .act_rstd(act_rstd),
         .msg(menu_msg), .boot_guard(boot_guard)
     );
 
@@ -1714,6 +1740,8 @@ module coco3_top (
                 vid_wait <= vid_wait + 28'd1;
         end
     end
+
+
 
     // SETTINGS > HDMI AUDIO off (bit 6): silence on HDMI only.  The samples
     // still flow, so the packets and the clock regeneration are untouched and

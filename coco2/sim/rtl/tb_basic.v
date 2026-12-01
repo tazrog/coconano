@@ -20,14 +20,11 @@ module tb_basic;
     sd_card_model #(.IMAGE("card.img")) card (
         .sck(sd_clk), .mosi(sd_mosi), .cs_n(sd_cs), .miso(sd_miso));
 
-    wire [7:0] n_total, b_disk, b_tape, b_rom, b_cust, wr_data;
+    wire [7:0] n_total, b_disk, b_tape, b_rom, b_prn, wr_data;
     wire [15:0] wr_addr;
     wire wr_en;
     reg  load_req = 0;
-    reg  rset_req = 0, rset_std = 0;
     reg  forget_req = 0, hard_req = 0;
-    wire [6:0] rs_idx;
-    wire rs_seen, rs_std;
     reg  [6:0] act_idx = 0;
     // what a load put into the cartridge window at $C000
     reg  [7:0] cart0 = 0, cart1 = 0;
@@ -39,18 +36,15 @@ module tb_basic;
     sd_store dut (
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
-        .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
+        .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom), .b_prn(b_prn),
         .name_addr(11'd0), .name_char(),
         .load_req(load_req), .mount_req(1'b0), .mount_drv(2'd0),
-        .tape_req(1'b0), .eject_req(1'b0), .mkdisk_req(1'b0),
+        .tape_req(1'b0), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(1'b0),
         .mk_stat(), .new_num(),
         .cd_req(1'b0), .cd_up(1'b0), .cd_home(1'b0), .cd_cat(2'd0),
         .fold_cat(), .fold_depth(), .dir_bits(), .cd_busy(), .dsk_listed(),
         .drv_listed(), .tape_listed(),
         .forget_req(forget_req), .hard_req(hard_req), .act_idx(act_idx),
-        .rset_req(rset_req), .rset_std(rset_std), .rs_idx(rs_idx), .rs_seen(rs_seen),
-        .rs_std(rs_std), .rs_busy(),
         .ren_req(1'b0), .ren_keys(48'd0), .ren_ok(), .ren_err(), .ren_why(),
         .busy(busy), .busy_wronly(), .wr_slot(1'b1), .wr_addr(wr_addr), .wr_data(wr_data), .wr_en(wr_en),
         .rom_addr(rom_addr), .rom_we(rom_we), .decb_loaded(decb_loaded),
@@ -126,18 +120,6 @@ module tb_basic;
         end
     endtask
 
-    // Pick a ROM set, the way menu.v does: a folder of /CUSTOM, or STANDARD.
-    // The machine saves it and is built again, so wait for all of that.
-    task pickset(input integer ix, input integer std);
-        begin
-            act_idx = ix; rset_std = std; rset_req = 1;
-            @(posedge clk); #1; rset_req = 0;
-            repeat (27000 * 20) @(posedge clk);
-            wait_idle(4000);
-            repeat (27000) @(posedge clk);
-            wait_idle(4000);
-        end
-    endtask
 
     task report;
         begin
@@ -152,9 +134,8 @@ module tb_basic;
             $display("VEC %02x%02x", win[14'h3FFE], win[14'h3FFF]);
             $display("CART %0d %02x%02x %0d %0d %0d",
                  cart_seen, cart0, cart1, decb_loaded, rom_nocart, dk_sig);
-            $display("RS %0d %0d %0d %0d %07x", rs_std, rs_seen, rs_idx, dut.rs_bad, dut.rs_clust);
             sums;
-            $display("ENTRIES %0d %0d %0d", n_total, b_rom, b_cust);
+            $display("ENTRIES %0d %0d %0d", n_total, b_rom, b_prn);
             $write("DIRS");
             for (i = 0; i < 128; i = i + 1) if (dut.is_dir_v[i]) $write(" %0d", i);
             $write("\n");
@@ -181,7 +162,7 @@ module tb_basic;
         for (i = 0; i < 4; i = i + 1) $write(" %02x", win[14'h2000 + i]);
         $write("\n");
         $display("VEC %02x%02x", win[14'h3FFE], win[14'h3FFF]);
-        $display("ENTRIES %0d %0d %0d", n_total, b_rom, b_cust);
+        $display("ENTRIES %0d %0d %0d", n_total, b_rom, b_prn);
         $display("CART %0d %02x%02x %0d %0d %0d",
                  cart_seen, cart0, cart1, decb_loaded, rom_nocart, dk_sig);
         sums;
@@ -203,13 +184,6 @@ module tb_basic;
                  cart_seen, cart0, cart1, decb_loaded, rom_nocart, dk_sig);
             sums;
         end
-        // +rset=<n>: pick the folder at entry n as the ROM set; +rstd: STANDARD
-        if ($value$plusargs("rset=%d", i)) begin
-            nrom = 0; cart_seen = 0;
-            pickset(i, 0);
-            $display("-- picked");
-            report;
-        end
         // +hard: HARD RESET; +forget: the menu's ROM row.  The cartridge
         // window is wiped first, so what is there after was loaded again.
         if ($test$plusargs("hard") || $test$plusargs("forget")) begin
@@ -223,13 +197,6 @@ module tb_basic;
             $display("-- picked");
             report;
         end
-        if ($test$plusargs("rstd")) begin
-            nrom = 0; cart_seen = 0;
-            pickset(0, 1);
-            $display("-- picked");
-            report;
-        end
-        $display("RS %0d %0d %0d %0d %07x", rs_std, rs_seen, rs_idx, dut.rs_bad, dut.rs_clust);
         $write("DIRS");
         for (i = 0; i < 128; i = i + 1) if (dut.is_dir_v[i]) $write(" %0d", i);
         $write("\n");

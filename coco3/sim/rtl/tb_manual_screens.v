@@ -28,7 +28,7 @@ module tb_manual_screens;
 
     integer level, sel, fbase, ffiles, ffirst, rows, settings, foldcat, fdepth,
             drv_have, act_drive, mk_stat, newnum, msg, no_basic,
-            tape_m, tape_ix, tape_h, tape_end, rs_seen, rs_std, rs_ix,
+            tape_m, tape_ix, tape_h, tape_end,
             ren_edit, ren_pos, ren_idx, ren_fail, ren_why, cfg_present, cfg_valid;
     reg [127:0] dirs;
     reg [27:0]  drv_idxs;
@@ -48,7 +48,6 @@ module tb_manual_screens;
         .no_basic(no_basic[0]),
         .cfg_present(cfg_present[0]), .cfg_valid(cfg_valid[0]),
         .tape_mounted(tape_m[0]), .tape_idx(tape_ix[6:0]), .tape_home(tape_h[0]), .tape_atend(tape_end[0]),
-        .rs_idx(rs_ix[6:0]), .rs_seen(rs_seen[0]), .rs_std(rs_std[0]),
         .name_addr(name_addr), .name_char(name_char), .cg_addr(cg_addr), .cg_data(cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb));
 
@@ -72,7 +71,6 @@ module tb_manual_screens;
         arg("msg", msg, 0);       arg("nobasic", no_basic, 0);
         arg("tapem", tape_m, 0);  arg("tapeix", tape_ix, 0);
         arg("tapeh", tape_h, 1);  arg("tapeend", tape_end, 0);
-        arg("rsseen", rs_seen, 0); arg("rsstd", rs_std, 0); arg("rsix", rs_ix, 0);
         arg("renedit", ren_edit, 0); arg("renpos", ren_pos, 0); arg("renidx", ren_idx, 0);
         arg("renfail", ren_fail, 0); arg("renwhy", ren_why, 0);
         arg("cfgp", cfg_present, 1); arg("cfgv", cfg_valid, 1);

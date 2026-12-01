@@ -19,6 +19,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fatimg  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RTL = os.path.join(ROOT, "sim", "rtl")
@@ -74,19 +77,52 @@ class Mounted:
                         "--no-user-interaction"], capture_output=True)
 
 
+class Card:
+    """The image's files for a with block: loop-mounted where udisksctl may,
+    otherwise read straight out of the image (tools/fatimg.py)."""
+    def __init__(self, img):
+        self.img = img
+
+    def __enter__(self):
+        try:
+            self.m = Mounted(self.img)
+            self.dir = self.m.__enter__()
+        except subprocess.CalledProcessError:
+            self.m = None
+        return self
+
+    def __exit__(self, *exc):
+        if self.m:
+            self.m.__exit__(*exc)
+
+    def read(self, rel):
+        if self.m is None:
+            return fatimg.read_file(self.img, rel)
+        with open(os.path.join(self.dir, rel), "rb") as f:
+            return f.read()
+
+    def there(self, rel):
+        if self.m is None:
+            return fatimg.exists(self.img, rel)
+        return os.path.exists(os.path.join(self.dir, rel))
+
+
 def make_card(img):
     with open(img, "wb") as f:
         f.truncate(40 * 1024 * 1024)
     subprocess.run(["mkfs.vfat", "-F", "32", "-s", "1", "-n", "COCO2", img],
                    check=True, capture_output=True)
-    with Mounted(img) as card:
-        for rel, data in FILES.items():
-            p = os.path.join(card, rel)
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, "wb") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
+    try:
+        with Mounted(img) as card:
+            for rel, data in FILES.items():
+                p = os.path.join(card, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(data)
+                    f.flush()
+                    os.fsync(f.fileno())
+    except subprocess.CalledProcessError:   # no loop mount here: write it directly
+        fatimg.make_image(img, FILES)
 
 
 FAILS = []
@@ -103,13 +139,21 @@ def main():
     img = os.path.join(work, "card.img")
     make_card(img)
     vvp = os.path.join(work, "tb.vvp")
-    subprocess.run(["iverilog", "-g2012", "-o", vvp, "-s", "tb_sdfold",
-                    os.path.join(RTL, "tb_sdfold.v"),
-                    os.path.join(RTL, "sd_card_model.v"),
-                    os.path.join(ROOT, "src", "sd", "sd_store.v"),
-                    os.path.join(ROOT, "src", "sd", "sd_spi.v")],
-                   check=True)
-    sim = subprocess.run(["vvp", "-n", vvp], cwd=work, capture_output=True, text=True)
+    srcs = [os.path.join(RTL, "tb_sdfold.v"), os.path.join(RTL, "sd_card_model.v"),
+            os.path.join(ROOT, "src", "sd", "sd_store.v"),
+            os.path.join(ROOT, "src", "sd", "sd_spi.v")]
+    # Icarus if it is there, otherwise Verilator (-D__ICARUS__: the same
+    # behavioural stand-ins)
+    if shutil.which("iverilog"):
+        subprocess.run(["iverilog", "-g2012", "-o", vvp, "-s", "tb_sdfold"] + srcs, check=True)
+        cmd = ["vvp", "-n", vvp]
+    else:
+        subprocess.run(["verilator", "--binary", "-j", "0", "--timing", "-Wno-fatal",
+                        "-Wno-lint", "-Wno-style", "-D__ICARUS__", "--top-module", "tb_sdfold",
+                        "--Mdir", os.path.join(work, "obj"), "-o", vvp] + srcs,
+                       check=True, stdout=subprocess.DEVNULL)
+        cmd = [vvp]
+    sim = subprocess.run(cmd, cwd=work, capture_output=True, text=True)
     print(sim.stdout)
     if "RTL ALL PASSED" not in sim.stdout:
         FAILS.append("the testbench")
@@ -118,13 +162,8 @@ def main():
     fsck = subprocess.run(["fsck.vfat", "-n", img], capture_output=True, text=True)
     check(fsck.returncode == 0, "fsck.vfat finds nothing wrong"
           + ("" if fsck.returncode == 0 else ":\n" + fsck.stdout))
-    with Mounted(img) as card:
-        def read(rel):
-            with open(os.path.join(card, rel), "rb") as f:
-                return f.read()
-
-        def there(rel):
-            return os.path.exists(os.path.join(card, rel))
+    with Card(img) as card:
+        read, there = card.read, card.there
 
         check(there("DISKS/UTIL/ZORK2.DSK") and not there("DISKS/UTIL/ZORK.DSK"),
               "ZORK.DSK was renamed ZORK2.DSK, in UTIL")

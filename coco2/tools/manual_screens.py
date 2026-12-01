@@ -24,7 +24,8 @@ import gen_menu_text  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, "..", "docs", "img", "menu")
-SRC = ["sim/rtl/tb_manual_screens.v", "src/video/menu_overlay.v",
+# src/edition.v first, as in build.tcl: the menu as the machine has it (no rename)
+SRC = ["src/edition.v", "sim/rtl/tb_manual_screens.v", "src/video/menu_overlay.v",
        "src/video/video_timing.v", "src/mem/coco_memory.v", "sim/rtl/gowin_prims.v"]
 
 # Catalogue entries, as the card scan would number them: CARTS, then DISKS,
@@ -57,8 +58,8 @@ PRINT_PAGE = (
     "Lower case prints too, on the T1 character set.\r\n"
 ).encode()
 # Name slots (name RAM 1344 + slot*8, see tools/gen_menu_text.py): 0 and 1 the folders
-# named in the title bar, 2 STANDARD, 4-7 the disk in each drive.
-SLOTS = {0: "ARCADE", 1: "CLASSIC", 2: "STANDARD", 4: "ADVENTUR", 5: "MYWORK"}
+# named in the title bar, 4-7 the disk in each drive.
+SLOTS = {0: "ARCADE", 1: "CLASSIC", 4: "ADVENTUR", 5: "MYWORK"}
 
 
 def dirbits(*ix):
@@ -75,45 +76,39 @@ def keys(word):
 
 
 CART = dict(level=1, fbase=0, ffiles=8, ffirst=1, rows=9, dirs=dirbits(0))
-DISK = dict(level=2, fbase=10, ffiles=7, ffirst=4, rows=11, dirs=dirbits(10),
+DISK = dict(level=2, fbase=10, ffiles=7, ffirst=3, rows=10, dirs=dirbits(10),
             drvhave=3, drvidxs="%x" % (11 | (14 << 7)))
 TAPE = dict(level=3, fbase=20, ffiles=6, ffirst=1, rows=7, tapem=1, tapeix=24)
-ROMS = dict(level=4, fbase=40, ffiles=4, ffirst=2, rows=6, dirs=dirbits(40, 41))
-PRN  = dict(level=6, fbase=60, ffiles=3, ffirst=1, rows=4)
+PRN  = dict(level=5, fbase=60, ffiles=3, ffirst=1, rows=4)
 
 # name: the menu's state for that picture
 SCENES = {
-    "home":         dict(level=0, sel=1, rows=10),
-    "home_saved":   dict(level=0, sel=5, rows=10, msg=4),
+    "home":         dict(level=0, sel=1, rows=9),
+    "home_saved":   dict(level=0, sel=4, rows=9, msg=4),
     "carts":        dict(CART, sel=3),
     "carts_folder": dict(level=1, fbase=30, ffiles=4, ffirst=1, rows=5, sel=2,
                          foldcat=0, fdepth=1, dirs=dirbits(30)),
     "carts_empty":  dict(level=1, fbase=0, ffiles=0, ffirst=1, rows=2, sel=1, msg=5),
-    "disks":        dict(DISK, sel=6),
+    "disks":        dict(DISK, sel=5),
     "disks_drive1": dict(DISK, sel=1, actdrive=1),
-    "disks_new":    dict(DISK, sel=3, mkstat=2, newnum=2),
-    "disks_mounted": dict(DISK, sel=7, msg=3),
+    "disks_new":    dict(DISK, sel=2, mkstat=2, newnum=2),
+    "disks_mounted": dict(DISK, sel=6, msg=3),
     "tapes":        dict(TAPE, sel=5, tapeh=1),
     "tapes_mid":    dict(TAPE, sel=5, tapeh=0),
     "tapes_end":    dict(TAPE, sel=5, tapeh=0, tapeend=1),
     "tapes_ready":  dict(TAPE, sel=4, tapeix=23, tapeh=1, msg=6),
-    "romsets":      dict(ROMS, sel=3, rsseen=1, rsix=40),
-    "romsets_std":  dict(ROMS, sel=1, rsstd=1),
-    "settings":     dict(level=5, sel=1, rows=8, settings=0x0001),
-    "settings_monitor": dict(level=5, sel=5, rows=8, settings=0x2001, msg=7),
+    "settings":     dict(level=4, sel=1, rows=7, settings=0x0001),
+    "settings_monitor": dict(level=4, sel=5, rows=7, settings=0x2001, msg=7),
     "prints":       dict(PRN, sel=2),
     "prints_view":  dict(PRN, sel=1, viewon=1, renidx=60, viewlen=len(PRINT_PAGE)),
     "prints_view2": dict(PRN, sel=1, viewon=1, renidx=60, viewlen=len(PRINT_PAGE),
                          viewstart=PRINT_PAGE.index(b"60 PRINT")),
-    "rename":       dict(TAPE, sel=5, tapeh=1, renedit=1, renpos=4, renidx=24, renkeys=keys("GAME")),
-    "rename_ok":    dict(TAPE, sel=5, tapeh=1, msg=2),
-    "rename_used":  dict(TAPE, sel=5, tapeh=1, msg=2, renfail=1, renwhy=0),
-    "no_basic":     dict(level=4, fbase=50, ffiles=5, ffirst=2, rows=7, sel=0, nobasic=1),
+    "no_basic":     dict(level=0, sel=0, rows=9, nobasic=1),
 }
 
 
 def names_hex():
-    # the RAM as the bitstream starts it -- the menu's labels and STANDARD --
+    # the RAM as the bitstream starts it -- the menu's labels --
     # then what the card scan and the drives put in it
     ram = gen_menu_text.image()
     for ix, nm in NAMES.items():
@@ -147,14 +142,27 @@ def main(only=None):
                 shutil.copy(src, os.path.join(work, hx))
                 break
     exe = os.path.join(work, "tb")
-    subprocess.check_call(["iverilog", "-g2012", "-I", "src", "-I", "src/video",
-                           "-o", exe] + SRC, cwd=ROOT)
+    # Icarus Verilog if it is there, otherwise Verilator (the same testbench,
+    # the same plusargs; it takes longer to build and less to run)
+    if shutil.which("iverilog"):
+        subprocess.check_call(["iverilog", "-g2012", "-I", "src", "-I", "src/video",
+                               "-o", exe] + SRC, cwd=ROOT)
+        run = ["vvp", "-n", exe]
+    else:
+        # -D__ICARUS__: the RTL's behavioural stand-ins (the character ROM's
+        # $readmemh in place of a Gowin DPB), as under Icarus
+        subprocess.check_call(["verilator", "--binary", "-j", "0", "--timing",
+                               "-Wno-fatal", "-Wno-lint", "-Wno-style", "-D__ICARUS__",
+                               "-Isrc", "-Isrc/video", "--top-module", "tb_manual_screens",
+                               "--Mdir", os.path.join(work, "obj"), "-o", exe] + SRC,
+                              cwd=ROOT, stdout=subprocess.DEVNULL)
+        run = [exe]
     W, H, PAD, SCALE = 720, 480, 10, 2
     for name, st in SCENES.items():
         if only and name not in only:
             continue
         args = ["+%s=%s" % (k, v) for k, v in st.items()]
-        subprocess.check_call(["vvp", "-n", exe] + args, cwd=work, stdout=subprocess.DEVNULL)
+        subprocess.check_call(run + args, cwd=work, stdout=subprocess.DEVNULL)
         frame = {}
         for line in open(os.path.join(work, "menu_frame.txt")):
             x, y, c = line.split()

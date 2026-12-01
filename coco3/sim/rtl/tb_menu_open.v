@@ -1,8 +1,9 @@
 // When does the menu put itself on screen?
 //
 // The rule, from 260920.05a: a machine that found a BASIC boots straight into
-// it and never shows this; a machine that did not shows it, on the COCO ROMS
-// list, and takes it away again the moment a ROM turns up.  menu.v alone, with
+// it and never shows this; a machine that did not shows it, on the home page
+// (whose message row says there is no BASIC -- the ROM list it used to open
+// on went on 2026-11-30), and takes it away again the moment a ROM turns up.  menu.v alone, with
 // everything else tied off.
 `timescale 1ns/1ps
 `default_nettype none
@@ -15,7 +16,7 @@ module tb_menu_open;
 
     wire menu_open;
     wire [2:0] level;
-    localparam L_ROOT = 3'd0, L_ROM = 3'd4;
+    localparam L_ROOT = 3'd0;
 
     menu dut (
         .clk(clk), .rst_n(rst_n),
@@ -27,7 +28,6 @@ module tb_menu_open;
         .key_right(1'b0), .key_left(1'b0), .key_pos(6'd0), .key_pos_stb(1'b0),
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd6), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
-        .b_cust(8'd4),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .drv_have(4'd0), .drv_idxs(28'd0), .drv_listed(4'd0), .key_rew(1'b0),
         .set_loaded(16'h0001), .set_valid(1'b0),
@@ -61,10 +61,10 @@ module tb_menu_open;
         check(!menu_open, "with a BASIC, nothing on screen after half a second");
         ms(2000);
         check(!menu_open, "nor after two and a half, past the boot guard");
-        key_menu = 1; ms(1); key_menu = 0; ms(1);
-        check(menu_open && level == L_ROOT, "F12 still opens it, at the root");
-        key_esc = 1; ms(1); key_esc = 0; ms(1);
-        check(!menu_open, "and Escape at the root closes it again");
+        @(negedge clk) key_menu = 1; @(negedge clk) key_menu = 0; ms(1);   // one clock edge, as the keyboard sends it
+        check(menu_open && level == L_ROOT, "F12 still opens it, at the home page");
+        @(negedge clk) key_menu = 1; @(negedge clk) key_menu = 0; ms(1);   // one clock edge, as the keyboard sends it
+        check(!menu_open, "and F12 again closes it");
 
         // ---- a card with NO BASIC ----------------------------------------
         rst_n = 0; repeat (8) @(posedge clk); #1;
@@ -73,14 +73,16 @@ module tb_menu_open;
         check(!menu_open, "with no BASIC, still nothing during the boot guard");
         ms(2000);
         check(menu_open, "but it puts itself up once the guard is over");
-        check(level == L_ROM, "on the COCO ROMS list, which is what is wanted");
+        check(level == L_ROOT, "on the home page, under the no-BASIC notice");
+        @(negedge clk) key_menu = 1; @(negedge clk) key_menu = 0; ms(1);   // one clock edge, as the keyboard sends it
+        check(menu_open && level == L_ROOT, "F12 cannot close it: there is nothing to go back to");
 
         // ---- and a ROM turns up ------------------------------------------
         no_basic = 0; ms(1);
         check(!menu_open, "and takes itself away the moment a ROM is loaded");
         ms(100);
         check(!menu_open, "staying away");
-        key_menu = 1; ms(1); key_menu = 0; ms(1);
+        @(negedge clk) key_menu = 1; @(negedge clk) key_menu = 0; ms(1);   // one clock edge, as the keyboard sends it
         check(menu_open && level == L_ROOT, "F12 works normally afterwards");
 
         if (fails == 0) $display("\nMENU ALL PASSED");

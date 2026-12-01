@@ -202,8 +202,8 @@ def folder_cluster(img, path):
 
 
 def pickset(vvp, work, img, arg, keep=None):
-    """Power up on this card, then pick a ROM set off the list (+rset=<n> or
-    +rstd) as the menu does; what the machine is afterwards."""
+    """Power up on this card, then do what the extra arguments say (+hard,
+    +forget) as the menu does; what the machine is afterwards."""
     shutil.copy(img, os.path.join(work, "card.img"))
     args = [arg] if isinstance(arg, str) else list(arg)
     out = subprocess.run(["vvp", "-n", vvp, *args], cwd=work,
@@ -226,93 +226,30 @@ def pickset(vvp, work, img, arg, keep=None):
 
 
 def romsets(vvp, work):
-    """ROM sets: folders of /CUSTOM, each a whole machine like /ROMS, picked
-    off the COCO ROMS list, saved in COCO2.CFG bytes 10-13 and built from at
-    every power-up after."""
+    """ROM sets are gone (2026-11-30): the menu's ROM SETS / CUSTOM ROMS page
+    and the machine's support for building itself from a folder of /CUSTOM.
+    A card made for the old builds -- sets in /CUSTOM, and a COCO2.CFG whose
+    bytes 10-13 still name one -- must come up on /ROMS, list nothing from
+    /CUSTOM, and leave those bytes zero the next time the settings are saved."""
     std = {"ROMS/COCOBAS.ROM": rom("TAND", 16384),
            "ROMS/DISK11.ROM": b"DK" + rom("xx", 8192, basic=False)[2:]}
     nano = {"CUSTOM/NANO/NANOBAS.ROM": rom("NANO", 16384),
-            "CUSTOM/NANO/DISKNANO.ROM": b"DK" + rom("nd", 8192, basic=False)[2:]}
-    halves = {"CUSTOM/HALVES/BAS13.ROM": rom("CB13", 8192),
-              "CUSTOM/HALVES/EXTBAS11.ROM": b"EX" + rom("e1", 8192, basic=False)[2:]}
-    loose = {"CUSTOM/ALONE.ROM": rom("ALON", 8192, basic=False),
-             "CUSTOM/NOBASIC/HDBDOS.ROM": b"DK" + rom("hb", 8192, basic=False)[2:]}
+            "CUSTOM/NANO/DISKNANO.ROM": b"DK" + rom("nd", 8192, basic=False)[2:],
+            "CUSTOM/ALONE.ROM": rom("ALON", 8192, basic=False)}
 
-    print("\nROM sets: folders of /CUSTOM")
+    print("\nno ROM sets: /CUSTOM is not read")
     img = os.path.join(work, "sets.img")
-    make_card(img, {**std, **nano, **halves, **loose}, boot=0)
+    make_card(img, {**std, **nano}, boot=0)
+    set_boot(img, folder_cluster(img, "CUSTOM/NANO"))   # an old build's saved set
     g = run(vvp, work, img)
-    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
-    sets = [d for d in (int(x) for x in g.get("DIRS", [])) if d >= b_cust_]
+    n_tot, b_rom_, b_prn_ = (int(x) for x in g["ENTRIES"])
     check(g.get("OK") == ["1"] and hexof(g.get("EXT", [])) == "TAND",
-          f"with nothing chosen it is /ROMS' machine (read {hexof(g.get('EXT', []))!r})")
-    check(len(sets) == 3, f"/CUSTOM lists its three folders as folders ({sets})")
-    check(g.get("RS", [""])[0] == "1", "and STANDARD is the set in use")
-    if len(sets) != 3:
-        return
-    nano_ix, halves_ix, nob_ix = sets     # in the order the card was written
-
-    print("\n   picking /CUSTOM/NANO")
-    after = os.path.join(work, "sets_nano.img")
-    got = pickset(vvp, work, img, f"+rset={nano_ix}", keep=after)
-    check(hexof(got.get("EXT", [])) == "NANO",
-          f"the machine is rebuilt on the set's BASIC (read {hexof(got.get('EXT', []))!r})")
-    check(got.get("VEC") == ["a027"], "with its reset vector at $BFFE")
-    check(got.get("OK") == ["1"], "and it runs")
-    check(got.get("CART", ["0", "0000"])[1] == "444b",
-          f"the set's own disk ROM goes on top ({got.get('CART')})")
-    rs = got.get("RS", ["?"] * 5)
-    check(rs[0] == "0" and rs[1] == "1" and rs[2] == str(nano_ix),
-          f"the list marks NANO as the set in use ({rs})")
-    want = folder_cluster(after, "CUSTOM/NANO")
-    check(cfg_boot_of(after) == want,
-          f"COCO2.CFG bytes 10-13 hold the folder's cluster ({cfg_boot_of(after)}, want {want})")
-
-    print("\n   the power-up after it")
-    g = run(vvp, work, after)
-    check(g.get("OK") == ["1"] and hexof(g.get("EXT", [])) == "NANO",
-          f"comes straight up on the set (read {hexof(g.get('EXT', []))!r})")
-    check(cart_at(g) == "444b", f"with its disk ROM ({cart_at(g)})")
-    check(g.get("RS", ["?"])[0] == "0", "STANDARD is not marked")
-
-    print("\n   STANDARD again")
-    back = os.path.join(work, "sets_back.img")
-    got = pickset(vvp, work, after, "+rstd", keep=back)
-    check(hexof(got.get("EXT", [])) == "TAND",
-          f"/ROMS' machine is back (read {hexof(got.get('EXT', []))!r})")
-    check(cfg_boot_of(back) == 0, f"and COCO2.CFG forgets the set ({cfg_boot_of(back)})")
-
-    print("\n   a set of two 8 KB halves")
-    got = pickset(vvp, work, img, f"+rset={halves_ix}")
-    check(hexof(got.get("COL", [])) == "CB13" and hexof(got.get("EXT", []))[:2] == "EX",
-          f"Color BASIC at $A000 and its Extended half at $8000, both from the set "
-          f"({hexof(got.get('COL', []))!r}, {hexof(got.get('EXT', []))!r})")
-    check(got.get("CART", ["0", "0000", "1"])[2] == "0",
-          f"and no disk ROM left over from the machine before ({got.get('CART')})")
-
-    print("\n   a set with no BASIC in it")
-    got = pickset(vvp, work, img, f"+rset={nob_ix}")
-    check(got.get("OK") == ["0"],
-          "holds the CPU and puts the menu up, as a card with no BASIC does")
-
-    print("\n   a set whose folder has gone")
-    gone = os.path.join(work, "sets_gone.img")
-    make_card(gone, {**std, "CUSTOM/ALONE.ROM": rom("ALON", 8192, basic=False)}, boot=0)
-    set_boot(gone, first_cluster(gone, "CUSTOM", "ALONE.ROM"))     # a file, not a folder
-    g = run(vvp, work, gone)
-    check(g.get("OK") == ["1"] and hexof(g.get("EXT", [])) == "TAND",
-          f"falls back to /ROMS (read {hexof(g.get('EXT', []))!r})")
-    check(g.get("RS", ["?"] * 4)[3] == "1", "and knows the saved set was no good")
-
-    print("\n   a set picked on a card with no COCO2.CFG")
-    nocfg = os.path.join(work, "sets_nocfg.img")
-    make_card(nocfg, {**std, **nano})
-    g = run(vvp, work, nocfg)
-    ix = [int(x) for x in g.get("DIRS", [])][0]
-    got = pickset(vvp, work, nocfg, f"+rset={ix}", keep=nocfg)
-    check(hexof(got.get("EXT", [])) == "NANO", f"rebuilt on the set ({hexof(got.get('EXT', []))!r})")
-    check(cfg_boot_of(nocfg) == folder_cluster(nocfg, "CUSTOM/NANO"),
-          "and COCO2.CFG was made to hold it")
+          f"a saved set is ignored: /ROMS' machine (read {hexof(g.get('EXT', []))!r})")
+    check(cart_at(g) == "444b", f"with /ROMS' disk ROM on top ({cart_at(g)})")
+    check(b_prn_ - b_rom_ == 2 and n_tot == b_prn_,
+          f"only /ROMS' two files are catalogued, nothing of /CUSTOM ({g['ENTRIES']})")
+    check(not [d for d in (int(x) for x in g.get("DIRS", [])) if d >= b_rom_],
+          "and no folder of /CUSTOM is listed")
 
 
 def nano_pair():
@@ -358,19 +295,6 @@ def combined(vvp, work):
         check(c[1] == "444b" and c[2] == "1" and c[3] == "0",
               f"kept as a disk ROM, not dropped as a cartridge ({c})")
 
-    print("   as a ROM set")
-    img2 = os.path.join(work, "comb_set.img")
-    make_card(img2, {"ROMS/COCOBAS.ROM": rom("TAND", 16384),
-                     "CUSTOM/NANO/NANOBDOS.ROM": both}, boot=0)
-    g = run(vvp, work, img2)
-    ix = [int(x) for x in g.get("DIRS", [])][0]
-    check(g.get("SUMS", ["?", "?"])[1] == "0", "STANDARD: no disk ROM on this card")
-    for what, args in (("picked", [f"+rset={ix}"]),
-                       ("then HARD RESET", [f"+rset={ix}", "+hard"])):
-        got = pickset(vvp, work, img2, args)
-        check(got.get("SUMS") == [str(sb), str(sd)] and got.get("CART", ["0"] * 3)[2] == "1",
-              f"{what}: the set's BASIC and its disk ROM ({got.get('SUMS')})")
-
     print("   beside a separate disk ROM")
     img3 = os.path.join(work, "comb_dk.img")
     dk = b"DK" + rom("zz", 8192, basic=False)[2:]
@@ -392,17 +316,11 @@ def combined(vvp, work):
     print("   a custom disk ROM without DISK EXTENDED in it")
     img6 = os.path.join(work, "comb_mydos.img")
     mydos = b"DK" + rom("md", 8192, basic=False)[2:]
-    make_card(img6, {"ROMS/COCOBAS.ROM": rom("TAND", 16384), "CUSTOM/MYDOS.ROM": mydos,
-                     "ROMS/DMYDOS.ROM": mydos})
+    make_card(img6, {"ROMS/COCOBAS.ROM": rom("TAND", 16384), "ROMS/DMYDOS.ROM": mydos})
     g = run(vvp, work, img6)
     c = g.get("CART", ["0"] * 6)
     check(c[1] == "444b" and c[3] == "0",
           f"a D-named one in /ROMS goes on top and is kept ({c})")
-    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
-    g = run(vvp, work, img6, pick=b_cust_)
-    c = g.get("CART", ["0"] * 6)
-    check(c[1] == "444b" and c[3] == "0",
-          f"and one picked off /CUSTOM is kept as the cartridge ({c})")
 
     print("   a plain 16 KB BASIC")
     img5 = os.path.join(work, "comb_16.img")
@@ -593,19 +511,19 @@ def main():
         if real:
             check(decb_live(g), "   with a live disk ROM, read off /ROMS")
 
-    print("\n/CUSTOM is a separate folder, and not part of the machine")
-    # Custom ROMs live in /CUSTOM so that /ROMS holds exactly the operating
-    # system.  Nothing in /CUSTOM is a candidate for the BASIC, the Extended
-    # half or the disk ROM, however it is named -- which is what stops an
-    # HDBDOS.ROM or a DRAGON.ROM being mistaken for part of the machine.
+    print("\n/CUSTOM is not part of the machine, and not read at all")
+    # Custom ROMs lived in /CUSTOM so that /ROMS holds exactly the operating
+    # system.  Since 2026-11-30 the folder is not even catalogued: nothing in
+    # it is a candidate for the BASIC, the Extended half or the disk ROM,
+    # however it is named, and the menu has no list of it.
     imgx = os.path.join(work, "custom.img")
     make_card(imgx, {**three,
                      "CUSTOM/HDBDOS.ROM": b"DK" + rom("hd", 8192, basic=False)[2:],
                      "CUSTOM/DRAGON.ROM": rom("DR", 8192, basic=False)})
     g = run(vvp, work, imgx)
-    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
-    check(b_cust_ - b_rom_ == 3, f"/ROMS has its three entries ({b_cust_ - b_rom_})")
-    check(n_tot - b_cust_ == 2, f"/CUSTOM has its two, after them ({n_tot - b_cust_})")
+    n_tot, b_rom_, b_prn_ = (int(x) for x in g["ENTRIES"])
+    check(b_prn_ - b_rom_ == 3, f"/ROMS has its three entries ({b_prn_ - b_rom_})")
+    check(n_tot == b_prn_, f"and /CUSTOM none ({n_tot - b_prn_})")
     check(g.get("OK") == ["1"], "the machine starts")
     check(hexof(g.get("COL", []))[:2] == cb_head, "   Color BASIC at $A000")
     check(hexof(g.get("EXT", []))[:2] == "EX", "   Extended BASIC at $8000")
@@ -614,11 +532,6 @@ def main():
           f"({cart_at(g)})")
     if real:
         check(decb_live(g), "   live, so the drives are there")
-    print("\n   picking a custom ROM off the list")
-    g = run(vvp, work, imgx, pick=b_cust_)          # CUSTOM/HDBDOS.ROM
-    check(cart_at(g) == "444b", f"it loads into the cartridge window ({cart_at(g)})")
-    check(g.get("ROM", ["1"])[0] == "0", "and nothing went near the BASIC window")
-    check(g.get("OK") == ["1"], "so the machine still has its BASIC")
 
     print("\nthe order /ROMS lists them in must not decide anything")
     # The user's card, 2026-09-21: three hand-copied 8 KB files, so all three
@@ -713,7 +626,7 @@ def main():
                   f"   and no cartridge is left live at $C000 ({c})")
 
     print("\npower off and on: the card decides, not what you last picked")
-    # Whatever is chosen off CUSTOM ROM is for this session.  Every power-up
+    # Whatever ROM is loaded by hand is for this session.  Every power-up
     # rebuilds the machine from /ROMS, so it comes back the same way every
     # time -- there is no saved choice that can be wrong.
     for name, off in [("DISK11.ROM", 1), ("EXTBAS11.ROM", 2), ("BAS13.ROM", 0)]:

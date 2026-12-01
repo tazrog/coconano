@@ -18,20 +18,19 @@
 //   (a folder inside CARTS, DISKS or TAPES is listed with a ">" and Enter
 //    opens it, two levels deep; row 0 reads "< UP" inside one, and Escape
 //    goes up too.  The title bar names the folders open.)
-//   ROM SETS   >   /CUSTOM    row 1 STANDARD is the card's /ROMS; each folder
-//                             of /CUSTOM is a ROM set -- a whole machine, as
-//                             /ROMS is -- and Enter on one builds the machine
-//                             from it now and at every power-up after
-//                             (COCO3.CFG keeps it); a loose file loads once
 //   SETTINGS   >              machine configuration: live at once, saved to
 //                             the card once, on leaving the page
 //   RESET                     reset, keeping whatever is loaded
 //   HARD RESET                cold start, as at power-up
 //   EXIT                      close the menu, change nothing
 //
+// (ROM SETS / CUSTOM ROMS, a list of /CUSTOM, was removed on 2026-11-30 to
+// make room on the part: the machine is whatever /ROM3 or /ROMS describes.)
+//
 // Controls
-//   S2 / F12   open the menu; inside, S2 activates the highlighted entry and
-//              F12 goes back to the home page, closing any open subfolder
+//   S2         open the menu (on the home page); inside, S2 activates the
+//              highlighted entry
+//   F12        open the menu on the home page; inside, from any page, close it
 //   S1 / Down  next entry            Up      previous entry
 //   Enter      activate              Escape  back one level, or close
 //   F1 / F2 / F3   straight to CARTS / DISKS / TAPES, from anywhere
@@ -88,7 +87,8 @@ module menu (
     // RIGHT and LEFT on a disk in DISKS put it in a drive and take it out:
     // RIGHT on a disk in no drive mounts it in the first empty one (drive 0
     // if all four are full); on a disk already in drive n it moves it to
-    // drive n+1, drive 3 going round to drive 0.  LEFT ejects it.
+    // drive n+1, drive 3 going round to drive 0.  LEFT ejects it.  LEFT on
+    // the DRIVE row ejects the drive it shows (there is no EJECT row).
     input  wire        key_right,
     input  wire        key_left,
     input  wire [5:0]  key_pos,
@@ -100,8 +100,7 @@ module menu (
     input  wire [7:0]  n_total,
     input  wire [7:0]  b_disk,
     input  wire [7:0]  b_tape,
-    input  wire [7:0]  b_rom,
-    input  wire [7:0]  b_cust,           // /CUSTOM: what the ROM level lists
+    input  wire [7:0]  b_rom,            // /ROMS: catalogued, never listed
     input  wire [7:0]  b_prn,            // /PRINTS, up to n_total
 
     // Which catalogue entries are folders, how deep into one the list is, and
@@ -175,8 +174,6 @@ module menu (
     output reg         act_reset,
     output reg         act_hard,
     output reg         act_basic,
-    output reg         act_rset,         // pulse: use the ROM set at act_idx ...
-    output reg         act_rstd,         // ... or, with this, the card's /ROMS
 
     output reg         act_ren,          // rename act_idx to ren_keys
     output wire [47:0] ren_keys,         // eight matrix positions, 0 = blank
@@ -188,7 +185,7 @@ module menu (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
+               L_TAPE=3'd3, L_SET =3'd4, L_PRN=3'd5;   // 4 was ROM SETS
 
     // 1 is only ever shown for no_basic (msg_eff in the overlay)
     localparam MSG_NONE=3'd0, MSG_RENAME=3'd2,
@@ -197,14 +194,13 @@ module menu (
 
     // Root rows
     localparam R_BASIC=6'd0, R_CART=6'd1, R_DISK=6'd2, R_TAPE=6'd3,
-               R_ROM=6'd4,   R_SET=6'd5,  R_RESET=6'd6, R_HARD=6'd7,
-               R_EXIT=6'd8;
-    localparam ROOT_ROWS = 8'd9;
+               R_SET=6'd4,   R_RESET=6'd5, R_HARD=6'd6, R_EXIT=6'd7;
+    localparam ROOT_ROWS = 8'd8;
 
     // Settings rows (after "< BACK")
     localparam S_ART=6'd1, S_ASPECT=6'd2, S_MON=6'd3, S_VIDEO=6'd4,
-               S_HDMIMODE=6'd5, S_HDMIAUD=6'd6, S_SPEED=6'd7, S_MEM=6'd8;
-    localparam SET_ROWS = 8'd9;
+               S_HDMIMODE=6'd5, S_HDMIAUD=6'd6, S_MEM=6'd7;
+    localparam SET_ROWS = 8'd8;
 
     // Settings word.  Bit assignments are also the on-card format, so they
     // must not be reshuffled without bumping the COCO3.CFG magic.
@@ -222,9 +218,10 @@ module menu (
     //   [13]  display   0 = HDMI TV, 1 = PC MONITOR: plain DVI, no HDMI audio,
     //                   and with [2] at 4:3 the picture is pillarboxed by the
     //                   FPGA, because DVI has no way to carry the aspect
-    //   [15:14] speed poke 0 off, 1 POKE 65495,0 (R0), 2 POKE 65497,0 (R1)
+    //   [15:14] RETIRED 2026-11-30: was SPEED POKE, off / R0 / R1
     //
-    // RETIRED, and held at zero by SET_KEEP below: [5] the keyboard layout,
+    // RETIRED, and held at zero by SET_KEEP below: [15:14] the speed poke,
+    // [5] the keyboard layout,
     // [8] the
     // real-keyboard enable (the matrix pins are gone, see coco3_top), [10:9]
     // sound smoothing, [11] 1-bit sound gain, [12] sound model.  Their menu
@@ -238,7 +235,7 @@ module menu (
     // Bit 6 was the tape monitor and is now HDMI AUDIO.  It was the one to
     // reuse because the SD card in use on 2026-09-16 had it clear ($3021) while
     // bit 12 was set: taking 12 would have come up with the sound muted.
-    localparam [15:0] SET_KEEP = ~16'b0001_1111_0010_0000;
+    localparam [15:0] SET_KEEP = ~16'b1101_1111_0010_0000;
     // With no COCO3.CFG: artifact phase A on a composite monitor, which is
     // what most CoCo 3s were plugged into, and everything else at zero.
     localparam [15:0] SET_DEFAULT = 16'h0009;
@@ -247,39 +244,27 @@ module menu (
     // Every category is a contiguous run of catalogue indices because the card
     // is scanned in this order, so the boundaries describe all of them.
     //
-    // The ROM level lists **/CUSTOM**, not /ROMS.  /ROMS holds the machine
-    // itself -- Color BASIC, the Extended half, the disk ROM -- which is
-    // loaded at power-up and is not something to choose from a list; it is
-    // still catalogued, between b_rom and b_cust, because the loader works in
-    // catalogue indices.
-    //
-    // Except when the card gave the machine no BASIC.  Then this list is the
-    // only way back, and it shows every ROM on the card -- /ROMS included --
-    // so a BASIC that the scan did not recognise can still be loaded by hand.
-    wire [7:0] rom_first = no_basic ? b_rom : b_cust;
-
+    // /ROMS, between b_rom and b_prn, is catalogued because the loader works
+    // in catalogue indices, but it is the machine itself and is not listed.
     assign folder_base  = (level == L_CART) ? 8'd0   :
                           (level == L_DISK) ? b_disk :
                           (level == L_TAPE) ? b_tape :
-                          (level == L_ROM ) ? rom_first :
                           (level == L_PRN ) ? b_prn : 8'd0;
 
     assign folder_files = (level == L_CART) ? b_disk :
                           (level == L_DISK) ? (b_tape  - b_disk) :
                           (level == L_TAPE) ? (b_rom   - b_tape) :
 `ifdef NO_PRINTER
-                          (level == L_ROM ) ? (n_total - rom_first) : 8'd0;
+                          8'd0;
 `else
-                          // the print jobs are listed after /CUSTOM
-                          (level == L_ROM ) ? (b_prn   - rom_first) :
                           (level == L_PRN ) ? (n_total - b_prn) : 8'd0;
 `endif
 
-    // The disks folder carries a DRIVE selector, an EJECT row and NEW BLANK
-    // DISK between "< BACK" and the files.
-    localparam D_DRIVE=6'd1, D_EJECT=6'd2, D_NEW=6'd3;
-    // ... and the ROM list has STANDARD, the card's own /ROMS, as row 1.
-    assign first_file = (level == L_DISK) ? 8'd4 : (level == L_ROM) ? 8'd2 : 8'd1;
+    // The disks folder carries a DRIVE selector and NEW BLANK DISK between
+    // "< BACK" and the files.  (EJECT DISK was row 2 until 2026-11-30: LEFT
+    // ejects now, on the DRIVE row or on a disk.)
+    localparam D_DRIVE=6'd1, D_NEW=6'd2;
+    assign first_file = (level == L_DISK) ? 8'd3 : 8'd1;
 
     // An empty folder still gets one row, so it can say so rather than showing
     // nothing but "< BACK".
@@ -336,7 +321,7 @@ module menu (
                         && (sel >= first_file);
     wire [7:0]  file_ix  = folder_base + (sel - first_file);
 
-    // L_CART..L_ROM are 1..4, so the category number is one less.
+    // L_CART..L_TAPE are 1..3, so the category number is one less.
     assign      act_cat  = level[1:0] - 2'd1;
     wire        in_fold  = (level == L_CART) || (level == L_DISK) || (level == L_TAPE);
     wire        sel_dir  = in_fold && on_file && (folder_files != 8'd0)
@@ -437,8 +422,6 @@ module menu (
             act_reset   <= 1'b0;
             act_hard    <= 1'b0;
             act_basic   <= 1'b0;
-            act_rset    <= 1'b0;
-            act_rstd    <= 1'b0;
             msg         <= MSG_NONE;
             msg_timer   <= 27'd0;
             boot_hold   <= BOOT_N;
@@ -459,7 +442,6 @@ module menu (
             act_reset <= 1'b0;
             act_hard  <= 1'b0;
             act_basic <= 1'b0;
-            act_rset  <= 1'b0;
             set_save  <= 1'b0;
             view_req  <= 1'b0;
 
@@ -526,23 +508,32 @@ module menu (
                 if ((btn_menu_press || key_menu || no_basic) && !booting) begin
                     menu_open <= 1'b1;
                     self_open <= no_basic;
-                    // Straight to the ROM list when there is no BASIC: that
-                    // is the one thing the machine is waiting for.  Row 0 as
-                    // everywhere else, because the list may be empty.
+                    // With no BASIC it opens on the home page, whose message
+                    // row says what is missing.
                     // Closed from TAPES -- picking a tape closes it -- it
                     // opens there again, on the same row, ready for the next.
-                    if (no_basic) begin
-                        level <= L_ROM;
+                    // F12 opens on the home page; S2 there too (or on TAPES).
+                    if (no_basic || key_menu) begin
+                        level <= L_ROOT;
                         sel   <= 8'd0;
                     end else if (level != L_TAPE) begin
                         level <= L_ROOT;
                         sel   <= 8'd0;
                     end
                 end
+            end else if (key_menu) begin
+                // F12 in the menu closes it, whatever page is open -- the
+                // rename editor and the print viewer included (nothing is
+                // renamed).  Folders stay open, as Escape out of the root
+                // leaves them.  With no BASIC the menu opens itself again
+                // at once on the ROM list.
+                menu_open <= 1'b0;
+                ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
             end else if (ren_edit) begin
                 // ---- rename editor ---------------------------------------
                 // Every key comes here while it is open.
-                if (key_esc || key_menu) begin
+                if (key_esc) begin
                     ren_edit <= 1'b0;                 // cancel, nothing written
                 end else if (key_enter || btn_menu_press) begin
                     // An empty name would leave an entry nothing can open;
@@ -571,10 +562,6 @@ module menu (
                 // "back" returns to the list, on the same file.
                 if (key_esc || key_enter || btn_menu_press || key_left) begin
                     view_on <= 1'b0;
-                end else if (key_menu) begin
-                    view_on <= 1'b0;
-                    level   <= L_ROOT;
-                    sel     <= 8'd0;
                 end else if ((key_down || key_pgdn || btn_next_press) && view_ready) begin
                     if (view_end < view_len) begin
                         view_start <= view_end[8:0];
@@ -631,12 +618,11 @@ module menu (
                     act_drive <= hit_drv;
                     act_eject <= 1'b1;
                     if (msg == MSG_MOUNTED) msg <= MSG_NONE;
-                // F12 inside the menu: the home page, with every folder
-                // closed, so CARTS, DISKS and TAPES open at their tops again.
-                end else if (key_menu) begin
-                    level      <= L_ROOT;
-                    sel        <= 8'd0;
-                    if (fold_depth != 2'd0) act_cdhome <= 1'b1;
+                // LEFT on the DRIVE row: empty the drive it shows.
+                end else if (key_left && (level == L_DISK) && (sel == D_DRIVE)
+                             && !mv_pend) begin
+                    act_eject <= 1'b1;
+                    if (msg == MSG_MOUNTED) msg <= MSG_NONE;
                 end else if (key_down || btn_next_press) begin
                     sel <= ((sel + 8'd1) >= total_rows) ? 8'd0 : sel + 8'd1;
                 end else if (key_up) begin
@@ -656,10 +642,10 @@ module menu (
                     end else if (level == L_ROOT) menu_open <= 1'b0;
                     else begin
                         // come back to the folder you were in, not the top
-                        // L_CART..L_ROM are 1..4, which are exactly the root
+                        // L_CART..L_SET are 1..4, which are exactly the root
                         // rows they came from, so the cursor lands back on the
                         // folder you just left.  PRINTS has no row of its own
-                        // (F4 is the way in): the top, never row 6, RESET.
+                        // (F4 is the way in): the top, never row 5, RESET.
                         sel   <= (level == L_PRN) ? 8'd0 : {5'd0, level};
                         level <= L_ROOT;
                     end
@@ -678,7 +664,6 @@ module menu (
                         R_CART:  begin level <= L_CART; sel <= 6'd0; end
                         R_DISK:  begin level <= L_DISK; sel <= 6'd0; end
                         R_TAPE:  begin level <= L_TAPE; sel <= 6'd0; end
-                        R_ROM:   begin level <= L_ROM;  sel <= 6'd0; end
                         R_SET:   begin level <= L_SET;  sel <= 6'd0; end
                         default: ;
                         endcase
@@ -732,14 +717,6 @@ module menu (
                             settings[6] <= ~settings[6];
                             set_dirty <= 1'b1;
                         end
-                        // SPEED POKE, settings[15:14]: off, POKE 65495,0,
-                        // POKE 65497,0.  Zero in a settings word saved before
-                        // this existed, which is normal speed.
-                        S_SPEED: begin
-                            settings[15:14] <= (settings[15:14] == 2'd2) ? 2'd0
-                                                                         : settings[15:14] + 2'd1;
-                            set_dirty <= 1'b1;
-                        end
                         // MEMORY, settings[7]: 512K, as Tandy sold it, or
                         // 2 MB.  Live at once, like the rest; a program that
                         // is running keeps the blocks it has already mapped.
@@ -755,26 +732,17 @@ module menu (
                         sel   <= (level == L_CART) ? R_CART :
                                  (level == L_DISK) ? R_DISK :
                                  (level == L_TAPE) ? R_TAPE :
-                                 (level == L_PRN)  ? 8'd0   : R_ROM;
+                                 8'd0;                            // PRINTS: no row
                         level <= L_ROOT;
-`ifndef NO_RSETS   // the 6309 edition has no ROM sets: nothing to pick
-                    end else if ((level == L_ROM) && (sel == 8'd1)) begin
-                        // STANDARD: the machine the card's /ROMS describes
-                        act_rset  <= 1'b1;
-                        act_rstd  <= 1'b1;
-                        menu_open <= 1'b0;
-`endif
                     end else if ((level == L_DISK) && (sel == D_DRIVE)) begin
                         // Which drive the next mount goes into, and which one
-                        // EJECT empties.  Not persisted: a machine that came
+                        // LEFT here empties.  Not persisted: a machine that came
                         // up pointing at drive 3 would put the first disk you
                         // chose somewhere RS-DOS does not look by default.
                         act_drive <= act_drive + 2'd1;
                         // (the MOUNTED message names act_drive: a new drive
                         // would make it name the wrong one)
                         if (msg == MSG_MOUNTED) msg <= MSG_NONE;
-                    end else if ((level == L_DISK) && (sel == D_EJECT)) begin
-                        act_eject <= 1'b1;
                     end else if ((level == L_DISK) && (sel == D_NEW)) begin
                         // The menu stays OPEN, unlike a mount.  Writing 161280
                         // bytes plus the FAT is about a second, and the overlay
@@ -787,14 +755,6 @@ module menu (
                     end else if (!on_file || folder_files == 8'd0) begin
                         msg       <= MSG_EMPTY;
                         msg_timer <= 27'd40_000_000;
-`ifndef NO_RSETS
-                    end else if ((level == L_ROM) && any_dir) begin
-                        // a ROM set: the machine is built again from it
-                        act_idx   <= file_ix[6:0];
-                        act_rset  <= 1'b1;
-                        act_rstd  <= 1'b0;
-                        menu_open <= 1'b0;
-`endif
                     end else if (sel_dir) begin
                         // A folder: read it in place of its category's own,
                         // cursor at the top of what comes back.
@@ -813,7 +773,7 @@ module menu (
                             view_req   <= 1'b1;
                         end
 `endif
-                        L_CART, L_ROM: begin
+                        L_CART: begin
                             act_load  <= 1'b1;
                             menu_open <= 1'b0;
                         end

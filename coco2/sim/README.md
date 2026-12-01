@@ -55,7 +55,7 @@ model instead when the IDE is installed.
 | `tb_sdfold.v` | the real `sd_store.v` against `sd_card_model.v` and a FAT32 image: folders, loads, disks across folder changes, NEW BLANK DISK, renames, CSAVE into a folder | `tools/subfolder_sim.py` |
 | `tb_mountsave.v` | `sd_store.v` over three power-ups of one FAT32 image: disks and a tape from folders mounted, EJECT, HARD RESET keeping them, all put back at power-up, and a deleted disk not | `tools/mountsave_sim.py` (no root or udisks; Verilator if there is no iverilog) |
 | `tb_sdtool.v` | `sd_store.v` reading a card written by the SD card program, its `/AUTO` program included | `sdcard/tests/test_rtl.py` |
-| `tb_basic.v` | how `/ROMS` and ROM sets become the machine | `tools/basic_rom_sim.py` |
+| `tb_basic.v` | how `/ROMS` becomes the machine, and that `/CUSTOM` and a saved ROM set are ignored | `tools/basic_rom_sim.py` |
 | `tb_tape.v` | tape playback and recording, several programs on one tape | `tools/tape_multi_sim.py` |
 | `tb_printer.v` | print jobs filed on a FAT32 card, catalogued in /PRINTS, and read back through the menu's viewer page by page | `tools/printer_sim.py` |
 | `tb_cartstore.v` | the cartridge store in the RAM's ninth bits, under an all-RAM fill | `tools/cartstore_sim.py` |
@@ -67,12 +67,12 @@ model instead when the IDE is installed.
 | `tb_hdmi_audio.v` | `hdmi_tx`'s data islands, decoded by a software HDMI sink | `tools/hdmi_audio_check.py` |
 | `tb_xmem.v` | the extended-memory port, the SDRAM controller and `sdram_device.v`: runs, address changes, the 1 MB wrap, every bank, refresh | `tools/xmem_examples_check.py` |
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
-| `tb_menu_open.v` | the menu appearing only when the card gave no BASIC | by hand |
+| `tb_menu_open.v` | the menu appearing only when the card gave no BASIC, on the home page | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
-| `tb_menu_drives.v` | RIGHT / LEFT putting a disk in a drive, moving it round the drives and ejecting it; R opening the rename editor | by hand |
-| `tb_menu_prints.v` | PRINTS: F4, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT | by hand |
+| `tb_menu_drives.v` | RIGHT / LEFT putting a disk in a drive, moving it round the drives and ejecting it; no EJECT row, LEFT on the DRIVE row emptying that drive; R opening the rename editor | by hand |
+| `tb_menu_prints.v` | PRINTS: F4, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT or SPEED POKE, and no ROM SETS row | by hand |
 | `tb_kbd_bridge.v` | the keyboard link, modern layout only: the matrix from 0xA6 frames, the menu keys from 0xA5, bad checksums dropped, keys released when 0xA6 stops | by hand |
-| `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once | by hand |
+| `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once; an old card's SPEED POKE bits masked off | by hand |
 | `tb_tape_keys.v` | F6 / F8 working the tape at any time, menu closed or on any page | by hand |
 | `tb_menu_colours.v` | `menu_overlay.v` drawing whole frames | `tools/menu_render.py` (writes `sim/menu_scene*.png`) |
 

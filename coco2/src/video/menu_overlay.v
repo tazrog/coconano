@@ -42,10 +42,6 @@ module menu_overlay (
     // something else.
     input  wire [3:0]  drv_listed,
     input  wire        tape_listed,
-    // ROM sets: the entry of the one in use (rs_seen), or STANDARD (rs_std)
-    input  wire [6:0]  rs_idx,
-    input  wire        rs_seen,
-    input  wire        rs_std,
     // The rename editor: open, characters typed, the eight CoCo matrix
     // positions, which entry, and how the last rename went.
     input  wire        ren_edit,
@@ -91,7 +87,7 @@ module menu_overlay (
 );
 
     localparam L_ROOT=3'd0, L_CART=3'd1, L_DISK=3'd2,
-               L_TAPE=3'd3, L_ROM =3'd4, L_SET =3'd5, L_PRN=3'd6;
+               L_TAPE=3'd3, L_SET =3'd4, L_PRN=3'd5;
 
     // --- panel geometry ------------------------------------------------------
     // The panel is the whole active raster, so the menu is the screen rather
@@ -243,7 +239,7 @@ module menu_overlay (
     // takes no row of the list.  In the white of the selection bar on the
     // selected row, dim everywhere else.
     wire file_lvl = (level == L_CART) || (level == L_DISK) || (level == L_TAPE)
-                 || (level == L_ROM) || (level == L_PRN);
+                 || (level == L_PRN);
     wire tr_last  = (entry == total_rows - 8'd1);
     wire tr_here  = (tcol == tr_col);
     wire tr_next  = (tcol == tr_col + 6'd1);
@@ -289,14 +285,6 @@ module menu_overlay (
                  && drv_have[act_drive]
                  && (tcol >= C_VAL + 6'd4) && (tcol < C_VAL + 6'd12);
 
-    // The ROM list's row 1, STANDARD: its text is a name, kept by sd_store
-    // in name slot 2, so the row costs no label literal.  A star in column 3
-    // marks the set in use, there or on its folder's row.
-    wire rs_row  = entry_ok && (level == L_ROM) && (entry == 8'd1);
-    wire rs_name = rs_row && in_name;
-    wire set_star = (rs_row && rs_std)
-                 || (on_file_row && (level == L_ROM) && rs_seen && (file_ix[6:0] == rs_idx));
-
     // --- the print viewer ---------------------------------------------------
     // Rows 2-17, columns 2-57: 56 characters a row.  Each row starts where the
     // one above stopped -- just after a line feed, or 56 characters on -- so
@@ -320,7 +308,7 @@ module menu_overlay (
     wire lbl_ram = entry_ok && in_lbl
                 && ((level == L_ROOT) || ((level == L_SET) && !lcol[4]));
 
-    wire is_name = drv_name || ren_old || rs_name || lbl_ram
+    wire is_name = drv_name || ren_old || lbl_ram
                 || (on_file_row && in_name)
                 || path1 || path2;
 
@@ -330,7 +318,6 @@ module menu_overlay (
                      : drv_name ? {5'b10101, 1'b1, act_drive, vcol[2:0] - 3'd4}
                      : (path1 || path2) ? {5'b10101, 2'b00, path2, pcol[2:0]}
                      : ren_old ? {1'b0, ren_idx, tcol[2:0] - 3'd1}
-                     : rs_name ? {5'b10101, 3'b010, ncol}
                      : {1'b0, file_ix[6:0], ncol};
 
     // --- text ----------------------------------------------------------------
@@ -347,10 +334,8 @@ module menu_overlay (
         end else if ((level == L_DISK) && (entry == 6'd1)) begin
             lbl = "DRIVE                   ";
         end else if ((level == L_DISK) && (entry == 6'd2)) begin
-            lbl = "EJECT DISK              ";
-        end else if ((level == L_DISK) && (entry == 6'd3)) begin
             lbl = "NEW BLANK DISK          ";
-        end else if (!on_file_row && !rs_row) begin
+        end else if (!on_file_row) begin
             lbl = "  (EMPTY)               ";
         end
         // Patched rather than a second literal: lbl is 192 bits wide, and a
@@ -365,11 +350,8 @@ module menu_overlay (
         if (row_dir) lbl[7:0] = ">";
     end
 
-    // 16-character value, on the settings rows and the two DISKS rows that act
-    // on a particular drive.  The occupancy digits matter more than they look:
-    // there is one sector map between four drives, so "which drives hold a
-    // disk" is not visible anywhere else, and mounting into a drive RS-DOS is
-    // not looking at is otherwise silent.
+    // 16-character value, on the settings rows and the DISKS rows: DRIVE shows
+    // the drive the next mount goes into (and LEFT empties) and what is in it.
     reg [8*16-1:0] val;
     always @(*) begin
         val = "                ";
@@ -380,24 +362,13 @@ module menu_overlay (
             val = drv_have[act_drive] ? "0               " : "0   (EMPTY)     ";
             val[127:120] = 8'h30 + {6'd0, act_drive};
         end else if (entry_ok && (level == L_DISK) && (entry == 6'd2)) begin
-            // Which drives EJECT could act on, so an accidental eject of the
-            // wrong one is at least visible beforehand.  Written as one
-            // literal and then patched, rather than concatenated from pieces:
-            // tools/check_states.py checks every string assigned to `val` is
-            // exactly the field width, and a concatenation defeats that.
-            val = "IN 0123 ....    ";
-            if (drv_have[0]) val[63:56] = 8'h2A;   // '*'
-            if (drv_have[1]) val[55:48] = 8'h2A;
-            if (drv_have[2]) val[47:40] = 8'h2A;
-            if (drv_have[3]) val[39:32] = 8'h2A;
-        end else if (entry_ok && (level == L_DISK) && (entry == 6'd3)) begin
             // Creating a file is the one operation here that can fail for a
             // reason the card is not at fault for -- a fragmented volume with
             // no contiguous run long enough, or a directory with no usable
             // free slot -- so it says which.
             case (mk_stat)
                 // The name it will get -- the first NEWnn the card does not
-                // already have -- patched into the literal like EJECT's row.
+                // already have -- patched into the literal.
                 2'd0: begin
                     val = "NEW00 (ENTER)   ";
                     val[103:96] = {4'h3, new_num[7:4]};
@@ -431,16 +402,10 @@ module menu_overlay (
                 6'd3: val = settings[3] ? "MC6847T1        " : "MC6847          ";
                 6'd4: val = settings[4] ? "576P  PAL 50HZ  " : "480P  NTSC 60HZ ";
                 6'd5: val = settings[13] ? "PC MONITOR (DVI)" : "HDMI TV         ";
-                // One digit differs between the two pokes, so it is patched
-                // rather than chosen from three whole literals: see the ASPECT
-                // row for why that matters on this part.
                 // Same split as ASPECT: a monitor gets no HDMI audio at all,
                 // its sound is on the headphone jack.
                 6'd6: val = {settings[6]  ? "OFF " : "ON  ",
                              settings[13] ? " (USE JACK) " : "            "};
-                6'd7: val = {(settings[15:14] == 2'd0) ? "OFF      " : "POKE 6549",
-                             (settings[15:14] == 2'd0) ? " " : settings[15] ? "7" : "5",
-                             (settings[15:14] == 2'd0) ? "      " : ",0 X2 "};
                 default: ;
             endcase
         end
@@ -462,7 +427,6 @@ module menu_overlay (
             L_CART: title = "COCO 2  >  CARTS        ";
             L_DISK: title = "COCO 2  >  DISKS        ";
             L_TAPE: title = "COCO 2  >  TAPES        ";
-            L_ROM:  title = "COCO 2  >  ROM SETS     ";
             L_SET:  title = "COCO 2  >  SETTINGS     ";
             L_PRN:  title = "COCO 2  >  PRINTS       ";
             default: title = "COCO 2                  ";
@@ -482,7 +446,7 @@ module menu_overlay (
     reg [8*40-1:0] msgline;
     always @(*) begin
         case (msg_eff)
-            3'd1: msgline = "THERE IS NO BASIC ROM -- CUSTOM ROM     ";
+            3'd1: msgline = "NO BASIC ROM -- PUT ONE IN /ROM2, RESET ";
             // Three outcomes from two 2:1 choices over disjoint parts, not
             // three whole 320-bit literals -- see the ASPECT row in `val`.
             3'd2: msgline = {ren_fail ? "RENAME FAILED: " : "RENAMED        ",
@@ -523,12 +487,24 @@ module menu_overlay (
         endcase
     end
 
+    // (no "R RENAME" where the menu has no rename: src/edition.v)
+`ifdef NO_RENAME
+    localparam [8*40-1:0] HELPLINE =
+        "ENTER SELECT  ESC BACK                  ";
+`else
     localparam [8*40-1:0] HELPLINE =
         "ENTER SELECT  ESC BACK  R RENAME        ";
+`endif
     // In DISKS, the arrows: RIGHT puts the disk under the bar in a drive, or
-    // moves it on to the next one (3 round to 0); LEFT takes it out.
+    // moves it on to the next one (3 round to 0); LEFT takes it out -- on a
+    // disk, or on the DRIVE row for the drive shown there.
+`ifdef NO_RENAME
     localparam [8*40-1:0] HELPDISK =
-        "RIGHT NEXT DRIVE  LEFT EJECT  R RENAME  ";
+        "RIGHT MOUNT/NEXT DRIVE  LEFT EJECT      ";
+`else
+    localparam [8*40-1:0] HELPDISK =
+        "RIGHT MOUNT  LEFT EJECT  R RENAME       ";
+`endif
     localparam [8*40-1:0] HELPREN =
         "TYPE A-Z 0-9   ENTER SAVE   ESC CANCEL  ";
     // In TAPES the two tape keys are what is worth knowing: F6 winds the tape
@@ -577,7 +553,7 @@ module menu_overlay (
         end else if (entry_ok && (tcol == C_CUR)) begin
             fixed_ascii = is_sel ? ">" : " ";
         end else if (entry_ok && (tcol == 6'd3)) begin
-            fixed_ascii = ((tape_star && tape_home) || set_star) ? "*" : " ";
+            fixed_ascii = (tape_star && tape_home) ? "*" : " ";
         end else if (tape_rew_cols) begin
             fixed_ascii = tape_atend ? ">" : "<";
         end else if (entry_ok && in_val) begin
@@ -597,8 +573,8 @@ module menu_overlay (
     // colouring the menu by what each row does (2026-09-27) at 97% CLS.
     //
     // The categories take the CoCo's own VDG hues, so CARTS is orange, DISKS
-    // cyan, TAPES yellow, SETTINGS magenta, the ROM rows buff.  The rows that
-    // throw something away -- RESET, HARD RESET, EJECT DISK -- are red; NEW
+    // cyan, TAPES yellow, SETTINGS magenta, the ROM row buff.  The rows that
+    // throw something away -- RESET, HARD RESET -- are red; NEW
     // BLANK DISK green; the way back and the folders a light blue; a setting's
     // value green beside its name.  File names stay the plain text colour, and
     // the selected row stays white on the blue bar whatever it is.
@@ -638,21 +614,20 @@ module menu_overlay (
                 8'd1:        row_fg = P_ORANGE;             // CARTS
                 8'd2:        row_fg = P_CYAN;               // DISKS
                 8'd3:        row_fg = P_YELLOW;             // TAPES
-                8'd0, 8'd4:  row_fg = P_BUFF;               // ROM, LOAD CUSTOM ROM
-                8'd5:        row_fg = P_MAGENTA;            // SETTINGS
-                8'd6:        row_fg = P_GREEN;              // PRINTS
-                8'd7, 8'd8:  row_fg = P_RED;                // RESET, HARD RESET
+                8'd0:        row_fg = P_BUFF;               // ROM
+                8'd4:        row_fg = P_MAGENTA;            // SETTINGS
+                8'd5:        row_fg = P_GREEN;              // PRINTS
+                8'd6, 8'd7:  row_fg = P_RED;                // RESET, HARD RESET
                 default:     row_fg = P_DIM;                // EXIT
             endcase
         end else if (entry == 8'd0)                   row_fg = P_NAV;     // < BACK / < UP
         else if (level == L_SET)                      row_fg = in_val ? P_GREEN : P_TEXT;
         else if ((level == L_DISK) && (entry == 8'd1)) row_fg = P_CYAN;   // DRIVE
-        else if ((level == L_DISK) && (entry == 8'd2)) row_fg = P_RED;    // EJECT DISK
-        else if ((level == L_DISK) && (entry == 8'd3)) row_fg = P_GREEN;  // NEW BLANK DISK
+        else if ((level == L_DISK) && (entry == 8'd2)) row_fg = P_GREEN;  // NEW BLANK DISK
         else if (row_dir)                             row_fg = P_NAV;     // a folder
         // a disk that is in a drive, and the tape on the deck: the whole row
         else if ((level == L_DISK) && on_file_row && (drv_stars != 3'd0)) row_fg = P_CYAN;
-        else if (tape_star || set_star)               row_fg = P_YELLOW;
+        else if (tape_star)                           row_fg = P_YELLOW;
     end
 
     reg [3:0] fg0, bg0;

@@ -43,7 +43,7 @@ it, how to use it, and how it is put together.
 | MC6821 PIA x2 | full register model, including the port A / port B read-back asymmetry |
 | RAM | **512K, or 2 MB** (SETTINGS > MEMORY), in the board's SDRAM |
 | Extended memory | the CoCo 2 Nano's **1 MB through a port at `$FF50-$FF53`**, so the Nano programs run here too |
-| ROM | **not in the bitstream**: the 32 KB ROM is loaded from `/ROMS` at every power-up, or from a ROM set |
+| ROM | **not in the bitstream**: the 32 KB ROM is loaded from `/ROMS` at every power-up |
 | HDMI | 720x480p59.94 or 720x576p50 with 48 kHz audio; or plain DVI 640x480 for a computer monitor |
 | Analogue audio | a 1-bit sigma-delta output on pin 86 for a headphone jack |
 | Keyboard | a USB keyboard through a Raspberry Pi Pico, PC layout (the symbol printed on the key); ALT and CTRL are the CoCo 3's own, and F5/F6 its F1/F2 |
@@ -51,7 +51,7 @@ it, how to use it, and how it is put together.
 | Cartridges | 8, 16 or 32 KB images, autostarting as on the real machine |
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
 | Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
-| Menu | drawn into the HDMI picture: folders for carts, disks, tapes, ROM sets and settings |
+| Menu | drawn into the HDMI picture: folders for carts, disks, tapes and settings, and the printouts on F4 |
 | Settings | saved to `/COCO3.CFG` on the card, with the disks in the drives and the tape on the deck |
 
 The **virtual printer** is the CoCo 2 Nano's: `LLIST` and `PRINT #-2` (and
@@ -117,8 +117,8 @@ modes on W, and the traps through $FFF0. How it is checked is in
 
 The core is twice the 6809's size, and the part was full, so this edition
 leaves out, to make room (`src/edition_6309.v` defines what goes), as well as
-the ROM sets and the menu's rename that neither edition has now
-(`src/edition.v`):
+the menu's rename that neither edition has now (`src/edition.v`; the ROM SETS
+/ CUSTOM ROMS page went from both on 2026-11-30):
 
 | Left out | Define |
 |---|---|
@@ -199,10 +199,14 @@ bind the in-package SDRAM to the top level's `O_sdram_*` ports.
 card comes up there, the board's socket is tried once, and the machine stays
 on whichever answered. The socket not in use gets no clock.
 
-**Reset** is two keys on the keyboard: **Pause** is a warm reset, as a real
-CoCo's button is, and **End** tapped twice within half a second a cold
-start (the menu's HARD RESET); a single tap of End does nothing.  The
-bridge forwards both in the keyboard's own report (frame 0xA9).  Pin 49 was a
+**Reset** is on the keyboard: **Pause** is a warm reset, as a real CoCo's
+button is, and **Pause tapped twice** within half a second a cold start (the
+menu's HARD RESET). **End** tapped twice is the cold start too; a single tap
+of End does nothing. **Delete** empties a drive -- with the menu open, the one
+the DISKS page's DRIVE row points at; with it closed, the drive the CoCo is
+using (the one Disk BASIC last read or wrote) -- and tapped twice within half
+a second, all four drives. The bridge forwards all three keys in the
+keyboard's own report (frame 0xA9), so the Pico firmware needed no change.  Pin 49 was a
 panel reset switch until 2026-11-25; the board no longer has one.
 
 **LEDs**, active low, pin 20 down to pin 15: PLL lock, CoCo running, menu
@@ -238,8 +242,6 @@ program with its CoCo 3 profile):
 /DISKS/*.DSK          RS-DOS disk images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
 /ROMS/*.ROM *.BIN     the machine: the 32 KB CoCo 3 ROM and a disk ROM
-/CUSTOM/*.ROM         every other ROM: HDB-DOS, EDTASM ... (one session each)
-/CUSTOM/<SET>/*.ROM   a ROM set: a whole machine of its own, remembered
 /COCO3.CFG            the settings and what is in the drives, 512 bytes
 ```
 
@@ -271,8 +273,8 @@ into Disk BASIC 2.1 itself; a 16128-byte dump of the patched `$C000-$FEFF`
 is that ROM.
 
 **No ROM is remembered.** Every power-up rebuilds the machine from `/ROM3`
-(or `/ROMS`). A loose ROM picked from **ROM SETS / CUSTOM ROMS** (an HDB-DOS,
-EDTASM) runs until the power goes off.
+(or `/ROMS`). Another ROM -- an HDB-DOS, EDTASM -- is run as a cartridge:
+put it in `/CARTS` as a `.CCC` and pick it from CARTS, for that session.
 
 ### SUPER COCO NANO BASIC
 
@@ -290,18 +292,19 @@ left beside it is left alone.
 
 **Not in this firmware any more.** A folder in `/CUSTOM` used to be a whole
 machine of its own, picked from the menu and remembered in `COCO3.CFG`. That
-was taken out (`NO_RSETS`, `src/edition.v`) to make room for the print viewer
-on F4. The card's `/ROM3` (or `/ROMS`) is always the machine; a loose ROM in
-`/CUSTOM` still loads from the menu for one session; a folder there can be
-opened, and a ROM in it loaded the same way. A `COCO3.CFG` that names a set
-is read as the standard machine.
+was taken out to make room for the print viewer on F4, and on 2026-11-30 the
+rest of the page -- ROM SETS / CUSTOM ROMS, which still loaded a loose ROM
+from `/CUSTOM` for one session -- went too, on both editions, with the
+`/CUSTOM` catalogue. The card's `/ROM3` (or `/ROMS`) is always the machine,
+`/CUSTOM` is not read, and a `COCO3.CFG` that names a set is read as the
+standard machine.
 
 ### With no ROM at all
 
-The CPU is held in reset, and the menu opens itself on the ROM SETS list with
-`THERE IS NO BASIC ROM -- CUSTOM ROM` on its message row. The menu is drawn by
-the FPGA and needs no CPU: put a ROM on the card and reset, or pick one from
-that list, and the menu takes itself away. A machine that finds its ROM boots
+The CPU is held in reset, and the menu opens itself on the home page with
+`NO BASIC ROM -- PUT ONE IN /ROM3, RESET` on its message row. The menu is drawn
+by the FPGA and needs no CPU: put a ROM on the card and choose HARD RESET (or
+switch off and on), and the menu takes itself away. A machine that finds its ROM boots
 straight into it and never shows the menu.
 
 ---
@@ -326,7 +329,7 @@ BASIC never land in it.
 
 | Key | |
 |---|---|
-| **F12** | open the menu; inside it, back to the home page |
+| **F12** | open the menu at the home page; inside it, from any page, close it |
 | **F1** | CARTS |
 | **F2** or **Super** | DISKS |
 | **F3** | TAPES |
@@ -337,6 +340,9 @@ BASIC never land in it.
 | **F9 / F10 / F11** | mute / volume down / volume up |
 | **Home** | CLEAR |
 | **Escape** | BREAK; in the menu, back one level |
+| **Pause** | warm reset; twice within half a second, a cold start (HARD RESET) |
+| **End**, twice | a cold start too; one tap does nothing |
+| **Delete** | empty a drive: the one in use with the menu closed, the DRIVE row's with it open; twice within half a second, all four |
 
 F1, F2 and F3 are the folder shortcuts, as on the CoCo 2 Nano, so the CoCo
 3's own F1 and F2 keys are on F5 and F6. Tab is the right arrow, and `[` and `]` type as
@@ -360,7 +366,6 @@ ROM               drop the cartridge, back to the card's own machine
 CARTS      >      /CARTS
 DISKS      >      /DISKS
 TAPES      >      /TAPES
-ROM SETS / CUSTOM ROMS >  /CUSTOM: sets and single ROMs
 SETTINGS   >
 RESET             reset, keeping whatever is loaded
 HARD RESET        reboot: no cartridge; the disks and the tape stay
@@ -375,24 +380,25 @@ open**: the drive's star moves to the disk and the bottom line says
 leaves. A mount does not reset the CoCo, so a program that is running can be
 given a disk while it runs.
 
-**DISKS** has three rows above its files:
+**DISKS** has two rows above its files:
 
 ```
-DRIVE             0   GAMES          the drive the rows below act on, and its disk
-EJECT DISK        IN 0123 *...       empties that drive; which drives are full
+DRIVE             0   GAMES          the drive a disk goes into, and its disk;
+                                     Enter steps it, Left empties it
 NEW BLANK DISK    NEW03 (ENTER)      makes NEWnn.DSK in the folder shown
 ```
 
 In DISKS the arrows work the drives too: **Right** on a disk puts it in the
 first empty drive (drive 0 if all four are full), and on a disk that is
 already in drive *n* moves it to drive *n*+1, drive 3 going round to 0.
-**Left** takes it out of its drive.
+**Left** takes it out of its drive, and **Left on the DRIVE row** empties the
+drive that row shows. (The EJECT DISK row went on 2026-11-30.)
 
 **No renaming from the menu.** The CoCo 3's menu has no rename (`NO_RENAME`
 in `src/edition.v`): it was taken out of the standard edition on
 2026-11-27 for the room that keeping the disks across HARD RESET and a power
-cycle needed, and the 6309 edition never had it. Rename files on a PC, or on
-a disk with BASIC's `RENAME`.
+cycle needed, and the 6309 edition never had it. The CoCo 2 has none either
+now. Rename files on a PC, or on a disk with BASIC's `RENAME`.
 
 **HARD RESET** clears the warm-start flag, forgets the cartridge and reloads
 the card's disk ROM, as a power cycle would. The disks stay in their drives
@@ -428,7 +434,7 @@ starts the cartridge, as the real machine does.
 
 The DISKS list mounts a `.DSK` on whichever of the **four drives** the DRIVE
 row points at. Reading it takes a disk operating system in the cartridge
-slot: Disk BASIC from `/ROMS`, or one from ROM SETS. Then, in BASIC:
+slot: Disk BASIC from `/ROMS`, or a disk ROM from CARTS. Then, in BASIC:
 
 ```
 DIR
@@ -445,7 +451,7 @@ LOADM"MALCOM":EXEC
   power-up, a moment after BASIC is up, whichever folder it came from. A disk
   that is no longer in its folder -- deleted or moved on a PC -- is not put
   back, and that drive comes up empty: the machine never writes to a file it
-  has not found again. Only **EJECT DISK** (or **Left**) forgets a disk; a
+  has not found again. Only **Left** (on the disk, or on the DRIVE row) forgets a disk; a
   cartridge or a ROM that empties the drives leaves them to come back at the
   next power-up. The SD card program forgets them all whenever it writes the
   settings, since a transfer can move files. The 6309 edition keeps its disks
@@ -471,8 +477,9 @@ LOADM"MALCOM":EXEC
 The TAPES list loads `.CAS` and `.WAV` images (told apart by content). Picking
 one puts it on the deck at its beginning; then type `CLOAD`, `CLOADM` or
 whatever the program uses. The motor line starts and stops the tape. **While
-the motor runs the machine drops to normal speed**, whatever SPEED POKE or a
-program has set: BASIC times tape bits with CPU loops.
+the motor runs the power-up double speed drops to normal**: BASIC times tape
+bits with CPU loops. (A speed poke a program sets itself is left alone; the
+menu's SPEED POKE setting went on 2026-11-30.)
 
 **A tape behaves like a cassette: it stays where it stopped.** A second
 `CLOAD` carries on from there, and a `CSAVE` records at that point, so one
@@ -579,7 +586,6 @@ the first save.
 | Video standard | 480P NTSC 60HZ / 576P PAL 50HZ | PAL gives a 50 Hz field interrupt, as a PAL machine does |
 | Display | HDMI TV / PC MONITOR (DVI) | PC MONITOR sends plain DVI at 640x480; no HDMI sound there, use the jack |
 | HDMI audio | ON / OFF | OFF sends silence to the display and leaves the jack playing |
-| Speed poke | OFF / POKE 65495,0 / POKE 65497,0 | runs as if the poke had been typed; back to normal while the cassette motor runs |
 | Memory | 512K / 2 MB | see [Memory](#memory) |
 
 ### If a display shows nothing
@@ -660,7 +666,7 @@ CoCo 2 core's, unchanged.
 
 `src/sd/sd_store.v` does everything on the card: SPI start-up on either
 socket, FAT32, the catalogue and its folders, image loading, the disk sector
-server, tape playback and recording, the settings file, ROM sets, the auto
+server, tape playback and recording, the settings file, the auto
 start's file, renames and file creation. It is the CoCo 2 core's with the ROM
 rules above in place of that machine's 8/16/24 KB ones, and without the
 CoCo 2's print viewer (the printer itself is compiled out of the 6309
@@ -702,7 +708,7 @@ read your own ROMs from `roms/`; none is in this repository.
   iverilog takes about 3 s a simulated millisecond; `--fast` leaves out the
   blocks no program can see and is a quarter quicker. `--verilator` (it needs
   `g++`) takes 0.12 s, and 0.08 s with `--fast`.
-- **`tools/basic_rom_sim.py`** -- the ROM rules and ROM sets on the real
+- **`tools/basic_rom_sim.py`** -- the ROM rules (and that `/CUSTOM` is ignored) on the real
   `sd_store`, with synthetic ROMs and your own.
 - **`tools/sdslot_sim.py`, `tape_multi_sim.py`, `subfolder_sim.py`,
   `secfail_sim.py`, `rename_sim.py`** -- the two card sockets, tapes as

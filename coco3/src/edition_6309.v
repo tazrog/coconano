@@ -1,5 +1,5 @@
 // The 6309 edition: listed in build_6309.tcl after src/edition.v (whose
-// NO_RSETS it shares), so every file after it
+// defines it shares), so every file after it
 // is compiled with these defined.  CPU6309 puts the HD6309 (src/cpu/
 // cpu6309e.v) in place of the 6809.  The rest make room for it, and leave
 // these out of this edition only:

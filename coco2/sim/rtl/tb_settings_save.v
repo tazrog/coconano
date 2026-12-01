@@ -25,7 +25,7 @@ module tb_settings_save;
     wire [2:0] level;
     wire [7:0] sel;
     wire [2:0] msg;
-    localparam L_ROOT = 3'd0, L_CART = 3'd1, L_SET = 3'd5;
+    localparam L_ROOT = 3'd0, L_CART = 3'd1, L_SET = 3'd4;
 
     menu dut (
         .clk(clk), .rst_n(rst_n),
@@ -39,17 +39,15 @@ module tb_settings_save;
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd6), .b_prn(8'd6),
         .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
-        .b_cust(8'd4),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
-        .set_loaded(16'h0001), .set_valid(set_valid),
+        .set_loaded(16'hC001), .set_valid(set_valid),   // SPEED POKE R1 from an old card
         .menu_open(menu_open), .level(level), .sel(sel),
         .folder_base(), .folder_files(), .first_file(), .total_rows(),
         .settings(settings), .set_save(set_save), .vid_cycle(vid_cycle), .std_cycle(1'b0), .vid_next(1'b0),
         .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
         .act_tape(), .act_trew(), .act_tend(), .act_eject(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),
-        .act_reset(), .act_hard(), .act_basic(), .act_rset(), .act_rstd(),
-        .act_ren(), .ren_keys(), .ren_edit(), .ren_pos(), .ren_fail(),
+        .act_reset(), .act_hard(), .act_basic(), .act_ren(), .ren_keys(), .ren_edit(), .ren_pos(), .ren_fail(),
         .msg(msg), .boot_guard()
     );
 
@@ -61,13 +59,14 @@ module tb_settings_save;
         end
     endtask
     task us(input integer n); repeat (n * 27) @(posedge clk); endtask
-    task press(input integer k); begin #1 keys[k] = 1; @(posedge clk); #1 keys[k] = 0; us(5); end endtask
-    // SETTINGS has no key of its own: F12 to the home page, down to it, Enter
+    task press(input integer k); begin @(negedge clk) keys[k] = 1; @(negedge clk) keys[k] = 0; us(5); end endtask
+    // SETTINGS has no key of its own on the CoCo 2: F12 to the home page
+    // (closing the menu first if it is open), down to it, Enter
     task open_settings;
         begin
-            if (!menu_open) press(MENU);
+            if (menu_open) press(MENU);
             press(MENU);
-            repeat (5) press(DOWN);
+            repeat (4) press(DOWN);             // row 4, SETTINGS
             press(ENTER);
         end
     endtask
@@ -82,6 +81,8 @@ module tb_settings_save;
     initial begin
         repeat (8) @(posedge clk); #1; rst_n = 1;
         us(10); set_valid = 1; us(10);
+        check(settings[15:14] == 2'd0 && settings[1:0] == 2'd1,
+              "an old card's SPEED POKE (bits 15:14) is masked off: the row is gone");
         // past the two-second boot guard without simulating it
         force dut.boot_hold = 27'd0; us(1); release dut.boot_hold;
         check(settings == 16'h0001, "loaded: artifact phase A");
@@ -113,10 +114,13 @@ module tb_settings_save;
         to_art; press(ENTER); press(ESC);
         check(saves == 1, "change, Escape: one save");
 
-        // --- change, then F12 (home page) ------------------------------
+        // --- change, then F12 (closes the menu) ------------------------
         saves = 0;
         to_art; press(ENTER); press(MENU);
-        check(level == L_ROOT && saves == 1, "change, F12: one save");
+        check(!menu_open && saves == 1, "change, F12 closes the menu: one save");
+        press(MENU);
+        check(menu_open && level == L_ROOT && sel == 8'd0, "F12 opens it again, at the home page");
+        press(ESC);
 
         // --- change, then a shortcut to CARTS --------------------------
         saves = 0;

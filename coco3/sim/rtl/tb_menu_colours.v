@@ -1,7 +1,7 @@
 // Renders one frame of the real menu overlay to menu_frame.txt, for
 // tools/menu_render.py to turn into a PNG -- so the menu's colours can be
 // looked at without a 15-minute build.  One screen per run, chosen with
-// +scene=0 root, 1 DISKS, 2 SETTINGS, 3 TAPES, 4 CARTS two folders deep, 5-6 ROM SETS, 7 TAPES with the tape part played (<<<).  Names come from a stub: entry
+// +scene=0 root, 1 DISKS, 2 SETTINGS, 3 TAPES, 4 CARTS two folders deep, 7 TAPES with the tape part played (<<<).  Names come from a stub: entry
 // n is "FILE" + two hex digits.
 `timescale 1ns/1ps
 `default_nettype none
@@ -19,7 +19,6 @@ module tb_menu_colours;
     reg [2:0] level; reg [7:0] sel, fbase, ffiles, ffirst, rows;
     reg [127:0] dirs; reg [3:0] drv_have; reg [27:0] drv_idxs;
     reg tape_m, tape_h; reg [6:0] tape_ix; reg [1:0] fdepth;
-    reg rs_seen, rs_std; reg [6:0] rs_ix;
 
     wire [10:0] name_addr, cg_addr;
     reg  [7:0]  name_char;
@@ -27,8 +26,8 @@ module tb_menu_colours;
     // name RAM stub, one clock of latency like the real one
     function [7:0] hexc; input [3:0] n; hexc = (n < 10) ? 8'h30 + n : 8'h37 + n; endfunction
     always @(posedge clk) begin
-        if (name_addr[10] && (name_addr[5:3] == 3'b010))      // slot 2: STANDARD
-            name_char <= "STANDARD" >> (8 * (7 - name_addr[2:0]));
+        if (name_addr[10])                       // the name slots: blank here
+            name_char <= " ";
         else
         case (name_addr[2:0])
             3'd0: name_char <= "F"; 3'd1: name_char <= "I";
@@ -52,7 +51,6 @@ module tb_menu_colours;
         .act_drive(2'd0), .mk_stat(2'd0), .new_num(8'h03), .msg(3'd0), .no_basic(1'b0),
         .cfg_present(1'b1), .cfg_valid(1'b1),
         .tape_mounted(tape_m), .tape_idx(tape_ix), .tape_home(tape_h),
-        .rs_idx(rs_ix), .rs_seen(rs_seen), .rs_std(rs_std),
         .name_addr(name_addr), .name_char(name_char), .cg_addr(cg_addr), .cg_data(cg_data),
         .ovl_on(ovl_on), .ovl_rgb(ovl_rgb));
 
@@ -60,18 +58,13 @@ module tb_menu_colours;
     initial begin
         if (!$value$plusargs("scene=%d", scene)) scene = 0;
         dirs = 0; drv_have = 0; drv_idxs = 0; tape_m = 0; tape_h = 1; tape_ix = 0; fdepth = 0;
-        fbase = 8'd0; ffiles = 0; ffirst = 0; rs_seen = 0; rs_std = 0; rs_ix = 0;
+        fbase = 8'd0; ffiles = 0; ffirst = 0;
         case (scene)
-            0: begin level = 3'd0; sel = 8'd2; rows = 8'd9; end
-            1: begin level = 3'd2; sel = 8'd6; fbase = 8'd8; ffiles = 8'd6; ffirst = 8'd4;
-                     rows = 8'd10; dirs[8] = 1'b1;
+            0: begin level = 3'd0; sel = 8'd2; rows = 8'd8; end
+            1: begin level = 3'd2; sel = 8'd5; fbase = 8'd8; ffiles = 8'd6; ffirst = 8'd3;
+                     rows = 8'd9; dirs[8] = 1'b1;
                      drv_have = 4'b0011; drv_idxs = {7'd0, 7'd0, 7'd11, 7'd9}; end
-            2: begin level = 3'd5; sel = 8'd3; rows = 8'd10; end   // menu.v SET_ROWS
-            // ROM SETS: STANDARD, two set folders (the first in use), two loose ROMs
-            5: begin level = 3'd4; sel = 8'd3; fbase = 8'd40; ffiles = 8'd4; ffirst = 8'd2;
-                     rows = 8'd6; dirs[40] = 1'b1; dirs[41] = 1'b1; rs_seen = 1; rs_ix = 7'd40; end
-            6: begin level = 3'd4; sel = 8'd1; fbase = 8'd40; ffiles = 8'd4; ffirst = 8'd2;
-                     rows = 8'd6; dirs[40] = 1'b1; dirs[41] = 1'b1; rs_std = 1; end
+            2: begin level = 3'd4; sel = 8'd3; rows = 8'd8; end   // menu.v SET_ROWS
             4: begin level = 3'd1; sel = 8'd2; fbase = 8'd0; ffiles = 8'd4; ffirst = 8'd1;
                      rows = 8'd5; fdepth = 2'd2; dirs[0] = 1'b1; end
             // 7: TAPES with the tape on the deck played part way: <<< not *

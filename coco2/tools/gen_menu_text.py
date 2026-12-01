@@ -25,7 +25,6 @@ ROOT_LABELS = [
     "CARTS                  >",
     "DISKS                  >",
     "TAPES                  >",
-    "ROM SETS / CUSTOM ROMS >",
     "SETTINGS               >",
     "PRINTS                 >",
     "RESET",
@@ -40,7 +39,6 @@ SET_LABELS = [
     "VIDEO STANDARD",
     "DISPLAY",
     "HDMI AUDIO",
-    "SPEED POKE",
 ]
 ROOT_BASE, ROOT_STRIDE, ROOT_W = 1024, 32, 24
 SLOT_BASE = 1344
@@ -55,8 +53,6 @@ def image():
         assert len(s) <= ROOT_W, s
         a = ROOT_BASE + ROOT_STRIDE * r
         ram[a:a + ROOT_W] = s.ljust(ROOT_W).encode()
-    # slot 2: the ROM list's STANDARD row, drawn as a name
-    ram[SLOT_BASE + 16: SLOT_BASE + 24] = b"STANDARD"
     for r, s in enumerate(SET_LABELS):
         assert len(s) <= SET_W, s
         a = SET_BASE + SET_STRIDE * r

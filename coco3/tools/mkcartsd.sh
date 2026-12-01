@@ -10,7 +10,8 @@
 #   /DISKS   *.DSK          RS-DOS floppy images
 #   /TAPES   *.CAS *.WAV    tapes
 #   /ROMS    *.ROM *.BIN    the machine: the 32 KB CoCo 3 ROM and a disk ROM
-#   /CUSTOM                 other ROMs, and ROM sets (a folder each)
+#   (other ROMs go to /CARTS as .CCC: the menu has not read /CUSTOM since
+#    2026-11-30, and a ROM runs from CARTS as a cartridge)
 #   /AUTO                   the one program started at power-up
 #   /COCO3.CFG              512 bytes of settings
 #
@@ -50,7 +51,7 @@ D_TAPE=$(pick TAPES TAPE)
 D_ROM=$(pick ROMS ROM COCO)
 
 mkdir -p "$DEST/$D_CART" "$DEST/$D_DISK" "$DEST/$D_TAPE" "$DEST/$D_ROM" \
-         "$DEST/CUSTOM" "$DEST/AUTO"
+         "$DEST/AUTO"
 
 declare -A seen
 short_name() {     # short_name <file name> <fallback>: eight characters, unique
@@ -93,14 +94,12 @@ for d in "$ROMSRC"/*.rom "$ROMSRC"/*.bin; do
         s=$(short_name "$b" DISK rom)
         cp -f "$d" "$DEST/$D_ROM/$s.ROM"
         echo "copy  $b -> $D_ROM/$s.ROM  (disk ROM: loaded on top at power-up)"
-    elif (( size == 32768 )); then
-        s=$(short_name "$b" ROM cus)
-        cp -f "$d" "$DEST/CUSTOM/$s.ROM"
-        echo "copy  $b -> CUSTOM/$s.ROM  (another 32 KB ROM: pick it from ROM SETS)"
+    elif (( size <= 32768 )); then
+        s=$(short_name "$b" ROM cart)
+        cp -f "$d" "$DEST/$D_CART/$s.CCC"
+        echo "copy  $b -> $D_CART/$s.CCC  (another ROM: pick it from CARTS)"
     else
-        s=$(short_name "$b" ROM cus)
-        cp -f "$d" "$DEST/CUSTOM/$s.ROM"
-        echo "copy  $b -> CUSTOM/$s.ROM"
+        echo "skip  $b  ($size bytes: more than a 32 KB cartridge)"
     fi
 done
 if (( ! have_rom )); then

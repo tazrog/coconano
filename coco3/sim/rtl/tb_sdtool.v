@@ -33,7 +33,7 @@ module tb_sdtool;
     reg  [1:0] cd_cat = 0;
     reg  [6:0] act_idx = 0;
 
-    wire [7:0] n_total, b_disk, b_tape, b_rom, b_cust;
+    wire [7:0] n_total, b_disk, b_tape, b_rom;
     wire [1:0] fold_cat, fold_depth;
     wire [127:0] dir_bits;
     wire cd_busy, busy;
@@ -53,10 +53,9 @@ module tb_sdtool;
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
         .name_addr(name_addr), .name_char(name_char),
         .load_req(1'b0), .mount_req(auto_go && (au_kind == 2'd1)), .mount_drv(2'd0),
-        .tape_req(auto_go && (au_kind == 2'd2)), .eject_req(1'b0), .mkdisk_req(1'b0),
+        .tape_req(auto_go && (au_kind == 2'd2)), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(1'b0),
         .mk_stat(), .new_num(),
         .cd_req(cd_req), .cd_up(cd_up), .cd_home(cd_home), .cd_cat(cd_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(dir_bits),

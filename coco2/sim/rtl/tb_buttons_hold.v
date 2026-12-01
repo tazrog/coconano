@@ -42,7 +42,6 @@ module tb_buttons_hold;
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd6), .b_prn(8'd6),
         .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
-        .b_cust(8'd4),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .key_rew(1'b0),
         .set_loaded(16'h0001), .set_valid(set_valid),

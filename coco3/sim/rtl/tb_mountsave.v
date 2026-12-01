@@ -26,7 +26,7 @@ module tb_mountsave;
     reg  [7:0] wbuf_addr = 0, wbuf_data = 0;
     reg  [7:0] buf_addr = 0;
 
-    wire [7:0] n_total, b_disk, b_tape, b_rom, b_cust, new_num;
+    wire [7:0] n_total, b_disk, b_tape, b_rom, new_num;
     wire [1:0] mk_stat, fold_cat, fold_depth, cur_drv;
     wire [127:0] dir_bits;
     wire set_present;
@@ -46,10 +46,9 @@ module tb_mountsave;
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
         .name_addr(name_addr), .name_char(name_char),
         .load_req(load_req), .mount_req(mount_req), .mount_drv(mount_drv),
-        .tape_req(tape_req), .eject_req(eject_req), .mkdisk_req(mkdisk_req),
+        .tape_req(tape_req), .eject_req(eject_req), .eject_all_req(1'b0), .mkdisk_req(mkdisk_req),
         .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(cd_req), .cd_up(cd_up), .cd_home(cd_home), .cd_cat(cd_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(dir_bits),

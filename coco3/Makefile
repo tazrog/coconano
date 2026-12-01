@@ -8,7 +8,7 @@ GW_SH  = $(GOWIN)/IDE/bin/gw_sh
 # system's freetype cures it; where there is none at this path, nothing is
 # preloaded.  gw_sh still starts Qt, so headless it must not look for a display.
 GW_PRELOAD ?= $(wildcard /usr/lib/libfreetype.so.6 /usr/lib/x86_64-linux-gnu/libfreetype.so.6)
-GW_ENV  = QT_QPA_PLATFORM=offscreen $(if $(GW_PRELOAD),LD_PRELOAD=$(firstword $(GW_PRELOAD)))
+GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(GW_PRELOAD),LD_PRELOAD=$(firstword $(GW_PRELOAD)))
 
 .PHONY: all roms clean flash sram firmware report sim check fit fit-6309 \
         6309 flash-6309 sram-6309 firmware-6309 report-6309

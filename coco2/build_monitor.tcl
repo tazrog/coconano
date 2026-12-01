@@ -7,6 +7,7 @@
 # coco2_top's O_sdram_* ports (extended memory).  No signal pin differs.
 set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 
+add_file -type verilog ./src/edition.v
 add_file -type verilog ./src/edition_monitor.v
 add_file -type verilog ./src/cpu/cpu6809e.v
 add_file -type verilog ./src/mem/coco_memory.v

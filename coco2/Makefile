@@ -3,12 +3,14 @@
 # unpacked straight into it (~/IDE, ~/Programmer).  GOWIN=<folder> overrides.
 GOWIN ?= $(patsubst %/IDE/bin/gw_sh,%,$(firstword $(wildcard $(HOME)/Gowin*/IDE/bin/gw_sh $(HOME)/IDE/bin/gw_sh /opt/[Gg]owin*/IDE/bin/gw_sh)))
 GW_SH  = $(GOWIN)/IDE/bin/gw_sh
-# gw_sh still starts Qt; headless, it must not look for a display.  And on a
+# gw_sh still starts Qt; headless, it must not look for a display (and with
+# DISPLAY set by a desktop session it aborts in GLX even offscreen, so it is
+# unset).  And on a
 # system whose fontconfig is newer than the FreeType bundled with Gowin,
 # gw_sh dies at once with "undefined symbol: FT_Done_MM_Var" -- so the
 # system's own FreeType is loaded first when there is one.
 SYS_FT := $(firstword $(wildcard /usr/lib/libfreetype.so.6 /usr/lib64/libfreetype.so.6 /usr/lib/x86_64-linux-gnu/libfreetype.so.6))
-GW_ENV  = QT_QPA_PLATFORM=offscreen $(if $(SYS_FT),LD_PRELOAD=$(SYS_FT))
+GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(SYS_FT),LD_PRELOAD=$(SYS_FT))
 
 .PHONY: all roms clean flash sram firmware report sim check monitor flash-monitor sram-monitor
 

@@ -63,7 +63,7 @@ module gime_sam (
     // raster lock (see "E is locked to the video line" below)
     input  wire        line_start,   // one clock at each 15.7 kHz line start
     input  wire        pal,          // 1728 clocks a line instead of 1716
-    // SETTINGS > SPEED POKE and the boot turbo: the rate bits as if the poke
+    // The boot turbo: the rate bits as if the poke
     // had been typed.  ORed in, so software can still set them itself.
     input  wire [1:0]  force_rate,
     output reg  [5:0]  line_cyc,     // E cycles completed in this line

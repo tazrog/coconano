@@ -41,7 +41,7 @@ module tb_tape;
     reg  rec_stb = 0, rec_idle = 0;
     reg  [7:0] rec_byte = 0;
 
-    wire [7:0] n_total, b_disk, b_tape, b_rom, b_cust;
+    wire [7:0] n_total, b_disk, b_tape, b_rom;
     wire tape_listed, busy, rec_armed, tape_mounted;
     wire [3:0] status, err;
     wire [6:0] tape_idx;
@@ -57,16 +57,14 @@ module tb_tape;
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust),
         .name_addr(name_addr), .name_char(name_char),
         .load_req(1'b0), .mount_req(1'b0), .mount_drv(2'd0),
-        .tape_req(tape_req), .eject_req(1'b0), .mkdisk_req(1'b0),
+        .tape_req(tape_req), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(1'b0),
         .mk_stat(), .new_num(),
         .cd_req(1'b0), .cd_up(1'b0), .cd_home(1'b0), .cd_cat(2'd0),
         .fold_cat(), .fold_depth(), .dir_bits(), .cd_busy(), .dsk_listed(),
         .drv_listed(), .tape_listed(tape_listed),
         .forget_req(1'b0), .hard_req(1'b0), .act_idx(act_idx),
-        .rset_req(1'b0), .rset_std(1'b0), .rs_idx(), .rs_seen(), .rs_std(), .rs_busy(),
         .ren_req(1'b0), .ren_keys(48'd0), .ren_ok(), .ren_err(), .ren_why(),
         .busy(busy), .busy_wronly(), .wr_slot(tb_slot), .wr_addr(), .wr_data(), .wr_en(),
         .rom_addr(), .rom_we(), .decb_loaded(), .dk_sig(),

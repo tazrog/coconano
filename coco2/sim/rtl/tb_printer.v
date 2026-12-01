@@ -39,7 +39,7 @@ module tb_printer;
     reg  [7:0] prn_byte = 0;
     wire prn_busy;
 
-    wire [7:0] n_total, b_disk, b_tape, b_rom, b_cust, b_prn, new_num;
+    wire [7:0] n_total, b_disk, b_tape, b_rom, b_prn, new_num;
     reg        view_req = 0;
     reg  [7:0] view_page = 0;
     wire       view_ready, view_more;
@@ -57,12 +57,12 @@ module tb_printer;
         .clk(clk), .rst_n(rst_n),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
-        .b_cust(b_cust), .b_prn(b_prn),
+        .b_prn(b_prn),
         .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
         .view_len(view_len), .view_more(view_more),
         .name_addr(name_addr), .name_char(name_char),
         .load_req(1'b0), .mount_req(mount_req), .mount_drv(2'd0),
-        .tape_req(1'b0), .eject_req(1'b0), .mkdisk_req(mkdisk_req),
+        .tape_req(1'b0), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(mkdisk_req),
         .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(1'b0), .cd_up(1'b0), .cd_home(1'b0), .cd_cat(2'd0),
         .fold_cat(), .fold_depth(), .dir_bits(),

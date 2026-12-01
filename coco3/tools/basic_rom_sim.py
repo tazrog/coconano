@@ -13,8 +13,8 @@ talking SPI to sim/rtl/sd_card_model.v -- over each of them:
     stays low, which holds the CPU and puts the menu up;
   * a 32 KB ROM that is not called COCO3, listed first: COCO3 still wins;
   * HARD RESET and the menu's ROM row: the disk ROM is loaded again;
-  * ROM sets: a folder of /CUSTOM picked, the power-up after it, STANDARD
-    again, a set whose folder has gone, a set with no ROM in it.
+  * no ROM sets (removed 2026-11-30): a card with sets in /CUSTOM and one
+    saved in COCO3.CFG still comes up on /ROMS, and /CUSTOM is not listed.
 
 The ROMs are synthetic -- shaped like the real ones (a RESET vector into the
 ROM, "DK" and the DISK EXTENDED banner) -- so the test needs none of yours.
@@ -196,8 +196,8 @@ def folder_cluster(img, path):
 
 
 def pickset(vvp, work, img, arg, keep=None):
-    """Power up on this card, then pick a ROM set off the list (+rset=<n> or
-    +rstd) as the menu does; what the machine is afterwards."""
+    """Power up on this card, then do what the extra arguments say (+hard,
+    +forget, +pick=<n>) as the menu does; what the machine is afterwards."""
     shutil.copy(img, os.path.join(work, "card.img"))
     args = [arg] if isinstance(arg, str) else list(arg)
     out = subprocess.run(["vvp", "-n", vvp, *args], cwd=work,
@@ -333,81 +333,29 @@ def main():
 
 
 def romsets(vvp, work, c3, dk):
-    """ROM sets: folders of /CUSTOM, each a whole machine like /ROMS, picked
-    off the ROM SETS list, saved in COCO3.CFG bytes 10-13 and built from at
-    every power-up after."""
+    """ROM sets are gone (2026-11-30): the menu's ROM SETS / CUSTOM ROMS page
+    and the machine's support for building itself from a folder of /CUSTOM.
+    A card made for the old builds -- sets in /CUSTOM, and a COCO3.CFG whose
+    bytes 10-13 still name one -- must come up on /ROMS and list nothing from
+    /CUSTOM."""
     alt, hdb = rom("ALT3"), diskrom("hb", banner=False)
     std = {"ROMS/COCO3.ROM": c3, "ROMS/DISK11.ROM": dk}
     sets = {"CUSTOM/ALT/ALT3.ROM": alt, "CUSTOM/ALT/DHDB.ROM": hdb,
-            "CUSTOM/NOROM/DHDB.ROM": hdb,
             "CUSTOM/LOOSE.ROM": rom("LOOS", 8192, basic=False)}
 
-    print("\nROM sets: folders of /CUSTOM")
+    print("\nno ROM sets: /CUSTOM is not read")
     img = os.path.join(work, "sets.img")
     make_card(img, {**std, **sets}, boot=0)
+    set_boot(img, folder_cluster(img, "CUSTOM/ALT"))    # an old build's saved set
     g = run(vvp, work, img)
-    n_tot, b_rom_, b_cust_ = (int(x) for x in g["ENTRIES"])
-    dirs = [d for d in (int(x) for x in g.get("DIRS", [])) if d >= b_cust_]
+    n_tot, b_rom_, b_prn_ = (int(x) for x in g["ENTRIES"])
     check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "C3RM",
-          f"with nothing chosen it is /ROMS' machine ({hexof(g.get('HEAD', []))!r})")
-    check(len(dirs) == 2, f"/CUSTOM lists its two folders as folders ({dirs})")
-    check(g.get("RS", [""])[0] == "1", "and STANDARD is the set in use")
-    if len(dirs) != 2:
-        return
-    alt_ix, nor_ix = dirs
-
-    print("\n   picking /CUSTOM/ALT")
-    after = os.path.join(work, "sets_alt.img")
-    got = pickset(vvp, work, img, f"+rset={alt_ix}", keep=after)
-    check(hexof(got.get("HEAD", [])) == "ALT3" and got.get("SUMS", ["", ""])[0] == total(alt),
-          f"the machine is rebuilt on the set's ROM ({hexof(got.get('HEAD', []))!r})")
-    check(got.get("OK") == ["1"], "and it runs")
-    check(got.get("SUMS", ["", ""])[1] == total(hdb),
-          f"the set's own disk ROM goes on top ({got.get('CART')})")
-    rs = got.get("RS", ["?"] * 5)
-    check(rs[0] == "0" and rs[1] == "1" and rs[2] == str(alt_ix),
-          f"the list marks ALT as the set in use ({rs})")
-    want = folder_cluster(after, "CUSTOM/ALT")
-    check(cfg_boot_of(after) == want,
-          f"COCO3.CFG bytes 10-13 hold the folder's cluster ({cfg_boot_of(after)}, want {want})")
-
-    print("\n   the power-up after it")
-    g = run(vvp, work, after)
-    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "ALT3",
-          f"comes straight up on the set ({hexof(g.get('HEAD', []))!r})")
-    check(g.get("SUMS", ["", ""])[1] == total(hdb), "with its disk ROM")
-    check(g.get("RS", ["?"])[0] == "0", "STANDARD is not marked")
-
-    print("\n   STANDARD again")
-    back = os.path.join(work, "sets_back.img")
-    got = pickset(vvp, work, after, "+rstd", keep=back)
-    check(hexof(got.get("HEAD", [])) == "C3RM" and got.get("SUMS", ["", ""])[1] == total(dk),
-          f"/ROMS' machine is back, disk ROM and all ({hexof(got.get('HEAD', []))!r})")
-    check(cfg_boot_of(back) == 0, f"and COCO3.CFG forgets the set ({cfg_boot_of(back)})")
-
-    print("\n   a set with no 32 KB ROM in it")
-    got = pickset(vvp, work, img, f"+rset={nor_ix}")
-    check(got.get("OK") == ["0"],
-          "holds the CPU and puts the menu up, as a card with no ROM does")
-
-    print("\n   a set whose folder has gone")
-    gone = os.path.join(work, "sets_gone.img")
-    make_card(gone, {**std, "CUSTOM/LOOSE.ROM": rom("LOOS", 8192, basic=False)}, boot=0)
-    set_boot(gone, first_cluster(gone, "CUSTOM", "LOOSE.ROM"))     # a file, not a folder
-    g = run(vvp, work, gone)
-    check(g.get("OK") == ["1"] and hexof(g.get("HEAD", [])) == "C3RM",
-          f"falls back to /ROMS ({hexof(g.get('HEAD', []))!r})")
-    check(g.get("RS", ["?"] * 4)[3] == "1", "and knows the saved set was no good")
-
-    print("\n   a set picked on a card with no COCO3.CFG")
-    nocfg = os.path.join(work, "sets_nocfg.img")
-    make_card(nocfg, {**std, "CUSTOM/ALT/ALT3.ROM": alt})
-    g = run(vvp, work, nocfg)
-    ix = [int(x) for x in g.get("DIRS", [])][0]
-    got = pickset(vvp, work, nocfg, f"+rset={ix}", keep=nocfg)
-    check(hexof(got.get("HEAD", [])) == "ALT3", f"rebuilt on the set ({hexof(got.get('HEAD', []))!r})")
-    check(cfg_boot_of(nocfg) == folder_cluster(nocfg, "CUSTOM/ALT"),
-          "and COCO3.CFG was made to hold it")
+          f"a saved set is ignored: /ROMS' machine (read {hexof(g.get('HEAD', []))!r})")
+    check(cart_at(g) == "444b", f"with /ROMS' disk ROM on top ({g.get('CART')})")
+    check(b_prn_ - b_rom_ == 2,
+          f"only /ROMS' two files are catalogued, nothing of /CUSTOM ({g['ENTRIES']})")
+    check(not [d for d in (int(x) for x in g.get("DIRS", [])) if d >= b_rom_],
+          "and no folder of /CUSTOM is listed")
 
 
 if __name__ == "__main__":

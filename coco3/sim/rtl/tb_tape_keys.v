@@ -1,6 +1,10 @@
 // F6 and F8 work the tape deck at any time: menu closed, or open on any page,
 // and without changing what the menu is doing.
 // menu.v alone, with everything else tied off.
+// F4 (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
+// in the standard one it is PRINTS.  These reach SETTINGS by F4, so they are
+// compiled as that edition: listed first, this define reaches menu.v.
+`define NO_PRINTER
 `timescale 1ns/1ps
 `default_nettype none
 module tb_tape_keys;
@@ -19,7 +23,7 @@ module tb_tape_keys;
     wire [7:0] sel;
     wire [2:0] msg;
     wire act_trew, act_tend;
-    localparam L_ROOT = 3'd0, L_CART = 3'd1, L_SET = 3'd5;
+    localparam L_ROOT = 3'd0, L_CART = 3'd1, L_SET = 3'd4;
 
     menu dut (
         .clk(clk), .rst_n(rst_n),
@@ -32,7 +36,6 @@ module tb_tape_keys;
         .key_right(1'b0), .key_left(1'b0), .key_pos(6'd0), .key_pos_stb(1'b0),
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd6), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4),
-        .b_cust(8'd4),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .drv_have(4'd0), .drv_idxs(28'd0), .drv_listed(4'd0),
         .set_loaded(16'h0001), .set_valid(set_valid),
@@ -42,8 +45,7 @@ module tb_tape_keys;
         .act_idx(), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
         .act_tape(), .act_trew(act_trew), .act_tend(act_tend), .act_eject(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),
-        .act_reset(), .act_hard(), .act_basic(), .act_rset(), .act_rstd(),
-        .act_ren(), .ren_keys(), .ren_edit(), .ren_pos(), .ren_fail(),
+        .act_reset(), .act_hard(), .act_basic(), .act_ren(), .ren_keys(), .ren_edit(), .ren_pos(), .ren_fail(),
         .msg(msg), .boot_guard()
     );
 
@@ -55,7 +57,7 @@ module tb_tape_keys;
         end
     endtask
     task us(input integer n); repeat (n * 27) @(posedge clk); endtask
-    task press(input integer k); begin #1 keys[k] = 1; @(posedge clk); #1 keys[k] = 0; us(5); end endtask
+    task press(input integer k); begin @(negedge clk) keys[k] = 1; @(negedge clk) keys[k] = 0; us(5); end endtask
 
     integer rews = 0, tends = 0;
     always @(posedge clk) begin if (act_trew) rews = rews + 1; if (act_tend) tends = tends + 1; end
@@ -75,7 +77,7 @@ module tb_tape_keys;
 
         both("menu closed");
         check(!menu_open, "  and the menu stays closed");
-        press(MENU);
+        press(MENU);                             // F12: the home page
         both("home page");
         check(menu_open && level == L_ROOT && sel == 8'd0, "  and the menu stays where it was");
         press(CARTS);

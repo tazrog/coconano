@@ -56,7 +56,7 @@ millisecond is `1e6`.
 
 | Run | Bench | What it checks |
 |---|---|---|
-| `tools/basic_rom_sim.py` | `tb_basic.v` | which file becomes the ROM, the disk ROM on top, `.BIN`, a card shared with a CoCo 2, HARD RESET, ROM sets |
+| `tools/basic_rom_sim.py` | `tb_basic.v` | which file becomes the ROM, the disk ROM on top, `.BIN`, a card shared with a CoCo 2, HARD RESET, `/CUSTOM` and a saved ROM set ignored |
 | `tools/sdslot_sim.py` | `tb_sdslot.v` | the two card sockets: the Nano's first, the board's if it is empty |
 | `tools/subfolder_sim.py` | `tb_sdfold.v` | folders in the lists, NEW BLANK DISK inside one |
 | `tools/tape_multi_sim.py` | `tb_tape.v` | a tape as a cassette: several saves, F6 and F8, the `<<<` and `>>>` marks |
@@ -75,7 +75,7 @@ vvp -n /tmp/m.vvp
 | Bench | Sources beside it | |
 |---|---|---|
 | `tb_menu_open.v`, `tb_menu_keys.v`, `tb_settings_save.v`, `tb_tape_keys.v` | `src/io/menu.v` | the menu's keys, pages and saves |
-| `tb_menu_drives.v` | `src/io/menu.v` | DISKS: Right into a drive and on round them, Left ejects, R renames |
+| `tb_menu_drives.v` | `src/io/menu.v` | DISKS: Right into a drive and on round them, Left ejects (on a disk or the DRIVE row; no EJECT row), R renames |
 | `tb_buttons_hold.v` | `src/io/menu.v src/io/buttons.v` | S1/S2 taps and holds, the DISPLAY button |
 | `tb_tape_replay.v` | `src/io/tape_player.v` | a motor restart never replays a byte |
 | `tb_kbd_frames.v` | `src/io/kbd_bridge.v` | the Pico's frames, the CoCo 3's keys in byte 2 |

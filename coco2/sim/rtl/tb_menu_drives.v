@@ -4,6 +4,8 @@
 //   * RIGHT on a disk already in drive n moves it to drive n+1 -- an eject
 //     from n, then a mount into n+1 -- and drive 3 goes round to drive 0.
 //   * LEFT ejects it from its drive; LEFT on a disk in no drive does nothing.
+//   * There is no EJECT DISK row (2026-11-30): the files start on row 3, and
+//     LEFT on the DRIVE row ejects the drive it shows.
 //   * RIGHT and LEFT do nothing outside DISKS.
 //   * R opens the rename editor empty; another letter opens it with that
 //     letter in; RIGHT no longer opens it.
@@ -15,8 +17,9 @@ module tb_menu_drives;
     reg clk = 0;
     always #18.518 clk = ~clk;               // 27 MHz
     reg rst_n = 0;
-    reg  [7:0] keys = 8'd0;
-    localparam MENU = 0, ESC = 1, DOWN = 2, DISKS = 3, RIGHT = 4, LEFT = 5, CARTS = 6;
+    reg  [8:0] keys = 9'd0;
+    localparam MENU = 0, ESC = 1, DOWN = 2, DISKS = 3, RIGHT = 4, LEFT = 5, CARTS = 6,
+               UP = 7, ENTER = 8;
     reg  [5:0] key_pos = 6'd0;
     reg        key_pos_stb = 1'b0;
 
@@ -47,8 +50,8 @@ module tb_menu_drives;
     menu dut (
         .clk(clk), .rst_n(rst_n),
         .btn_menu_press(1'b0), .btn_next_press(1'b0),
-        .key_menu(keys[MENU]), .key_up(1'b0), .key_down(keys[DOWN]),
-        .key_enter(1'b0), .key_esc(keys[ESC]),
+        .key_menu(keys[MENU]), .key_up(keys[UP]), .key_down(keys[DOWN]),
+        .key_enter(keys[ENTER]), .key_esc(keys[ESC]),
         .key_carts(keys[CARTS]), .key_disks(keys[DISKS]), .key_tapes(1'b0), .key_prints(1'b0),
         .no_basic(1'b0),
         .key_right(keys[RIGHT]), .key_left(keys[LEFT]),
@@ -56,7 +59,6 @@ module tb_menu_drives;
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd12), .b_prn(8'd12),
         .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd6), .b_rom(8'd12),
-        .b_cust(8'd12),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .key_rew(1'b0), .key_tend(1'b0),
         .drv_have(drv_have),
@@ -71,8 +73,7 @@ module tb_menu_drives;
         .act_idx(act_idx), .act_drive(act_drive), .act_mkdisk(), .act_load(), .act_mount(act_mount),
         .act_tape(), .act_eject(act_eject), .act_trew(), .act_tend(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),
-        .act_reset(), .act_hard(), .act_basic(), .act_rset(), .act_rstd(),
-        .act_ren(), .ren_keys(), .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_fail(),
+        .act_reset(), .act_hard(), .act_basic(), .act_ren(), .ren_keys(), .ren_edit(ren_edit), .ren_pos(ren_pos), .ren_fail(),
         .msg(), .boot_guard()
     );
 
@@ -86,7 +87,7 @@ module tb_menu_drives;
     endtask
     task ms(input integer n); repeat (n * 27000) @(posedge clk); endtask
     task press(input integer b);
-        begin keys[b] = 1'b1; @(posedge clk); #1; keys[b] = 1'b0; repeat (4) @(posedge clk); #1; end
+        begin @(negedge clk) keys[b] = 1'b1; @(negedge clk) keys[b] = 1'b0; repeat (4) @(posedge clk); #1; end
     endtask
     task type_pos(input [5:0] p);
         begin key_pos = p; key_pos_stb = 1'b1; @(posedge clk); #1; key_pos_stb = 1'b0;
@@ -105,6 +106,8 @@ module tb_menu_drives;
         press(MENU);
         press(DISKS);
         check(level == 3'd2, "DISKS");
+        check(first_file == 8'd3 && total_rows == 8'd7,
+              "BACK, DRIVE, NEW BLANK DISK, then the 4 disks: no EJECT row");
         while (sel != first_file) press(DOWN);      // the first disk, entry 2
 
         $display("RIGHT on a disk in no drive");
@@ -133,6 +136,20 @@ module tb_menu_drives;
         e0 = ejects;
         press(LEFT);
         check(ejects == e0, "LEFT on a disk in no drive: nothing");
+
+        $display("LEFT on the DRIVE row ejects the drive it shows");
+        while (sel != 8'd1) press(UP);
+        // the DRIVE row shows act_drive, which the last eject left at 1;
+        // Enter steps it round to 0, the drive holding disk 1
+        while (act_drive != 2'd0) press(ENTER);
+        check(drv_have == 4'b0001, "drive 0 still holds disk 1");
+        press(LEFT);
+        check(drv_have == 4'b0000 && last_eject_drv == 0, "LEFT on DRIVE 0 empties drive 0");
+        check(menu_open && level == 3'd2 && sel == 8'd1, "and stays on the DRIVE row");
+        press(DOWN);                                // NEW BLANK DISK
+        e0 = ejects;
+        press(LEFT);
+        check(ejects == e0, "LEFT on NEW BLANK DISK: nothing");
 
         $display("not outside DISKS");
         m0 = mounts; e0 = ejects;

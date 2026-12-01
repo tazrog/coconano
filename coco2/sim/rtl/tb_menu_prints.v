@@ -7,7 +7,7 @@
 //   * DOWN carries on from where the screen stopped (view_end) while the
 //     page has more; at the page's end it asks for the next page, if any.
 //   * UP goes back to the top of the page, then to the page before.
-//   * Escape closes the viewer, back on the list; F12 goes home.
+//   * Escape closes the viewer, back on the list; F12 closes the menu.
 //   * No rename in PRINTS: R and other letters do nothing.
 //   * SETTINGS is a row only: rows renumbered without KEYBOARD LAYOUT.
 //
@@ -67,8 +67,7 @@ module tb_menu_prints;
         .n_total(8'd9), .b_prn(8'd6),
         .view_ready(view_ready), .view_len(view_len), .view_more(view_more), .view_end(view_end),
         .view_on(view_on), .view_req(view_req), .view_page(view_page), .view_start(view_start),
-        .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4), .b_cust(8'd5),
-        .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
+        .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4), .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .key_rew(1'b0), .key_tend(1'b0),
         .drv_have(4'd0), .drv_idxs(28'd0), .drv_listed(4'h0),
         .key_pgup(1'b0), .key_pgdn(1'b0),
@@ -80,8 +79,7 @@ module tb_menu_prints;
         .act_idx(act_idx), .act_drive(), .act_mkdisk(), .act_load(), .act_mount(),
         .act_tape(), .act_eject(), .act_trew(), .act_tend(),
         .act_cd(), .act_cdup(), .act_cdhome(), .act_cat(),
-        .act_reset(), .act_hard(), .act_basic(), .act_rset(), .act_rstd(),
-        .act_ren(), .ren_keys(), .ren_edit(ren_edit), .ren_pos(), .ren_fail(),
+        .act_reset(), .act_hard(), .act_basic(), .act_ren(), .ren_keys(), .ren_edit(ren_edit), .ren_pos(), .ren_fail(),
         .msg(), .boot_guard()
     );
 
@@ -95,7 +93,7 @@ module tb_menu_prints;
     endtask
     task ms(input integer n); repeat (n * 27000) @(posedge clk); endtask
     task press(input integer b);
-        begin keys[b] = 1'b1; @(posedge clk); #1; keys[b] = 1'b0; repeat (40) @(posedge clk); #1; end
+        begin @(negedge clk) keys[b] = 1'b1; @(negedge clk) keys[b] = 1'b0; repeat (40) @(posedge clk); #1; end
     endtask
     task type_pos(input [5:0] p);
         begin key_pos = p; key_pos_stb = 1'b1; @(posedge clk); #1; key_pos_stb = 1'b0;
@@ -109,13 +107,13 @@ module tb_menu_prints;
 
         $display("F4 and the list");
         press(PRINTS);
-        check(menu_open && level == 3'd6 && sel == 0, "F4 opens PRINTS");
+        check(menu_open && level == 3'd5 && sel == 0, "F4 opens PRINTS");
         check(folder_base == 6 && folder_files == 3 && first_file == 1 && total_rows == 4,
               "three print jobs, after < BACK");
         press(ESC);
-        check(level == 3'd0 && sel == 6, "Escape: home, on the PRINTS row");
+        check(level == 3'd0 && sel == 5, "Escape: home, on the PRINTS row");
         press(ENTER);
-        check(level == 3'd6, "Enter on the PRINTS row opens it");
+        check(level == 3'd5, "Enter on the PRINTS row opens it");
         press(DOWN); press(DOWN);
         type_pos(6'd18); type_pos(6'd1);
         check(!ren_edit, "no rename in PRINTS, by R or by typing");
@@ -140,15 +138,18 @@ module tb_menu_prints;
         press(UP);
         check(view_page == 1 && view_start == 0 && reqs == r0 + 4, "UP again: the page before");
         press(ESC);
-        check(!view_on && level == 3'd6 && sel == 2, "Escape: back on the list, same job");
+        check(!view_on && level == 3'd5 && sel == 2, "Escape: back on the list, same job");
         press(ENTER); press(MENU);
-        check(!view_on && level == 3'd0 && sel == 0, "F12 from the viewer: home");
+        check(!view_on && !menu_open, "F12 from the viewer: the menu closes");
 
-        $display("SETTINGS without KEYBOARD LAYOUT");
-        press(UP); press(UP); press(UP); press(UP); press(UP);   // 0 -> 9,8,7,6,5
-        check(sel == 5, "the SETTINGS row");
+        $display("SETTINGS without KEYBOARD LAYOUT or SPEED POKE, and no ROM SETS");
+        press(MENU);
+        check(menu_open && level == 3'd0 && sel == 0, "F12 opens it at the home page");
+        check(total_rows == 9, "the home page: nine rows, ROM SETS gone");
+        press(UP); press(UP); press(UP); press(UP); press(UP);   // 0 -> 8,7,6,5,4
+        check(sel == 4, "the SETTINGS row");
         press(ENTER);
-        check(level == 3'd5 && total_rows == 8, "SETTINGS: < BACK and seven rows");
+        check(level == 3'd4 && total_rows == 7, "SETTINGS: < BACK and six rows");
 
         if (fails == 0) $display("PRINTS ALL PASSED"); else $display("FAILED: %0d", fails);
         $finish;

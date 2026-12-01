@@ -3,7 +3,7 @@
 //   * Page Down moves the cursor 16 rows (the rows on screen) and stops on
 //     the last row; Page Up moves it back 16 and stops on row 0.  Neither
 //     wraps, as the arrows do.
-//   * Picking a tape closes the menu; F12 opens it again in TAPES with the
+//   * Picking a tape closes the menu; S2 opens it again in TAPES with the
 //     cursor on the same tape.  Closed from anywhere else, it opens at the
 //     home page as before.
 //   * Picking a disk mounts it and the menu stays OPEN, saying which drive
@@ -18,8 +18,9 @@ module tb_menu_keys;
     reg rst_n = 0;
     // the keys as one vector, so a task can pulse one (a task's inout
     // argument is only written back when it returns: no pulse at all)
-    reg  [7:0] keys = 8'd0;
-    localparam MENU = 0, ESC = 1, ENTER = 2, DOWN = 3, TAPES = 4, PGUP = 5, PGDN = 6, DISKS = 7;
+    reg  [8:0] keys = 9'd0;
+    localparam MENU = 0, ESC = 1, ENTER = 2, DOWN = 3, TAPES = 4, PGUP = 5, PGDN = 6, DISKS = 7,
+               S2 = 8;
     wire key_menu = keys[MENU], key_esc = keys[ESC], key_enter = keys[ENTER],
          key_down = keys[DOWN], key_tapes = keys[TAPES],
          key_pgup = keys[PGUP], key_pgdn = keys[PGDN], key_disks = keys[DISKS];
@@ -28,11 +29,11 @@ module tb_menu_keys;
     wire [2:0] msg;
     wire [2:0] level;
     wire [7:0] sel, total_rows, first_file;
-    localparam L_ROOT = 3'd0, L_DISK = 3'd2, L_TAPE = 3'd3;
+    localparam L_ROOT = 3'd0, L_DISK = 3'd2, L_TAPE = 3'd3, L_SET = 3'd4;
 
     menu dut (
         .clk(clk), .rst_n(rst_n),
-        .btn_menu_press(1'b0), .btn_next_press(1'b0),
+        .btn_menu_press(keys[S2]), .btn_next_press(1'b0),
         .key_menu(key_menu), .key_up(1'b0), .key_down(key_down),
         .key_enter(key_enter), .key_esc(key_esc),
         .key_carts(1'b0), .key_disks(key_disks), .key_tapes(key_tapes), .key_prints(1'b0),
@@ -41,7 +42,6 @@ module tb_menu_keys;
         .ren_ok(1'b0), .ren_err(1'b0),
         .n_total(8'd44), .b_prn(8'd44),
         .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd43),
-        .b_cust(8'd43),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
         .key_rew(1'b0), .key_tend(1'b0),
         .key_pgup(key_pgup), .key_pgdn(key_pgdn),
@@ -69,7 +69,7 @@ module tb_menu_keys;
     task ms(input integer n); repeat (n * 27000) @(posedge clk); endtask
     // a key press as the top level hands it over: one clock
     task press(input integer b);
-        begin keys[b] = 1'b1; @(posedge clk); #1; keys[b] = 1'b0; repeat (4) @(posedge clk); #1; end
+        begin @(negedge clk) keys[b] = 1'b1; @(negedge clk) keys[b] = 1'b0; repeat (4) @(posedge clk); #1; end
     endtask
 
     // act_tape is a one-clock pulse: catch it
@@ -85,6 +85,10 @@ module tb_menu_keys;
 
         press(MENU);
         check(menu_open && level == L_ROOT && sel == 0, "F12 opens it at the home page");
+        press(MENU);
+        check(!menu_open, "and F12 again closes it");
+        press(S2);
+        check(menu_open && level == L_ROOT && sel == 0, "S2 opens it at the home page");
         press(TAPES);
         check(level == L_TAPE && sel == 0, "the TAPES shortcut: the list, row 0");
         last = total_rows - 1;
@@ -107,21 +111,22 @@ module tb_menu_keys;
         press(ENTER);
         check(tape_picked && !menu_open, "Enter mounts it and closes the menu");
         ms(1);
-        press(MENU);
+        press(S2);
         check(menu_open && level == L_TAPE && sel == 20,
-              "F12 opens it again in TAPES, on the same tape");
+              "S2 opens it again in TAPES, on the same tape");
+        press(MENU);
+        check(!menu_open, "F12 in TAPES closes it");
+        press(S2);
+        check(menu_open && level == L_TAPE, "(open again, in TAPES)");
         press(ESC);
         check(level == L_ROOT, "Escape: the home page");
         press(ESC);
         check(!menu_open, "and Escape again closes it there");
-        press(MENU);
+        press(S2);
         check(menu_open && level == L_ROOT && sel == 0,
-              "closed from the home page, it opens there");
+              "closed from the home page, S2 opens it there");
 
         $display("picking a disk: the menu stays open");
-        press(ESC);
-        check(!menu_open, "(closed)");
-        press(MENU);
         press(DISKS);
         check(level == L_DISK, "the DISKS shortcut: the disk list");
         for (k = 0; k < 8 && sel != first_file; k = k + 1) press(DOWN);
@@ -131,6 +136,10 @@ module tb_menu_keys;
         check(menu_open && level == L_DISK && sel == first_file,
               "and the menu stays open, on the same disk");
         check(msg == 3'd3, "saying DISK MOUNTED ON DRIVE n");
+        press(MENU);
+        check(!menu_open, "F12 in DISKS closes it");
+        press(DISKS);
+        check(menu_open && level == L_DISK, "(the DISKS shortcut opens it again)");
         press(ESC);
         check(menu_open && level == L_ROOT, "Escape: the home page");
         press(ESC);

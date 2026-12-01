@@ -39,7 +39,7 @@ module sam (
     // raster lock (see "E is locked to the VDG line" below)
     input  wire        line_start,   // one clock at each VDG line's HS fall
     input  wire        pal,          // 1728 clocks a line instead of 1716
-    // SETTINGS > SPEED POKE: the rate bits as if the poke had been typed.
+    // The rate bits as if the poke had been typed: the boot turbo (R1).
     // [0] = POKE 65495,0 (R0, fast except on RAM), [1] = POKE 65497,0 (R1,
     // fast everywhere).  ORed in, so software can still set them itself.
     input  wire [1:0]  force_rate,
