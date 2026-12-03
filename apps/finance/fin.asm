@@ -557,8 +557,8 @@ defcat  fcb     1
 ; the date the ledger works from (there is no clock: it is asked for, the
 ; last one offered)
 
-askdate jsr     datescr
-        rts
+askdate jsr     datescr        ; (then any payee that recurs with no P_THRU
+        jmp     thruinit        ;   yet given one)
 
 ; D: the date screen
 datescr lda     #T_DATE
@@ -695,7 +695,7 @@ dashkeys fcb    'A'
         fcb     'M'
         fdb     postmon
         fcb     'D'
-        fdb     datescr
+        fdb     askdate
         fcb     'S'
         fdb     dosave
         fcb     'B'
@@ -780,6 +780,7 @@ s_qquit fcc     "Leave NANO LEDGER for BASIC? (Y/N)"
 ; drawdash: the summary
 drawdash lda    #T_SUM
         jsr     ttl
+        jsr     dashday         ; (row 1: today, and D to change it)
         ldd     workdate
         jsr     dunpack
         lda     dm
@@ -1461,6 +1462,7 @@ pi9     andcc   #$FE
         include "entry.asm"
         include "list.asm"
         include "print.asm"
+        include "due.asm"
 lowend
  ifndef COCO3
         org     $8000           ; (LEDGERH.BIN: moved here at load)
@@ -1468,11 +1470,12 @@ lowend
         include "cats.asm"
         include "recur.asm"
         include "report.asm"
-        include "backup.asm"
         include "font.asm"
-progend
+highend
  ifndef COCO3
-        org     VARBASE
+        org     $C000           ; (past $BFF0-$BFFF: the vectors in all-RAM)
  endc
+        include "backup.asm"
+progend                         ; (the variables straight after it)
         include "vars.asm"
         end     start

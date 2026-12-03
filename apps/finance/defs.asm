@@ -12,7 +12,8 @@
 ;   $2600-$29FF  BASIC's loader line until the program runs; then the stack
 ;   $2A00-$7FFF  the program (LEDGER.BIN)
 ;   $8000-$BFEF  more of it (LEDGERH.BIN, moved here under the ROMs first)
-;   $C000-       the variables
+;   $C000-       the rest of LEDGERH.BIN (backup.asm), then the variables
+;                (to $FDFF at most)
 ;
 ; The program runs with the machine to itself: interrupts off, the SAM in
 ; all-RAM mode, its own keyboard scan, its frames counted from the VDG's
@@ -53,7 +54,6 @@ SCRATCH equ     $0D00
  ifndef COCO3
 SCREEN  equ     $0E00
 STACKTOP equ    $2A00
-VARBASE equ     $C000
  else
 ; --- the CoCo 3 edition (build.py assembles the same source with COCO3) ---------
 ; A real CoCo 3 with 512K: no Nano port, so the extended memory is the
@@ -112,16 +112,18 @@ MAXREC  equ     17408           ; (17 blocks: what 512K leaves room for)
 P_NAME  equ     0               ; 20, 0-padded
 P_CAT   equ     20              ; its usual category
 P_AMT   equ     21              ; the last amount, 3
-P_FLAG  equ     24              ; bits 2-0 how it recurs (RP_*)
+P_FLAG  equ     24              ; bits 2-0 how it recurs (RP_*), 7-3 RP_SKIP
 P_DAY   equ     25              ; the day of the month it was last paid
 P_USES  equ     26              ; how many times it has been used, 2
 P_LAST  equ     28              ; the date of its last entry (not a refund), 2
+P_THRU  equ     30              ; every date it was due on or before it settled, 2
 RP_NONE equ     0               ; P_FLAG: not recurring
 RP_MON  equ     1               ;   monthly, on P_DAY (bit 0 alone: as before)
 RP_WK   equ     2               ;   weekly, from P_LAST
 RP_2WK  equ     3               ;   every two weeks, from P_LAST
 RP_YR   equ     4               ;   yearly, on P_LAST's month and day
 RP_MASK equ     7
+RP_SKIP equ     $F8             ; P_FLAG bits 7-3: dates after P_THRU taken off M's list
 MAXMISS equ     64              ; due entries M takes at once (and report 5 lists)
 PAYLEN  equ     32
 NAMELEN equ     20

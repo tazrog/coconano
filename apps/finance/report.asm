@@ -1495,9 +1495,9 @@ s_fcsnet fcc    "   Net "
 
 ; ---------------------------------------------------------------------------
 ; 5: the recurring payments.  D what is due from the work date to 30 days
-; on, not entered yet (and, marked, what was due earlier this month and is
-; still not entered), by date; A every recurring payee, by when it is next
-; due.  UP and DOWN move a long list.
+; on, not entered yet (and, marked, what was due earlier and is still not
+; entered), by date; A every recurring payee, by when it is next due; C a
+; month as a calendar (rccal).  UP and DOWN move a long list.
 rprecur lda     #'D'
         sta     rc_pg
         clr     fc_top
@@ -1535,7 +1535,11 @@ rr4     cmpa    #K_DOWN
         inc     fc_top
         bra     rr0
 rr5     jsr     upcase
-        cmpa    #'D'
+        cmpa    #'C'
+        bne     rr5a
+        jsr     rccal
+        bra     rr0
+rr5a    cmpa    #'D'
         beq     rr6
         cmpa    #'A'
         bne     rr3
@@ -1545,15 +1549,11 @@ rr6     cmpa    rc_pg
         clr     fc_top
         bra     rr0
 rr9     rts
-s_rcfoot fcc    "{D}ue in 30 days {A}ll {UP}/{DOWN} {P}rint {BREAK} back"
+s_rcfoot fcc    "{D}ue {A}ll {C}alendar {UP}/{DOWN} {P}rint {BREAK} back"
         fcb     0
 
-; rcfrom: oc_from the work month's 1st
-rcfrom  ldd     workdate
-        jsr     dunpack
-        lda     #1
-        sta     dd
-        jsr     dpack
+; rcfrom: oc_from the start: what is still due from before, too
+rcfrom  ldd     #0
         std     oc_from
         rts
 
@@ -1585,8 +1585,8 @@ rcdue   jsr     rcfrom
         clr     dl_rep
         jmp     duelist
 
-; rcall: A -- every recurring payee and the first date from the work
-; month's 1st it is due and not entered ($FFFF: none, a weekly one with no
+; rcall: A -- every recurring payee and the first date it is due and not
+; entered (or taken off M's list) ($FFFF: none, a weekly one with no
 ; entry to count from), by that date
 rcall   lda     #1
         ldb     #1
@@ -1625,6 +1625,289 @@ ra5     jsr     sortmiss
         lda     #1
         sta     dl_rep
         jmp     duelist
+; rccal: C -- a month as a calendar, the work month first: each day with
+; how many are due on it and not entered (the work date in [ ]), and the
+; lit one's listed under it.  LEFT RIGHT a day, UP DOWN a week, < > a
+; month (on past a month's end: the next month).
+rccal   ldd     workdate
+        std     cal_d
+rq0    ldd     cal_d           ; the month's dues
+        jsr     dunpack
+        lda     #1
+        sta     dd
+        jsr     dpack
+        std     oc_from
+        jsr     dim
+        sta     dd
+        sta     cal_n
+        jsr     dpack
+        std     oc_to
+        jsr     dueget
+        jsr     pmamts
+        ldd     cal_d
+        jsr     dunpack
+        jsr     wday1
+        sta     cal_w
+        clr     cal_t           ; the work date's day, if in this month
+        ldd     workdate
+        eora    cal_d
+        bne     rq1
+        eorb    cal_d+1
+        andb    #$E0
+        bne     rq1
+        ldb     workdate+1
+        andb    #31
+        stb     cal_t
+rq1    lda     #T_REP
+        jsr     ttl
+        lda     #1
+        ldb     #1
+        jsr     at
+        SETTF   C_HEAD
+        ldx     #s_calh
+        jsr     puts
+        ldd     cal_d
+        jsr     dunpack
+        lda     dm
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        lda     dy
+        jsr     pryear
+        SETTF   C_TEXT
+        lda     #2
+        clrb
+        jsr     at
+        ldx     #s_calw
+        jsr     puts
+        lda     #2
+        jsr     invrow
+        lda     #2
+        sta     fdw
+        lda     #1              ; the days
+        sta     cal_i
+rcd1    lda     cal_i
+        jsr     rcpos
+        jsr     at
+        lda     #'['
+        ldb     cal_i
+        cmpb    cal_t
+        beq     rcd2
+        lda     #32
+rcd2    jsr     putc
+        clra
+        ldb     cal_i
+        jsr     prnumr
+        lda     #']'
+        cmpb    cal_t
+        beq     rcd3
+        lda     #32
+rcd3    jsr     putc
+        lda     #32
+        jsr     putc
+        lda     cal_i           ; how many due on it
+        jsr     ccount
+        lda     #32
+        tstb
+        beq     rcd5
+        lda     #'+'
+        cmpb    #9
+        bhi     rcd5
+        tfr     b,a
+        adda    #'0'
+rcd5    jsr     putc
+        inc     cal_i
+        lda     cal_i
+        cmpa    cal_n
+        bls     rcd1
+        ldx     #s_calf
+        jsr     footer
+        jsr     rcinv
+        jsr     rclist
+rq3    jsr     getkey
+        cmpa    #K_BRK
+        beq     rq9
+        ldb     #1              ; the step: dsx in A, how many in B
+        cmpa    #K_LEFT
+        bne     rck1
+        lda     #-1
+        bra     rcs
+rck1    cmpa    #K_RIGHT
+        bne     rck2
+        lda     #1
+        bra     rcs
+rck2    ldb     #7
+        cmpa    #K_UP
+        bne     rck3
+        lda     #-1
+        bra     rcs
+rck3    cmpa    #K_DOWN
+        bne     rck4
+        lda     #1
+        bra     rcs
+rck4    ldb     #1
+        cmpa    #'<'
+        bne     rck5
+        lda     #-2
+        bra     rcs
+rck5    cmpa    #'>'
+        bne     rck6
+        lda     #2
+        bra     rcs
+rck6    jsr     upcase
+        jsr     ispkey
+        bne     rq3
+        ldx     #s_calf
+        jsr     prscreen
+        bra     rq3
+rcs     sta     dsx
+        stb     cal_c
+        ldd     cal_d
+rcs1    jsr     dstep
+        bcs     rq3            ; (past the dates there are)
+        dec     cal_c
+        bne     rcs1
+        pshs    d
+        eora    cal_d           ; another month?
+        bne     rcs3
+        eorb    cal_d+1
+        andb    #$E0
+        bne     rcs3
+        jsr     rcinv           ; no: the light moved, and the list
+        puls    d
+        std     cal_d
+        jsr     rcinv
+        jsr     rclist
+        bra     rq3
+rcs3    puls    d
+        std     cal_d
+        jmp     rq0
+rq9    rts
+; rcpos: A the row and B the column of day A's place on the calendar
+rcpos   adda    cal_w
+        deca
+        clrb
+rcp1    cmpa    #7
+        blo     rcp2
+        suba    #7
+        incb
+        bra     rcp1
+rcp2    pshs    b               ; (the week)
+        ldb     #7
+        mul
+        puls    a
+        lsla
+        adda    #3
+        rts
+; rcinv: the lit day's light turned over
+rcinv   lda     cal_d+1
+        anda    #31
+        jsr     rcpos
+        stb     curcol
+        ldb     #6
+        jmp     invcells
+; rclist: those due on the lit day, rows 15-21
+rclist  lda     #15
+rcl0    jsr     clrrow
+        inca
+        cmpa    #22
+        blo     rcl0
+        lda     #15
+        sta     cal_r
+        clr     pm_i
+rcl1    lda     pm_i
+        cmpa    nmiss
+        bhs     rcl8
+        jsr     pmref
+        ldd     2,x
+        cmpd    cal_d
+        bne     rcl2
+        lda     cal_r
+        cmpa    #21
+        bhi     rcl8
+        ldb     #1
+        jsr     at
+        jsr     pmitem
+        inc     cal_r
+rcl2    inc     pm_i
+        bra     rcl1
+rcl8    lda     cal_r
+        cmpa    #15
+        bne     rcl9
+        ldb     #1
+        jsr     at
+        ldx     #s_caln
+        jmp     puts
+rcl9    rts
+; dashday: the summary's row 1: the work date with its day of the week,
+; and that D changes it
+dashday lda     #1
+        ldb     #1
+        jsr     at
+        ldx     #s_today
+        jsr     puts
+        ldd     workdate
+        jsr     dunpack
+        jsr     wday1           ; (the 1st's day, on to today's)
+        adda    dd
+        deca
+        jsr     mod7
+        ldb     #7              ; its name, from the calendar's heading
+        mul
+        ldx     #s_calw+1
+        abx
+        ldb     #3
+        jsr     putsn
+        lda     #32
+        jsr     putc
+        lda     dm
+        jsr     prmon
+        lda     #32
+        jsr     putc
+        clra
+        ldb     dd
+        jsr     prnum
+        ldx     #s_comma
+        jsr     puts
+        lda     dy
+        jsr     pryear
+        lda     #'.'
+        jsr     putc
+        lda     #1
+        ldb     #COLS-19
+        jsr     at
+        ldx     #s_dhint
+        jmp     puts
+s_today fcc     "Today is "
+        fcb     0
+s_comma fcc     ", "
+        fcb     0
+s_dhint fcc     "D changes the date"
+        fcb     0
+; ccount: B how many in miss[] are due on day A (of its month)
+ccount  pshs    a,x
+        clrb
+        lda     nmiss
+        sta     cal_c
+        beq     cc9
+        ldx     #miss
+cc1     lda     3,x
+        anda    #31
+        cmpa    ,s
+        bne     cc2
+        incb
+cc2     leax    4,x
+        dec     cal_c
+        bne     cc1
+cc9     puls    a,x,pc
+s_calh  fcc     "RECURRING PAYMENTS DUE IN "
+        fcb     0
+s_calw  fcc     " Sun    Mon    Tue    Wed    Thu    Fri    Sat"
+        fcb     0
+s_caln  fcc     "Nothing due and not entered on this day."
+        fcb     0
+s_calf  fcc     "{LEFT}/{RIGHT} day {UP}/{DOWN} week {<}/{>} month {P}rint {BREAK}"
+        fcb     0
 ; rlfirst: (payocc) the first date: kept, and no more
 rlfirst std     rl_d
         orcc    #1
@@ -1641,7 +1924,7 @@ s_rcnone fcc    "--"
         fcb     0
 s_rcn   fcc     " recurring payee(s)"
         fcb     0
-s_rclate fcc    "* due earlier this month and not entered yet"
+s_rclate fcc    "* due earlier and not entered yet"
         fcb     0
 
 ; ---------------------------------------------------------------------------

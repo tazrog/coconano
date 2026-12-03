@@ -2,135 +2,61 @@
 ; recur.asm -- recurring entries: a payee that comes again monthly, weekly,
 ; every two weeks or yearly (P_FLAG, RP_*), and the dates it is due.
 ;
-; Monthly: on its usual day (P_DAY, or the month's last) of every month
-; that has no entry for it yet.  Weekly and every two weeks: 7 or 14 days
-; at a time from its last entry (P_LAST).  Yearly: its last entry's month
-; and day, in each year after it.  An entry for the payee moves P_LAST on,
-; so what is entered is never due again.
+; Monthly: on its usual day (P_DAY, or the month's last) of every month.
+; Weekly and every two weeks: 7 or 14 days at a time.  Yearly: its last
+; entry's month and day.  A date stays due until it is entered or taken
+; off M's list (P_THRU and RP_SKIP, below), however long ago it was.
 ;
 ; payocc hands each due date in a range to a routine: the summary's
 ; reminder and M collect them (findmiss), the forecast adds them up.
 ; ===========================================================================
 
-; payocc: each date in oc_from..oc_to on which payee Y (in PAYB) is due and
-; not entered, to the routine at oc_fn: D the date, Y the payee, PAYB as it
-; is (it may change X, U and D; carry set from it stops)
+; P_THRU: every date a payee was due on or before it is settled (entered,
+; or taken off M's list); those after it stay due until they are.  The
+; bits RP_SKIP of P_FLAG are the dates after it taken off the list
+; without an entry (bit 3 the first after it, up to five).  A weekly or
+; two-weekly payee's dates are P_THRU and 7 or 14 days at a time; a
+; monthly one's its day of each month; a yearly one's its last entry's
+; month and day.  0: nothing is due (thruinit sets it at the start).
+;
+; Monthly and yearly: an entry in the month is the one due then.  Weekly:
+; one within 3 days of the date, two-weekly within 7 before or 6 after
+; (so one paid a day or two late or early still counts).
+
+; payocc: each date in oc_from..oc_to on which payee Y (in PAYB) is due,
+; not entered and not taken off the list, to the routine at oc_fn: D the
+; date, Y the payee, PAYB as it is (it may change X, U and D; carry set
+; from it stops)
 payocc  pshs    d,x,u
-        lda     PAYB+P_FLAG
-        anda    #RP_MASK
-        cmpa    #RP_MON
-        beq     po_mon
-        cmpa    #RP_YR
-        beq     po_yr
-        ldb     #7
-        cmpa    #RP_WK
-        beq     po_w0
-        ldb     #14
-        cmpa    #RP_2WK
-        beq     po_w0
+        ldd     PAYB+P_THRU
+        beq     po9
+        clr     gp_n
+po1     jsr     gnext
+        bcs     po9
+        std     gp_g
+        cmpd    oc_to
+        bhi     po9
+        lda     gp_n            ; (the count stops at 255)
+        inca
+        beq     po2
+        sta     gp_n
+po2     ldd     gp_g
+        cmpd    oc_from
+        blo     po8
+        jsr     isskip          ; taken off the list?
+        bcs     po8
+        ldd     gp_g
+        jsr     ispaid          ; entered?
+        bcc     po8
+        ldd     gp_g
+        jsr     [oc_fn]
+        bcs     po9
+po8     ldd     gp_g
+        bra     po1
 po9     puls    d,x,u,pc
 
-po_w0   stb     oc_step         ; weekly, every two weeks
-        ldd     PAYB+P_LAST
-        beq     po9             ; (no entry yet: nothing to count from)
-po_w1   std     oc_d
-        lda     oc_step
-        sta     da_n
-        ldd     oc_d
-        jsr     dadd
-        cmpd    oc_d            ; (past 2127: the end)
-        bls     po9
-        cmpd    oc_to
-        bhi     po9
-        cmpd    oc_from
-        blo     po_w1
-        std     oc_d
-        jsr     [oc_fn]
-        bcs     po9
-        ldd     oc_d
-        bra     po_w1
-
-po_yr   ldd     PAYB+P_LAST     ; yearly: its last entry's month and day
-        beq     po9
-        jsr     dunpack
-        lda     dm
-        sta     oc_m
-        lda     dd
-        sta     oc_dd
-        ldd     oc_from
-        jsr     dunpack
-        lda     dy
-        sta     oc_y
-po_y1   lda     oc_y
-        sta     dy
-        lda     oc_m
-        sta     dm
-        jsr     dim             ; (29 February: the 28th otherwise)
-        cmpa    oc_dd
-        bls     po_y2
-        lda     oc_dd
-po_y2   sta     dd
-        jsr     dpack
-        cmpd    oc_to
-        bhi     po9
-        cmpd    oc_from
-        blo     po_y3
-        cmpd    PAYB+P_LAST
-        bls     po_y3
-        jsr     [oc_fn]
-        bcs     po9
-po_y3   inc     oc_y
-        lda     oc_y
-        cmpa    #128
-        blo     po_y1
-        bra     po9
-
-po_mon  ldd     oc_from         ; monthly: each month from oc_from's
-        jsr     dunpack
-        lda     dm
-        sta     oc_m
-        lda     dy
-        sta     oc_y
-po_m1   lda     oc_y
-        cmpa    #128
-        bhs     po9
-        sta     dy
-        lda     oc_m
-        sta     dm
-        lda     #1
-        sta     dd
-        jsr     dpack
-        cmpd    oc_to
-        bhi     po9
-        std     d_from
-        jsr     dim
-        sta     dd
-        jsr     dpack
-        std     d_to
-        jsr     dim             ; its day, or the month's last
-        cmpa    PAYB+P_DAY
-        bls     po_m2
-        lda     PAYB+P_DAY
-        bne     po_m2
-        lda     #1
-po_m2   sta     dd
-        jsr     dpack
-        cmpd    oc_to
-        bhi     po_m3
-        cmpd    oc_from
-        blo     po_m3
-        std     oc_d
-        jsr     paidin          ; the month has one already?
-        bcc     po_m3
-        ldd     oc_d
-        jsr     [oc_fn]
-        bcs     po9
-po_m3   lda     oc_m
-        ldb     oc_y
-        jsr     mnext
-        sta     oc_m
-        stb     oc_y
-        bra     po_m1
+; (gnext, isskip, ispaid, settle, skipdue, thruinit: in due.asm, below
+; $8000 for room)
 
 ; allocc: payocc for every payee that recurs (oc_from, oc_to, oc_fn set)
 allocc  pshs    d,y
@@ -183,18 +109,15 @@ dad9     jsr     dpack
         puls    x,pc
 
 ; ---------------------------------------------------------------------------
-; findmiss: miss[] the recurring entries due in the work month up to the
-; work date (today) and not entered yet, by date: nmiss of them (up to
-; MAXMISS), each a payee and a date.  One due later in the month is not
-; due yet: it waits for its day.
+; findmiss: miss[] the recurring entries due up to the work date (today)
+; and not entered or taken off the list yet, by date: nmiss of them (up to
+; MAXMISS), each a payee and a date.  One due later is not due yet: it
+; waits for its day.
 findmiss pshs   d,x,y,u
         clr     nmiss
         ldd     workdate
         std     oc_to           ; (nothing after today)
-        jsr     dunpack
-        lda     #1
-        sta     dd
-        jsr     dpack
+        ldd     #0
         std     oc_from
         ldx     #fmadd
         stx     oc_fn
@@ -251,29 +174,34 @@ sm8     inc     sm_i
 sm9     puls    d,x,y,u,pc
 
 ; ---------------------------------------------------------------------------
-; nextdue: D the date weekly or two-weekly payee PAYB is next due: its last
-; entry and 7 or 14 days (0 if it has none to count from).  dy dm dd kept.
-nextdue pshs    x
-        ldd     PAYB+P_LAST
-        beq     nd9
+; nextdue: D the first date payee nd_p (in PAYB) is due and not entered or
+; taken off the list (0 if none).  dy dm dd kept.
+nextdue pshs    x,y
         ldx     dy
         pshs    x
         ldx     dd
         pshs    x
-        ldb     #7
-        lda     PAYB+P_FLAG
-        anda    #RP_MASK
-        cmpa    #RP_2WK
-        bne     nd1
-        ldb     #14
-nd1     stb     da_n
-        ldd     PAYB+P_LAST
-        jsr     dadd
-        puls    x
+        ldy     nd_p
+        clr     gp_n
+        ldd     PAYB+P_THRU
+        beq     nd8
+nd1     jsr     gnext
+        bcs     nd8
+        std     gp_g
+        inc     gp_n
+        jsr     isskip
+        bcs     nd2
+        ldd     gp_g
+        jsr     ispaid
+        bcs     nd9
+nd2     ldd     gp_g
+        bra     nd1
+nd8     ldd     #0
+nd9     puls    x
         stx     dd
         puls    x
         stx     dy
-nd9     puls    x,pc
+        puls    x,y,pc
 
 ; prrep: payee PAYB's repeat at the cursor, in 7 columns
 prrep   pshs    d,x
@@ -318,10 +246,13 @@ s_reps  fcc     "       "       ; RP_NONE   (8 bytes each)
         fcb     0
 
 ; ---------------------------------------------------------------------------
-; postmon: M -- the recurring payments due this month by today and not
-; entered yet, each with its usual amount (its last one), on the days they
-; are due.  UP and DOWN light one, ENTER (or E) changes its amount for this
-; time, Y enters them all.  One the payee already has an entry for on that
+; postmon: M -- the recurring payments due by today and not entered yet
+; (from before this month too), each with its usual amount (its last one),
+; on the days they are due.  UP and DOWN light one, ENTER (or E) changes
+; its amount for this time, I enters just the lit one (it leaves the list,
+; the rest stay), D takes the lit one off the list for good without an
+; entry, Y enters them all.  One left stays on the list until it is
+; entered or taken off.  One the payee already has an entry for on that
 ; day is passed over, so nothing goes in twice.  An amount changed becomes
 ; the payee's usual one, as an entry typed in does.
 PM_N    equ     18              ; the rows shown (3-20)
@@ -332,21 +263,15 @@ postmon jsr     findmiss
         ldx     #s_nomiss
         jsr     status
         jmp     getkey
-pm0     clr     pm_i            ; each one's amount: its usual one
-pm0a    jsr     pmref
-        ldd     ,x
-        jsr     getpay
-        ldd     PAYB+P_AMT
-        std     ,u
-        lda     PAYB+P_AMT+2
-        sta     2,u
-        inc     pm_i
-        lda     pm_i
-        cmpa    nmiss
-        blo     pm0a
+pm0     jsr     pmamts
         clr     pm_sel
         clr     pm_top
-pm1     lda     #T_ADD          ; the list
+pm1     jsr     pmdraw
+        ldx     #s_pmq
+pm1s    jsr     status
+        bra     pm3a
+; pmdraw: the list from pm_top, and its footer
+pmdraw  lda     #T_ADD
         jsr     ttl
         lda     #2
         ldb     #1
@@ -368,9 +293,7 @@ pm2     lda     pm_i
         inc     pm_i
         bra     pm2
 pm3     ldx     #s_pmfoot
-        jsr     footer
-        ldx     #s_pmq
-        jsr     status
+        jmp     footer
 pm3a    jsr     pmline
         jsr     getkey
         pshs    a
@@ -389,13 +312,97 @@ pm3a    jsr     pmline
         lbeq    pmed
         cmpa    #'N'
         beq     pm9
+        cmpa    #'I'
+        lbeq    pmone
+        cmpa    #'D'
+        lbeq    pmdel
         cmpa    #'Y'
         bne     pm3a
         clr     pm_i            ; Y: every one entered
 pm4     lda     pm_i
         cmpa    nmiss
         bhs     pm8
-        jsr     pmrec
+        jsr     pmins
+        bcs     pm8
+        inc     pm_i
+        bra     pm4
+pm8     ldx     #s_pmdone
+        jsr     status
+        jsr     getkey
+pm9     rts
+; pmone: I -- the lit one entered, and taken off the list
+pmone   lda     pm_sel
+        sta     pm_i
+        jsr     pmins
+        bcc     pmo0
+        ldx     #s_full         ; (the ledger full)
+        jsr     status
+        jsr     getkey
+        rts
+pmo0    ldx     #s_pmin
+        bra     pmo1
+; pmdel: D -- the lit one taken off the list for good, once asked
+pmdel   ldx     #s_pmdq
+        jsr     ask
+        lbcs    pm1
+        lda     pm_sel
+        sta     pm_i
+        jsr     pmref
+        ldd     2,x             ; (the date)
+        pshs    d
+        ldy     ,x
+        tfr     y,d
+        jsr     getpay
+        puls    d
+        jsr     skipdue
+        bcc     pmd1
+        ldx     #s_pmdno        ; (too many before it)
+        jsr     status
+        jsr     getkey
+        jmp     pm1
+pmd1    ldx     #s_pmdel
+; pmo1: the lit one off the list, then the list again with the message at X
+pmo1    pshs    x
+        lda     pm_sel          ; the ones after it up one
+        sta     pm_i
+pmo2    lda     pm_i
+        inca
+        cmpa    nmiss
+        bhs     pmo3
+        jsr     pmref
+        ldd     4,x
+        std     ,x
+        ldd     6,x
+        std     2,x
+        lda     3,u
+        sta     ,u
+        ldd     4,u
+        std     1,u
+        inc     pm_i
+        bra     pmo2
+pmo3    puls    x
+        dec     nmiss
+        beq     pmo6            ; the last one: none left
+        lda     pm_sel          ; the light on the one after it (or the
+        cmpa    nmiss           ;   one before, if it was the last)
+        blo     pmo4
+        dec     pm_sel
+pmo4    lda     pm_top          ; the list up one when it ran past its end
+        beq     pmo5
+        adda    #PM_N
+        cmpa    nmiss
+        bls     pmo5
+        dec     pm_top
+pmo5    pshs    x
+        jsr     pmdraw
+        puls    x
+        jmp     pm1s
+pmo6    ldx     #s_pmnone
+        jsr     status
+        jmp     getkey
+; pmins: due entry pm_i entered, unless the payee already has one on that
+; day; carry set if the ledger is full
+pmins   jsr     pmrec
         ldd     REC+R_DATE      ; in already on that day?
         std     d_from
         std     d_to
@@ -403,7 +410,7 @@ pm4     lda     pm_i
         jsr     paidin
         bcc     pm5
         jsr     insrec
-        bcs     pm8
+        bcs     pm5
         ldd     REC+R_PAY       ; its usual amount this one's, and its
         jsr     getpay          ;   last entry this one
         ldd     REC+R_AMT
@@ -416,12 +423,10 @@ pm4     lda     pm_i
         std     PAYB+P_LAST
 pm4b    ldd     REC+R_PAY
         jsr     putpay
-pm5     inc     pm_i
-        bra     pm4
-pm8     ldx     #s_pmdone
-        jsr     status
-        jsr     getkey
-pm9     rts
+        ldy     REC+R_PAY       ; (its dates settled on past it)
+        jsr     settle
+        andcc   #$FE
+pm5     rts
 pmup    lda     pm_sel
         beq     pm3a
         dec     pm_sel
@@ -490,6 +495,21 @@ pme2    jsr     pmref
         lda     pamt+2
         sta     2,u
 pme8    jmp     pm1
+; pmamts: each one in miss[] given its usual amount in mamt[] (for pmitem)
+pmamts  clr     pm_i
+pma1    lda     pm_i
+        cmpa    nmiss
+        bhs     pma9
+        jsr     pmref
+        ldd     ,x
+        jsr     getpay
+        ldd     PAYB+P_AMT
+        std     ,u
+        lda     PAYB+P_AMT+2
+        sta     2,u
+        inc     pm_i
+        bra     pma1
+pma9    rts
 ; pmref: X at due entry pm_i in miss[], U at its amount in mamt[]
 pmref   pshs    d
         ldb     pm_i
@@ -555,9 +575,19 @@ s_nomiss fcc    "Every recurring payment due by today is in. (a key)"
         fcb     0
 s_pmhead fcc    "Recurring payments due by today, not entered:"
         fcb     0
-s_pmq   fcc     "Y enters them all as shown; ENTER changes one."
+s_pmq   fcc     "I enters the lit one, Y all, D takes it off."
         fcb     0
-s_pmfoot fcc    "{Y} enter all {ENTER} the amount {UP}/{DOWN} {BREAK} back"
+s_pmin  fcc     "Entered. I the next, Y the rest, BREAK to leave."
+        fcb     0
+s_pmdq  fcc     "Take it off the list, not entered? (Y/N)"
+        fcb     0
+s_pmdel fcc     "Taken off the list. It will not be offered again."
+        fcb     0
+s_pmdno fcc     "Take this payee's earlier ones off first. (a key)"
+        fcb     0
+s_pmnone fcc    "None left on the list. (a key)"
+        fcb     0
+s_pmfoot fcc    "{I} enter {Y} all {D}elete {ENTER} amount {UP}/{DOWN} {BREAK}"
         fcb     0
 s_pmamt fcc     "The amount this time, for the one lit:"
         fcb     0

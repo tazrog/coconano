@@ -285,6 +285,21 @@ oc_m    rmb     1
 oc_y    rmb     1
 oc_dd   rmb     1
 da_n    rmb     1
+gp_g    rmb     2               ; payocc, settle: the date looked at,
+gp_n    rmb     1               ;   which after P_THRU (1 the first)
+gn_d    rmb     2               ; gnext: the date it is after,
+gn_mo   rmb     1               ;   a yearly one's month
+gn_dd   rmb     1               ;   and day
+ip_n    rmb     1               ; ispaid: days before
+ti_d    rmb     2               ; thruinit: the day before the work month
+nd_p    rmb     2               ; nextdue: the payee
+cal_d   rmb     2               ; report 5's calendar: the lit day,
+cal_n   rmb     1               ;   the days in its month,
+cal_w   rmb     1               ;   the day of the week of its 1st,
+cal_t   rmb     1               ;   the work date's day (0: another month),
+cal_i   rmb     1               ;   the day drawn,
+cal_r   rmb     1               ;   the row listed,
+cal_c   rmb     1               ;   a count
 
 ; --- the entry form -----------------------------------------------------------------------
 en_edit rmb     1

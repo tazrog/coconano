@@ -50,8 +50,8 @@ against its budgets; and the recurring payments due by the work date and not ent
 | **R** | reports and charts |
 | **C** | categories and their monthly budgets |
 | **P** | payees |
-| **M** | enter this month's recurring payments due by the work date and not entered yet, as they were last time (or with an amount changed) |
-| **D** | the date |
+| **M** | enter the recurring payments due by the work date and not entered yet (from earlier months too), one at a time (**I**) or all at once (**Y**), as they were last time (or with an amount changed); **D** takes one off without entering it |
+| **D** | change the work date, at any time (the summary's second line, `Today is Fri Nov 20, 2026.`, says so) |
 | **S** | save (coming back to the summary saves any changes by itself, too) |
 | **Q** | quit to BASIC (offers to save first) |
 
@@ -92,20 +92,28 @@ Mark payees that come again (rent, salary, subscriptions) with **R** in the
 payee list. It asks how it repeats (**LEFT**/**RIGHT**, or **R** again:
 monthly, weekly, every two weeks, yearly or not at all) and then the date the
 next payment is due, offered as things stand and stepped with the arrows like
-any date. Monthly ones are due on that day of the month in each month without
-an entry for them; weekly and fortnightly ones every 7 or 14 days from it
-(`P_LAST` is set 7 or 14 days before, as if that were the last entry, and
-each entry moves it on); yearly ones on its month and day. The payee list
-shows the day each is next due (`Mon. 14`, `Wk. 21`, `2wk 10`). The summary
-reminds you of those due in the work month up to the work date, and **M**
+any date. Monthly ones are due on that day of the month in every month;
+weekly and fortnightly ones on it and every 7 or 14 days after; yearly ones
+on its month and day. A date counts as entered by an entry for the payee in
+its month (monthly, yearly), within 3 days of it (weekly) or 7 before and 6
+after (fortnightly); refunds do not count. A date not entered stays due --
+into the next month, and the next session -- until it is entered or taken
+off the list: each payee keeps `P_THRU` (bytes 30-31), the date every date
+it was due on or before is settled, and in `P_FLAG` bits 7-3 (`RP_SKIP`)
+the next five dates after it taken off without an entry. A ledger from
+before has `P_THRU` set at the start (`thruinit`) to the last date before
+the work month, so nothing older comes back. The payee list shows the day
+each is next due, the earliest not settled (`Mon. 14`, `Wk. 21`, `2wk
+10`). The summary reminds you of those due by the work date, and **M**
 there lists them: **UP/DOWN** light one, **ENTER** (or **E**) changes its
-amount for this time (a bill that came in different), and **Y** enters them
-all at once, on their days. An amount changed becomes the payee's usual
-one, as an entry typed in does. Report 5 shows what is due in the next 30
-days. One due later in the month
-waits for its day; one the payee already has an entry for on that day (or
-that month, for a monthly one; refunds do not count) is never entered twice.
-`recur.asm` has the rules once, for the reminder, M, report 5 and the forecast.
+amount for this time (a bill that came in different), **I** enters just the
+lit one (it leaves the list; the rest stay), **D** takes the lit one off for
+good without an entry (once asked), and **Y** enters them all at once, on
+their days. An amount changed becomes the payee's usual one, as an entry
+typed in does. Report 5 shows what is due in the next 30 days, and what is
+overdue. One due later waits for its day; one the payee already has an
+entry for on that day is never entered twice. `recur.asm` and `due.asm`
+have the rules once, for the reminder, M, report 5 and the forecast.
 
 ### The register and finding
 
@@ -222,7 +230,7 @@ fails. A single `.DSK` can be given instead of a folder.
 | **2** | Spending (or, with **I**, income) by category for a month or (**Y**) a whole year: bars biggest first, each with its share; in a month's spending a mark shows each budget. |
 | **3** | The forecast: the twelve months from the work month, from the recurring payments (the work month: what is entered plus what is still due), as bars with the year ahead's totals, the running total at the end and its lowest point. **T** a table with the running total month by month, **U** what is due from the 1st of the month to 30 days on, by date. |
 | **4** | The budgets: each category's budget, this month, what is left, and the year so far. |
-| **5** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier this month and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. |
+| **5** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier (this month or before) and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. **C** a month as a calendar: each day with how many are due on it and not entered, the work date in `[ ]`; **LEFT**/**RIGHT** a day, **UP**/**DOWN** a week, **<** **>** a month, and the lit day's payments listed under it. |
 | **6** | Trends: a month (**<** **>** another) against last month and the usual month, the average of the twelve before it (or as many as the ledger has): income, spending, net and the share saved, with the change from the usual month; the year so far and where it is on pace to end; and the spending categories furthest from their usual month, either way, biggest first. The work month is marked as so far (`Nov 1-20`). |
 
 ![Spending by category](screens/categories_report.png)
@@ -267,7 +275,9 @@ mode, its own keyboard scan (with keys typed during a long job kept), its
 own floppy driver (the WD1793 polled, as NANO DOS does it). It calls no
 ROM, which is why it behaves the same under either DOS. `LEDGER.BAS` loads
 `LEDGERH.BIN`, whose few bytes at `$7F00` move it to `$8000` under the
-ROMs, then `LEDGER.BIN` at `$2A00`. Quitting starts BASIC afresh: Disk
+ROMs, then `LEDGER.BIN` at `$2A00`. (`LEDGERH.BIN` is everything from `$8000`: up to `$BFEF`, then `backup.asm`
+from `$C000` past the vectors' 16 bytes, with the variables straight after
+it.) Quitting starts BASIC afresh: Disk
 BASIC keeps its own copy of each FAT, and must not use one from before.
 
 The CoCo 3 edition is the same source assembled with `COCO3` defined
@@ -287,6 +297,7 @@ screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 | `fin.asm` | start-up, the summary, the screen's frame, categories' order |
 | `print.asm` | the printer: a screen, or the whole register, as text, sent as BASIC sends it |
 | `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly); M, entering those due |
+| `due.asm` | a recurring payee's next date, whether it is entered, `P_THRU` moved on, one taken off M's list (below `$8000` for room) |
 | `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
 | `video3.asm` | the same on the CoCo 3's 256×192 in 16 colours |
 | `keys.asm` | the keyboard, its type-ahead, the field editor |

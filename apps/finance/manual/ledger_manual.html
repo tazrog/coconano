@@ -82,7 +82,7 @@
     manual is the program itself, running a demonstration ledger, on the CoCo&nbsp;2 Nano
     and on a CoCo&nbsp;3.
   </div>
-  <div class="foot"><b>NANO LEDGER</b><span>51-column edition &nbsp;·&nbsp; manual 21 November 2026</span></div>
+  <div class="foot"><b>NANO LEDGER</b><span>51-column edition &nbsp;·&nbsp; manual 2 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -209,8 +209,16 @@ February 28th (29th in a leap year). On the CoCo <kbd>&larr;</kbd> is also the r
 so once you have started typing a date it rubs out instead; <kbd>ENTER</kbd> or an arrow
 puts a whole date back.</p>
 <p><kbd>CLEAR</kbd> empties the field so you can type it again. A date that does not
-exist (such as <code>2/30</code>) gets <code>That is not a date.</code> You can change
-the work date later with <kbd>D</kbd> on the summary.</p>
+exist (such as <code>2/30</code>) gets <code>That is not a date.</code></p>
+<p><b>To change the date while the program is running</b> (it has run past midnight,
+or you are catching up on last week&#8217;s receipts), go back to the summary with
+<kbd>BREAK</kbd> and press <kbd>D</kbd>. The summary&#8217;s second line says so, under
+the title bar beside the date with its day of the week: <code>Today is Fri Nov 20, 2026.
+D changes the date</code>. The same date screen opens with the work date in it: type the
+new one, or step to it with the arrows, and press <kbd>ENTER</kbd>. Everything follows the
+new date at once: this month and the year so far on the summary, the reports, the date
+new entries are given, and which recurring payments are due. Nothing already entered
+changes, and the new date is saved with the ledger.</p>
 
 <h3 class="sec" id="s-screens"><span class="no">1.4</span>How every screen works</h3>
 <p>Every screen is laid out the same way:</p>
@@ -281,6 +289,8 @@ they come out differently.</p>
 screen comes back to it, and it is drawn afresh each time, so it always shows the ledger
 as it is.</p>
 <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/summary.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_summary.png" alt=""></span></div><figcaption><span class="fn">Fig 3</span>The summary of the demonstration ledger on November 20th, 2026.</figcaption></figure>
+<p>The line under the title bar gives the work date with its day of the week, and
+reminds you that <kbd>D</kbd> changes it (<a href="#s-date">1.3</a>).</p>
 <p><span class="num">1</span><b>The figures at the top</b> are three columns: <b>this
 month</b>, <b>the year so far</b> (January to the end of this month), and the
 <b>average</b> month of this year. For each one:</p>
@@ -315,8 +325,8 @@ come due this month, on or before the work date, and are not entered yet:
   <tr><td><kbd>R</kbd></td><td>the reports (<a href="#s-reports">5.1</a>)</td></tr>
   <tr><td><kbd>C</kbd></td><td>the categories and their budgets (<a href="#s-cats">4.1</a>)</td></tr>
   <tr><td><kbd>P</kbd></td><td>the payees (<a href="#s-payees">4.4</a>)</td></tr>
-  <tr><td><kbd>M</kbd></td><td>enter this month&#8217;s recurring payments due by the work date and not entered yet, changing any amount that is different this time (<a href="#s-monthly">2.6</a>). M is not on the key bar, but the reminder line names it whenever there is something for it to do.</td></tr>
-  <tr><td><kbd>D</kbd></td><td>change the work date (<a href="#s-date">1.3</a>). Like M, D is not on the key bar; the date is asked for at every start anyway.</td></tr>
+  <tr><td><kbd>M</kbd></td><td>enter the recurring payments due by the work date and not entered yet (earlier months too), one at a time, all at once or taking one off, changing any amount that is different this time (<a href="#s-monthly">2.6</a>). M is not on the key bar, but the reminder line names it whenever there is something for it to do.</td></tr>
+  <tr><td><kbd>D</kbd></td><td>change the work date (<a href="#s-date">1.3</a>), at any time. D is not on the key bar (there is no room) but the summary&#8217;s second line names it, beside the date.</td></tr>
   <tr><td><kbd>S</kbd></td><td>save the ledger to disk (<a href="#s-save">6.1</a>)</td></tr>
   <tr><td><kbd>B</kbd></td><td>back up the ledger to another drive, or restore it from a backup (<a href="#s-backup">6.2</a>)</td></tr>
   <tr><td><kbd>Q</kbd></td><td>quit to BASIC, offering to save first</td></tr>
@@ -477,17 +487,19 @@ move it a day (&larr; &rarr;) or a month (&uarr; &darr;), or type the right one.
 as it was. Each kind is then due:</p>
 <ul>
   <li><b>Monthly</b>: on that day of the month (or the month&#8217;s last day, if the month
-  is shorter), in every month that has no entry for it yet.</li>
+  is shorter), every month. An entry for it anywhere in the month counts.</li>
   <li><b>Weekly</b> and <b>every two weeks</b>: on that date, and every 7 or 14 days after
-  it, across the ends of months by their own lengths.</li>
+  it, across the ends of months by their own lengths. An entry a few days either side
+  counts (3 for weekly, about a week for every two weeks).</li>
   <li><b>Yearly</b>: on that month and day, each year.</li>
 </ul>
-<p>Entering one, by M or by hand, moves it on: the next is counted from that entry. The
-summary&#8217;s reminder line counts the ones due this month on or before the work date
-and not entered yet, and <kbd>M</kbd> on the summary lists them by date:</p>
+<p>A payment that is due stays due until it is entered or you take it off the list,
+however long ago it fell due: one missed in October is still offered in December. The
+summary&#8217;s reminder line counts the ones due on or before the work date and not
+entered yet, and <kbd>M</kbd> on the summary lists them by date:</p>
 <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/monthly.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_monthly.png" alt=""></span></div><figcaption><span class="fn">Fig 15</span>M on the summary: the recurring payments due by the work date and not entered yet, ready to enter.</figcaption></figure>
 <p>Each has its usual category and its last amount. Only what is due by the work date
-is listed: a payment due later in the month waits for its day, and appears once the work
+is listed: a payment due later waits for its day, and appears once the work
 date reaches it. One that already has an entry for that payee on its day (or, for a
 monthly one, anywhere in its month) is never entered again, so M can be pressed as often
 as you like.</p>
@@ -498,8 +510,17 @@ it as it was. Change as many as you need; nothing is entered yet. The amount ent
 becomes the payee&#8217;s usual one, as it does when you add an entry by hand, so next
 time it is offered again.</p>
 <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/monthly_amount.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_monthly_amount.png" alt=""></span></div><figcaption><span class="fn">Fig 16</span>ENTER on the lit payment: its amount this time.</figcaption></figure>
-<p><kbd>Y</kbd> enters them all at once, as shown, and <kbd>N</kbd> or <kbd>BREAK</kbd>
-enters none of them. Report 5 (<a href="#s-r5">section 5.6</a>) shows what is coming in
+<p>To enter them one at a time, light one and press <kbd>I</kbd>: that payment is
+entered and leaves the list, and the light moves to the next. Enter as many as you
+like this way; <kbd>BREAK</kbd> leaves the rest for another time, and M offers them
+again, next month too. <kbd>Y</kbd> enters all those still listed at once, as shown,
+and <kbd>N</kbd> or <kbd>BREAK</kbd> enters no more of them.</p>
+<p>A payment you will not make (a subscription skipped this month, a bill already paid
+some other way) is taken off with <kbd>D</kbd>: light it, press <kbd>D</kbd>, and
+<kbd>Y</kbd> to <code>Take it off the list, not entered?</code> It goes for good, with no
+entry; the payee&#8217;s later dates are due as usual. (Up to five dates of one payee can
+be taken off ahead of an earlier one still due; past that, M asks you to take the earlier
+ones off first.) Report 5 (<a href="#s-r5">section 5.6</a>) shows what is coming in
 the next 30 days, and the forecast (<a href="#s-r3">section 5.4</a>) looks further ahead.</p>
 <p>When every one is in, the reminder goes away and M says
 <code>Every recurring payment due by today is in.</code></p>
@@ -763,22 +784,31 @@ another month.</p>
 <p>The recurring payments (<a href="#s-monthly">section 2.6</a>) in one place. It opens on
 <b>what is due</b> from the work date to 30 days after it and is not entered yet, by date,
 each with its full date (<code>12/01/26</code>), payee, category and usual amount, and their
-totals in whole dollars under the list. A payment that fell due earlier this month and is
-still not entered is listed first, its date marked <code>*</code>: <kbd>M</kbd> on the
+totals in whole dollars under the list. A payment that fell due earlier (this month or
+before) and is still not entered is listed first, its date marked <code>*</code>: <kbd>M</kbd> on the
 summary enters it.</p>
-<p><kbd>A</kbd> lists <b>all of them</b>: every recurring payee once, by the date it is
-next due, with how it repeats and its usual amount. A weekly or two-weekly payee with no
+<p><kbd>A</kbd> lists <b>all of them</b>: every recurring payee once, by the earliest date
+it is due and not entered (marked <code>*</code> if that is already past), with how it repeats and its usual amount. A weekly or two-weekly payee with no
 entry yet to count from shows <code>--</code> for its date.</p>
 <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report5_all.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report5_all.png" alt=""></span></div><figcaption><span class="fn">Fig 42</span>A: every recurring payee, by when it is next due.</figcaption></figure>
+<p><kbd>C</kbd> shows a <b>calendar</b>: the work month, a week to a line from Sunday, the
+work date in <code>[ ]</code>, and beside each day the number of payments due on it and not
+entered yet. One day is lit, and the payments due on it are listed under the calendar,
+each with its payee, category and usual amount. <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move the
+light a day and <kbd>&uarr;</kbd> <kbd>&darr;</kbd> a week, on into the next month or back
+into the last past either end; <kbd>&lt;</kbd> <kbd>&gt;</kbd> go a month back or on.
+<kbd>P</kbd> prints it, and <kbd>BREAK</kbd> goes back to the list.</p>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report5_cal.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report5_cal.png" alt=""></span></div><figcaption><span class="fn">Fig 43</span>Report 5, C: the calendar, 18 November lit and its two payments listed.</figcaption></figure>
 <table class="keys keep">
   <tr><th>Key</th><th>What it does</th></tr>
   <tr><td><kbd>D</kbd></td><td>what is due in the next 30 days</td></tr>
   <tr><td><kbd>A</kbd></td><td>all the recurring payees</td></tr>
+  <tr><td><kbd>C</kbd></td><td>the calendar: &larr; &rarr; a day, &uarr; &darr; a week, <kbd>&lt;</kbd> <kbd>&gt;</kbd> a month</td></tr>
   <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>move a long list</td></tr>
 </table>
 
 <h3 class="sec" id="s-r6"><span class="no">5.7</span>Trends</h3>
-<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report6.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report6.png" alt=""></span></div><figcaption><span class="fn">Fig 43</span>Report 6: November so far against October and the usual month.</figcaption></figure>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report6.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report6.png" alt=""></span></div><figcaption><span class="fn">Fig 44</span>Report 6: November so far against October and the usual month.</figcaption></figure>
 <p>Is this month a normal one? Report 6 sets a month against <b>the usual month</b>: the
 average of the twelve months before it. A ledger younger than that is averaged over the
 months it has, so a new ledger is never compared with months it does not have; with
@@ -809,7 +839,7 @@ bar. The figures and the words come out; the bars of a chart do not, so the tabl
 (the budgets, the recurring payments, the trends, the forecast&#8217;s table) make the
 best printouts.</p>
 <p>In the register (or a search&#8217;s list) <kbd>P</kbd> asks which:</p>
-<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/register_print.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_register_print.png" alt=""></span></div><figcaption><span class="fn">Fig 44</span>P in the register: this page, or all of them.</figcaption></figure>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/register_print.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_register_print.png" alt=""></span></div><figcaption><span class="fn">Fig 45</span>P in the register: this page, or all of them.</figcaption></figure>
 <ul>
   <li><kbd>P</kbd>: <b>this page</b>, the 18 entries shown and the totals under them.</li>
   <li><kbd>A</kbd>: <b>all of them</b>, every entry in the list, in the order and through the
@@ -845,8 +875,8 @@ If nothing has changed since the last save it says so and writes nothing.</p>
 <p>A restore (<a href="#s-backup">section 6.2</a>) is the one change not saved by itself:
 until you press <kbd>S</kbd> the disks are as they were, and leaving without saving undoes it.</p>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/saved.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_saved.png" alt=""></span></div><figcaption><span class="fn">Fig 45</span>S on the summary.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/quit.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_quit.png" alt=""></span></div><figcaption><span class="fn">Fig 46</span>Q: leaving for BASIC.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/saved.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_saved.png" alt=""></span></div><figcaption><span class="fn">Fig 46</span>S on the summary.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/quit.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_quit.png" alt=""></span></div><figcaption><span class="fn">Fig 47</span>Q: leaving for BASIC.</figcaption></figure>
 </div>
 <p>A save writes only what has changed. Adding to this year rewrites this year&#8217;s file
 and nothing else, so saving is quick however long the ledger grows.</p>
@@ -882,8 +912,8 @@ if a backup is interrupted.</p>
 
 <h4>Backing up</h4>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_empty.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_empty.png" alt=""></span></div><figcaption><span class="fn">Fig 47</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_q.png" alt=""></span></div><figcaption><span class="fn">Fig 48</span>B on this screen asks before writing.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_empty.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_empty.png" alt=""></span></div><figcaption><span class="fn">Fig 48</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_q.png" alt=""></span></div><figcaption><span class="fn">Fig 49</span>B on this screen asks before writing.</figcaption></figure>
 </div>
 <p>The screen shows one drive at a time and what its disk holds. <kbd>&larr;</kbd>
 <kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive. It starts on
@@ -891,8 +921,8 @@ the first drive that has a backup on it, or on drive 1. Press <kbd>B</kbd> to ba
 it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a moment, then
 <code>Backed up.</code></p>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_done.png" alt=""></span></div><figcaption><span class="fn">Fig 49</span>Backed up.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_drive.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_drive.png" alt=""></span></div><figcaption><span class="fn">Fig 50</span>The disk now says what it holds: the date and how much.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_done.png" alt=""></span></div><figcaption><span class="fn">Fig 50</span>Backed up.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_drive.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_drive.png" alt=""></span></div><figcaption><span class="fn">Fig 51</span>The disk now says what it holds: the date and how much.</figcaption></figure>
 </div>
 <ul>
   <li><b>What is backed up</b> is the ledger as it is in memory, including changes not yet
@@ -906,12 +936,12 @@ it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a mom
   that marks it. When the ledger starts it ignores any disk with that mark, so a backup
   left in drive 1 is never mixed into the ledger. You can leave it there all the time.</li>
 </ul>
-<figure class="screen small both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_own.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_own.png" alt=""></span></div><figcaption><span class="fn">Fig 51</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
+<figure class="screen small both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_own.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_own.png" alt=""></span></div><figcaption><span class="fn">Fig 52</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
 
 <h4>Restoring</h4>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_q.png" alt=""></span></div><figcaption><span class="fn">Fig 52</span>R on a drive with a backup asks first.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_done.png" alt=""></span></div><figcaption><span class="fn">Fig 53</span>The backup is now the ledger in memory.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_q.png" alt=""></span></div><figcaption><span class="fn">Fig 53</span>R on a drive with a backup asks first.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_done.png" alt=""></span></div><figcaption><span class="fn">Fig 54</span>The backup is now the ledger in memory.</figcaption></figure>
 </div>
 <p>Choose the drive with the backup, press <kbd>R</kbd> and answer <kbd>Y</kbd> to
 <code>Replace the ledger with this backup?</code> The backup replaces the whole ledger in
@@ -1052,7 +1082,7 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
     <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>earlier, later</td></tr>
     <tr><td><kbd>M</kbd> <kbd>Y</kbd> <kbd>I</kbd> (2)</td><td>month, year, income/spending</td></tr>
     <tr><td><kbd>C</kbd> <kbd>T</kbd> <kbd>U</kbd> (3)</td><td>chart, table, upcoming</td></tr>
-    <tr><td><kbd>D</kbd> <kbd>A</kbd> (5)</td><td>due in 30 days, all</td></tr>
+    <tr><td><kbd>D</kbd> <kbd>A</kbd> <kbd>C</kbd> (5)</td><td>due in 30 days, all, calendar</td></tr>
   </table>
 </div>
 </div>

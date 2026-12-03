@@ -228,7 +228,6 @@ def split_high(binf):
         image[off:off + len(d)] = d
     if len(image) & 1:
         image += b'\0'
-    assert len(image) <= 0x3FF0, 'the top part is past $BFEF: %d bytes' % len(image)
     assert 0x2A00 + len(image) <= 0x7F00, 'the top part will not load below the mover'
     src = os.path.join(BUILD, 'mover.asm')
     open(src, 'w').write('LEN     equ     %d\n' % len(image) + MOVER)
@@ -274,13 +273,14 @@ RP_NONE, RP_MON, RP_WK, RP_2WK, RP_YR = 0, 1, 2, 3, 4      # P_FLAG: how a payee
 
 def pay_file(pays):
     """pays: [(name, cat, last cents, recurs (RP_*; True is monthly), day,
-    uses[, the packed date of its last entry])]"""
+    uses[, the packed date of its last entry[, P_THRU]])]"""
     body = bytearray()
     for p in pays:
         n, c, a, rp, day, uses = p[:6]
         last = p[6] if len(p) > 6 else 0
+        thru = p[7] if len(p) > 7 else 0
         body += n.encode().ljust(20, b'\0') + bytes([c]) + a.to_bytes(3, 'big') + bytes([int(rp), day])
-        body += uses.to_bytes(2, 'big') + last.to_bytes(2, 'big') + bytes(2)
+        body += uses.to_bytes(2, 'big') + last.to_bytes(2, 'big') + thru.to_bytes(2, 'big')
     hdr = b'FP' + bytes([1]) + len(pays).to_bytes(2, 'big') + bytes(11)
     return hdr + body
 
@@ -402,6 +402,22 @@ def demo_ledger(seed=7, end=(2026, 11, 9)):
     years = {}
     for r in recs:
         years.setdefault(2000 + (r[0] >> 9), []).append(r)
+    # P_THRU as the program's thruinit sets it: the last date each was due
+    # before the work month (so what is due in it is due)
+    eve = datetime.date(end[0], end[1], 1) - datetime.timedelta(days=1)
+    for p in pays:
+        rp = int(p[3])
+        thru = 0
+        if rp in (RP_MON, RP_YR):
+            thru = pack_date(eve.year, eve.month, eve.day)
+        elif rp in (RP_WK, RP_2WK) and p[6]:
+            last = p[6]
+            t = datetime.date(2000 + (last >> 9), (last >> 5) & 15, last & 31)
+            step = datetime.timedelta(days=7 if rp == RP_WK else 14)
+            while t + step <= eve:
+                t += step
+            thru = pack_date(t.year, t.month, t.day)
+        p.append(thru)
     cats = [tuple(c) for c in cats]
     pays = [tuple(p) for p in pays]
     return cats, pays, years, pack_date(*end)
@@ -461,6 +477,7 @@ def main():
     binf, sym = assemble('ledger')
     bin3, sym3 = assemble('ledger3', ['COCO3'])
     assert sym['lowend'] <= 0x8000, 'the low part runs past $7FFF: $%04X' % sym['lowend']
+    assert sym['highend'] <= 0xBFF0, 'the part from $8000 runs into the vectors: $%04X' % sym['highend']
     assert sym['VARSEND'] <= 0xFE00, 'the variables run past $FDFF: $%04X' % sym['VARSEND']
     bas = ('10 CLEAR 200,&H29FF:IF PEEK(&HFFFE)=140 THEN RUN"LEDGER3"\r'
            '20 LOADM"LEDGERH":EXEC:LOADM"LEDGER":EXEC\r')
@@ -475,8 +492,8 @@ def main():
         disk.put(d, n, 'BIN', f, 2, False)
     open(os.path.join(BUILD, 'ledger.dsk'), 'wb').write(d)
     open(os.path.join(HERE, 'LEDGER.DSK'), 'wb').write(d)
-    print('code $2A00-$%04X and $8000-$%04X, variables $C000-$%04X' % (
-        sym['lowend'], sym['progend'], sym['VARSEND']))
+    print('code $2A00-$%04X, $8000-$%04X and $C000-$%04X, variables to $%04X' % (
+        sym['lowend'], sym['highend'], sym['progend'], sym['VARSEND']))
     print('CoCo 3: code $4000-$%04X, variables to $%04X; %s' % (
         sym3['progend'], sym3['VARSEND'], ' '.join(n for n, f in parts3)))
     if '--demo' in sys.argv:

@@ -805,6 +805,135 @@ def t_recurring():
           'the others with their usual amounts')
 
 
+def t_recur_one():
+    """M, I and D: one recurring payment entered or taken off at a time; the
+    rest stay due, into the next month and after a restart"""
+    cats, pays, years, wd = B.demo_ledger()
+    raw = [r for y in sorted(years) for r in years[y]]
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'ro.dsk')
+    xa = os.path.join(TMP, 'xo.bin')
+    h = H.Ledger(d, extra=['-Y', xa])
+    start(h, '11/20/26')
+    quiet(h)
+    now = due(pays, raw, datetime.date(2026, 11, 1), datetime.date(2026, 11, 20))
+    check(len(now) >= 4, '%d due by 11/20 (four or more to try I and D on)' % len(now))
+    name = lambda i: now[i][0].strftime('%m/%d/%y ') + pays[now[i][1]][0][:18]
+
+    def listed():
+        rows = [h.row(3 + i)[1:28].rstrip() for i in range(18)]
+        return rows[:rows.index('')] if '' in rows else rows
+    h.type('M', 300)
+    check('I enter' in h.row(23) and 'Delete' in h.row(23), 'M: I and D in the key bar: ' + h.row(23).strip())
+    h.type(DOWN, 60)
+    h.type('I', 300)
+    check('Entered.' in h.row(22), 'I: the lit one entered: ' + h.row(22).strip())
+    check(name(0) in h.row(3) and name(2) in h.row(4) and name(1) not in h.text(),
+          'and off the list, the rest left: ' + h.row(4).strip())
+    h.type('I', 300)                    # the light on the one after it
+    check(name(2) not in h.text() and name(0) in h.row(3), 'I again: the next one in too')
+    h.type(BREAK, 300)
+    quiet(h)
+    h.type('M', 300)
+    want = [name(0)] + [name(i) for i in range(3, len(now))]
+    check(listed() == [w.rstrip() for w in want],
+          'M again: those not entered, %s (due before a later one entered) too: %s' % (name(0), listed()))
+    h.type('D', 100)
+    check('Take it off the list' in h.row(22), 'D: asks first')
+    h.type('N', 200)
+    check(name(0) in h.row(3), 'N: still there')
+    h.type('D', 100)
+    h.type('Y', 300)
+    check(name(0) not in h.text() and 'Taken off' in h.row(22), 'D, Y: taken off, not entered')
+    h.type(BREAK, 300)
+    quiet(h)
+    left = [w.rstrip() for w in want[1:]]
+    check(save(h), 'saved')
+    n = word(h, 'nrec')
+    h.close()
+    recs = records(open(xa, 'rb').read(), n)
+    got = [(t, p) for t, p in now if any(r[0] == packd(t) and r[3] == p for r in recs)]
+    check(len(recs) == len(raw) + 2 and got == [now[1], now[2]],
+          'two entered: %s and %s; %s taken off' % (name(1), name(2), name(0)))
+    # a month on, the program started again: what was left is still due
+    h = H.Ledger(d)
+    start(h, '12/02/26')
+    quiet(h)
+    h.type('M', 300)
+    shown = listed()
+    check(all(l in shown for l in left) and name(0).rstrip() not in shown,
+          'December: November\'s left ones still due, the one taken off not: %s' % shown)
+    check(shown == sorted(shown, key=lambda l: (l[6:8], l[:5])), 'by date')
+    h.type(BREAK, 300)
+    quiet(h)
+    h.type('R', 100)
+    h.type('5', 300)
+    check(all(any(l[:8] in r and l[9:].strip()[:10] in r and '*' in r for r in h.text().split('\n'))
+              for l in left), 'report 5: and listed there, marked *')
+    h.close()
+
+def t_calendar():
+    """report 5, C: the month as a calendar, each day with how many are due
+    on it; the arrows move the lit day, < > the month"""
+    cats, pays, years, wd = B.demo_ledger()
+    raw = [r for y in sorted(years) for r in years[y]]
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'cal.dsk')
+    h = H.Ledger(d)
+    start(h, '11/20/26')
+    quiet(h)
+
+    def counts(month, year):
+        first = datetime.date(year, month, 1)
+        last = datetime.date(year, month, calendar.monthrange(year, month)[1])
+        dues = due(pays, raw, first, last)
+        want = {}
+        for t, p in dues:
+            want[t.day] = want.get(t.day, 0) + 1
+        got = {}
+        lead = (first.weekday() + 1) % 7         # (Sunday first)
+        for day in range(1, last.day + 1):
+            i = lead + day - 1
+            cell = h.row(3 + 2 * (i // 7)).ljust(51)[(i % 7) * 7:(i % 7) * 7 + 6]
+            if day in (1, last.day):
+                check(cell[1:3].strip() == str(day), 'day %d in its place: %r' % (day, cell))
+            if cell[5].strip():
+                got[day] = int(cell[5])
+        return dues, want, got
+    check('Today is Fri Nov 20, 2026.' in h.row(1) and 'D changes the date' in h.row(1),
+          'the summary: the date with its day, and D: ' + h.row(1).strip())
+    h.type('D', 200)
+    h.type(CLEAR + '12/25/26' + ENTER, 300)
+    quiet(h)
+    check('Today is Fri Dec 25, 2026.' in h.row(1) and '12/25/2026' in h.row(0) and 'Dec 2026' in h.row(2),
+          'D: the date changed in the program, the summary with it')
+    h.type('D', 200)
+    h.type(CLEAR + '11/20/26' + ENTER, 300)
+    quiet(h)
+    h.type('R', 100)
+    h.type('5', 300)
+    check('Calendar' in h.row(23), 'report 5: C in the key bar')
+    h.type('C', 600)
+    check('DUE IN Nov 2026' in h.row(1) and 'Sun' in h.row(2), 'C: November, Sunday first')
+    check('[20]' in h.text(), 'the work date marked')
+    dues, want, got = counts(11, 2026)
+    check(got == want, 'each day with how many are due: %s' % got)
+    today = [pays[p][0][:18] for t, p in dues if t.day == 20]
+    check(all(any(n in h.row(r) for r in range(15, 22)) for n in today) and len(today) > 0,
+          'the work date lit, its %d listed under it' % len(today))
+    h.type(LEFT + LEFT, 200)
+    on18 = [pays[p][0][:18] for t, p in dues if t.day == 18]
+    check(all(any(n in h.row(r) and '11/18/26' in h.row(r) for r in range(15, 22)) for n in on18),
+          'LEFT twice: 11/18 and its %d' % len(on18))
+    h.type(UP, 200)
+    check('Nothing due' in h.row(15) or '11/11/26' in h.row(15), 'UP: a week back, 11/11')
+    h.type('>', 600)
+    check('DUE IN Dec 2026' in h.row(1), '>: December')
+    dues, want, got = counts(12, 2026)
+    check(got == want, 'and its days: %s' % got)
+    h.type(BREAK, 300)
+    check('Calendar' in h.row(23), 'BREAK: back to report 5')
+    h.close()
+
+
 def t_print():
     """P: a report and the register's page as the screen shows them, every
     entry listed, and BREAK stopping a printout; what the printer gets read
@@ -876,7 +1005,7 @@ def t_print():
     h.close()
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big, t_print]
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big, t_print]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None

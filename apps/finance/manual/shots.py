@@ -28,7 +28,7 @@ sys.path.insert(0, APP)
 sys.path.insert(0, os.path.join(APP, '..', '..', 'coco2', 'tools'))
 import harness as H
 import dsk as H_dsk
-from harness import BREAK, CLEAR, DOWN, ENTER, RIGHT, UP
+from harness import BREAK, CLEAR, DOWN, ENTER, LEFT, RIGHT, UP
 
 IMG = os.path.join(HERE, 'img')
 BORDER = 8                      # dots of the green border kept round the screen
@@ -119,6 +119,10 @@ def main():
         if k == '5':
             h.type('A', 300)
             shot('report5_all', 600)
+            h.type('C', 300)            # the calendar, on 11/18
+            h.type(LEFT + LEFT, 100)
+            shot('report5_cal', 600)
+            h.type(BREAK, 300)
         h.type(BREAK, 100)
         settle(100)
     home()

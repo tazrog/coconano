@@ -713,9 +713,15 @@ prp6    ldd     workdate
         lda     rp_k
         cmpa    #RP_MON
         bne     prp6w
-        lda     dd              ; monthly: its day
-        sta     PAYB+P_DAY
-        bra     prp8
+        lda     dd              ; monthly: its day, and due on from
+        sta     PAYB+P_DAY      ;   the day before it
+        lda     #-1
+        sta     dsx
+        ldd     rp_d
+        jsr     dstep
+        lbcs    prpbad
+        std     PAYB+P_THRU
+        bra     prp9
 prp6w   cmpa    #RP_YR
         beq     prp6y
         ldb     #7              ; weekly, two-weekly: 7 or 14 days before
@@ -731,7 +737,8 @@ prp7    jsr     dstep
         dec     rp_n
         bne     prp7
         std     PAYB+P_LAST
-        bra     prp8
+        std     PAYB+P_THRU     ; (its dates on from it)
+        bra     prp9
 prp6y   lda     dy              ; yearly: the same day a year before
         beq     prpbad
         deca
@@ -742,9 +749,11 @@ prp6y   lda     dy              ; yearly: the same day a year before
         sta     dd
 prp6z   jsr     dpack
         std     PAYB+P_LAST
-prp8    lda     PAYB+P_FLAG
-        anda    #~RP_MASK
-        ora     rp_k
+        std     PAYB+P_THRU     ; (due after a year before it)
+        bra     prp9
+prp8    ldd     #0              ; not recurring: nothing settled
+        std     PAYB+P_THRU
+prp9    lda     rp_k            ; (and none taken off M's list)
         sta     PAYB+P_FLAG
         ldd     ps_p
         jsr     putpay
@@ -939,6 +948,7 @@ psd1    lda     cs_r
         bhs     psd8
         addd    ps_skip
         jsr     lstget
+        std     nd_p            ; (for prrep)
         jsr     getpay
         lda     cs_r
         adda    #CL_TOP
