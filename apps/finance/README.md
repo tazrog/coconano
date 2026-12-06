@@ -152,7 +152,10 @@ backup's drive (`backup.asm`).
 
 **P** prints. On a report it prints the report as the screen shows it, as
 text (the title line, then every line but the key bar: the words and
-figures, not a chart's bars). In the register **P** asks: **P** this page,
+figures, not a chart's bars). A list that pages with UP/DOWN (report 7's
+payees, report 5's recurring payments, the forecast's upcoming page) prints
+whole: every page, not only the one shown, with the totals at the end. In
+the register **P** asks: **P** this page,
 or **A** every entry in the list, in the order and through the search shown,
 with the totals at the end. While it prints, BREAK stops it.
 
@@ -232,6 +235,7 @@ fails. A single `.DSK` can be given instead of a folder.
 | **4** | The budgets: each category's budget, this month, what is left, and the year so far. |
 | **5** | Recurring payments: what is due from the work date to 30 days on and not entered yet, by date with the full date (`12/01/26`), payee, category and amount, and their totals; one due earlier (this month or before) and still not entered is marked `*`. **A** every recurring payee by when it is next due, with how it repeats; **D** back to what is due. **C** a month as a calendar: each day with how many are due on it and not entered, the work date in `[ ]`; **LEFT**/**RIGHT** a day, **UP**/**DOWN** a week, **<** **>** a month, and the lit day's payments listed under it. |
 | **6** | Trends: a month (**<** **>** another) against last month and the usual month, the average of the twelve before it (or as many as the ledger has): income, spending, net and the share saved, with the change from the usual month; the year so far and where it is on pace to end; and the spending categories furthest from their usual month, either way, biggest first. The work month is marked as so far (`Nov 1-20`). |
+| **7** | By payee: how much went to each payee in a month, (**Y**) a year or (**A**) all time, the biggest first, each with its usual category and its share, and the total; refunds come off. **I** income instead (who paid you), **UP/DOWN** a page of 18. |
 
 ![Spending by category](screens/categories_report.png)
 ![The forecast](screens/forecast.png)
@@ -275,7 +279,7 @@ mode, its own keyboard scan (with keys typed during a long job kept), its
 own floppy driver (the WD1793 polled, as NANO DOS does it). It calls no
 ROM, which is why it behaves the same under either DOS. `LEDGER.BAS` loads
 `LEDGERH.BIN`, whose few bytes at `$7F00` move it to `$8000` under the
-ROMs, then `LEDGER.BIN` at `$2A00`. (`LEDGERH.BIN` is everything from `$8000`: up to `$BFEF`, then `backup.asm`
+ROMs, then `LEDGER.BIN` at `$2A00`. (`LEDGERH.BIN` is everything from `$8000`: up to `$BFEF`, then `backup.asm` and `payrep.asm`
 from `$C000` past the vectors' 16 bytes, with the variables straight after
 it.) Quitting starts BASIC afresh: Disk
 BASIC keeps its own copy of each FAT, and must not use one from before.
@@ -296,6 +300,7 @@ screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 |---|---|
 | `fin.asm` | start-up, the summary, the screen's frame, categories' order |
 | `print.asm` | the printer: a screen, or the whole register, as text, sent as BASIC sends it |
+| `prall.asm` | the printer's part below `$8000`: a report that pages printed whole |
 | `recur.asm` | recurring payees: when each is due (monthly, weekly, every two weeks, yearly); M, entering those due |
 | `due.asm` | a recurring payee's next date, whether it is entered, `P_THRU` moved on, one taken off M's list (below `$8000` for room) |
 | `video.asm` | 51×24 text (5-dot cells, so a letter can straddle two bytes) on PMODE 4, labels placed by the dot, inverse bars, boxes, patterns, lines |
@@ -309,6 +314,7 @@ screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 | `list.asm` | the register: the search, a radix sort in the extended memory |
 | `cats.asm` | categories and payees |
 | `report.asm` | the charts and tables |
+| `payrep.asm` | report 7: each payee's total for a month, a year or all time, ranked by the register's sort |
 | `backup.asm` | B: backing up to another drive, and restoring |
 | `build.py` | the font, the build, the disks; `--demo` adds two years of a made-up household (`LEDGDEMO.DSK`) |
 | `harness.py`, `test_ledger.py` | the program run in `cocomini` and checked |

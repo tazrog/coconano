@@ -12,6 +12,7 @@ import calendar
 import datetime
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -330,7 +331,7 @@ def t_reports():
     check(all(r[1:9] == d.strftime('%m/%d/%y') and pays[p][0][:18] in r for r, (d, p) in zip(rows, soon)),
           'U: the %d due by 12/09, by date' % len(soon))
     h.type(BREAK, 100)
-    check('Year by year' not in h.text() and '6  Trends' in h.text(), 'the menu: six reports, trends the last')
+    check('Year by year' not in h.text() and '6  Trends' in h.text() and '7  By payee' in h.text(), 'the menu: seven reports, by payee the last')
     h.type('4', 500)
     check('BUDGETS, Nov 2026' in h.row(1) and 'Housing' in h.text(), 'the budget table')
     h.type(BREAK, 100)
@@ -368,6 +369,70 @@ def t_reports():
     check(all(r.split()[0] == cats[c][0].split()[0] for r, c in zip(rows[:3], order[:3])),
           'the categories furthest from their usual month first: %s' % ', '.join(cats[c][0] for c in order[:3]))
     check(whole(moved[order[0]]).lstrip('-') in rows[0], 'and how far')
+    h.close()
+
+
+def t_payees():
+    """report 7: each payee's spending (or income) for a month, a year and
+    all time, the biggest first, against the arithmetic here"""
+    cats, pays, years, wd = B.demo_ledger()
+    raw = [r for y in sorted(years) for r in years[y]]
+    exp = signed(raw)
+    inc = {i for i, c in enumerate(cats) if c[1] == 1}
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'pay.dsk')
+    h = H.Ledger(d)
+    start(h)
+    h.type('R', 60)
+    check('7  By payee' in h.text(), 'the menu: report 7, by payee')
+
+    def want(keep, income):
+        by = {}
+        for r in exp:
+            if keep(r[0]) and (r[1] in inc) == income:
+                by[r[3]] = by.get(r[3], 0) + r[2]
+        return {p: c for p, c in by.items() if c}
+
+    def shown(by, what, page=0):
+        """the rows on the screen are the payees, biggest first, each with
+        its total, and row 21 the total of them all"""
+        order = sorted(by.values(), reverse=True)[page * 18:page * 18 + 18]
+        rows = [h.row(3 + i) for i in range(len(order))]
+        ok = all(pays[p][0][:18] in r and r[32:44].strip() == money(c)
+                 for r in rows for p, c in by.items() if pays[p][0][:18] in r)
+        ok = ok and [money(c) for c in order] == [r[32:44].strip() for r in rows]
+        ok = ok and money(sum(by.values())) in h.row(21) and '(%d payee' % len(by) in h.row(21)
+        check(ok, '%s: %d payees, the biggest first, total %s' % (what, len(by), money(sum(by.values()))))
+
+    nov = B.pack_date(2026, 11, 1) >> 5
+    h.type('7', 30)
+    quiet(h, 6000)
+    check('SPENDING BY PAYEE, Nov 2026' in h.row(1), 'by payee: the work month')
+    shown(want(lambda t: t >> 5 == nov, False), 'November\'s spending')
+    h.type(LEFT, 30)
+    quiet(h, 6000)
+    shown(want(lambda t: t >> 5 == nov - 1, False), '< October\'s')
+    h.type('Y', 30)
+    quiet(h, 6000)
+    y26 = want(lambda t: t >> 9 == 26, False)
+    check('SPENDING BY PAYEE, 2026' in h.row(1), 'Y: the year')
+    shown(y26, '2026')
+    if len(y26) > 18:
+        h.type(DOWN, 30)
+        quiet(h, 3000)
+        shown(y26, 'DOWN: the next page', 1)
+        h.type(UP, 30)
+        quiet(h, 3000)
+    h.type(LEFT, 30)
+    quiet(h, 6000)
+    shown(want(lambda t: t >> 9 == 25, False), '< 2025')
+    h.type('A', 30)
+    quiet(h, 8000)
+    check('SPENDING BY PAYEE, ALL TIME' in h.row(1), 'A: all time')
+    shown(want(lambda t: True, False), 'all time')
+    h.type('I', 30)
+    quiet(h, 8000)
+    check('INCOME BY PAYEE, ALL TIME' in h.row(1), 'I: income')
+    shown(want(lambda t: True, True), 'all income')
     h.close()
 
 
@@ -555,7 +620,8 @@ def t_big():
     for y in sorted(years):
         dsk.put(d0 if y <= 2020 else d1, 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
     free = sum(1 for g in d0[dsk._off(17, 2):dsk._off(17, 2) + 68] if g == 0xFF)
-    dsk.put(d0, 'JUNK', 'DAT', bytes(free * 2304 - 10), 1, False)
+    if free:                                    # (drive 0 filled, if the rest has not)
+        dsk.put(d0, 'JUNK', 'DAT', bytes(free * 2304 - 10), 1, False)
     p0, p1 = os.path.join(TMP, 'big0.dsk'), os.path.join(TMP, 'big1.dsk')
     open(p0, 'wb').write(d0)
     open(p1, 'wb').write(d1)
@@ -565,6 +631,25 @@ def t_big():
     start(h)
     check(word(h, 'nrec') == total and h.mem(S['loaderr'], 1) == b'\0',
           'ten years from two drives: %d entries in %.0f seconds' % (total, (h.n - n0) / 60))
+    h.type('R', 60)
+    h.type('7', 30)
+    quiet(h, 6000)
+    n0 = h.n
+    h.type('A', 30)
+    quiet(h, 60000)
+    inc = {i for i, c in enumerate(B.DEFCATS) if c[1] == 1}
+    by = {}
+    for y in years.values():
+        for d, c, a, p in y:
+            if c not in inc:
+                by[p] = by.get(p, 0) + a
+    top = max(by, key=by.get)
+    check('ALL TIME' in h.row(1) and names[top] in h.row(3) and money(by[top]) in h.row(3)
+          and money(sum(by.values())) in h.row(21) and '(%d payees)' % len(by) in h.row(21),
+          'report 7, all time: %d payees ranked in %.0f seconds' % (len(by), (h.n - n0) / 60))
+    h.type(BREAK, 60)
+    h.type(BREAK, 60)
+    quiet(h)
     h.type('A', 60)
     h.type(UP, 30)
     h.type(CLEAR + '6/1/19' + ENTER, 60)
@@ -936,7 +1021,7 @@ def t_calendar():
 
 def t_print():
     """P: a report and the register's page as the screen shows them, every
-    entry listed, and BREAK stopping a printout; what the printer gets read
+    entry listed, every page of a report that pages, and BREAK stopping a printout; what the printer gets read
     back from the emulator's serial printer"""
     cats, pays, years, wd = B.demo_ledger()
     n = sum(len(v) for v in years.values())
@@ -964,6 +1049,35 @@ def t_print():
         want.pop()
     check(out[:len(want)] == want, 'the title, a blank line, then the report as on the screen')
     check(out[len(want)] == '' and 'another month' not in '\n'.join(out), 'a blank line after; no key bar')
+    h.type(BREAK, 100)
+    fresh()
+    h.type('7', 3000)                   # by payee, all time: more than a page
+    h.type('A', 6000)
+    quiet(h)
+    m = re.search(r'\((\d+) payees?\)', h.row(21))
+    npy = int(m.group(1)) if m else 0
+    h.type(DOWN, 1500)
+    shown = [h.row(r) for r in range(24)]
+    h.type('P', 30)
+    check(h.wait_for('Printed.', 200000, 200), 'report 7, P: printed')
+    out = printed()
+    i = out.index(shown[2][1:].rstrip()) if shown[2][1:].rstrip() in out else -1
+    j = next((k for k, l in enumerate(out) if l.startswith('Total')), -1)
+    check(npy > 18 and 0 < i < j and j - i - 1 == npy,
+          'every payee (%d, %d printed), not just the page shown' % (npy, j - i - 1))
+    check([h.row(r) for r in range(22)] == shown[:22], 'and the page shown before, shown again')
+    h.type(BREAK, 100)
+    fresh()
+    h.type('5', 3000)                   # the recurring payees, every one
+    h.type('A', 3000)
+    quiet(h)
+    m = re.search(r'(\d+) recurring payee', h.row(21))
+    nrc = int(m.group(1)) if m else 0
+    h.type('P', 30)
+    check(h.wait_for('Printed.', 200000, 200), 'report 5, P: printed')
+    out = printed()
+    got = [l for l in out[4:] if l and 'recurring payee' not in l and not l.startswith('*')]
+    check(nrc > 0 and len(got) == nrc, 'every recurring payee (%d, %d printed)' % (nrc, len(got)))
     h.type(BREAK, 100)
     h.type(BREAK, 100)
     quiet(h)
@@ -1005,7 +1119,7 @@ def t_print():
     h.close()
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_negative, t_backup, t_sorts, t_big, t_print]
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_payees, t_negative, t_backup, t_sorts, t_big, t_print]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None

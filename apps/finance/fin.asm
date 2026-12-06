@@ -1463,6 +1463,7 @@ pi9     andcc   #$FE
         include "list.asm"
         include "print.asm"
         include "due.asm"
+        include "prall.asm"
 lowend
  ifndef COCO3
         org     $8000           ; (LEDGERH.BIN: moved here at load)
@@ -1476,6 +1477,7 @@ highend
         org     $C000           ; (past $BFF0-$BFFF: the vectors in all-RAM)
  endc
         include "backup.asm"
+        include "payrep.asm"
 progend                         ; (the variables straight after it)
         include "vars.asm"
         end     start

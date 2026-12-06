@@ -4,7 +4,7 @@
 
 **Two halves, top and bottom**, 105.8 x 105.8 x 32.1 mm closed, with a
 close-fitting window for every connector: `coconano_case.stl` (the bottom half,
-10.6 mm tall, 17.6 at the joystick tabs) and `coconano_lid.stl` (the top half,
+10.6 mm tall, 17.6 at the joystick tab) and `coconano_lid.stl` (the top half,
 21.5 mm, printed upside down as it comes). The walls are 2.5 mm thick, 0.4 mm
 from the board's edges, and reach 22 mm over the board's top, clear of the
 tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
@@ -24,13 +24,17 @@ board, with everything that pokes into or through a wall (the DIN rings, the
 headphone barrel, the DISPLAY button's plunger), drops into the bottom half with
 those parts in the lower halves of their windows, and the top half comes down
 over them. The line runs round the case 3 mm over the board's top (`SPLIT`),
-which is the middle of PHONES and within 0.6 mm (`SNAP`) of the middle of the
+which is within 0.2 mm of the middle of PHONES (its hole is 3.2 mm up, raised
+0.2 mm on 2026-12-05) and within 0.6 mm (`SNAP`) of the middle of the
 USB-C cable slot, the microSD card and both buttons, so those are split on the
-line itself. At each joystick socket it steps up to the ring's centre, 10 mm
-over the board: the bottom half rises there as a **tab** with the lower half
-of the ring cut in it, and the top half has a **notch** to match, 0.1 mm
-(`TAB_FIT`) clear at the tab's sides and sitting on its top, so no gap shows
-round it (it was 0.25 all round). The flat of the line has no
+line itself. At the joystick sockets it steps up to the rings' centres, 10 mm
+over the board: the bottom half rises there as one **tab** across both
+sockets, with the lower half of each ring cut in it, and the top half has a
+**notch** to match, 0.1 mm (`TAB_FIT`) clear at the tab's sides and sitting on
+its top, so no gap shows round it (it was 0.25 all round). Between the two
+rings the line is level (2026-12-05; two steps at the same height less than
+`STEP_JOIN`, 8 mm, apart become one): the top half used to have a 4.9 mm
+tongue dropping between two tabs there. The flat of the line has no
 gap: the halves sit on each other there.
 
 The HDMI and the micro-USB are each stacked over a lower opening (DISPLAY, the
@@ -65,7 +69,7 @@ show the route.
 **Assembly.** The halves screw together from **underneath**, as a real
 CoCo 2's do, so the top stays clean. Drop the board into the bottom half, lay
 the USB-C cable in its slot, and put the top half on (its notches go over the
-joystick tabs, its wall goes down outside the bottom half's lip, and its five
+joystick tab, its wall goes down outside the bottom half's lip, and its five
 posts come down onto the board's mounting holes). Turn the case over and drive
 five **M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
 screws cutting their own thread) up through the floor: each goes through a
@@ -86,8 +90,21 @@ cross the wall: it stops 0.5 mm short of each slot, and 2 mm short of a
 joystick tab's or the microSD card's (whose wall is cut through, or thinned
 from outside for the dimple), so the top half keeps 1.5 mm of full wall
 between that and the cut-back, not a thin link. A stretch under 6 mm, between two slots or into a corner,
-is left out, so there is none on the rear wall; there the joystick tabs in
-their notches, 0.1 mm clear at the sides and sitting on top, do the same job.
+is left out, so there is none on the rear wall; there the joystick tab in
+its notch, 0.1 mm clear at the sides and sitting on top, does the same job.
+
+**The snap catches** (`SNAP_*`, 2026-12-05). No screw is within 57 mm of the
+rear wall and it has no lip, so the rear corners (by the joysticks and PHONES)
+could be pushed shut but sprang open again. Near each rear corner, on the
+left and right walls (12 mm long, from 1.5 mm in from the rear), the bottom
+half's lip carries a ridge on its outside face, 0.45 mm proud with 45° faces
+above and below and a 0.4 mm flat crest, 3.2 mm over the split. The top half's
+skirt has a groove to match, 0.1 mm bigger all round (the skirt is 0.8 mm
+there). As the top half goes on, the lip's free end, cut off at the rear wall,
+flexes in 0.3 mm and the ridge **clicks** into the groove, so the case stays
+shut with or without the screws. Both faces are 45°, so with the screws out
+the halves still **pull apart** by hand: grip the rear and lift the top half
+straight off. No supports: the ridge and the groove are 45° overhangs at most.
 
 **Reinforcement**, for the places a print breaks:
 
@@ -96,9 +113,9 @@ their notches, 0.1 mm clear at the sides and sitting on top, do the same job.
   script fails if any is thinner.
 - **The thinning stops at the edge of its own stretch of wall**, so the strips
   of wall between the windows on the rear keep their whole 2.5 mm.
-- **The joystick tabs' top corners are rounded**, 1.5 mm (`SLOT_R`), and their
+- **The joystick tab's top corners are rounded**, 1.5 mm (`SLOT_R`), and their
   feet are filleted into the split line by the same radius, so a crack has no
-  sharp corner to start from; the top half's notches follow them. The script
+  sharp corner to start from; the top half's notch follows them. The script
   checks no window meets a rounded corner.
 - **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
   (H1 and H2 8.5, H3 7.3, H4 and H5 7.5; they were all 7), for more plastic
@@ -125,10 +142,11 @@ their notches, 0.1 mm clear at the sides and sitting on top, do the same job.
   and beside the vents, a fillet inside the walls at the floor, and the
   standoffs flared into their bosses.
 
-The weakest place left is the two horns of each joystick tab on the bottom
-half, beside the ring: 2.5 mm wide, 7 mm tall and 1.2 mm thick, because the
-plug's moulding needs the thinning and the strips of wall either side leave
-no room for a wider tab. Handle the empty bottom half by its floor, not by
+The weakest place left is the two outer horns of the joystick tab on the
+bottom half, beside each ring: 2.5 mm wide, 7 mm tall and 1.2 mm thick,
+because the plug's moulding needs the thinning and the strips of wall either
+side leave no room for a wider tab. (Between the rings the tab is now one
+piece, level at the top.) Handle the empty bottom half by its floor, not by
 those horns.
 
 **Vents.** Two groups of slots in the top toward the rear, one over each

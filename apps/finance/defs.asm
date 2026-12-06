@@ -12,7 +12,7 @@
 ;   $2600-$29FF  BASIC's loader line until the program runs; then the stack
 ;   $2A00-$7FFF  the program (LEDGER.BIN)
 ;   $8000-$BFEF  more of it (LEDGERH.BIN, moved here under the ROMs first)
-;   $C000-       the rest of LEDGERH.BIN (backup.asm), then the variables
+;   $C000-       the rest of LEDGERH.BIN (backup.asm, payrep.asm), then the variables
 ;                (to $FDFF at most)
 ;
 ; The program runs with the machine to itself: interrupts off, the SAM in
@@ -59,7 +59,8 @@ STACKTOP equ    $2A00
 ; A real CoCo 3 with 512K: no Nano port, so the extended memory is the
 ; GIME's, 8K blocks seen one at a time through a window, and the screen is
 ; the GIME's 256x192 in 16 colours, in blocks of its own (video3.asm).
-;   $0000-$0DFF  as above;  $0E00-$1FFF the stack
+;   $0000-$0DFF  as above;  $0E00-$13FF the sort's counts (rs_c3);
+;                $1400-$1FFF the stack
 ;   $2000-$3FFF  WIN: the window (a block of the screen or of the extended
 ;                memory, whichever is being used)
 ;   $4000-$7FFF  the program (blocks $3A, $3B: where BASIC loaded it)

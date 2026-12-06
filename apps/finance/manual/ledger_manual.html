@@ -77,8 +77,8 @@
   <div class="what">
     <b>Adding an entry in a few keystrokes,</b> the register, searching and sorting,
     categories with monthly budgets, payees and the recurring payments the program
-    reminds you of &mdash; and <b>six reports and charts</b>: month by month, by
-    category, a forecast, the budgets, the recurring payments and the trends. Every picture in this
+    reminds you of &mdash; and <b>seven reports and charts</b>: month by month, by
+    category, a forecast, the budgets, the recurring payments, the trends and spending by payee. Every picture in this
     manual is the program itself, running a demonstration ledger, on the CoCo&nbsp;2 Nano
     and on a CoCo&nbsp;3.
   </div>
@@ -132,7 +132,8 @@ wrong. A one-page key card closes the manual.</p>
     <li><span class="tn">5.5</span>The budgets</li>
     <li><span class="tn">5.6</span>Recurring payments</li>
     <li><span class="tn">5.7</span>Trends</li>
-    <li><span class="tn">5.8</span>Printing</li>
+    <li><span class="tn">5.8</span>By payee</li>
+    <li><span class="tn">5.9</span>Printing</li>
   </ol></div>
   <div class="tocpart"><div class="tp">Part 6 &middot; Saving and the disk</div><ol>
     <li><span class="tn">6.1</span>Saving and leaving</li>
@@ -550,7 +551,7 @@ a quick calculator: &ldquo;what did we spend on pizza this year?&rdquo;</p>
   <tr><td><kbd>S</kbd></td><td>the next sort order (<a href="#s-sort">3.2</a>)</td></tr>
   <tr><td><kbd>F</kbd></td><td>a new search (<a href="#s-find">3.4</a>)</td></tr>
   <tr><td><kbd>A</kbd></td><td>add entries; the register is drawn again with them in it</td></tr>
-  <tr><td><kbd>P</kbd></td><td>print this page, or every entry listed (<a href="#s-print">5.8</a>)</td></tr>
+  <tr><td><kbd>P</kbd></td><td>print this page, or every entry listed (<a href="#s-print">5.9</a>)</td></tr>
   <tr><td><kbd>BREAK</kbd></td><td>back to the summary</td></tr>
 </table>
 
@@ -708,7 +709,7 @@ to the other payee, leaving one payee where there were two.</p>
 <kbd>BREAK</kbd> to come back to this menu. Every figure in a report is added up from the
 entries as the report is drawn, so a report is never out of date, even right after a
 change.</p>
-<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/reports.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_reports.png" alt=""></span></div><figcaption><span class="fn">Fig 32</span>The six reports.</figcaption></figure>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/reports.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_reports.png" alt=""></span></div><figcaption><span class="fn">Fig 32</span>The seven reports.</figcaption></figure>
 
 <h3 class="sec" id="s-r1"><span class="no">5.2</span>Income and spending, month by month</h3>
 <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report1.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report1.png" alt=""></span></div><figcaption><span class="fn">Fig 33</span>Report 1: the work year, January to December.</figcaption></figure>
@@ -832,14 +833,40 @@ out higher than it should. Categories that are the same as usual are left out.</
   <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>another month, against the twelve before it</td></tr>
 </table>
 
-<h3 class="sec" id="s-print"><span class="no">5.8</span>Printing</h3>
+<h3 class="sec" id="s-r7"><span class="no">5.8</span>By payee</h3>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report7.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report7.png" alt=""></span></div><figcaption><span class="fn">Fig 45</span>Report 7: this month&#8217;s spending, payee by payee.</figcaption></figure>
+<p>How much went to each payee: the work month at first, a whole year with <kbd>Y</kbd>,
+or <b>all time</b> &mdash; every entry in the ledger &mdash; with <kbd>A</kbd>. The payees
+with the most are at the top, each with its usual category, its amount and its share of
+the total. Refunds come off the payee they came from. The bottom line is the total and how
+many payees it is made of. Eighteen payees show at a time; <kbd>&darr;</kbd> shows the next
+eighteen.</p>
+<p>To see a single payee over a month, a year or all time, look it up here with
+<kbd>M</kbd>, <kbd>Y</kbd> or <kbd>A</kbd>. To see its entries one by one, find them in the
+register (<a href="#s-find">3.4</a>).</p>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/report7_all.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_report7_all.png" alt=""></span></div><figcaption><span class="fn">Fig 46</span>A: everything spent, payee by payee, since the ledger began.</figcaption></figure>
+<table class="keys keep">
+  <tr><th>Key</th><th>What it does</th></tr>
+  <tr><td><kbd>M</kbd> / <kbd>Y</kbd> / <kbd>A</kbd></td><td>one month / the whole year / all time</td></tr>
+  <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>the month (or year) before or after</td></tr>
+  <tr><td><kbd>I</kbd></td><td>switches between spending and income (who paid you)</td></tr>
+  <tr><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd></td><td>the page before or after</td></tr>
+</table>
+<p>Adding up all time goes through every entry in the ledger, so on a ledger of many
+years it takes a moment (<code>Sorting...</code> shows meanwhile).</p>
+
+<h3 class="sec" id="s-print"><span class="no">5.9</span>Printing</h3>
 <p><kbd>P</kbd> prints. On any report it prints <b>the report as the screen shows it</b>, as
 text: the title line with the work date, then every line of the report, without the key
 bar. The figures and the words come out; the bars of a chart do not, so the tables
 (the budgets, the recurring payments, the trends, the forecast&#8217;s table) make the
 best printouts.</p>
+<p>A report whose list runs to more than one page (<kbd>UP</kbd>/<kbd>DOWN</kbd>: the
+payees of report&nbsp;7, the recurring payments of report&nbsp;5, the forecast&#8217;s
+upcoming page) prints <b>the whole list</b>, every page of it, with the totals once at the
+end. The screen steps through the pages as they print, then shows the page it was on.</p>
 <p>In the register (or a search&#8217;s list) <kbd>P</kbd> asks which:</p>
-<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/register_print.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_register_print.png" alt=""></span></div><figcaption><span class="fn">Fig 45</span>P in the register: this page, or all of them.</figcaption></figure>
+<figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/register_print.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_register_print.png" alt=""></span></div><figcaption><span class="fn">Fig 47</span>P in the register: this page, or all of them.</figcaption></figure>
 <ul>
   <li><kbd>P</kbd>: <b>this page</b>, the 18 entries shown and the totals under them.</li>
   <li><kbd>A</kbd>: <b>all of them</b>, every entry in the list, in the order and through the
@@ -875,8 +902,8 @@ If nothing has changed since the last save it says so and writes nothing.</p>
 <p>A restore (<a href="#s-backup">section 6.2</a>) is the one change not saved by itself:
 until you press <kbd>S</kbd> the disks are as they were, and leaving without saving undoes it.</p>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/saved.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_saved.png" alt=""></span></div><figcaption><span class="fn">Fig 46</span>S on the summary.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/quit.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_quit.png" alt=""></span></div><figcaption><span class="fn">Fig 47</span>Q: leaving for BASIC.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/saved.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_saved.png" alt=""></span></div><figcaption><span class="fn">Fig 48</span>S on the summary.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/quit.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_quit.png" alt=""></span></div><figcaption><span class="fn">Fig 49</span>Q: leaving for BASIC.</figcaption></figure>
 </div>
 <p>A save writes only what has changed. Adding to this year rewrites this year&#8217;s file
 and nothing else, so saving is quick however long the ledger grows.</p>
@@ -912,8 +939,8 @@ if a backup is interrupted.</p>
 
 <h4>Backing up</h4>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_empty.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_empty.png" alt=""></span></div><figcaption><span class="fn">Fig 48</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_q.png" alt=""></span></div><figcaption><span class="fn">Fig 49</span>B on this screen asks before writing.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_empty.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_empty.png" alt=""></span></div><figcaption><span class="fn">Fig 50</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_q.png" alt=""></span></div><figcaption><span class="fn">Fig 51</span>B on this screen asks before writing.</figcaption></figure>
 </div>
 <p>The screen shows one drive at a time and what its disk holds. <kbd>&larr;</kbd>
 <kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive. It starts on
@@ -921,8 +948,8 @@ the first drive that has a backup on it, or on drive 1. Press <kbd>B</kbd> to ba
 it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a moment, then
 <code>Backed up.</code></p>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_done.png" alt=""></span></div><figcaption><span class="fn">Fig 50</span>Backed up.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_drive.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_drive.png" alt=""></span></div><figcaption><span class="fn">Fig 51</span>The disk now says what it holds: the date and how much.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_done.png" alt=""></span></div><figcaption><span class="fn">Fig 52</span>Backed up.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_drive.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_drive.png" alt=""></span></div><figcaption><span class="fn">Fig 53</span>The disk now says what it holds: the date and how much.</figcaption></figure>
 </div>
 <ul>
   <li><b>What is backed up</b> is the ledger as it is in memory, including changes not yet
@@ -936,12 +963,12 @@ it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a mom
   that marks it. When the ledger starts it ignores any disk with that mark, so a backup
   left in drive 1 is never mixed into the ledger. You can leave it there all the time.</li>
 </ul>
-<figure class="screen small both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_own.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_own.png" alt=""></span></div><figcaption><span class="fn">Fig 52</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
+<figure class="screen small both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_own.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_own.png" alt=""></span></div><figcaption><span class="fn">Fig 54</span>Drive 0, the ledger&#8217;s own disk: no backup onto it.</figcaption></figure>
 
 <h4>Restoring</h4>
 <div class="rows">
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_q.png" alt=""></span></div><figcaption><span class="fn">Fig 53</span>R on a drive with a backup asks first.</figcaption></figure>
-  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_done.png" alt=""></span></div><figcaption><span class="fn">Fig 54</span>The backup is now the ledger in memory.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_q.png" alt=""></span></div><figcaption><span class="fn">Fig 55</span>R on a drive with a backup asks first.</figcaption></figure>
+  <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/restore_done.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_restore_done.png" alt=""></span></div><figcaption><span class="fn">Fig 56</span>The backup is now the ledger in memory.</figcaption></figure>
 </div>
 <p>Choose the drive with the backup, press <kbd>R</kbd> and answer <kbd>Y</kbd> to
 <code>Replace the ledger with this backup?</code> The backup replaces the whole ledger in
@@ -1077,12 +1104,13 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
   </table>
   <h4>Reports</h4>
   <table class="ref">
-    <tr><td><kbd>1</kbd>&ndash;<kbd>6</kbd></td><td>a report</td></tr>
+    <tr><td><kbd>1</kbd>&ndash;<kbd>7</kbd></td><td>a report</td></tr>
     <tr><td><kbd>P</kbd></td><td>print it</td></tr>
     <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>earlier, later</td></tr>
     <tr><td><kbd>M</kbd> <kbd>Y</kbd> <kbd>I</kbd> (2)</td><td>month, year, income/spending</td></tr>
     <tr><td><kbd>C</kbd> <kbd>T</kbd> <kbd>U</kbd> (3)</td><td>chart, table, upcoming</td></tr>
     <tr><td><kbd>D</kbd> <kbd>A</kbd> <kbd>C</kbd> (5)</td><td>due in 30 days, all, calendar</td></tr>
+    <tr><td><kbd>M</kbd> <kbd>Y</kbd> <kbd>A</kbd> <kbd>I</kbd> (7)</td><td>month, year, all time, income/spending</td></tr>
   </table>
 </div>
 </div>

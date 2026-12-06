@@ -14,6 +14,8 @@
 ;      date, and every recurring payee with when it is next due
 ;   6  trends: a month against last month and the usual month, the year
 ;      so far and where it is heading, and the categories that moved most
+;   7  spending (or income) by payee for a month, a year or all time
+;      (payrep.asm)
 ;
 ; Every figure is summed from the transactions when the report is drawn
 ; (a month is a binary search and one pass along it), so nothing is kept
@@ -37,14 +39,14 @@ rpm2    jsr     getkey
         cmpa    #K_BRK
         beq     rpm9
         suba    #'1'
-        cmpa    #5
+        cmpa    #6
         bhi     rpm2
         lsla
         ldx     #rptab
         jsr     [a,x]
         bra     reports
 rpm9    rts
-rptab   fdb     rpmonths,rpcats,rpfcast,rpbudget,rprecur,rptrend
+rptab   fdb     rpmonths,rpcats,rpfcast,rpbudget,rprecur,rptrend,rppay
 rpmenu  fcc     "1  Income and spending, month by month"
         fcb     0
         fcc     "2  Spending or income by category"
@@ -56,8 +58,10 @@ rpmenu  fcc     "1  Income and spending, month by month"
         fcc     "5  Recurring payments: what is due, 30 days on"
         fcb     0
         fcc     "6  Trends: this month against the usual one"
+        fcb     0
+        fcc     "7  By payee: a month, a year or all time"
         fcb     0,0
-s_rpfoot fcc    "{1}-{6} a report  {BREAK} back"
+s_rpfoot fcc    "{1}-{7} a report  {BREAK} back"
         fcb     0
 
 ; rpstart: the work date's month and year into rp_m, rp_y
@@ -894,8 +898,14 @@ rf3     jsr     getkey
         beq     rf9
         jsr     ispkey
         bne     rf3a
+        ldb     fc_pg           ; (what is due soon: all the pages)
+        cmpb    #'U'
+        beq     rf3p
         ldx     #s_fcfoot
         jsr     prscreen
+        bra     rf3
+rf3p    ldx     #rfpg
+        jsr     dlprint
         bra     rf3
 rf3a
         ldb     fc_pg           ; what is due soon: UP and DOWN move it
@@ -1516,8 +1526,8 @@ rr3     jsr     getkey
         beq     rr9
         jsr     ispkey
         bne     rr3a
-        ldx     #s_rcfoot
-        jsr     prscreen
+        ldx     #rrpg           ; every one, all the pages
+        jsr     dlprint
         bra     rr3
 rr3a
         cmpa    #K_UP
@@ -1551,6 +1561,61 @@ rr6     cmpa    rc_pg
 rr9     rts
 s_rcfoot fcc    "{D}ue {A}ll {C}alendar {UP}/{DOWN} {P}rint {BREAK} back"
         fcb     0
+
+; rrpg: (prpages) page A of report 5's list drawn; carry set if none
+rrpg    jsr     dltop
+        bcs     rrpg9
+        lda     #T_REP
+        jsr     ttl
+        lda     rc_pg
+        cmpa    #'A'
+        beq     rrpg1
+        jsr     rcdue
+        bra     rrpg2
+rrpg1   jsr     rcall
+rrpg2   ldx     #s_rcfoot
+        jsr     footer
+        andcc   #$FE
+rrpg9   rts
+
+; rfpg: (prpages) page A of the forecast's due soon drawn; carry set if none
+rfpg    jsr     dltop
+        bcs     rfpg9
+        lda     #T_REP
+        jsr     ttl
+        jsr     fcsoon
+        ldx     #s_fcfoot
+        jsr     footer
+        andcc   #$FE
+rfpg9   rts
+
+; dlprint: a due list printed whole, X what draws its page
+dlprint clr     lp_sv
+        lda     fc_top
+        sta     lp_sv+1
+        lda     #3
+        ldb     #FC_ROWS
+        jmp     prpages
+
+; dltop: fc_top the first of page A of a due list (page $FF: the one
+; shown before, lp_sv); carry set if there is no such page
+dltop   cmpa    #$FF
+        bne     dlt1
+        lda     lp_sv+1
+        bra     dlt3
+dlt1    ldb     #FC_ROWS
+        mul
+        beq     dlt2            ; (the first page: always)
+        tsta
+        bne     dlt8
+        cmpb    nmiss
+        bhs     dlt8
+dlt2    tfr     b,a
+dlt3    sta     fc_top
+        andcc   #$FE
+        rts
+dlt8    orcc    #1
+        rts
 
 ; rcfrom: oc_from the start: what is still due from before, too
 rcfrom  ldd     #0

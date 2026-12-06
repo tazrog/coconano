@@ -1,7 +1,7 @@
 ; ===========================================================================
 ; print.asm -- the printer.  P on the register and on the reports prints
-; what the screen shows as text, and the register can print every entry
-; listed.  The CoCo's printer hangs off its serial socket, and this sends
+; what the screen shows as text; the register can print every entry
+; listed, and a report that pages prints every page.  The CoCo's printer hangs off its serial socket, and this sends
 ; to it as Color BASIC does: a bit at a time on PIA1 PA1 ($FF20 bit 1), at
 ; BASIC's own rate (LPTBTD, $95: 88 for 600 baud, or whatever POKE 150 made
 ; it), waiting while the printer says BUSY on PIA1 PB0 ($FF22 bit 0).  So a
@@ -176,25 +176,3 @@ prs8    ldx     2,s
         jsr     footer
         jsr     prdone
         puls    d,x,y,pc
-
-; prdone: what came of it, on the message line
-prdone  pshs    x
-        ldx     #s_prdone
-        tst     lp_stop
-        beq     prd1
-        ldx     #s_prstop
-prd1    jsr     status
-        puls    x,pc
-
-; ispkey: Z set if A is P (either case)
-ispkey  cmpa    #'P'
-        beq     isp9
-        cmpa    #'p'
-isp9    rts
-
-s_prfoot fcc    "Printing...  {BREAK} stop"
-        fcb     0
-s_prdone fcc    "Printed."
-        fcb     0
-s_prstop fcc    "Printing stopped."
-        fcb     0

@@ -387,15 +387,7 @@ mkc1    pshs    a
         puls    d,x,pc
 
 ; rsitems: the items in buffer A: each entry's key and its number
-rsitems ldx     #rs_c3          ; the counts of each key byte, all three
-rsi0    clr     ,x+
-        cmpx    #rs_c3+1536
-        blo     rsi0
-        clr     rs_i
-        clr     rs_i+1
-        clr     rs_at
-        clr     rs_at+1
-        clr     rs_at+2
+rsitems jsr     rsinit
 rsi1    ldd     rs_i
         cmpd    nres
         bhs     rsi9
@@ -448,7 +440,27 @@ rsi4    ldx     #crank          ; the category's place
         clr     rs_key
         clr     rs_key+1
         sta     rs_key+2
-rsi5    lda     #XB_SRTA        ; item i at $B0000 + 5i (rs_at, 5 on each time)
+rsi5    jsr     rsput
+        ldd     rs_i
+        addd    #1
+        std     rs_i
+        bra     rsi1
+rsi9    rts
+
+; rsinit: no items yet: the counts of each key byte, all three, cleared
+rsinit  ldx     #rs_c3
+rsi0    clr     ,x+
+        cmpx    #rs_c3+1536
+        blo     rsi0
+        clr     rs_i
+        clr     rs_i+1
+        clr     rs_at
+        clr     rs_at+1
+        clr     rs_at+2
+        rts
+
+; rsput: the item rs_key, rs_idx put in buffer A and counted
+rsput   lda     #XB_SRTA        ; item i at $B0000 + 5i (rs_at, 5 on each time)
         adda    rs_at
         XS0A       
         ldd     rs_at+1
@@ -476,12 +488,7 @@ rsi5    lda     #XB_SRTA        ; item i at $B0000 + 5i (rs_at, 5 on each time)
         std     rs_at+1
         bcc     rsi7
         inc     rs_at
-rsi7
-        ldd     rs_i
-        addd    #1
-        std     rs_i
-        bra     rsi1
-rsi9    rts
+rsi7    rts
 
 ; rscnt1: the count at X for value B one more
 rscnt1  clra

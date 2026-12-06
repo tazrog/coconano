@@ -370,7 +370,12 @@ rs_sum  rmb     2
 rs_chunk rmb    1
 rs_cnt  rmb     512
 rs_badr rmb     768
+ ifndef COCO3
 rs_c3   rmb     1536
+ else
+rs_c3   equ     $0E00           ; (the CoCo 3: under the stack, $0E00-$13FF;
+                                ;   the stack keeps $1400-$1FFF)
+ endc
 
 ; --- categories and payees -----------------------------------------------------------------
 cs_sel  rmb     1
@@ -400,6 +405,12 @@ rp_nm   rmb     1
 rp_yr   rmb     1
 rp_kind rmb     1
 rp_row  rmb     1
+pr_mode rmb     1               ; report 7: 0 a month, 1 a year, 2 all time
+pr_kind rmb     1               ;   0 spending, 1 income
+pr_top  rmb     2               ;   the first place shown
+pr_i    rmb     2
+pr_r    rmb     1
+pr_tot  rmb     4               ;   all the payees' total
 rp_c    rmb     1
 rp_p    rmb     2
 rp_tot  rmb     4
@@ -490,5 +501,11 @@ lp_end  rmb     2               ; prrow: past the row's last character
 lp_last rmb     1               ; prscreen: the last row with anything
 lp_stop rmb     1               ; BREAK pressed: stop
 lp_i    rmb     2               ; the register: the entry printing
+lp_r0   rmb     1               ; prpages: the first row of the list,
+lp_rn   rmb     1               ;   its rows a page,
+lp_pg   rmb     1               ;   the page printing,
+lp_row  rmb     1               ;   the row printing,
+lp_fn   rmb     2               ;   what draws a page,
+lp_sv   rmb     2               ;   and the place shown before
 
 VARSEND equ     *

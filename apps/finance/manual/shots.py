@@ -103,7 +103,7 @@ def main():
     # the reports
     h.type('R', 100)
     shot('reports')
-    for k in '123456':
+    for k in '1234567':
         h.type(k, 200)
         shot('report' + k, 400)
         if k == '2':
@@ -123,6 +123,9 @@ def main():
             h.type(LEFT + LEFT, 100)
             shot('report5_cal', 600)
             h.type(BREAK, 300)
+        if k == '7':
+            h.type('A', 300)
+            shot('report7_all', 600)
         h.type(BREAK, 100)
         settle(100)
     home()
