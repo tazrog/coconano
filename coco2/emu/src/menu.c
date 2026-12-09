@@ -340,7 +340,7 @@ void menu_draw(void) {
 		put_str(2, 18, h, K_DIM);
 	} else if (cpu_held && card_ok) {   /* where the ROMs go (the emulator's own hint) */
 		char h[64], d[1024];
-		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/ROMS", card_root);
+		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/%s", card_root, machine == M_COCO3 ? "ROM3" : "ROM2");
 		snprintf(h, sizeof h, machine == M_COCO3 ? "PUT THE 32K COCO 3 ROM IN %s/ THEN PAUSE"
 		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", base_of(d));
 		put_str(2, 18, h, K_DIM);

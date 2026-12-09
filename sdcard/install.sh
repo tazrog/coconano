@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Add "Nano SD Card" to the desktop's application menu, for this user only.
+# Add "CoCo Nano" to the desktop's application menu, for this user only, and
+# the "coco" command to ~/.local/bin (coco help).
 #
 #   ./install.sh            install (or update after moving this folder)
 #   ./install.sh --remove   take it out again
@@ -23,13 +24,18 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-DESKTOP="$APPS/coco2-sdcard.desktop"
+DESKTOP="$APPS/coconano.desktop"
+BIN="${XDG_BIN_HOME:-$HOME/.local/bin}"
+COCO="$BIN/coco"                               # the terminal command
+OLD_DESKTOP="$APPS/coco2-sdcard.desktop"     # the entry from before the rename (Nano SD Card)
 
 NOUDEV=0
 [[ "${1:-}" == "--no-udev" ]] && NOUDEV=1
 
 if [[ "${1:-}" == "--remove" ]]; then
-    rm -f "$DESKTOP"
+    rm -f "$DESKTOP" "$OLD_DESKTOP"
+    # the coco command, if it is this folder's
+    [[ -L "$COCO" && "$(readlink -f "$COCO")" == "$HERE/coco" ]] && rm -f "$COCO" && echo "removed $COCO"
     command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true
     echo "removed $DESKTOP"
     exit 0
@@ -38,30 +44,32 @@ fi
 missing=()
 python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' \
     2>/dev/null || missing+=("python3-gi gir1.2-gtk-3.0")
-python3 -c 'import numpy' 2>/dev/null || missing+=("python3-numpy (only for converting WAV files)")
+python3 -c 'import numpy' 2>/dev/null || missing+=("python3-numpy (for WAV tapes and the Capture tab)")
+command -v arecord >/dev/null || missing+=("alsa-utils (only for recording on the Capture tab)")
 command -v udisksctl >/dev/null || missing+=("udisks2")
 command -v mkfs.vfat >/dev/null || missing+=("dosfstools (only for Format FAT32)")
 if ((${#missing[@]})); then
     echo "Some packages are missing:"
     printf '  %s\n' "${missing[@]}"
-    echo "On Ubuntu / Pop!_OS:  sudo apt install python3-gi gir1.2-gtk-3.0 python3-numpy udisks2 dosfstools"
+    echo "On Ubuntu / Pop!_OS:  sudo apt install python3-gi gir1.2-gtk-3.0 python3-numpy udisks2 dosfstools alsa-utils"
 fi
 
-chmod +x "$HERE/nano_sdcard.py" "$HERE/fatscan.py"
+chmod +x "$HERE/nano_sdcard.py" "$HERE/fatscan.py" "$HERE/coco"
 mkdir -p "$APPS"
+rm -f "$OLD_DESKTOP"
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Nano SD Card
-GenericName=SD card builder
-Comment=Set up an SD card and the board for the Tang Nano 20K CoCo 2 or CoCo 3
+Name=CoCo Nano
+GenericName=CoCo Nano SD card, emulator and capture
+Comment=Set up the SD card and the board for the CoCo Nano, run the emulator, capture cartridges and tapes from a real CoCo
 Exec="$HERE/nano_sdcard.py"
 Path=$HERE
 Icon=$HERE/icon.png
 Terminal=false
 Categories=Utility;
-Keywords=CoCo;Tandy;FPGA;SD;cartridge;
-StartupWMClass=coco2-sdcard
+Keywords=CoCo;Tandy;FPGA;SD;cartridge;emulator;cassette;
+StartupWMClass=coconano
 EOF
 chmod +x "$DESKTOP"
 LIB="$(cd "$HERE" && python3 -c 'import sdcore; sdcore.make_library(); print(sdcore.PROFILE_HOME)')" || LIB=""
@@ -73,7 +81,20 @@ if [[ -n "$LIB" ]]; then
 fi
 command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true
 echo "installed $DESKTOP"
-echo "Find \"Nano SD Card\" in the application menu, or run $HERE/nano_sdcard.py"
+
+# --- the coco command --------------------------------------------------------
+mkdir -p "$BIN"
+if [[ -e "$COCO" && ! -L "$COCO" ]]; then
+    echo "$COCO is already there and is not this program's: the coco command was not installed"
+else
+    ln -sfn "$HERE/coco" "$COCO"
+    echo "installed the coco command: $COCO (coco help)"
+    case ":$PATH:" in
+    *":$BIN:"*) ;;
+    *) echo "  $BIN is not on your PATH: add  export PATH=\"$BIN:\$PATH\"  to ~/.bashrc" ;;
+    esac
+fi
+echo "Find \"CoCo Nano\" in the application menu, or type: coco"
 
 # --- the board's udev rule ---------------------------------------------------
 # this folder's copy first, then the project's

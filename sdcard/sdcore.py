@@ -2248,7 +2248,7 @@ def make_library():
     if not os.path.exists(readme):
         with open(readme, "w") as f:
             f.write(
-                "CoCo Nano profiles -- the Nano SD Card program's default folders\n"
+                "CoCo Nano profiles -- the CoCo Nano program's default folders\n"
                 "\n"
                 "Put your files here and the program copies them onto the card:\n"
                 "  CoCo 2/Cartridges   -> /CARTS     (the CoCo 3 uses them too)\n"
@@ -2985,6 +2985,9 @@ def _paths_from_backup(cfg):
                       if s == "~" or s.startswith("~" + os.sep) else s)
 
 
+WINDOW_KEYS = ("window", "emulator", "capture", "flash")
+
+
 def load_config():
     """{"profile": the one chosen, "profiles": {key: its folders, options,
     settings and firmware folder}, "last_folder": ...}.  A config from before
@@ -3004,6 +3007,10 @@ def load_config():
         cfg["profile"] = saved["profile"]
     cfg["last_folder"] = saved.get("last_folder") or ""
     cfg["sync_all"] = bool(saved.get("sync_all", False))
+    # the window's own: its size and tab, the Emulator and Capture tabs' choices
+    for name in WINDOW_KEYS:
+        if isinstance(saved.get(name), dict):
+            cfg[name] = saved[name]
     for key, prof in cfg["profiles"].items():
         got = (saved.get("profiles") or {}).get(key) or {}
         for name in prof:

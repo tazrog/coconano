@@ -3,8 +3,9 @@
  * The folder is laid out as the Nano's card is:
  *
  *   /CARTS  /DISKS  /TAPES   files, and folders two levels deep
- *   /ROMS                    the machine: Color BASIC, the Extended half,
- *                            the disk ROM -- read by the Nano's rules
+ *   /ROM2  /ROM3             the machine: Color BASIC, the Extended half,
+ *                            the disk ROM (the CoCo 3's 32 KB ROM in /ROM3)
+ *                            -- read by the Nano's rules; /ROMS as well
  *   /CUSTOM                  ROM sets (folders) and single ROMs
  *   /PRINTS                  print jobs
  *   /COCO2.CFG               the settings word, shared with a real card
@@ -60,7 +61,15 @@ static int find_ci(const char *dir, const char *const *names, char *out, int len
 	closedir(d);
 	return ok;
 }
-static int cat_dir(int cat, char *out, int len) { return find_ci(card_root, ALIAS[cat], out, len); }
+/* The machine's ROMs are in its own folder, as the SD card program writes
+   them -- /ROM2 for the CoCo 2, /ROM3 for the CoCo 3 -- or in /ROMS (/ROM). */
+static const char *const *rom_names(void) {
+	static const char *c2[] = {"ROM2", "ROMS", "ROM", NULL}, *c3[] = {"ROM3", "ROMS", "ROM", NULL};
+	return machine == M_COCO3 ? c3 : c2;
+}
+static int cat_dir(int cat, char *out, int len) {
+	return find_ci(card_root, cat == CAT_ROMS ? rom_names() : ALIAS[cat], out, len);
+}
 static int is_dir(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISDIR(st.st_mode); }
 static long file_size(const char *p) { struct stat st; return stat(p, &st) == 0 ? (long)st.st_size : -1; }
 
@@ -123,7 +132,7 @@ int card_folder(int cat, const char *sub, char *out, int len) {
 	char base[1024];
 	if (!card_ok) return 0;
 	if (!cat_dir(cat, base, sizeof base)) {   /* none yet: make it, as a card would have it */
-		snprintf(base, sizeof base, "%s/%s", card_root, ALIAS[cat][0]);
+		snprintf(base, sizeof base, "%s/%s", card_root, cat == CAT_ROMS ? rom_names()[0] : ALIAS[cat][0]);
 		if (mkdir(base, 0755) && errno != EEXIST) return 0;
 	}
 	snprintf(out, len, "%s%s%s", base, (sub && *sub) ? "/" : "", (sub && *sub) ? sub : "");
@@ -223,7 +232,7 @@ int card_build_machine(const char *set) {
 	memset(basic_rom, 0, sizeof basic_rom); basic_lo = basic_hi = 0;
 	cart_size = 0; have_machine_disk = 0;
 	/* ROM sets (folders of /CUSTOM) went on 2026-11-30, as on the Nano:
-	 * the machine is always /ROMS. */
+	 * the machine is always its own ROM folder (/ROM2, /ROM3, or /ROMS). */
 	(void)set;
 	rom_set[0] = 0;
 	int found = cat_dir(CAT_ROMS, dir, sizeof dir);
@@ -420,6 +429,10 @@ int card_detect_machine(void) {
 	int h3 = find_ci(card_root, c3, tmp, sizeof tmp), h2 = find_ci(card_root, c2, tmp, sizeof tmp);
 	if (h3 && !h2) return M_COCO3;
 	if (h2) return M_COCO2;
+	const char *r2[] = {"ROM2", NULL}, *r3[] = {"ROM3", NULL};
+	int f3 = find_ci(card_root, r3, tmp, sizeof tmp), f2 = find_ci(card_root, r2, tmp, sizeof tmp);
+	if (f3 && !f2) return M_COCO3;
+	if (f2) return M_COCO2;
 	char roms[1024];
 	if (cat_dir(CAT_ROMS, roms, sizeof roms)) {
 		struct entry *e = calloc(MAX_ENTRIES, sizeof *e);

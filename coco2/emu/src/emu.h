@@ -128,6 +128,13 @@ void menu_init(void);
 void menu_key(int key, int ch);           /* MK_ codes below; ch a typed letter for renames */
 void menu_draw(void);
 void menu_message(const char *s);
+
+/* record.c: Ctrl-R, the screen and sound to an MP4 */
+int  rec_on(void);
+int  rec_start(int dvi, int wide, char *err, int errlen);
+void rec_field(const int16_t *samples, int n);
+void rec_stop(void);
+void rec_set_dir(const char *dir);     /* where recordings go ("" the default) */
 void menu_volume_shown(void);
 void menu_no_basic(void);                 /* opens on ROM SETS, says so */
 void menu_card_missing(void);             /* opens on SETTINGS > SD CARD FOLDER, says so */

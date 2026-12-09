@@ -45,6 +45,8 @@ folder each time. To change it:
   ```bash
   build/coconano-emu /path/to/card     # this card, remembered from now on
   build/coconano-emu --choose-card     # the folder window first
+  build/coconano-emu CARD --coco3      # start as the CoCo 3 (--coco2), whatever it was last
+  build/coconano-emu CARD --videos DIR # Ctrl-R's recordings into DIR
   ```
 
 If the remembered folder is not there when it starts (a microSD card not
@@ -54,17 +56,22 @@ The folder is the Nano's card layout:
 
 ```
 CARTS/  DISKS/  TAPES/    cartridges, disks and tapes; folders two levels deep
-ROMS/                     the machine: Color BASIC, the Extended half, a disk ROM
+ROM2/  ROM3/              the machine: Color BASIC, the Extended half, a disk ROM
+                          (ROM3: the CoCo 3's 32 KB ROM); ROMS/ is read too
 CUSTOM/                   not read (ROM sets went on 2026-11-30, as on the Nano)
 PRINTS/                   print jobs land here
 COCO2.CFG                 the settings, shared with a real card
 ```
 
-- **Your ROMs.** None comes with it. `ROMS/` is read by the Nano's rules: a
+- **Your ROMs.** None comes with it. Each machine's ROM folder -- `ROM2/` for
+  the CoCo 2, `ROM3/` for the CoCo 3, as the SD card program writes them, else
+  `ROMS/` -- is read by the Nano's rules: a
   16 KB `COCOBAS.ROM`, or `bas13.rom` and `extbas11.rom` as two files, and a
   disk ROM whose name begins `D` (`DECB11.ROM`, `DISK11.ROM`) for drives.
-  With no BASIC the menu opens on its home page and says so: put one in `ROMS/`
+  With no BASIC the menu opens on its home page and says so: put one in its ROM folder (`ROM2/`)
   and press **F5**.
+- **The CoCo Nano program's Emulator tab** starts it on a simulated card made
+  from your folders, and syncs back what it saved when it closes.
 - **Any card works**: a mounted microSD card, a folder the
   [SD card program](../../sdcard/README.md) staged with **Folder…**, or a
   folder of your own. Folder names are matched in any case, and the SD card
@@ -87,6 +94,17 @@ for the menu, ROM sets, disks, tapes and settings. In short:
 | **Home** | CLEAR; **Escape** is BREAK |
 | **F5** | the reset button: tap for a warm reset, hold a second for a cold start |
 | **F7** | full screen |
+| **Ctrl-R** | record the screen and sound to an MP4, and stop (needs `ffmpeg`) |
+
+**Recording.** Ctrl-R starts recording what the window shows, with its
+sound; Ctrl-R again stops, and the video is saved as
+`~/Videos/CoCo Nano/coconano-YYYYMMDD-HHMMSS.mp4`, or in the folder given with
+`--videos DIR` (`$COCONANO_VIDEOS` also works). The CoCo Nano program's Emulator tab
+has a **Save recordings in** folder for it, which `coco emu --videos DIR` sets
+too, and passes it on. A red dot blinks in the corner and the title says REC while it
+records; neither is in the video. One picture is kept for every field the CoCo
+draws, with that field's sound, so the two stay together even if the PC falls
+behind. It needs `ffmpeg`. On the CoCo 3, CTRL-R does not reach the CoCo.
 
 **Gamepads** drive the joysticks: the first is the right joystick (its second
 stick, if it has one, the left), the second the left. Any button is fire.

@@ -1,6 +1,20 @@
-# Nano SD Card
+# CoCo Nano
 
-A desktop program that sets up one microSD card, and the board, for the two
+**CoCo Nano** (until 2026-12-08 *Nano SD Card*) is the desktop program for the
+CoCo Nano. Besides the SD card and the board, below, it has three tabs of
+its own:
+
+- **Emulator** — the [CoCo Nano emulator](../coco2/emu/README.md) on a
+  **simulated SD card** made from the same folders a transfer copies, synced
+  back when its window closes ([The emulator](#the-emulator)).
+- **Capture** — cartridges and tapes from a **real CoCo**, through a USB sound
+  adapter: record, decode, and save as a `.CCC`, a `.CAS`, or a file added to
+  a disk, each into the folder the card wants it in
+  ([Capture](#capture-cartridges-and-tapes-from-a-real-coco)).
+- **Help** — the program's own pages (`help.html`), then the whole
+  Operator's Manual, read from `docs/operator_manual.html`, with search.
+
+It is a desktop program that sets up one microSD card, and the board, for the two
 machines the Tang Nano 20K runs: the **CoCo 2** and the **CoCo 3**. Each is a
 **profile** with its own ROMs, settings and firmware. It puts your cartridges, disks, tapes and ROMs on the card in the
 folders and file names its FPGA reads — **including the subfolders you keep
@@ -71,7 +85,18 @@ cartridge, disk, tape and ROM folders are found at the top of the repository
 ./install.sh
 ```
 
-That adds **Nano SD Card** to your application menu (for your user only;
+That adds **CoCo Nano** to your application menu, and the **`coco`** command
+to `~/.local/bin`:
+
+```bash
+coco                        # the window (the terminal is left free)
+coco emu coco3              # the emulator on the simulated card (coco2 by default)
+coco card /media/$USER/COCONANO --dry-run    # a card, without the window
+coco flash --latest         # the latest firmware from GitHub onto the board
+coco help                   # the rest; coco card --help for every option
+```
+
+The menu entry (for your user only;
 `./install.sh --remove` takes it out). You can also just run
 `./nano_sdcard.py`. It also makes the default folders, `~/CoCo Nano profiles`.
 If you kept a backup of that folder, paste it back into your home folder
@@ -311,11 +336,21 @@ sorted like the rest. Writing `COCO2.CFG` never asks for your password.
 over USB. Each machine's project writes one for every build in its
 `release/` folder (the table at the top); a zip holds the bitstream, a
 `manifest.json` with its SHA-256 and the project's own `flash.sh`, so it
-flashes on any PC, with or without the project. Released CoCo 2 builds can be
-downloaded from [GitHub releases](https://github.com/tazrog/coco2nano/releases).
-The line beside the button names the newest release found for the profile.
+flashes on any PC, with or without the project. The line beside the button names the newest zip found here for each machine.
 
-The file chooser opens on the profile's newest zip, in the folder you last
+**It asks where the firmware comes from, and the latest GitHub release is the
+default**: choose the machine (CoCo 2, CoCo 3, or the CoCo 3's 6309 edition)
+and it looks up the newest release of
+[tazrog/coconano](https://github.com/tazrog/coconano/releases), downloads that
+machine's zip into `~/CoCo Nano profiles/Firmware/<tag>/` (once: a zip already
+there is used again), and goes on as for any zip (`github_fw.py`). The
+repository is private, so the download goes through the GitHub CLI when it is
+logged in (`gh auth login`), else the GitHub API with `$GITHUB_TOKEN`; once
+the repository is public it needs neither. From a terminal:
+`./nano_sdcard.py --cli --profile coco3 --flash --latest` (`--edition 6309`
+for the 6309 edition). The dialog remembers the last choice.
+
+**Or choose "A firmware zip on this computer…"**: the file chooser opens on the profile's newest zip, in the folder you last
 used for it, else its project's `release/`. Choose the zip as it is — no
 unzipping. The program checks the manifest (a Tang Nano 20K's GW2AR-18C, a
 format it knows, and a bitstream whose SHA-256 and size match; an older,
@@ -461,12 +496,57 @@ each folder would come to, without syncing. A real transfer syncs first; a
 transfer only ever writes its own machine's part of the card (`--switch` and
 `--drop-leftovers`, from when a card held one machine, are still taken and do
 nothing).
+## The emulator
+
+The **Emulator** tab starts the emulator (`coco2/emu/build/coconano-emu`,
+or `coconano-emu` on the `PATH`) as the CoCo 2 or the CoCo 3, on
+`~/CoCo Nano profiles/Emulator SD card`: a folder laid out as a real card,
+`/ROM2` and `/ROM3` included (the emulator reads each machine's own ROM
+folder, then `/ROMS`). Before it starts, the card is synced back and brought
+up to date from the folders, as a transfer does (`emulator.stage`: the same
+`profile_plan` and `coco3_rom_plan` as a real card); when the emulator's
+window closes, what it saved comes back into the profiles (`sync_back`), and
+the Sync tab lists it. **Rebuild…** syncs, empties the card and makes it
+again; **Build emulator** runs `coco2/emu/build.sh`. **Save recordings in** is
+where the emulator's Ctrl-R screen recordings go (`~/Videos/CoCo Nano` at
+first; `coco emu --videos DIR` sets it too), passed to it as `--videos`. The emulator is started
+with `--coco2` or `--coco3`, which it takes on its command line.
+
+## Capture: cartridges and tapes from a real CoCo
+
+The **Capture** tab is `~/coco-rec` (`record.sh`, `autostop.py`,
+`cocotape.py`) in the window: `capture.Recorder` records from the USB
+adapter with `arecord` (automatic gain off, the gain set with `amixer`),
+waits for the CoCo's tones and stops a second after they end; `cocotape.decode`
+finds the files on the recording, and for a dump of `$C000` the cartridge,
+its true size found from its mirrors or the empty space after it, lost blocks
+filled from a mirror copy. A cartridge is dumped on the CoCo, with its pin 8
+taped over so it does not start, with
+
+```
+CSAVEM "CART",&HC000,&HFEFF,&HC000
+```
+
+Each file found can be saved as
+
+| Save as | Into | |
+|---|---|---|
+| Cartridge (`.CCC`) | the Cartridges folder | only for a cartridge dump |
+| Tape (`.CAS`) | the Tapes folder | one file, or the whole tape |
+| On a disk | the Disks folder | added to a disk image (a new one, or one picked): machine code as `NAME.BIN` in `LOADM` format, a program as `NAME.BAS`, data as `NAME.DAT` (`capture.add_to_disk`, through `rsdos.Image`) |
+
+— each folder the Folders tab's, or its default folder; **Change…** picks
+another for one save. Recordings are kept in `~/CoCo Nano profiles/Recordings`,
+and **Open recording…** decodes one (WAV; FLAC or MP3 with `ffmpeg`).
+`cocotape.py` still works from a terminal as it did in `~/coco-rec`.
+
 ## Tests
 
 ```bash
 python3 tests/test_units.py     # settings word, names, folders, WAV conversion, printouts
 python3 tests/test_profiles.py  # both machines on one card, sync, their firmware zips
 python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync that merges
+python3 tests/test_capture.py   # a cartridge as tape audio decoded and saved, disks, help, the emulator's card
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
 ```
@@ -526,7 +606,12 @@ missing; nothing else here depends on them.
 
 | | |
 |---|---|
-| `coco2_sdcard.py` | the window, and the `--cli` front end |
+| `nano_sdcard.py` | the window, and the `--cli` front end |
+| `ui_pages.py` | the window's Emulator, Capture and Help tabs |
+| `emulator.py` | the simulated SD card, and starting the emulator on it |
+| `capture.py` | recording from a USB sound adapter; saving as .CCC, .CAS, or onto a disk |
+| `cocotape.py` | CoCo cassette audio to files and back (from `~/coco-rec`) |
+| `helpdoc.py`, `help.html` | the Help tab: its own pages, and the Operator's Manual read from its HTML |
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for both machines, firmware |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |

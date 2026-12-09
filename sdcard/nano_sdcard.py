@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
-"""Nano SD Card -- set up one SD card for the Tang Nano 20K's machines: the
-CoCo 2 and the CoCo 3, each a profile with its own ROMs, settings and
-firmware.  Cartridges, disks, tapes and ROMs go on in the layout and names
-the FPGA reads; what the machine saved comes
-back first (sync); and the board and its keyboard Pico can be flashed with
-the profile's release.
+"""CoCo Nano -- the desktop program for the CoCo Nano (a Tang Nano 20K that
+is a CoCo 2 or a CoCo 3).
+
+  * the SD card: cartridges, disks, tapes and ROMs go on in the layout and
+    names the FPGA reads, for both machines at once; what the machine saved
+    comes back first (sync)
+  * the board: its firmware, and the keyboard Pico's
+  * the emulator (coco2/emu) on a simulated card made from the same folders
+    (emulator.py)
+  * cartridges and tapes captured from a real CoCo through a USB sound
+    adapter (capture.py, cocotape.py)
+  * help: its own pages and the Operator's Manual (helpdoc.py)
+
+The window's Emulator, Capture and Help tabs are in ui_pages.py.
 
     ./nano_sdcard.py                   the window
-    ./nano_sdcard.py --cli CARD  [..]  the same thing from a terminal (--help)
+    ./nano_sdcard.py --cli CARD  [..]  the card from a terminal (--help)
+    ./nano_sdcard.py --cli --emu coco3  the emulator on the simulated card
+    coco                               the same, installed by install.sh (coco help)
 """
 
 import argparse
@@ -20,8 +30,9 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sdcore  # noqa: E402
+import github_fw  # noqa: E402
 
-APP_TITLE = "Nano SD Card"
+APP_TITLE = "CoCo Nano"
 
 
 # ==========================================================================
@@ -29,8 +40,8 @@ APP_TITLE = "Nano SD Card"
 # ==========================================================================
 def cli(argv):
     ap = argparse.ArgumentParser(prog="nano_sdcard.py --cli",
-                                 description="Lay out an SD card for the Tang Nano "
-                                             "20K's CoCo 2 or CoCo 3.")
+                                 description="CoCo Nano: lay out an SD card for the "
+                                             "Tang Nano 20K's CoCo 2 or CoCo 3.")
     ap.add_argument("card", nargs="?", help="the card's mount point")
     ap.add_argument("--profile", choices=sdcore.PROFILE_ORDER,
                     help="the machine to set the card up for (default: the "
@@ -78,8 +89,25 @@ def cli(argv):
                     help="program a firmware zip onto the board's SPI flash and "
                          "do nothing else (no card needed); without ZIP, the "
                          "newest one of the profile's in its release folder")
+    ap.add_argument("--latest", action="store_true",
+                    help="with --flash or --flash-sram: download the latest release's "
+                         f"zip for the profile from GitHub ({github_fw.REPO}) and use it "
+                         "(--edition 6309 for the CoCo 3's 6309 edition)")
+    ap.add_argument("--edition", default="", metavar="ED",
+                    help="with --latest: an edition of the machine (6309)")
     ap.add_argument("--flash-sram", nargs="?", const="", metavar="ZIP",
                     help="same, but into the FPGA's SRAM: gone at power off")
+    ap.add_argument("--emu", nargs="?", const="coco2", choices=sdcore.PROFILE_ORDER,
+                    metavar="MACHINE",
+                    help="run the emulator as coco2 (the default) or coco3 on the simulated "
+                         "SD card: brought up to date from your folders first, and what it "
+                         "saved synced back when it closes; no card needed")
+    ap.add_argument("--no-update", action="store_true",
+                    help="with --emu: start on the simulated card as it is")
+    ap.add_argument("--fullscreen", action="store_true", help="with --emu: full screen")
+    ap.add_argument("--videos", metavar="DIR",
+                    help="with --emu: save its Ctrl-R screen recordings in DIR (remembered; "
+                         "the Emulator tab's choice, ~/Videos/CoCo Nano at first)")
     ap.add_argument("--pico", nargs="?", const="", metavar="UF2",
                     help="copy the profile's keyboard firmware (or UF2) onto a Pico "
                          "plugged in with BOOTSEL held, and do nothing else")
@@ -93,6 +121,18 @@ def cli(argv):
 
     if a.flash is not None or a.flash_sram is not None:
         zp = a.flash if a.flash is not None else a.flash_sram
+        if a.latest and not zp:
+            try:
+                rel = github_fw.latest()
+                asset = github_fw.pick(rel, key, a.edition)
+                if asset is None:
+                    print(f"release {rel.tag} has no {name} firmware zip", file=sys.stderr)
+                    return 2
+                print(f"latest release {rel.tag}: downloading {asset.name}")
+                zp = github_fw.download(asset, rel)
+            except github_fw.GitHubError as e:
+                print(f"GitHub: {e}", file=sys.stderr)
+                return 2
         if not zp:
             found = []
             for folder in (prof.get("firmware_dir"), sdcore.firmware_folder(key=key)):
@@ -115,6 +155,12 @@ def cli(argv):
             return 2
         print(f"{fw.label() if fw.platform else name} firmware {fw.version} ({fw.size} bytes) from {fw.path}")
         return sdcore.flash_firmware(zp, "sram" if a.flash is None else "flash")
+
+    if a.emu:
+        if a.videos:
+            conf.setdefault("emulator", {})["videos"] = os.path.abspath(os.path.expanduser(a.videos))
+            sdcore.save_config(conf)
+        return run_emulator(conf, a.emu, update=not a.no_update, fullscreen=a.fullscreen)
 
     if a.pico is not None:
         if a.pico:
@@ -142,7 +188,7 @@ def cli(argv):
         return 0
 
     if not a.card:
-        ap.error("a card mount point is required (or use --flash or --pico on its own)")
+        ap.error("a card mount point is required (or use --flash, --pico or --emu on its own)")
 
     if a.prints:
         done = sdcore.save_prints(a.card, a.prints)
@@ -236,6 +282,43 @@ def cli(argv):
     return 1 if problems else 0
 
 
+def run_emulator(conf, machine, update=True, fullscreen=False):
+    """The Emulator tab from a terminal: update the simulated card, run the
+    emulator on it, and sync back what it saved when it closes."""
+    import emulator
+    if not emulator.find():
+        print("the emulator is not built: run coco2/emu/build.sh (or Build emulator "
+              "on the Emulator tab)", file=sys.stderr)
+        return 2
+    card = emulator.card_folder(conf)
+    if update:
+        print(f"updating the simulated card {card} ...")
+        problems = emulator.stage(conf, log=lambda t: None)
+        sdcore.save_config(conf)
+        if problems:
+            for p in problems:
+                print("problem:", p, file=sys.stderr)
+            return 1
+    if not emulator.has_basic(card, machine):
+        print(f"warning: the simulated card has no ROM the {sdcore.PLATFORMS[machine].name} "
+              "can start on: put one in its System ROMs folder", file=sys.stderr)
+    print(f"the {sdcore.PLATFORMS[machine].name} emulator: F12 its menu, Ctrl-R records "
+          f"into {emulator.videos_folder(conf)}")
+    proc = emulator.start(machine, fullscreen=fullscreen, card=card, conf=conf)
+    proc.wait()
+    results, problems = emulator.sync_back(conf, log=lambda t: None, card=card)
+    sdcore.save_config(conf)
+    for res in results:
+        for rel, dest in res.copied:
+            print(f"synced   {rel} -> {dest}")
+    for p in problems:
+        print("problem:", p, file=sys.stderr)
+    n = sum(len(r.copied) + len(r.merged) for r in results)
+    print(f"{n} file(s) brought back from the simulated card" if n else
+          "nothing to bring back from the simulated card")
+    return 1 if problems else 0
+
+
 # ==========================================================================
 # Window
 # ==========================================================================
@@ -243,51 +326,6 @@ def gui():
     import gi
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk, GLib, Pango, Gdk, Gio, GObject
-
-    # The two CoCos are one screen (their folders shared, each its own ROM
-    # folder and settings); its id is the CoCo 2's profile.
-    MACHINE_TABS = (("coco2", "CoCo 2 / 3"),)
-
-    def tab_of(key):
-        return "coco2" if key in ("coco2", "coco3") else key
-
-    class MachineTabs(Gtk.Box):
-        """The machines as a row of tabs -- one pressed, a click on another
-        changes machine.  It answers as the dropdown it replaced did
-        (get_active_id, set_active_id, "changed"), so nothing else changes."""
-        __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
-
-        def __init__(self, active):
-            super().__init__(spacing=0)
-            self.get_style_context().add_class("linked")
-            self.buttons = {}
-            active = tab_of(active)
-            self._active = active
-            group = None
-            for k, title in MACHINE_TABS:
-                b = Gtk.RadioButton.new_with_label_from_widget(group, title)
-                group = group or b
-                b.set_mode(False)                 # a button, not a round radio
-                b.set_size_request(104, -1)
-                self.buttons[k] = b
-                self.pack_start(b, False, False, 0)
-            self.buttons[active].set_active(True)
-            for k, b in self.buttons.items():
-                b.connect("toggled", self._toggled, k)
-
-        def _toggled(self, button, key):
-            if button.get_active() and key != self._active:
-                self._active = key
-                self.emit("changed")
-
-        def get_active_id(self):
-            return self._active
-
-        def set_active_id(self, key):
-            # set first, so the toggle this makes is not taken as a change
-            key = tab_of(key)
-            self._active = key
-            self.buttons[key].set_active(True)
 
     OFFSET3 = 1 << 20          # list rows past this are the CoCo 3's ROMs,
     STATUS_TEXT = {
@@ -375,6 +413,10 @@ def gui():
             except (AttributeError, TypeError):
                 pass
             self.set_default_size(w, h)
+            # Nothing is saved until the profile is in the widgets: a page
+            # saving its own settings while it is built would otherwise save
+            # the folder rows still empty
+            self.loading = True
             try:
                 sdcore.make_library()       # the default folders, if not there
             except OSError:
@@ -405,6 +447,9 @@ def gui():
             self.drop, self.keep = set(), set()
 
             self.header = Gtk.HeaderBar(show_close_button=True, title=APP_TITLE)
+            # minimize and maximize as well as close, whatever the desktop's
+            # own button layout (GNOME's shows only close)
+            self.header.set_decoration_layout("menu:minimize,maximize,close")
             self.set_titlebar(self.header)
             win = self.conf.get("window") or {}
             if win.get("w") and win.get("h"):
@@ -425,15 +470,6 @@ def gui():
                 outer.pack_start(row, False, False, 0)
                 return row
             row = headed("Machines")
-            # (the tabs are gone: one transfer copies every machine.  The
-            # object stays, unshown, for the code that still asks it.)
-            self.profile_combo = MachineTabs(self.key)
-            self.profile_combo.set_tooltip_text(
-                "The machines to set the card up for. The CoCo 2 and CoCo 3 are one "
-                "screen: they share their cartridges, disks, tapes and custom ROMs, "
-                "and each has its own ROM folder and settings. One card holds all "
-                "three machines; a transfer writes only the chosen tab's part.")
-            self.profile_combo.connect("changed", lambda *_: self.profile_changed())
             self.machine_label = Gtk.Label(xalign=0)
             self.machine_label.set_line_wrap(True)
             row.pack_start(self.machine_label, True, True, 0)
@@ -471,10 +507,7 @@ def gui():
                 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=10)
                 sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
                 sw.add(box)
-                lab = Gtk.Label(label=title)
-                if tip:
-                    lab.set_tooltip_text(tip)
-                self.tabs.append_page(sw, lab)
+                self.tabs.append_page(sw, self.tab_label(title, tip))
                 return box
 
             # --- tab: what goes on the card ---------------------------------
@@ -732,13 +765,25 @@ def gui():
             ssw.add(stv)
             box.pack_start(ssw, True, True, 0)
 
+            # --- tabs: the emulator, capturing from a real CoCo -----------------
+            import ui_pages
+            self.emu_page = ui_pages.EmulatorPage(self)
+            page("Emulator", "The CoCo 2 or CoCo 3 in a window, on a simulated SD "
+                 "card made from your folders").pack_start(self.emu_page, True, True, 0)
+            self.capture_page = ui_pages.CapturePage(self)
+            cap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
+            cap.pack_start(self.capture_page, True, True, 0)
+            self.tabs.append_page(cap, self.tab_label(
+                "Capture", "Cartridges and tapes from a real CoCo, through a USB sound adapter"))
+
             # --- tab: the board and the card itself -----------------------------
             box = page("Board", "Flash the board and its keyboard Pico; format a card")
             box.pack_start(self.heading("The board"), False, False, 0)
             row = Gtk.Box(spacing=6)
             self.flash_btn = Gtk.Button(label="Flash Nano…")
             self.flash_btn.set_tooltip_text(
-                "Program the profile's firmware zip onto the Tang Nano 20K over USB")
+                "Program firmware onto the Tang Nano 20K over USB: the latest release "
+                "from GitHub, or a firmware zip on this computer")
             self.flash_btn.connect("clicked", lambda *_: self.flash_fpga())
             row.pack_start(self.flash_btn, False, False, 0)
             self.pico_btn = Gtk.Button(label="Flash keyboard Pico…")
@@ -761,6 +806,12 @@ def gui():
             self.format_btn.connect("clicked", lambda *_: self.format_card())
             row.pack_start(self.format_btn, False, False, 0)
             box.pack_start(row, False, False, 0)
+
+            # --- tab: help -------------------------------------------------------
+            self.help_page = ui_pages.HelpPage(self)
+            self.help_tab = self.tabs.append_page(self.help_page, self.tab_label(
+                "Help", "This program's help, and the whole Operator's Manual"))
+            self.pages = (self.emu_page, self.capture_page, self.help_page)
 
             # --- the log, under the tabs ----------------------------------------
             logbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -788,7 +839,7 @@ def gui():
             self.load_profile_widgets()
             self.loading = False
             self.show_all()
-            self.show_for_profile()
+            self.capture_page.save_as_changed()     # its disk row only for a disk
             if win.get("tab") is not None and 0 <= int(win["tab"]) < self.tabs.get_n_pages():
                 self.tabs.set_current_page(int(win["tab"]))
             if win.get("kind_tab") is not None and 0 <= int(win["kind_tab"]) < self.kind_tabs.get_n_pages():
@@ -865,6 +916,25 @@ def gui():
                     "kind_tab": self.kind_tabs.get_current_page(),
                     "log": max(40, self.paned.get_allocated_height() - self.paned.get_position())}
 
+        def tab_label(self, title, tip=None):
+            lab = Gtk.Label(label=title)
+            if tip:
+                lab.set_tooltip_text(tip)
+            return lab
+
+        def show_help(self, sid):
+            """The Help tab, at one of its pages."""
+            self.tabs.set_current_page(self.help_tab)
+            self.help_page.search.set_text("")
+            self.help_page.show_section(sid)
+
+        def reload_profile(self):
+            """The folders again, after a sync that may have changed them."""
+            self.loading = True
+            self.load_profile_widgets()
+            self.loading = False
+            self.rescan()
+
         def heading(self, text):
             lab = Gtk.Label(xalign=0)
             lab.set_markup(f"<b>{GLib.markup_escape_text(text)}</b>")
@@ -895,9 +965,6 @@ def gui():
             if c is None:
                 return ""
             return c.mountpoint if isinstance(c, sdcore.Card) else c
-
-        def coco(self):
-            return sdcore.PLATFORMS[self.key].layout == "coco"
 
         def machine_name(self):
             """What the window sets up: both CoCos."""
@@ -957,88 +1024,38 @@ def gui():
                 self.src_check[kind].set_active((p.get("enabled") or {}).get(kind, True))
             self.opt_replace.set_active(p.get("replace", True))
             self.opt_prune.set_active(p.get("prune", False))
-            if self.coco():
-                self.opt_blank.set_active(p.get("blank_tapes", True))
-                self.opt_folders.set_active(p.get("folders", True))
-                self.opt_tidy.set_active(p.get("tidy", False))
-                self.opt_cfg.set_active(p.get("write_cfg", False))
-                self.opt_merge.set_active(p.get("merge_disks", True))
-                for k in ("coco2", "coco3"):    # each CoCo's printouts, from its profile
-                    pk = self.conf["profiles"][k]
-                    self.opt_prints[k].set_active(pk.get("save_prints", True))
-                    pdir = pk.get("prints_dir") or os.path.expanduser("~")
-                    try:
-                        os.makedirs(pdir, exist_ok=True)
-                    except OSError:
-                        pdir = os.path.expanduser("~")
-                    self.prints_btn[k].set_filename(pdir)
-                self.settings = sdcore.Settings.from_dict(p.get("settings") or {})
-                cfg = sdcore.PLATFORM.cfg_name
-                self.opt_cfg.set_label(f"Write {cfg}")
-                self.read_cfg_btn.set_tooltip_text(f"Load the settings already in the card's {cfg}")
-                self.update_cfg_label()
-                # the CoCo 3's ROM folder and settings, from its own profile
-                c3 = self.conf["profiles"]["coco3"]
-                path = (c3.get("sources") or {}).get("rom") or ""
-                if path and os.path.isdir(path):
-                    self.src_btn["rom3"].set_filename(path)
-                else:
-                    self.src_btn["rom3"].unselect_all()
-                self.src_check["rom3"].set_active((c3.get("enabled") or {}).get("rom", True))
-                self.opt_cfg3.set_active(c3.get("write_cfg", False))
-                self.settings3 = sdcore.Settings.from_dict(c3.get("settings") or {})
-                self.update_cfg_label("coco3")
+            self.opt_blank.set_active(p.get("blank_tapes", True))
+            self.opt_folders.set_active(p.get("folders", True))
+            self.opt_tidy.set_active(p.get("tidy", False))
+            self.opt_cfg.set_active(p.get("write_cfg", False))
+            self.opt_merge.set_active(p.get("merge_disks", True))
+            for k in ("coco2", "coco3"):    # each CoCo's printouts, from its profile
+                pk = self.conf["profiles"][k]
+                self.opt_prints[k].set_active(pk.get("save_prints", True))
+                pdir = pk.get("prints_dir") or os.path.expanduser("~")
+                try:
+                    os.makedirs(pdir, exist_ok=True)
+                except OSError:
+                    pdir = os.path.expanduser("~")
+                self.prints_btn[k].set_filename(pdir)
+            self.settings = sdcore.Settings.from_dict(p.get("settings") or {})
+            cfg = sdcore.PLATFORM.cfg_name
+            self.opt_cfg.set_label(f"Write {cfg}")
+            self.read_cfg_btn.set_tooltip_text(f"Load the settings already in the card's {cfg}")
+            self.update_cfg_label()
+            # the CoCo 3's ROM folder and settings, from its own profile
+            c3 = self.conf["profiles"]["coco3"]
+            path = (c3.get("sources") or {}).get("rom") or ""
+            if path and os.path.isdir(path):
+                self.src_btn["rom3"].set_filename(path)
+            else:
+                self.src_btn["rom3"].unselect_all()
+            self.src_check["rom3"].set_active((c3.get("enabled") or {}).get("rom", True))
+            self.opt_cfg3.set_active(c3.get("write_cfg", False))
+            self.settings3 = sdcore.Settings.from_dict(c3.get("settings") or {})
+            self.update_cfg_label("coco3")
             self.header.set_subtitle("Tang Nano 20K — " + self.machine_name())
             self.update_fw_label()
-
-        def show_for_profile(self):
-            """Only the rows the profile's machine has."""
-            coco = self.coco()
-
-            def vis(w, on):
-                w.set_no_show_all(not on)     # and a later show_all() keeps it so
-                w.set_visible(on)
-                if on:
-                    w.show_all()
-            for kind in list(sdcore.SOURCE_ORDER) + ["rom3"]:
-                on = coco
-                vis(self.src_check[kind], on)
-                vis(self.src_btn[kind], on)
-            vis(self.cfgbox3.get_parent(), coco)
-            for w in (self.opt_blank, self.opt_folders, self.opt_tidy):
-                vis(w.get_parent(), coco)
-            vis(self.cfgbox.get_parent(), coco)
-            vis(self.settings_heading, coco)
-            vis(self.prow, coco)
-            vis(self.count_label, coco)
-            vis(self.opt_merge, coco)
-            self.kind_tabs.set_show_tabs(coco)
-            if not coco:
-                self.kind_tabs.set_current_page(len(self.GROUPS) - 1)
-
-        def profile_changed(self):
-            key = self.profile_combo.get_active_id()
-            if not key or key == self.key:
-                return
-            if self.busy:
-                self.profile_combo.set_active_id(self.key)
-                return
-            self.save_conf()
-            self.key = self.conf["profile"] = key
-            sdcore.use_platform(key)
-            self.prof = self.conf["profiles"][key]
-            self.drop.clear()
-            self.keep.clear()
-            self.items = []
-            self.loading = True
-            self.load_profile_widgets()
-            self.loading = False
-            self.show_for_profile()
-            self.save_conf()
-            self.card_changed()
-            # A card holds all three machines, each in its own part, so
-            # choosing another machine changes nothing on the card: its
-            # Transfer adds or updates that machine's part when pressed.
 
         def ask(self, text, detail, yes):
             """A question with a "Not now" and a button saying what yes does."""
@@ -1053,21 +1070,20 @@ def gui():
             return r == Gtk.ResponseType.OK
 
         def update_fw_label(self):
-            keys = sdcore.PROFILE_ORDER if self.coco() else (self.key,)
             found = []
-            for k in keys:
+            for k in sdcore.PROFILE_ORDER:
                 pk = self.conf["profiles"][k]
                 folder = (pk.get("firmware_dir") if k == self.key else "") or \
                     sdcore.firmware_folder(key=k)
                 zips = sdcore.find_firmware(folder or "", k, pk.get("firmware_edition"))
                 if zips:
                     found.append(f"{sdcore.PLATFORMS[k].name}: {os.path.basename(zips[0])}")
-            zips = found
-            if zips:
+            if found:
                 text = "Releases — " + "   ".join(found)
             else:
                 text = (f"<span foreground='#c64600'>No {self.machine_name()} "
-                        "firmware zip found yet — Flash Nano… lets you pick one.</span>")
+                        "firmware zip here — Flash Nano… gets the latest from GitHub, "
+                        "or lets you pick one.</span>")
                 self.fw_label.set_markup(f"<small>{text}</small>")
                 return
             self.fw_label.set_markup(f"<small>{GLib.markup_escape_text(text)}</small>")
@@ -1082,27 +1098,26 @@ def gui():
                       "enabled": dict(p.get("enabled") or {}, **self.enabled()),
                       "replace": self.opt_replace.get_active(),
                       "prune": self.opt_prune.get_active()})
-            if self.coco():
-                p.update({
-                    "blank_tapes": self.opt_blank.get_active(),
-                    "folders": self.opt_folders.get_active(),
-                    "tidy": self.opt_tidy.get_active(),
-                    "write_cfg": self.opt_cfg.get_active(),
-                    "merge_disks": self.opt_merge.get_active(),
-                    "settings": dataclasses.asdict(self.settings)})
-                # the CoCo 3's half, and the shared folders copied to it
-                c3 = self.conf["profiles"]["coco3"]
-                c3["sources"] = dict(c3.get("sources") or {},
-                                     rom=self.src_btn["rom3"].get_filename() or "")
-                c3["enabled"] = dict(c3.get("enabled") or {},
-                                     rom=self.src_check["rom3"].get_active())
-                c3["write_cfg"] = self.opt_cfg3.get_active()
-                c3["settings"] = dataclasses.asdict(self.settings3)
-                for k in ("coco2", "coco3"):    # each CoCo's printouts, into its profile
-                    pk = self.conf["profiles"][k]
-                    pk["save_prints"] = self.opt_prints[k].get_active()
-                    pk["prints_dir"] = self.prints_btn[k].get_filename() or pk.get("prints_dir", "")
-                sdcore.mirror_coco(self.conf)
+            p.update({
+                "blank_tapes": self.opt_blank.get_active(),
+                "folders": self.opt_folders.get_active(),
+                "tidy": self.opt_tidy.get_active(),
+                "write_cfg": self.opt_cfg.get_active(),
+                "merge_disks": self.opt_merge.get_active(),
+                "settings": dataclasses.asdict(self.settings)})
+            # the CoCo 3's half, and the shared folders copied to it
+            c3 = self.conf["profiles"]["coco3"]
+            c3["sources"] = dict(c3.get("sources") or {},
+                                 rom=self.src_btn["rom3"].get_filename() or "")
+            c3["enabled"] = dict(c3.get("enabled") or {},
+                                 rom=self.src_check["rom3"].get_active())
+            c3["write_cfg"] = self.opt_cfg3.get_active()
+            c3["settings"] = dataclasses.asdict(self.settings3)
+            for k in ("coco2", "coco3"):    # each CoCo's printouts, into its profile
+                pk = self.conf["profiles"][k]
+                pk["save_prints"] = self.opt_prints[k].get_active()
+                pk["prints_dir"] = self.prints_btn[k].get_filename() or pk.get("prints_dir", "")
+            sdcore.mirror_coco(self.conf)
             self.conf["profile"] = self.key
             if hasattr(self, "opt_syncall"):
                 self.conf["sync_all"] = self.opt_syncall.get_active()
@@ -1116,7 +1131,7 @@ def gui():
         def set_busy(self, busy):
             self.busy = busy
             for w in (self.card_combo, self.format_btn, self.eject_btn, self.sync_btn,
-                      self.flash_btn, self.pico_btn, self.profile_combo, self.opt_syncall,
+                      self.flash_btn, self.pico_btn, self.opt_syncall,
                       self.opt_blank, self.opt_folders,
                       self.opt_replace, self.opt_tidy, self.opt_prune,
                       self.opt_cfg, self.read_cfg_btn, self.opt_cfg3, self.read_cfg_btn3,
@@ -1125,6 +1140,8 @@ def gui():
                       *self.prints_now_btn.values(), self.opt_merge,
                       *self.src_btn.values()):
                 w.set_sensitive(not busy)
+            for pg in self.pages:
+                pg.set_busy(busy)
             self.go_btn.set_label("Cancel" if busy else self.go_label())
 
         def go_label(self):
@@ -1243,8 +1260,6 @@ def gui():
                             "every machine's files onto it.")
                 else:
                     names = ", ".join(f"<b>{sdcore.PLATFORMS[k].name}</b>" for k in holds)
-                    have = bool(self.cocos_held()) if self.coco() else self.key in holds
-                    part = "parts" if self.coco() else "part"
                     text = (f"The card holds: {names}. Transfer copies every machine's "
                             "files from the Folders tab.")
                 self.machine_label.set_markup(text)
@@ -1300,8 +1315,7 @@ def gui():
             except Exception as e:         # noqa: BLE001
                 self.message(Gtk.MessageType.ERROR, "Could not mount the card", str(e))
                 return
-            keys = ([k for k in sdcore.PROFILE_ORDER if k in getattr(self, "card_holds", [])]
-                    if self.coco() else [k for k in [self.card_key] if k])
+            keys = [k for k in sdcore.PROFILE_ORDER if k in getattr(self, "card_holds", [])]
             if not card or not keys:
                 self.message(Gtk.MessageType.INFO, "Nothing to sync.",
                              f"The card holds nothing of the {self.machine_name()}'s yet.")
@@ -1425,14 +1439,127 @@ def gui():
 
         # --- the board -----------------------------------------------------
         def flash_fpga(self):
-            """Put a firmware zip on the board.
+            """Put a firmware zip on the board: by default the latest release
+            from the project's GitHub, or a zip on this computer.
 
             The card and the board are two halves of setting the machine up,
             so this saves a trip to a terminal.  The zip is the build's one
-            portable form (the project's `make` writes it into release/), and
-            its own flash.sh does the programming."""
+            portable form (the project's `make` writes it into release/, and
+            each GitHub release carries one for every machine), and its own
+            flash.sh does the programming."""
             if self.busy:
                 return
+            got = self.ask_flash_source()
+            if got is None:
+                return
+            if got[0] == "file":
+                path = self.choose_zip()
+                if path:
+                    self.prof["firmware_dir"] = os.path.dirname(path)
+                    self.save_conf()
+                    self.update_fw_label()
+                    self.flash_zip(path)
+                return
+            _, key, edition, label = got
+            self.reveal_log()
+            self.log(f"--- the latest {label} firmware from GitHub ({github_fw.REPO})")
+            self.set_busy(True)
+            self.progress.set_fraction(0)
+            self.progress.set_text("looking up the latest release…")
+
+            def work():
+                try:
+                    rel = github_fw.latest()
+                    GLib.idle_add(self.log, f"latest release: {rel.tag} — {rel.name}")
+                    asset = github_fw.pick(rel, key, edition)
+                    if asset is None:
+                        raise github_fw.GitHubError(
+                            f"release {rel.tag} has no {label} firmware zip")
+                    GLib.idle_add(self.set_progress, 0.0, f"downloading {asset.name}…")
+                    path = github_fw.download(
+                        asset, rel, progress=lambda f: GLib.idle_add(
+                            self.set_progress, f, f"downloading {asset.name}…"))
+                    GLib.idle_add(self.downloaded, path, None)
+                except github_fw.GitHubError as e:
+                    GLib.idle_add(self.downloaded, None, str(e))
+                except Exception as e:     # noqa: BLE001
+                    GLib.idle_add(self.downloaded, None, f"{type(e).__name__}: {e}")
+            threading.Thread(target=work, daemon=True).start()
+
+        def downloaded(self, path, error):
+            self.set_busy(False)
+            if error:
+                self.progress.set_text("download failed")
+                self.log(f"GITHUB: {error}")
+                self.message(Gtk.MessageType.ERROR, "The latest firmware could not be fetched.",
+                             error + "\n\nFlash Nano… can still program a zip on this "
+                             "computer: choose \"A firmware zip on this computer\".")
+                return
+            self.progress.set_text("downloaded")
+            self.log(f"downloaded {path}")
+            self.flash_zip(path)
+
+        def ask_flash_source(self):
+            """Where the firmware comes from -> ("github", key, edition, label),
+            ("file",) or None.  The latest GitHub release is the default."""
+            last = self.conf.get("flash") or {}
+            d = Gtk.Dialog(title="Flash Nano", transient_for=self, modal=True)
+            d.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Next", Gtk.ResponseType.OK)
+            d.set_default_response(Gtk.ResponseType.OK)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
+            d.get_content_area().add(box)
+            box.pack_start(self.heading("Which firmware goes on the board?"), False, False, 0)
+            gh = Gtk.RadioButton.new_with_label(None, "The latest release from GitHub")
+            row = Gtk.Box(spacing=8, margin_start=26)
+            row.pack_start(Gtk.Label(label="for the"), False, False, 0)
+            combo = Gtk.ComboBoxText()
+            for i, (k, ed, label) in enumerate(github_fw.CHOICES):
+                combo.append(str(i), label)
+            want = last.get("choice")
+            if want is None:                 # the edition flashed last, else the CoCo 2
+                ed3 = self.conf["profiles"]["coco3"].get("firmware_edition") or ""
+                want = 2 if ed3 == "6309" else 0
+            combo.set_active_id(str(want))
+            row.pack_start(combo, False, False, 0)
+            info = Gtk.Label(xalign=0, wrap=True, margin_start=26)
+            info.set_markup(f"<small>Looking up {github_fw.REPO}…</small>")
+            local = Gtk.RadioButton.new_with_label_from_widget(gh, "A firmware zip on this computer…")
+            note = Gtk.Label(xalign=0, wrap=True, margin_start=26)
+            note.set_markup("<small>A zip you built (the project's release/ folder) or "
+                            "downloaded: you choose it next.</small>")
+            for w in (gh, row, info, local, note):
+                box.pack_start(w, False, False, 0)
+            (local if last.get("source") == "file" else gh).set_active(True)
+            gh.connect("toggled", lambda b: row.set_sensitive(b.get_active()))
+            row.set_sensitive(gh.get_active())
+            state = {"alive": True}
+
+            def look():                      # what the latest release is, while the dialog is up
+                try:
+                    rel = github_fw.latest()
+                    text = (f"<small>Latest: <b>{GLib.markup_escape_text(rel.tag)}</b> — "
+                            f"{GLib.markup_escape_text(rel.name)} "
+                            f"({GLib.markup_escape_text(rel.published[:10])})</small>")
+                except github_fw.GitHubError as e:
+                    text = f"<small><span foreground='#c64600'>{GLib.markup_escape_text(str(e))}</span></small>"
+                GLib.idle_add(lambda: state["alive"] and info.set_markup(text) and False)
+            threading.Thread(target=look, daemon=True).start()
+            d.show_all()
+            r = d.run()
+            choice = int(combo.get_active_id() or 0)
+            use_gh = gh.get_active()
+            state["alive"] = False
+            d.destroy()
+            if r != Gtk.ResponseType.OK:
+                return None
+            self.conf["flash"] = {"source": "github" if use_gh else "file", "choice": choice}
+            self.save_conf()
+            if not use_gh:
+                return ("file",)
+            return ("github",) + tuple(github_fw.CHOICES[choice])
+
+        def choose_zip(self):
+            """A firmware zip on this computer, or None."""
             d = Gtk.FileChooserDialog(title="Choose the firmware zip to flash",
                                       transient_for=self,
                                       action=Gtk.FileChooserAction.OPEN)
@@ -1446,6 +1573,7 @@ def gui():
             # the folder the last one came from, else the project's release/
             for folder in (self.prof.get("firmware_dir"),
                            sdcore.firmware_folder(key=self.key),
+                           github_fw.FIRMWARE_DIR,
                            os.path.expanduser("~/Downloads")):
                 if folder and os.path.isdir(folder):
                     newest = sdcore.find_firmware(folder, self.key,
@@ -1458,11 +1586,10 @@ def gui():
             r = d.run()
             path = d.get_filename()
             d.destroy()
-            if r != Gtk.ResponseType.OK or not path:
-                return
-            self.prof["firmware_dir"] = os.path.dirname(path)
-            self.save_conf()
-            self.update_fw_label()
+            return path if r == Gtk.ResponseType.OK and path else None
+
+        def flash_zip(self, path):
+            """Check a firmware zip, ask, and program it onto the board."""
             try:
                 fw = sdcore.read_firmware(path)
             except ValueError as e:
@@ -1470,7 +1597,7 @@ def gui():
                              str(e))
                 return
             name = self.machine_name()
-            mine = sdcore.PROFILE_ORDER if self.coco() else (self.key,)
+            mine = sdcore.PROFILE_ORDER
             if fw.platform and fw.platform not in mine:
                 self.message(Gtk.MessageType.ERROR,
                              f"That is {sdcore.PLATFORMS[fw.platform].name} firmware.",
@@ -1704,8 +1831,7 @@ def gui():
                 if self.opt_prune.get_active() else frozenset())
             self.plan.cfg_fallback = sdcore.profile_cfg(self.prof, self.key)
             # the CoCo screen: the CoCo 3's ROM folder and settings file too
-            self.plan3 = sdcore.coco3_rom_plan(card, self.conf, self.include3) \
-                if self.coco() else None
+            self.plan3 = sdcore.coco3_rom_plan(card, self.conf, self.include3)
             items3 = [it for it in self.plan3.items if it.kind == "rom"] if self.plan3 else []
             cut = {n for k, n in self.plan.hidden if k != "root"}
 
@@ -1808,7 +1934,7 @@ def gui():
             self.replan()
 
         # --- transfer ------------------------------------------------------
-        def transfer(self, from_profile=False):
+        def transfer(self):
             """Sync first, then write: if the card holds this machine's part,
             its disks and tapes come back into the profile before anything on
             the card changes.  Only this machine's part is written; the other
@@ -1851,7 +1977,7 @@ def gui():
                                  Gtk.ButtonsType.OK_CANCEL)
                 if r != Gtk.ResponseType.OK:
                     return
-            plan3 = self.plan3 if self.coco() else None
+            plan3 = self.plan3
             gone = [it for it in plan.items if it.status == "remove"] + \
                    ([it for it in plan3.items if it.status == "remove"] if plan3 else [])
             if gone:
@@ -1982,6 +2108,8 @@ def gui():
                 self.message(Gtk.MessageType.WARNING, "A transfer is still running.",
                              "Wait for it to finish or cancel it first.")
                 return True
+            for pg in self.pages:
+                pg.closing() if hasattr(pg, "closing") else None
             self.save_conf()
             return False
 
@@ -1992,7 +2120,7 @@ def gui():
             # window -- so it runs as an instance of its own.
             flags = (Gio.ApplicationFlags.NON_UNIQUE
                      if os.environ.get("COCO2SD_SNAPSHOT") else Gio.ApplicationFlags.FLAGS_NONE)
-            super().__init__(application_id="org.coco2fpga.SdCard", flags=flags)
+            super().__init__(application_id="org.coconano.CoCoNano", flags=flags)
 
         def do_activate(self):
             win = self.get_active_window() or Window(self)
@@ -2025,8 +2153,8 @@ def gui():
                 GLib.timeout_add(1500, move)
                 GLib.timeout_add(3500, snap)
 
-    Gdk.set_program_class("coco2-sdcard")
-    GLib.set_prgname("coco2-sdcard")
+    Gdk.set_program_class("coconano")
+    GLib.set_prgname("coconano")
     # The printed case, as the window's icon too, for a desktop that takes it
     # from the window rather than from the menu entry
     try:

@@ -1,6 +1,6 @@
 /* main.c -- the CoCo Nano emulator's window, sound, keyboard and gamepads.
  *
- *   coconano-emu [CARD-FOLDER] [--choose-card] [--fullscreen]
+ *   coconano-emu [CARD-FOLDER] [--choose-card] [--fullscreen] [--coco2|--coco3]
  *
  * With no folder it opens the card used last, or asks for one.
  *
@@ -13,6 +13,8 @@
  * For testing, --script FILE runs a list of "FIELD COMMAND ..." lines:
  * key NAME, keydown NAME, keyup NAME, text "...", shot FILE.ppm, screen,
  * dump ADDR LEN, quit.  Names are SDL's key names (F12, Down, Return ...).
+ *
+ * Ctrl-R records the screen and the sound to an MP4 (record.c), and stops.
  */
 #include <SDL.h>
 #include <SDL_syswm.h>
@@ -141,6 +143,20 @@ static void track_mods(SDL_Scancode s, int down) {
 	}
 }
 
+static void set_title(void);
+static void toggle_recording(void) {
+	if (rec_on()) {
+		rec_stop();
+		menu_message("RECORDING SAVED");
+	} else {
+		char err[128];
+		if (rec_start(!menu_open && (settings & SET_DVI), (settings & SET_ASPECT169) != 0, err, sizeof err))
+			menu_message("RECORDING - CTRL-R STOPS");
+		else { menu_message(err); fprintf(stderr, "coconano-emu: %s\n", err); }
+	}
+	set_title();
+}
+
 static void key_event(SDL_Scancode s, int down, int repeat, int shift) {
 	unsigned now = emu_ms();
 	int natural = !(settings & SET_KBD_PC), c3 = machine == M_COCO3;
@@ -156,6 +172,11 @@ static void key_event(SDL_Scancode s, int down, int repeat, int shift) {
 			}
 			f5_down = 0;
 		}
+		return;
+	}
+	/* Ctrl-R: record the screen and sound, or stop (the CoCo 3's CTRL-R is lost) */
+	if (s == SDL_SCANCODE_R && (mods_held & 0x11)) {
+		if (down && !repeat) toggle_recording();
 		return;
 	}
 	/* the emulator's menu: F12 (or Ctrl+F12) */
@@ -375,13 +396,19 @@ static void present(void) {
 	SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
 	SDL_RenderClear(ren);
 	SDL_RenderCopy(ren, tex, &src, &dst);
+	if (rec_on() && (SDL_GetTicks() / 500) % 2 == 0) {    /* recording: a red dot, not in the video */
+		int r = dh / 40 > 6 ? dh / 40 : 6;
+		SDL_SetRenderDrawColor(ren, 230, 30, 40, 255);
+		SDL_RenderFillRect(ren, &(SDL_Rect){dst.x + dw - 3 * r, dst.y + 2 * r, r, r});
+	}
 	SDL_RenderPresent(ren);
 }
 
 static void set_title(void) {
 	char t[1200];
 	const char *b = strrchr(card_root, '/');
-	snprintf(t, sizeof t, "CoCo Nano Emulator - %s - %s", machine == M_COCO3 ? "CoCo 3" : "CoCo 2",
+	snprintf(t, sizeof t, "%sCoCo Nano Emulator - %s - %s", rec_on() ? "\xE2\x97\x8F REC - " : "",
+	         machine == M_COCO3 ? "CoCo 3" : "CoCo 2",
 	         card_ok ? (b ? b + 1 : card_root) : "no card");
 	SDL_SetWindowTitle(win, t);
 }
@@ -396,14 +423,19 @@ static void default_card(char *out, int len) {
 
 int main(int argc, char **argv) {
 	const char *card = NULL, *script = NULL;
-	int choose = 0;
+	int choose = 0, force = -1;
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--choose-card")) choose = 1;
 		else if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
 		else if (!strcmp(argv[i], "--script") && i + 1 < argc) script = argv[++i];
+		else if (!strcmp(argv[i], "--videos") && i + 1 < argc) rec_set_dir(argv[++i]);
+		else if (!strcmp(argv[i], "--coco2")) force = M_COCO2;
+		else if (!strcmp(argv[i], "--coco3")) force = M_COCO3;
 		else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
-			printf("usage: coconano-emu [CARD-FOLDER] [--choose-card] [--fullscreen]\n"
-			       "  F12 menu, F5 reset (hold: cold), F7 full screen, F9-F11 volume\n");
+			printf("usage: coconano-emu [CARD-FOLDER] [--choose-card] [--fullscreen] [--coco2|--coco3]\n"
+			       "                    [--videos DIR]   where Ctrl-R's recordings go\n"
+			       "  F12 menu, F5 reset (hold: cold), F7 full screen, F9-F11 volume,\n"
+			       "  Ctrl-R record the screen to ~/Videos/CoCo Nano\n");
 			return 0;
 		} else if (argv[i][0] != '-') card = argv[i];
 	}
@@ -435,7 +467,7 @@ int main(int argc, char **argv) {
 	menu_init();
 	/* the machine: as last time on this card, or as the card says */
 	int same = state_machine >= 0 && state_machine < NMACHINE && !strcmp(state_card, card_root);
-	machine_select(same ? state_machine : card_detect_machine());
+	machine_select(force >= 0 ? force : same ? state_machine : card_detect_machine());
 	set_title();
 	if (state_tape[0] && !strncmp(state_tape, card_root, strlen(card_root))) tape_mount(state_tape);
 	if (!card_ok) menu_card_missing();
@@ -484,6 +516,7 @@ int main(int argc, char **argv) {
 		/* the sound: queued, a few fields ahead at most */
 		int n = m_audio_take(sbuf, 8192);
 		if (wav_out) fwrite(sbuf, 2, n, wav_out);
+		rec_field(sbuf, n);
 		if (adev) {
 			Uint32 q = SDL_GetQueuedAudioSize(adev);
 			if (q < AUDIO_RATE * 2 / 6) SDL_QueueAudio(adev, sbuf, n * 2);   /* under 1/6 s queued */
@@ -497,6 +530,7 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (wav_out) fclose(wav_out);
+	rec_stop();
 	tape_flush();
 	printer_flush();
 	state_save();

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# coco -- the CoCo Nano program from a terminal.  install.sh links it into
+# ~/.local/bin, so it runs from anywhere.
+#
+#   coco                       open the window (the terminal is left free)
+#   coco emu [coco2|coco3]     the emulator on the simulated SD card: updated from
+#                              your folders first, what it saved synced back after
+#                              (--no-update, --fullscreen, --videos DIR)
+#   coco card CARD [options]   set up a card from the terminal (coco card --help)
+#   coco flash [--latest]      program the board (coco card --help: --flash ...)
+#   coco help                  this
+set -euo pipefail
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+HERE="$(dirname "$SELF")"
+PROG="$HERE/nano_sdcard.py"
+
+usage() {
+	cat <<'EOF'
+coco -- the CoCo Nano program
+
+  coco                         open the window
+  coco emu [coco2|coco3]       run the emulator on the simulated SD card
+                               (--no-update: as it is; --fullscreen;
+                               --videos DIR: where Ctrl-R recordings go, remembered)
+  coco card CARD [options]     set up an SD card without the window
+                               (--dry-run, --sync, --cfg, --profile coco3 ...)
+  coco flash [ZIP] [--latest]  program the board: a zip, or the latest from GitHub
+                               (--profile coco3, --edition 6309)
+  coco pico                    the keyboard Pico's firmware
+  coco help                    this; coco card --help for every option
+EOF
+}
+
+cmd="${1:-}"
+case "$cmd" in
+"")
+	# the window, on its own: the prompt comes back, and closing the
+	# terminal leaves it open
+	log="${XDG_CACHE_HOME:-$HOME/.cache}/coconano.log"
+	mkdir -p "$(dirname "$log")"
+	setsid -f python3 "$PROG" >"$log" 2>&1 </dev/null
+	;;
+help | -h | --help)
+	usage
+	;;
+emu | emulator)
+	shift
+	machine=coco2
+	case "${1:-}" in coco2 | coco3) machine=$1; shift ;; 2 | "coco 2") machine=coco2; shift ;; 3) machine=coco3; shift ;; esac
+	exec python3 "$PROG" --cli --emu "$machine" "$@"
+	;;
+card | cli)
+	shift
+	exec python3 "$PROG" --cli "$@"
+	;;
+flash)
+	shift
+	exec python3 "$PROG" --cli --flash "$@"
+	;;
+pico)
+	shift
+	exec python3 "$PROG" --cli --pico "$@"
+	;;
+--cli)
+	shift
+	exec python3 "$PROG" --cli "$@"
+	;;
+*)
+	echo "coco: no command '$cmd'" >&2
+	usage >&2
+	exit 2
+	;;
+esac

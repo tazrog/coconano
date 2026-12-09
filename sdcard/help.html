@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CoCo Nano — the program's help</title>
+<!--
+  The CoCo Nano program's own help, shown first in its Help tab (helpdoc.py
+  reads it: one page for each <h2>, <h4> for headings inside a page).  The
+  Operator's Manual, docs/operator_manual.html, follows it there.
+-->
+</head>
+<body>
+
+<h2 id="p-about">The CoCo Nano program</h2>
+
+<p class="lede">One program on the PC for everything around the CoCo Nano: it
+fills the SD card from your own folders, brings back what the machine saved,
+programs the board, runs the <b>emulator</b> on a simulated card, and
+<b>captures cartridges and tapes from a real CoCo</b>.</p>
+
+<table>
+  <tr><th>Tab</th><th>What it is for</th></tr>
+  <tr><td>On the card</td><td>What the next transfer will do to the card, file by file. A tick means "on the card after the transfer"</td></tr>
+  <tr><td>Folders</td><td>The folders on this computer that go onto the card: cartridges, disks, tapes, and each CoCo's ROMs</td></tr>
+  <tr><td>Options</td><td>How the card is written, each CoCo's settings file, and where printouts are saved</td></tr>
+  <tr><td>Sync</td><td>What the last sync brought back from the card: disks the machine changed, tapes it recorded</td></tr>
+  <tr><td>Emulator</td><td>The CoCo 2 or CoCo 3 in a window, on a simulated SD card made from the same folders (<a class="xref" href="#p-emu"></a>)</td></tr>
+  <tr><td>Capture</td><td>Record a cartridge or a tape from a real CoCo and save it into your folders (<a class="xref" href="#p-cart"></a>, <a class="xref" href="#p-tape"></a>)</td></tr>
+  <tr><td>Board</td><td>Flash the board's firmware — by default the latest release from GitHub, downloaded for you, or a firmware zip you choose — and the keyboard Pico; format a card</td></tr>
+  <tr><td>Help</td><td>These pages, then the whole Operator's Manual. Type in the search box to find a page</td></tr>
+</table>
+
+<p>The <b>SD card</b> line at the top is the card the transfer writes to;
+<b>Transfer all to card</b>, bottom right, writes it for both machines. Every
+transfer syncs first, so nothing the machine saved is lost. The Operator's
+Manual's part two, <a class="xref" href="#s-sdtool"></a>, describes those tabs in full.</p>
+
+<p>From a terminal it is <code>coco</code>: <code>coco</code> opens this
+window, <code>coco emu coco3</code> runs the emulator on the simulated card,
+<code>coco card</code> sets up a card without the window, <code>coco flash
+--latest</code> programs the board with the latest release, and <code>coco
+help</code> lists the rest.</p>
+
+<p>The program used to be called <i>Nano SD Card</i>; its settings and the
+default folders, <code>~/CoCo Nano profiles</code>, are the same.</p>
+
+<h2 id="p-emu">The emulator</h2>
+
+<p class="lede">The <b>Emulator</b> tab runs the CoCo Nano emulator — the
+Nano's own machine, menu, keys and settings, in a window — on a
+<b>simulated SD card</b> made from the folders on the Folders tab. What runs
+there is what the board would run, and what you save there comes back into your
+folders.</p>
+
+<h4>Starting it</h4>
+<ol>
+  <li>Set your folders on the <b>Folders</b> tab, as for a real card. The CoCo 2
+  needs a Color BASIC in its ROM folder; the CoCo 3 its 32 KB ROM in its own.</li>
+  <li>On the <b>Emulator</b> tab, press <b>Start CoCo 2</b> or <b>Start CoCo 3</b>.</li>
+  <li>The program brings the simulated card up to date — first syncing back
+  anything the emulator saved last time — and opens the emulator on it.</li>
+  <li>When you close the emulator's window, what it saved (disks, recorded
+  tapes, printouts, its settings) is synced back into your folders, exactly as
+  from a real card. The Sync tab lists it.</li>
+</ol>
+
+<p>The simulated card is a folder, <code>~/CoCo Nano profiles/Emulator SD card</code>,
+laid out exactly as a real card: <code>/CARTS</code>, <code>/DISKS</code>,
+<code>/TAPES</code>, <code>/ROM2</code>, <code>/ROM3</code>, <code>COCO2.CFG</code>,
+<code>COCO3.CFG</code>. <b>Open card folder</b> shows it. <b>Rebuild</b> empties it
+and makes it again from your folders (after a sync, so nothing is lost).</p>
+
+<div class="box tip"><p>Untick <b>Update the simulated card first</b> to start
+straight away on the card as it is — useful when a big folder takes a while to
+compare.</p></div>
+
+<h4>Its keys</h4>
+<table>
+  <tr><th>Key</th><th>Does</th></tr>
+  <tr><td>F12</td><td>The menu, at the home page; in it, from any page, closes it</td></tr>
+  <tr><td>F1 F2 F3 F4</td><td>CARTS, DISKS, TAPES, SETTINGS</td></tr>
+  <tr><td>F6 / F8</td><td>In TAPES: rewind / wind past the last recording</td></tr>
+  <tr><td>Page Up / Page Down</td><td>A page of the menu</td></tr>
+  <tr><td>F9 / F10 / F11</td><td>Mute / volume down / volume up</td></tr>
+  <tr><td>Home</td><td>CLEAR; Escape is BREAK</td></tr>
+  <tr><td>F5</td><td>The reset button: tap for a warm reset, hold a second for a cold start</td></tr>
+  <tr><td>F7</td><td>Full screen</td></tr>
+  <tr><td>Ctrl-R</td><td>Record the screen and sound to a video; Ctrl-R again stops. It is saved as an MP4 in the folder set by <b>Save recordings in</b> on the Emulator tab (at first <code>~/Videos/CoCo Nano</code>) (<code>ffmpeg</code> needed). A red dot blinks while it records</td></tr>
+</table>
+<p>Gamepads drive the joysticks: the first is the right joystick, the second the
+left. Any button is fire.</p>
+
+<h4>If it is not built</h4>
+<p>The emulator is <code>coco2/emu</code> in the project. If the tab says it is not
+built, press <b>Build emulator</b>: it needs <code>gcc</code> and SDL2
+(<code>sudo apt install build-essential libsdl2-dev</code>, or
+<code>sudo pacman -S base-devel sdl2</code>), and downloads XRoar's source for its
+6809 the first time.</p>
+
+<h2 id="p-cart">Capturing a cartridge from a real CoCo</h2>
+
+<p class="lede">A ROM cartridge you own can be copied with nothing more than a
+real CoCo, its cassette cable and a USB sound adapter: the CoCo <b>saves the
+cartridge's memory to "tape"</b>, the program records that sound, decodes it,
+and saves the cartridge as a <code>.CCC</code> in your Cartridges folder — ready
+for the next transfer, or the emulator.</p>
+
+<h4>What you need</h4>
+<ul>
+  <li>A <b>CoCo 1 or CoCo 2 with Extended Color BASIC</b> (it has
+  <code>CSAVEM</code>). Take any disk controller out of the slot: the cartridge
+  goes there.</li>
+  <li>The CoCo's <b>cassette cable</b>, and a <b>USB sound adapter with a
+  microphone input</b> (the common C-Media ones work well). The plug that goes
+  to a recorder's MIC or AUX socket carries the CoCo's output: put it in the
+  adapter's microphone jack, through a 3.5 mm adapter if needed. If nothing is
+  heard, try the cable's other large plug.</li>
+  <li>A strip of thin tape (Scotch tape, or Kapton).</li>
+</ul>
+
+<h4>Stop the cartridge starting</h4>
+<p>A game cartridge starts itself the moment the CoCo is switched on, and BASIC
+never gets a look in. What starts it is one contact on the cartridge's edge,
+<b>pin 8 (CART)</b>. With the CoCo <b>switched off</b>, cover that one contact
+with a narrow strip of tape, trimmed so it covers nothing else. Pin 1 is
+marked on most cartridge boards; pins are numbered along the edge, odd on one
+side and even on the other. The decoder checks this: if a data contact is
+covered by mistake, it says which one.</p>
+
+<div class="box warn"><p><b>Never plug in or pull out a cartridge with the CoCo
+switched on.</b> Switch off, insert the cartridge, then switch on. The usual
+Color BASIC screen should appear — not the game. If the game starts, the tape is
+not covering pin 8.</p></div>
+
+<h4>Capture it</h4>
+<ol>
+  <li>On the program's <b>Capture</b> tab, choose <b>Cartridge</b>, pick the USB
+  adapter under <b>Record from</b>, and press <b>Record</b>. It waits for the
+  CoCo's tones.</li>
+  <li>On the CoCo, type exactly this and press ENTER:</li>
+</ol>
+<pre>CSAVEM "CART",&amp;HC000,&amp;HFEFF,&amp;HC000</pre>
+<p>That saves the whole cartridge window, <code>$C000</code>–<code>$FEFF</code>
+(16,128 bytes; <code>$FF00</code> and up are the CoCo's own I/O). It takes about a
+minute and a half. The level bar shows the tones; the recording <b>stops by
+itself</b> a second after they end, and is decoded at once.</p>
+
+<h4>What the decoder works out</h4>
+<table>
+  <tr><th>The cartridge is</th><th>What is saved</th></tr>
+  <tr><td>2, 4 or 8 KB</td><td>It repeats through the 16 K window: the decoder sees that and saves just the cartridge. A block lost on the tape is filled in from another copy</td></tr>
+  <tr><td>A ROM that ends early (EDTASM, 10 KB)</td><td>The empty address space after it reads as <code>$FF</code>: cut off, at the end of the real ROM</td></tr>
+  <tr><td>16 KB</td><td>All of it, padded with <code>$FF</code> to a full 16 K</td></tr>
+</table>
+<p>The list then shows the cartridge with <b>complete</b>, <b>repaired</b> (a lost
+block was covered by a copy) or a problem in red. Choose <b>Cartridge (.CCC)</b>
+and press <b>Save</b>: it goes into your <b>Cartridges</b> folder, named from the
+box beside it, and onto <code>/CARTS</code> at the next transfer. To try it
+straight away, start the emulator on the Emulator tab: the simulated card is
+made from the same folders, so it is in its CARTS menu.</p>
+
+<h4>When it does not work</h4>
+<table>
+  <tr><th>The program says</th><th>Do this</th></tr>
+  <tr><td>No CoCo blocks found</td><td>The cable, or the level: watch the level bar while the CoCo saves. Try the cable's other plug</td></tr>
+  <tr><td>Very quiet / clipping</td><td>Raise or lower the <b>Gain</b> and record again. Aim for peaks around −6 dBFS</td></tr>
+  <tr><td>Data line D<i>n</i> never changes</td><td>A data contact is dirty or taped over: clean the edge (a pencil eraser, then isopropyl alcohol), check the tape is only on pin 8, and record again</td></tr>
+  <tr><td>Data missing, INCOMPLETE</td><td>Blocks were lost and no copy covered them: record again, a little louder or quieter. Do not trust an incomplete image</td></tr>
+</table>
+<p>Bank-switched cartridges bigger than 16 KB (some CoCo 3 titles) show only
+their first 16 KB to BASIC and cannot be copied this way.</p>
+
+<div class="box"><p>Copy only cartridges you own, for your own use.</p></div>
+
+<h2 id="p-tape">Capturing tapes</h2>
+
+<p class="lede">The same tab copies cassette tapes — your own programs, or old
+tapes — and anything the CoCo saves with <code>CSAVE</code> or
+<code>CSAVEM</code>.</p>
+
+<ol>
+  <li>On the <b>Capture</b> tab choose <b>Tape</b>, pick the adapter and press
+  <b>Record</b>.</li>
+  <li>Press PLAY on the cassette player plugged into the adapter — or, on the
+  CoCo, <code>CSAVE "NAME"</code> for the BASIC program in memory, or
+  <code>CSAVEM "NAME",&amp;Hstart,&amp;Hend,&amp;Hexec</code> for machine code.</li>
+  <li>It stops by itself one second after the tones end (raise <b>Stop after</b>
+  for a tape with long gaps between programs), and decodes.</li>
+</ol>
+<p>A recording you already have — WAV, or FLAC or MP3 with <code>ffmpeg</code>
+installed — is decoded with <b>Open recording…</b>.</p>
+
+<h4>Saving what was on it</h4>
+<p>Every file found is listed with its type, addresses and size. Choose one (or
+<b>the whole tape</b>) and how to save it; each goes to the folder the card wants
+it in, which <b>Save to</b> shows and <b>Change…</b> changes:</p>
+<table>
+  <tr><th>Save as</th><th>Goes to</th><th>On the card</th></tr>
+  <tr><td>Tape (.CAS)</td><td>Your Tapes folder: one file, or the whole tape as one <code>.CAS</code></td><td><code>/TAPES</code>; on the machine, <code>CLOAD</code> or <code>CLOADM</code></td></tr>
+  <tr><td>On a disk (.BIN, .BAS, .DAT)</td><td>A disk image in your Disks folder: one you pick, or a new one. Machine code goes on as <code>NAME.BIN</code>, a program as <code>NAME.BAS</code>, data as <code>NAME.DAT</code></td><td><code>/DISKS</code>; on the machine, <code>LOADM "NAME"</code> or <code>RUN "NAME"</code></td></tr>
+  <tr><td>Cartridge (.CCC)</td><td>Your Cartridges folder. Only for a dump of <code>$C000</code></td><td><code>/CARTS</code></td></tr>
+</table>
+<p>Names are cut to eight letters and digits, as the machine shows them. A file
+of that name already there is not overwritten without asking.</p>
+
+<h2 id="p-levels">Recording levels</h2>
+
+<p>The adapter's <b>Gain</b> (0–35, 12 is 0 dB) sets how loud the CoCo is
+recorded; the program turns the adapter's automatic gain off, which would ruin
+the tones. Too quiet and the decoder loses blocks; too loud and the tops are
+clipped off.</p>
+<ul>
+  <li>Watch the level bar while the CoCo saves: the tones should sit between
+  about −20 and −6 dBFS, and the bar turns green when it hears them.</li>
+  <li>After each recording the log gives its peak level and whether any of it
+  clipped, with advice.</li>
+  <li>A CoCo's cassette output is small: most adapters need a gain of 12 to 25.
+  A real cassette player's headphone output usually needs less.</li>
+</ul>
+
+</body>
+</html>
