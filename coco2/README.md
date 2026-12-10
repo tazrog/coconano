@@ -118,7 +118,7 @@ any Linux PC and run `bash flash.sh flash`. `flash.sh` uses Gowin's
 `programmer_cli` if it finds one and otherwise `openFPGALoader`
 (`sudo apt install openfpgaloader`); `PROGRAMMER=gowin` or
 `PROGRAMMER=openfpgaloader` picks one. Released builds are attached to
-[GitHub releases](https://github.com/tazrog/coco2nano/releases).
+[GitHub releases](https://github.com/tazrog/coconano/releases).
 
 Once flashed, the board runs on its own from power-on.
 
