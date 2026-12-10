@@ -64,3 +64,6 @@ games/
 
 # Third-party reference material (datasheets, product photos) -- local only
 ref/
+
+# made from build.tcl by the Makefile (make fujinet)
+build_fujinet.tcl

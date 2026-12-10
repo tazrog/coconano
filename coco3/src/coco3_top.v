@@ -83,6 +83,12 @@ module coco3_top (
     input  wire        joy_btn2_right_n, // pin 30, JK1 pin 6
     input  wire        joy_btn2_left_n,  // pin 41, JK2 pin 6
 
+`ifdef FUJINET
+    // The bit-banger serial port on two header pins, for an ESP32 running
+    // FujiNet (docs/fujinet.md).  FujiNet edition only (src/edition_fujinet.v).
+    output wire        fuji_tx,      // pin 71, pad 38: PIA1 PA1, the CoCo's serial out
+    input  wire        fuji_rx,      // pin 72, pad 37: PIA1 PB0, the CoCo's serial in
+`endif
     output wire        audio_pwm,       // 1-bit sound, for a speaker
     output wire [5:0]  led,          // active low
 
@@ -1123,6 +1129,8 @@ module coco3_top (
     //   PA0     cassette data in        PA2-PA7  6-bit DAC
     //   CA2     cassette motor          CB2      sound enable
     //   PA1     serial out (printer)    PB0      printer BUSY
+    //   (FujiNet edition: PA1 also goes out on pin 71, and PB0 is pin 72,
+    //   the serial in, in place of the printer's BUSY)
     //   PB1     single-bit sound        PB2      RAM size (1 = 64K)
     //   PB3     CSS                     PB4-PB6  GM0-GM2      PB7  A/G
     // -----------------------------------------------------------------------
@@ -1130,6 +1138,25 @@ module coco3_top (
     wire       pia1_irq, pia1_cb2;
     wire [7:0] prn_byte;               // the virtual printer, below
     wire       prn_stb, prn_busy;
+    wire       pia1_pb0;               // the printer's BUSY, or FujiNet's serial in
+
+`ifdef FUJINET
+    // FujiNet on the bit-banger (docs/fujinet.md).  The ESP32 speaks
+    // DriveWire to the CoCo's own serial routines, which drive PA1 and poll
+    // PB0 bit by bit, so all the port needs is the two lines: PA1 out as it
+    // is written, idling high (mark) while PA1 is not an output, and the
+    // ESP32's TX into PB0 through two flops, since it comes from the ESP32's
+    // own clock.  Both are plain logic levels, high for mark, as the DevKitC
+    // build of FujiNet (fujinet-coco-devkitc) sends and expects them, with
+    // no inversion and no RS-232 levels.  The .cst gives pin 72 a pull-up,
+    // so with no ESP32 plugged in PB0 reads idle.
+    reg  [1:0] fuji_rx_s = 2'b11;
+    always @(posedge pclk) fuji_rx_s <= {fuji_rx_s[0], fuji_rx};
+    assign pia1_pb0 = fuji_rx_s[1];
+    assign fuji_tx  = pia1_pa_out[1] | ~pia1_pa_ddr[1];
+`else
+    assign pia1_pb0 = prn_busy;
+`endif
 
     pia6821 pia1 (
         .clk(pclk), .rst_n(coco_rst_n),
@@ -1137,7 +1164,7 @@ module coco3_top (
         .din(cpu_dout), .dout(pia1_dout), .e_falling(e_falling),
         .pa_in({7'd0, cas_in}), .pa_out(pia1_pa_out), .pa_ddr(pia1_pa_ddr),
         .ca1_in(1'b1), .ca2_out(pia1_ca2),
-        .pb_in({5'b00000, 1'b1, 1'b0, prn_busy}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
+        .pb_in({5'b00000, 1'b1, 1'b0, pia1_pb0}), .pb_out(pia1_pb_out), .pb_ddr(pia1_pb_ddr),
         // CB1 is the cartridge slot's CART line -- see the autostart block
         // above for why this is a single edge rather than the Q clock.
         // Not for a disk ROM.  A real disk controller cartridge does not drive
@@ -1436,7 +1463,8 @@ module coco3_top (
                         || act_trew;
 
     // The virtual printer is in the standard edition only: the 6309 one
-    // (NO_PRINTER, src/edition_6309.v) is full without it.
+    // (NO_PRINTER, src/edition_6309.v) is full without it, and the FujiNet
+    // one (src/edition_fujinet.v) uses PA1 for DriveWire.
     sd_store #(
 `ifdef NO_PRINTER
         .PRINTER(0)
@@ -1557,6 +1585,8 @@ module coco3_top (
     // Not in the 6309 edition (NO_PRINTER): the part is full there, so PB0,
     // the printer's BUSY line, reads ready and LLIST and PRINT #-2 run
     // through into nothing, as on a CoCo with no printer cable.
+    // Not in the FujiNet edition either (src/edition_fujinet.v): there PA1
+    // carries DriveWire, which would otherwise be filed as print jobs.
 `ifdef NO_PRINTER
     assign prn_stb  = 1'b0;
     assign prn_byte = 8'd0;

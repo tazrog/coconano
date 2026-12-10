@@ -656,6 +656,21 @@ two-line buffer, locked to it line for line (see that file's header).
 `sim/rtl/tb_dvi720.v` checks the lock and the scaling. To go back, flash
 the normal `impl/pnr/coco2.fs`.
 
+### The FujiNet edition
+
+```bash
+make fujinet          # impl/pnr/coco2_fujinet.fs
+make flash-fujinet    # or sram-fujinet, report-fujinet
+```
+
+The same machine with the CoCo's serial port, the bit-banger, brought out to
+two header pins for an ESP32-DevKitC running FujiNet: PIA1 PA1 on FPGA pin 71
+(header pad 38) and PIA1 PB0 on pin 72 (pad 37). The virtual printer is left
+out (`NO_PRINTER`), because PA1 carries DriveWire here. The wiring, the
+ESP32's speed resistors and its firmware are in
+[`docs/fujinet.md`](../docs/fujinet.md). **Written but not yet built or
+tested.**
+
 ---
 
 ## The emulator

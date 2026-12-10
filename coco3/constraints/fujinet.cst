@@ -1,0 +1,13 @@
+// --- FujiNet edition only: the bit-banger serial port -----------------------
+// The Makefile appends this to coco3.cst for the FujiNet edition (make
+// fujinet); the standard edition has no such ports.  See docs/fujinet.md.
+// Header pads 38 and 37, next to 3V3 (pad 36) and GND (pad 35).  These two
+// pins carried the old keyboard matrix and are free on the REV 6 board.
+// (Not 80 or 85: both are shared with the Nano's microSD slot.)
+// fuji_tx: PIA1 PA1, the CoCo's serial out -> the ESP32's RX (GPIO33)
+IO_LOC  "fuji_tx" 71;
+IO_PORT "fuji_tx" IO_TYPE=LVCMOS33 DRIVE=8;
+// fuji_rx: the ESP32's TX (GPIO21) -> PIA1 PB0, the CoCo's serial in.  The
+// pull-up holds it at idle (mark) with no ESP32 plugged in.
+IO_LOC  "fuji_rx" 72;
+IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;

@@ -13,8 +13,9 @@ all set up from FujiNet's CONFIG program on the CoCo.
 > **Status.** This is a plan written from FujiNet's source and Coconano's own
 > netlist, not a report of a working build. Three things have not been tried
 > on the bench yet, and each is marked where it comes up: the FPGA build that
-> brings the serial lines out, the signal polarity, and whether FujiDOS's
-> serial timing holds on the FPGA's 6809 at 57,600 and 115,200 baud.
+> brings the serial lines out (written, but not yet built), the signal
+> polarity, and whether FujiDOS's serial timing holds on the FPGA's 6809 at
+> 57,600 and 115,200 baud.
 
 ## How it fits together
 
@@ -306,21 +307,41 @@ Use a 5 V supply of at least 2 A. This has not been measured yet.
 
 ## The FPGA build
 
-> **This step does not exist yet.** The cores in this repository do not bring
-> the bit-banger out to pins. A FujiNet build of each core is needed first.
-> It is small, but it has not been written, built or tested.
+Each core has a **FujiNet edition**, a separate bitstream beside the standard
+one. The standard edition is unchanged. Build and load it from the core's
+folder, the same way as the standard one:
 
-What it has to do, in `coco2/src/coco2_top.v` (and the same in the CoCo 3
-core):
+```
+cd coco2               # or coco3
+make fujinet           # impl/pnr/coco2_fujinet.fs (coco3_fujinet.fs)
+make sram-fujinet      # try it: load it into the FPGA until power-off
+make flash-fujinet     # keep it: write it to the Nano's flash
+```
 
-- **Out:** drive pin 71 from PIA1 PA1, idling high when PA1 is not an output:
+> **Not yet built or tested.** This edition was written without the Gowin
+> tools, so it has not been through synthesis, place and route, or a
+> simulation. The first `make fujinet` is the first real check, and the
+> place to look is the fit: the CoCo 2 core is at 99% of the chip. This
+> edition drops the virtual printer's decoder and adds two flops and a gate,
+> so it should come out a little smaller than the standard one, but only a
+> build shows whether it places and routes.
+
+What the edition changes, all in `src/coco2_top.v` (and `src/coco3_top.v`)
+under `FUJINET` and `NO_PRINTER`, which `src/edition_fujinet.v` defines:
+
+- **Out, pin 71:** PIA1 PA1 as it is written, idling high (mark) whenever PA1
+  is not set as an output:
   `assign fuji_tx = pia1_pa_out[1] | ~pia1_pa_ddr[1];`
-- **In:** feed pin 72 into PIA1 PB0 in place of the virtual printer's BUSY:
-  in `pia1`'s `.pb_in`, `prn_busy` becomes `fuji_rx`.
-- **Turn the virtual printer off** in this build. It decodes every byte the
-  CoCo sends on PA1, so DriveWire traffic would otherwise be filed on the card
-  as print jobs in `/PRINTS`. FujiNet has its own printer.
-- **Constraints**, in `coco2/constraints/coco2.cst`:
+- **In, pin 72:** into PIA1 PB0, in place of the virtual printer's BUSY,
+  through two flops, because the ESP32's signal comes from its own clock.
+- **No virtual printer.** It decodes every byte the CoCo sends on PA1, so
+  DriveWire traffic would otherwise be filed on the card as print jobs in
+  `/PRINTS`, and on the CoCo 3 the menu has no PRINTS page, as in the 6309
+  edition. FujiNet has its own printer. `LLIST` and `PRINT #-2` go to
+  FujiNet instead, or nowhere when no DevKitC is plugged in.
+- **Constraints:** the two pins are in `constraints/fujinet.cst`. The
+  Makefile adds them to the core's own `.cst` for this edition only, so the
+  standard edition still has no such ports:
 
   ```
   IO_LOC  "fuji_tx" 71;
@@ -329,10 +350,13 @@ core):
   IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
   ```
 
-  The pull-up holds PB0 idle (high) when the DevKitC is unplugged.
+  The pull-up holds PB0 at idle when the DevKitC is unplugged.
 
-The CoCo 2 core is at 99% of the chip. Dropping the printer's decoder should
-free more than these few gates use, but that has to be confirmed by a build.
+Both lines are plain 3.3 V logic levels, high for mark, with no inversion.
+That is what the DevKitC build of FujiNet sends and expects, and it matches
+the levels Color BASIC itself writes to PA1. *It has not been checked against
+a running FujiNet.* If nothing comes through, polarity is the first suspect;
+see the bench checks below.
 
 ## FujiDOS
 
@@ -352,8 +376,8 @@ but has not been tried.*
 
 1. Wire the DevKitC, fit the speed resistors for the core you are running,
    and power the DevKitC.
-2. Power the Coconano board with the FujiNet build of the core loaded, and
-   pick FujiDOS from CARTS.
+2. Power the Coconano board with the core's FujiNet edition loaded
+   (`make sram-fujinet` or `make flash-fujinet`), and pick FujiDOS from CARTS.
 3. On first boot FujiNet opens its own WiFi access point for setup. Join it
    from a phone and give it your WiFi network; FujiNet's own documentation has
    the details.
@@ -368,15 +392,19 @@ below.
 
 In this order, on the CoCo 2 core first:
 
-1. **The console shows the right speed** after EN: the `57600 baud` line.
-2. **Bytes arrive.** With the console open, type `DOS` on the CoCo and watch
+1. **The edition builds.** `make fujinet` finishes and `make report-fujinet`
+   shows it fits. Load it with `make sram-fujinet`, and with no DevKitC
+   plugged in, check that BASIC, disks and the keyboard work as they do on
+   the standard edition.
+2. **The console shows the right speed** after EN: the `57600 baud` line.
+3. **Bytes arrive.** With the console open, type `DOS` on the CoCo and watch
    for DriveWire activity. If there is none, check the GND wire, then swap
    the TX and RX wires, then look at both lines on a scope or logic analyser:
    each should idle high.
-3. **CONFIG appears.** That proves the bit timing in both directions.
-4. **A disk mounts from a TNFS server** and a program loads from it.
-5. **Typing still works** during disk traffic, with no stuck or lost keys.
-6. Then the CoCo 3 core, with the resistors set for 115,200.
+4. **CONFIG appears.** That proves the bit timing in both directions.
+5. **A disk mounts from a TNFS server** and a program loads from it.
+6. **Typing still works** during disk traffic, with no stuck or lost keys.
+7. Then the CoCo 3 core, with the resistors set for 115,200.
 
 ## Sources
 

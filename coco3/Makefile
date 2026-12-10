@@ -12,6 +12,7 @@ GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(GW_
 
 .PHONY: all roms clean flash sram firmware report sim check fit fit-6309 \
         6309 flash-6309 sram-6309 firmware-6309 report-6309
+.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet
 
 all: impl/pnr/coco3.fs
 
@@ -95,6 +96,44 @@ flash-6309: 6309
 
 report-6309:
 	@python3 -c "s=open('impl/pnr/coco3_6309.rpt.txt').read();\
+	print(s[s.find('Resource Usage Summary'):][:1200])"
+
+# The FujiNet edition: the same machine with the bit-banger serial port on
+# header pads 38 and 37 (FPGA pins 71 and 72), for an ESP32-DevKitC running
+# FujiNet, and no virtual printer.  impl/pnr/coco3_fujinet.fs.  See
+# ../docs/fujinet.md.  build_fujinet.tcl and build/coco3_fujinet.cst are made
+# from build.tcl and coco3.cst every time, so the two editions are always the
+# same sources but for src/edition_fujinet.v (FUJINET and NO_PRINTER for
+# every file after it) and constraints/fujinet.cst (the two pins).
+fujinet: impl/pnr/coco3_fujinet.fs
+
+sram-fujinet: fujinet
+	FS=impl/pnr/coco3_fujinet.fs ./tools/flash.sh sram
+
+flash-fujinet: fujinet
+	FS=impl/pnr/coco3_fujinet.fs ./tools/flash.sh flash
+
+build/coco3_fujinet.cst: constraints/coco3.cst constraints/fujinet.cst
+	@mkdir -p build
+	cat constraints/coco3.cst constraints/fujinet.cst > $@
+
+build_fujinet.tcl: build.tcl Makefile
+	sed -e 's|^add_file -type verilog \./src/edition\.v$$|add_file -type verilog ./src/edition.v\nadd_file -type verilog ./src/edition_fujinet.v|' \
+	    -e 's|^add_file -type cst \./constraints/coco3\.cst$$|add_file -type cst ./build/coco3_fujinet.cst|' \
+	    -e 's|^set_option -output_base_name coco3$$|set_option -output_base_name coco3_fujinet|' \
+	    -e '1s|$$| -- FUJINET EDITION (made from build.tcl by the Makefile: do not edit)|' \
+	    build.tcl > $@
+	grep -q edition_fujinet $@ && grep -q coco3_fujinet.cst $@ && grep -q 'base_name coco3_fujinet$$' $@
+
+impl/pnr/coco3_fujinet.fs: $(RTL) src/edition_fujinet.v build_fujinet.tcl \
+                   build/coco3_fujinet.cst constraints/coco3.sdc \
+                   charrom.hex palette.hex
+	python3 tools/check_states.py
+	$(GW_ENV) $(GW_SH) build_fujinet.tcl
+	test impl/pnr/coco3_fujinet.fs -nt build_fujinet.tcl
+
+report-fujinet:
+	@python3 -c "s=open('impl/pnr/coco3_fujinet.rpt.txt').read();\
 	print(s[s.find('Resource Usage Summary'):][:1200])"
 
 # There is no ROM in the bitstream.  The CoCo 3's BASIC is Microsoft's and
