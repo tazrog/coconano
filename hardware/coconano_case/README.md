@@ -26,7 +26,7 @@ female end** (`EXT_FEM_*` in the script) before printing. The slack (about
 10 cm) loops in the bay between the clamp and H1's brace.
 
 The old round cable hole under the Pico's micro-USB, and the cradle under
-the Pico before it, are gone; `coconano_usbc_cradle.*` is no longer made.
+the Pico before it, are gone, and so are its files, `coconano_usbc_cradle.*`.
 
 **No window for the DevKitC's micro-USB** (2026-12-11): it isn't needed,
 so the west wall is plain (the lip runs its whole length). To reflash the
