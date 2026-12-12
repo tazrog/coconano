@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The case for the CoCo Nano board REV 6 (100 x 100 mm): a bottom half and a
+"""The case for the CoCo Nano board REV 7 (100 x 100 mm): a bottom half and a
 top half, tight to the board, a close-fitting window for every connector.
 
     python3 gen_coconano_case.py      writes coconano_case.scad / .stl (the bottom
@@ -47,9 +47,11 @@ The top has two groups of vent slots toward the rear, one over each half of
 the case, the slots running side to side, over the same band the old
 front-to-back slots covered.
 
-  rear   Pico micro-USB (the keyboard's OTG plug) over the USB-C power port,
+  rear   USB-C power (the extension's female end, in the west bay),
+         Pico micro-USB (the keyboard's OTG plug),
          Tang Nano HDMI over the DISPLAY button, JOY LEFT, JOY RIGHT
   right  PHONES, microSD card
+  left   nothing (the DevKitC's micro-USB window is gone, 2026-12-11: not needed)
   front  nothing (the RESET button is gone, 2026-11-25: Pause and End on the
          keyboard reset the machine)
 
@@ -59,13 +61,18 @@ the HDMI, the micro-USB and the DIN sockets, 0.8 mm at the microSD card, and
 0.5 mm round the DISPLAY button, which hangs 1.3 mm past the board's edge so
 its plunger stands out of the case for a fingertip.
 
-The USB-C power port.  The Nano's USB-C faces the front.  A 15 cm straight
-USB-C extension (male to female) plugs into it; its cable loops round in front
-of the Pico and back under it, and its FEMALE end lies on the board between
-the Pico's two header rows (the Pico stands 8.5 mm up on them), held in a
-printed cradle (coconano_usbc_cradle.stl) that wedges between the header rows
-under the Pico.  The female end's face is flush with the outside of the rear
-wall, in a window under the Pico's micro-USB: plug the power cable in there.
+The USB-C power port (2026-12-11).  The case runs 0.6 in (XW) further west
+than the board: a bay off the board's west edge.  The Nano's USB-C faces the
+front; a 90 degree USB-C extension (0.66 ft, right-angle male to straight
+female) plugs into it with the cable leaving west, runs west between the top
+half's H1 post and the DevKitC, drops into the bay and runs north along its
+floor (under H1's brace) to the female end, which lies at the bay's rear,
+its face flush with the outside of the rear wall, in line with the other
+connectors.  The female end is clamped between the halves: its centre is on
+the split, the bottom half has a block under it and the top half one over
+it, each with half the pocket, crush ribs, and a shoulder behind it for the
+strain relief.  The west wall has no window: the DevKitC's micro-USB
+is not brought out.
 
 Every check runs before anything is written; a failure writes nothing.
 """
@@ -103,7 +110,14 @@ TAB_FIT = 0.1    # the joystick tabs in the top half's notches: 0.1 at the sides
 ZB = FLOOR + STAND           # board underside
 ZT = ZB + PCB                # board top
 ZW = ZT + HEAD               # wall top = the lid's underside
-X0, X1 = -CLR - WALL, BW + CLR + WALL
+# THE WEST BAY (2026-12-11).  The case runs XW further west than the board, a
+# bay off its west edge for the USB-C power port: the female end of a 90
+# degree USB-C extension (0.66 ft), clamped between the halves at the bay's
+# rear, its port facing out of the rear wall in line with the other
+# connectors.  XLI is the inside face of the west wall.
+XW = 0.6 * 25.4
+XLI = -CLR - XW
+X0, X1 = XLI - WALL, BW + CLR + WALL
 # Reinforcement for the printed case.  Every thin place is three lines of a
 # 0.4 mm nozzle or more: the wall left where a plug's moulding needs the
 # outside thinned (KEEP; it was 1.0 mm, and 0.8 at the microSD card), which is
@@ -122,7 +136,7 @@ Y0, Y1 = -CLR - WALL, BH + CLR + WALL
 
 # --- the parts that meet a wall, and their windows ------------------------------
 # A window: (wall, shape, u, z, a, b, what, relief, keep)
-#   wall   'rear' (y = 0), 'front' (y = BH), 'right' (x = BW)
+#   wall   'rear' (y = 0), 'front' (y = BH), 'right' (x = BW), 'left' (x = 0)
 #   u      position along the wall in board mm (x for rear / front, y for right)
 #   z      height of the window's centre above the board's top
 #   shape  'rect': a x b, width x height;  'circle': radius a
@@ -139,22 +153,32 @@ def window(*a):
 i = window('rear', 'rect', px, 13.4, 10.0, 4.8, 'Pico micro-USB (keyboard OTG plug)', 3.0, KEEP)
 PARTS.append((i, px - 4.0, px + 4.0, 12.0, 14.8))
 FLUSH = {i: 'U2'}                        # sockets that stop at the board's edge: no part in the wall
-# The USB-C power port: the female end of a straight USB-C extension, lying on
-# the board between the Pico's header rows, its face flush with the outside of
-# the wall.  MEASURE YOURS: the window and the cradle are cut to these.
+NOSTEP = {i}                             # windows with nothing in the wall: their column splits on SPLIT,
+                                         # so a window wholly over it is whole in the top half
+# The USB-C power port (2026-12-11; it was a round hole for a cable run out
+# under the Pico, and before that a cradle under the Pico): a 90 degree USB-C
+# extension, its right-angle male end in the Nano's USB-C with the cable
+# leaving west, the cable run west between H1 and the DevKitC into the west
+# bay, and its straight FEMALE end lying in the bay's rear, along the west
+# wall, its face flush with the outside of the rear wall.  The housing's
+# centre is on the split, so the halves clamp it, half in each: the bottom
+# half's block under it, the top half's over it, a shoulder behind it for the
+# strain relief (so a plug pushed in pushes the housing against it) and crush
+# ribs in both halves of the pocket to grip it.  MEASURE YOURS: the pocket is
+# cut to these.
 EXT_FEM_W, EXT_FEM_H, EXT_FEM_L = 12.0, 6.5, 22.0   # the female end's metal housing
 EXT_SR_D = 7.0                           # its strain relief, behind the housing
 EXT_FACE = 0.0                           # its face, back from the wall's outside
-EXT_MALE_W, EXT_MALE_H, EXT_MALE_L = 12.0, 6.5, 34.0  # the male end, housing and strain relief, out of the Nano
-EXT_BEND = 8.0                           # the cable's tightest bend, out of the male end
-# The power cable's exit: a round hole, 1 mm over the DISPLAY button's 5 mm,
-# for the 90 degree USB-C cable run out under the Pico (it was a 12.7 x 7.2 mm
-# window for the extension's female end, 2026-11-26).  Its centre is near
-# the split, so it is split on it: the cable lies in the bottom half's half of
-# the hole and the top half closes over it.  A cable up to CABLE_D fits.
-CABLE_HOLE, CABLE_Z, CABLE_D = 6.0, 2.6, 5.0
-i = window('rear', 'circle', px, CABLE_Z, CABLE_HOLE / 2, 0, 'USB-C cable exit', 0, 0)
-PARTS.append((i, px - CABLE_D / 2, px + CABLE_D / 2, CABLE_Z - CABLE_D / 2, CABLE_Z + CABLE_D / 2))
+EXT_RA_W, EXT_RA_L, EXT_RA_Z = 11.0, 7.6, (11.4, 17.1)  # the right-angle male end, past the Nano's edge, and its height
+CABLE_D = 5.0                            # the extension's cable, thickest
+UC = (XLI + -CLR) / 2                    # the female end's centre line: the middle of the bay
+FEM_CLR, FEM_RIB = 0.15, 0.3             # pocket clearance round the housing; crush ribs (0.15 into it)
+CL_SHOULDER = 5.0                        # the clamp behind the housing, the strain relief's channel through it
+CL_E = -0.3                              # the clamp's east face: 0.3 clear of the board's edge
+CL_Y1 = -CLR - WALL + EXT_FACE + EXT_FEM_L + FEM_CLR + CL_SHOULDER   # the clamp's south end
+i = window('rear', 'rect', UC, SPLIT, EXT_FEM_W + 0.8, EXT_FEM_H + 0.7, 'USB-C power (extension female end)', 0, 0)
+PARTS.append((i, UC - EXT_FEM_W / 2, UC + EXT_FEM_W / 2, SPLIT - EXT_FEM_H / 2, SPLIT + EXT_FEM_H / 2))
+CORNER_OK = {i}                          # backed by the clamp, solid to the corner: no sliver
 # Tang Nano HDMI, 15 x 6 mm at 12.6-18.6 mm up
 i = window('rear', 'rect', nx, 15.6, 17.0, 8.0, 'Tang Nano HDMI', 3.0, KEEP)
 PARTS.append((i, nx - 7.5, nx + 7.5, 12.6, 18.6))
@@ -200,6 +224,16 @@ cy = at('J5')[1] + 8.877 + SD_SHIFT
 i = window('right', 'rect', cy, 2.75, 13.0, 3.9, 'microSD card', 4.0, KEEP)
 PARTS.append((i, cy - 5.5, cy + 5.5, 1.75, 3.55))
 
+# the FujiNet ESP32-DevKitC (REV 7), in the board's south-west corner.  It
+# stands as the Pico does: 8.5 mm sockets and its own 2.5 mm pin plastic put
+# its underside 11.0 mm up; its board is 1.6 mm.  Its micro-USB faces the
+# west wall, but the case has NO window for it (2026-12-11, at the owner's
+# word: not needed); since the west bay it is 15 mm in from that wall anyway.
+# Unplug the DevKitC, or open the case, to reach it.
+DK_UNDER, DK_PCB = 11.0, 1.6
+DK_TOP = DK_UNDER + DK_PCB + 3.4                 # the WROVER module's shield, the tallest thing on it
+RECESSED = set()                                 # parts behind the wall, across the bay (none now)
+
 def extent(w):                   # u0, u1, z0, z1 of a window
     wall, shape, u, z, a, b = w[:6]
     if shape == 'circle':
@@ -209,7 +243,7 @@ def extent(w):                   # u0, u1, z0, z1 of a window
 # windows on one wall that overlap along it share one slot (a COLUMN): from
 # the lowest window's centre up to the top of the wall, as wide as all of them
 cols = []
-for wall in ('rear', 'front', 'right'):
+for wall in ('rear', 'front', 'right', 'left'):
     ws = sorted((extent(w)[0], extent(w)[1], k) for k, w in enumerate(W) if w[0] == wall)
     for u0, u1, k in ws:
         if cols and cols[-1][0] == wall and u0 < cols[-1][2]:
@@ -223,7 +257,7 @@ POST = 2.5
 COL = []
 for wall, u0, u1, ks in cols:
     zb = min(W[k][3] for k in ks)
-    if abs(zb - SPLIT) <= SNAP:
+    if abs(zb - SPLIT) <= SNAP or all(k in NOSTEP for k in ks):
         zb = SPLIT                       # split on the line itself: no step
     COL.append((wall, u0 - POST, u1 + POST, zb, ks))
 # two steps at the same height closer than STEP_JOIN become one, level between
@@ -300,6 +334,8 @@ def part_hw(w, part, h):         # half-width of the part at height h (0 outside
 for part in PARTS:
     k, u0, u1, z0, z1 = part
     w = W[k]; s = [c for c in COL if k in c[4]][0][3]
+    if k in RECESSED:
+        continue                         # behind the wall, across the bay: the halves never meet it
     if k in FLUSH:
         # nothing of it is in the wall, so the halves go past it whatever
         # the split; checked from the module's courtyard
@@ -326,12 +362,15 @@ def cut(c):
     e = [extent(W[k]) for k in c[4]]
     return (max(c[1], min(a[0] - W[k][7] for a, k in zip(e, c[4]))),
             min(c[2], max(a[1] + W[k][7] for a, k in zip(e, c[4]))))
-for wall in ('rear', 'front', 'right'):
-    sp = sorted(cut(c) for c in COL if c[0] == wall)
+for wall in ('rear', 'front', 'right', 'left'):
+    cs = sorted((cut(c), c) for c in COL if c[0] == wall)
+    sp = [s_ for s_, c in cs]
     for (a0, a1), (b0, b1) in zip(sp, sp[1:]):
         if b0 - a1 < 3.0: fails.append('%s wall: %.1f mm sliver between slots' % (wall, b0 - a1))
-    end = BH if wall == 'right' else BW
-    if sp and (sp[0][0] < 3.0 or end - sp[-1][1] < 3.0): fails.append('%s wall: slot too near a corner' % wall)
+    start, end = (0.0, BH) if wall in ('right', 'left') else (-XW, BW)   # the rear and front run on across the bay
+    ok = lambda c: any(k in CORNER_OK for k in c[4])
+    if cs and ((sp[0][0] - start < 3.0 and not ok(cs[0][1])) or (end - sp[-1][1] < 3.0 and not ok(cs[-1][1]))):
+        fails.append('%s wall: slot too near a corner' % wall)
 # 4b. nothing thinner than three lines of a 0.4 mm nozzle where the wall is
 #     thinned for a plug, and the rounded slot corners clear of every part
 #     that slides down past them
@@ -349,23 +388,35 @@ if SPLIT < 1.0:
 # 5. standoffs clear of every pad under the board
 for i, (hx, hy) in enumerate(HOLES):
     for ref, f in FP.items():
-        if ref == 'H%d' % (i + 1) or ref in ('U1', 'U2'):
+        if ref == 'H%d' % (i + 1) or ref in ('U1', 'U2', 'U4'):
             continue                     # modules stand 8.5 mm up: the standoff is under the board anyway
         for p in f['pads']:
             dx, dy = p['at'][0] - OFF - hx, p['at'][1] - OFF - hy
             if (dx * dx + dy * dy) ** 0.5 < SO_D / 2 + max(p['w'], p['h']) / 2 + 0.3:
                 fails.append('standoff H%d touches %s pad %s' % (i + 1, ref, p['num']))
 # 6. the lid's posts come down onto the board: clear of every part's courtyard,
-#    and of the extension's straight male end in the Nano's USB-C (from 27.9 mm
-#    south of the Nano's centre) and its cable, which loops round from it in
-#    front of the Pico and back under it (not footprints)
+#    and of the extension's right-angle male end in the Nano's USB-C (from
+#    27.9 mm south of the Nano's centre) and its cable (not footprints): west
+#    from the plug in a corridor between the top half's H1 post and the
+#    DevKitC, then north up the west bay, on its floor under H1's brace, to the
+#    female end's clamp
 ncx, ncy = at('U1')
 PLUG_Y = ncy + 27.9
-PICO_FRONT = box('U2')[3]
-EXTRA = {'USB-C plug': (ncx - EXT_MALE_W / 2, ncx + EXT_MALE_W / 2, PLUG_Y, PLUG_Y + EXT_MALE_L),
-         'USB-C cable': (px - 2.5, ncx + EXT_MALE_W / 2, PICO_FRONT, PLUG_Y + EXT_MALE_L + EXT_BEND)}
-if PLUG_Y + EXT_MALE_L + EXT_BEND > BH + CLR:
-    fails.append('USB-C extension: no room for the cable to turn past the male end')
+H1X, H1Y = HOLES[0]
+CORR_Y0, CORR_Y1 = H1Y + POST_MAX / 2 + 0.3, box('U4')[2]     # the corridor, south of H1, north of the DevKitC
+EXTRA = {'USB-C plug': (ncx - EXT_RA_W / 2, ncx + EXT_RA_W / 2, PLUG_Y, PLUG_Y + EXT_RA_L),
+         'USB-C cable': (XLI, ncx, CORR_Y0, CORR_Y1),
+         'USB-C clamp': (XLI, CL_E, -CLR, CL_Y1)}
+if CORR_Y1 - CORR_Y0 < CABLE_D + 1.0:
+    fails.append('USB-C cable: only %.1f mm between H1 and the DevKitC' % (CORR_Y1 - CORR_Y0))
+if ZT + 0.5 - FLOOR < CABLE_D + 0.5:
+    fails.append('USB-C cable: no room for it on the bay floor under H1\'s brace')
+if (CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)) < KEEP:
+    fails.append('USB-C clamp: its east wall is under %.1f mm' % KEEP)
+if ZT + SPLIT - EXT_FEM_H / 2 - FEM_CLR - FLOOR < 1.5:
+    fails.append('USB-C clamp: under 1.5 mm of floor under the female end')
+if UC - EXT_FEM_W / 2 - FEM_CLR < XLI:
+    fails.append('USB-C clamp: the female end does not fit the bay')
 #    Each post is as thick as its neighbours allow, from POST_D up to
 #    POST_MAX, so the screw's pilot has as much plastic round it as there is
 #    room for.
@@ -395,7 +446,7 @@ WEBS = []                        # (post, sides, (x0, x1, y0, y1) below the lip,
 def brace(i, sides, w, inset):
     hx, hy = HOLES[i]
     x0, x1, y0, y1 = hx - w / 2, hx + w / 2, hy - w / 2, hy + w / 2
-    if 'left' in sides:  x0 = -CLR + inset
+    if 'left' in sides:  x0 = XLI + inset         # across the west bay, over the cable on its floor
     if 'right' in sides: x1 = BW + CLR - inset
     if 'rear' in sides:  y0 = -CLR + inset
     if 'front' in sides: y1 = BH + CLR - inset
@@ -479,7 +530,8 @@ if PILOT_DEPTH > HEAD - 2.0:
 if HEAD - RIB_H < TALLEST + 0.5:
     fails.append('ribs under the lid come within %.1f mm of the DIN sockets' % (HEAD - RIB_H - TALLEST))
 TALL = [(box('J1'), 19.5), (box('J2'), 19.5), ((nx - 7.5, nx + 7.5, 0.0, 12.5), 18.6)]
-TALL += [(box('U1'), 15.9), (EXTRA['USB-C plug'], 14.25 + EXT_MALE_H / 2)]   # the Nano's USB-C end, and the plug in it
+TALL += [(box('U1'), 15.9), (EXTRA['USB-C plug'], EXT_RA_Z[1])]              # the Nano's USB-C end, and the plug in it
+TALL += [(box('U4'), DK_TOP)]                                                  # the DevKitC (REV 7)
 for i, (hx, hy) in enumerate(HOLES):
     for (l, rr, t, b), h in TALL:
         fh, fd = (LONE_FLARE_H, LONE_FLARE_D) if i in LONE else (FLARE_H, FLARE_D)
@@ -498,40 +550,10 @@ VENT_GROUPS = ((VENT_X[0], BW / 2 - VENT_GAP / 2), (BW / 2 + VENT_GAP / 2, VENT_
 for i, (hx, hy) in enumerate(HOLES):
     if VENT_Y[0] - PD[i] / 2 - 1 < hy < VENT_Y[1] + PD[i] / 2 + 1:
         fails.append('vents over the lid post at H%d' % (i + 1))
-# 11. the USB-C cradle: a block that wedges between the Pico's two header rows
-#     under the Pico, with a tunnel along it, open underneath, for the
-#     extension's female end.  The housing lies on the board; its back stops on
-#     a shoulder, so pushing a plug in pushes it against the cradle, and the
-#     cradle's own back sits against the rear wall, so pulling a plug out pulls
-#     it against the wall.  Crush ribs on its sides bite into the header
-#     bodies; crush ribs in the tunnel's roof press the housing onto the
-#     board; pips on its top meet the Pico's underside, so the Pico, pressed
-#     home, clamps the lot.
-HDR_X = sorted(set(round(q['at'][0] - OFF, 3) for q in FP['U2']['pads'] if q['num']))
-HDR_BODY = 2.54                          # a female header's width
-PICO_UNDER = 11.0                        # the Pico's underside over the board: 8.5 mm sockets + its 2.5 mm pin plastic
-HDR_GAP = HDR_X[-1] - HDR_X[0] - HDR_BODY
-CR_W = HDR_GAP - 0.3                     # the cradle's body, 0.15 clear of each header row
-CR_RIB = 0.3                             # side crush ribs: 0.15 into each header body
-CR_GAP = 0.2                             # its back to the wall's inside face
-CR_TUN_W = EXT_FEM_W + 0.3               # the tunnel: the housing with a little play side to side
-CR_TUN_H = EXT_FEM_H + 0.1               #   and over it, less the roof ribs
-CR_ROOF_RIB = 0.3                        # roof ribs: the housing lifts the cradle 0.2 on them
-CR_LIFT = CR_ROOF_RIB - 0.1
-CR_TOP = PICO_UNDER - CR_LIFT - 0.15     # the cradle's top, standing on the board: 0.15 under the Pico when lifted
-CR_PIP = 0.3                             # pips on top: 0.15 into the Pico's underside
-CR_SHOULDER = 5.0                        # the block behind the housing
-CR_SR_W = EXT_SR_D + 0.6                 # the strain relief's channel through it
-CR_TUN_L = EXT_FEM_L - (WALL + CR_GAP) + EXT_FACE   # the housing's length inside the cradle
-CR_L = CR_TUN_L + CR_SHOULDER
-if (CR_W - CR_TUN_W) / 2 < 1.0:
-    fails.append('USB-C cradle: the female end (%.1f mm) leaves under 1 mm of cradle wall between the header rows (%.2f mm)' % (EXT_FEM_W, HDR_GAP))
-if CR_TOP - CR_TUN_H < 1.5:
-    fails.append('USB-C cradle: under 1.5 mm of roof over the female end under the Pico')
-if CR_SR_W > CR_TUN_W - 2.0:
-    fails.append('USB-C cradle: the shoulder behind the female end is under 1 mm')
-if abs(px - (HDR_X[0] + HDR_X[-1]) / 2) > 0.01:
-    fails.append('USB-C cradle: the port window is not centred between the Pico\'s header rows')
+# 11. (the USB-C cradle under the Pico is gone, 2026-12-11: the clamp in the
+#     west bay, checked in 6, holds the extension's female end now)
+if EXT_SR_D + 0.6 > EXT_FEM_W - 2.0:
+    fails.append('USB-C clamp: the shoulder behind the female end is under 1 mm')
 
 # 12. THE OVERLAP.  The inner LIP_T of the bottom half's wall carries on up
 #     past the split as a LIP, everywhere a window's slot does not cross the
@@ -551,11 +573,12 @@ LIP_MIN = 6.0                    # a stretch shorter than this, between two slot
 ZS = ZT + SPLIT
 LIP_TOP = ZS + LIP_H
 LENGTH = {'rear': BW, 'front': BW, 'right': BH, 'left': BH}
+LO = {'rear': XLI, 'front': XLI, 'right': -CLR, 'left': -CLR}   # each wall's inside corner at its low end
 def lip_runs(wall, m):
     # the stretches of lip on a wall, in board mm along it, the windows'
     # slots (less a margin) cut out, and the short stretches dropped; a
     # stretch that reaches a corner runs on round it
-    lo, hi = -CLR - WALL, LENGTH[wall] + CLR + WALL
+    lo, hi = LO[wall] - WALL, LENGTH[wall] + CLR + WALL
     cuts = sorted((c[1] - mm, c[2] + mm) for c in COL if c[0] == wall
                   for mm in [LIP_STEP_M if c in STEPS or any(W[k][7] for k in c[4]) else LIP_M])
     runs, a = [], lo
@@ -564,10 +587,10 @@ def lip_runs(wall, m):
         a = max(a, c1)
     if a < hi: runs.append([a, hi])
     # (a stretch into a corner is measured to the inside corner)
-    runs = [r for r in runs if min(r[1], LENGTH[wall] + CLR) - max(r[0], -CLR) >= LIP_MIN]
+    runs = [r for r in runs if min(r[1], LENGTH[wall] + CLR) - max(r[0], LO[wall]) >= LIP_MIN]
     return [(r0 + (m if r0 != lo else 0), r1 - (m if r1 != hi else 0)) for r0, r1 in runs]
 def lip_gaps(wall, m):                   # the complement: where there is no lip
-    lo, hi = -CLR - WALL - 1, LENGTH[wall] + CLR + WALL + 1
+    lo, hi = LO[wall] - WALL - 1, LENGTH[wall] + CLR + WALL + 1
     out, a = [], lo
     for r0, r1 in lip_runs(wall, m):
         if r0 > a: out.append((a, r0))
@@ -604,7 +627,7 @@ if LIP_TOP + 0.2 > ZW - 3.0:
     fails.append('overlap: the lip runs too near the top')
 # the webs from the top half's posts come down beside the lip: clear of it
 for i, sides, (x0, x1, y0, y1), w in WEBS:
-    if min(x0 + CLR, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
+    if min(x0 - XLI, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
         fails.append('overlap: the brace from H%d meets the lip' % (i + 1))
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
@@ -618,6 +641,7 @@ WMAP = {
     'rear':  '[[1,0,0,0],[0,0,1,%.3f],[0,1,0,0],[0,0,0,1]]' % (BH + CLR - 0.5),
     'front': '[[1,0,0,0],[0,0,-1,%.3f],[0,1,0,0],[0,0,0,1]]' % (-CLR + 0.5),
     'right': '[[0,0,1,%.3f],[-1,0,0,%.3f],[0,1,0,0],[0,0,0,1]]' % (BW + CLR - 0.5, BH),
+    'left':  '[[0,0,-1,%.3f],[-1,0,0,%.3f],[0,1,0,0],[0,0,0,1]]' % (XLI + 0.5, BH),
 }
 def shape2d(w, grow=0.0):
     wall, shape, u, z, a, b = w[:6]
@@ -673,7 +697,7 @@ WL = {
     'rear':  '[[1,0,0,0],[0,1,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (BH + CLR),
     'front': '[[1,0,0,0],[0,-1,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (-CLR),
     'right': '[[0,1,0,%.3f],[-1,0,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (BW + CLR, BH),
-    'left':  '[[0,-1,0,%.3f],[-1,0,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (-CLR, BH),
+    'left':  '[[0,-1,0,%.3f],[-1,0,0,%.3f],[0,0,1,0],[0,0,0,1]]' % (XLI, BH),
 }
 def wall_box(wall, u0, u1, e0, e1, z0, z1):
     return 'multmatrix(%s) translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
@@ -686,8 +710,8 @@ def ring(inner, outer, z0, z1):          # a band round the inside of the walls,
     return ('translate([0, 0, %.3f]) linear_extrude(%.3f) difference() { '
             'offset(r = %.3f) translate([%.3f, %.3f]) square([%.3f, %.3f]); '
             'offset(delta = %.3f) translate([%.3f, %.3f]) square([%.3f, %.3f]); }' % (
-                z0, z1 - z0, outer, -CLR, -CLR, BW + 2 * CLR, BH + 2 * CLR,
-                inner, -CLR, -CLR, BW + 2 * CLR, BH + 2 * CLR))
+                z0, z1 - z0, outer, XLI, -CLR, BW + CLR - XLI, BH + 2 * CLR,
+                inner, XLI, -CLR, BW + CLR - XLI, BH + 2 * CLR))
 def lip(cut):
     # the bottom half's lip (cut = False), its top edges chamfered in three
     # 0.2 mm steps (as the slicer would lay them), or the room the top half
@@ -728,7 +752,7 @@ body = ['module body() {',
         '  difference() {',
         '    ' + outline(ZW + LID),
         '    translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-            -CLR, -CLR, FLOOR, BW + 2 * CLR, BH + 2 * CLR, ZW - FLOOR),
+            XLI, -CLR, FLOOR, BW + CLR - XLI, BH + 2 * CLR, ZW - FLOOR),
         '    // the windows']
 body += ['    ' + in_wall(w[0], shape2d(w), 0.0, WALL + 1.5) + '  // ' + w[6] for w in W]
 body += ['    // pockets in the inside face for the buttons\' bodies']
@@ -741,6 +765,44 @@ body += ['  }', '}']
 body += ['module lower0() {'] + ['  ' + l for l in lower(0.0)] + ['}',
          'module lower1() {'] + ['  ' + l for l in lower(FIT)] + ['}']
 
+# THE USB-C CLAMP, in the west bay's rear: a block in each half, meeting on
+# the split, with the female end's pocket half in each.  Board coordinates
+# (y south) mapped to OpenSCAD's (Y = BH - y).
+def bx(x0, x1, y0, y1, z0, z1):
+    return 'translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (x0, BH - y1, z0, x1 - x0, y1 - y0, z1 - z0)
+ZS_ = ZT + SPLIT
+FEM_Y1 = -CLR - WALL + EXT_FACE + EXT_FEM_L       # the housing's back
+PH = EXT_FEM_H / 2 + FEM_CLR                      # the pocket's half height
+def fem_pocket():
+    hw = EXT_FEM_W / 2 + FEM_CLR
+    return [bx(UC - hw, UC + hw, -CLR - WALL - 1.0, FEM_Y1 + FEM_CLR, ZS_ - PH, ZS_ + PH),
+            # the strain relief's channel through the shoulder, round
+            'translate([%.3f, %.3f, %.3f]) rotate([90, 0, 0]) cylinder(d = %.3f, h = %.3f);' % (
+                UC, BH - FEM_Y1 + 0.5, ZS_, EXT_SR_D + 0.6, CL_SHOULDER + 2.0),
+            # a lead-in round the pocket's mouth at the outside of the wall
+            'translate([%.3f, %.3f, %.3f]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [%.4f, %.4f]) square([%.3f, %.3f], center = true);' % (
+                UC, BH + CLR + WALL - 0.6, ZS_, (2 * hw) / (2 * hw + 1.2), (2 * PH) / (2 * PH + 1.2), 2 * hw + 1.2, 2 * PH + 1.2)]
+def fem_ribs(top):
+    # crush ribs along the pocket's floor (bottom half) or roof (top half)
+    z = ZS_ + PH if top else ZS_ - PH
+    return ['translate([%.3f, %.3f, %.3f]) rotate([90, 0, 0]) cylinder(d = %.3f, h = %.3f, $fn = 16);' % (
+        UC + dx, BH + CLR - 1.0, z, 2 * FEM_RIB, FEM_Y1 - (-CLR) - 2.5) for dx in (-EXT_FEM_W / 4, EXT_FEM_W / 4)]
+# the bottom block: floor to the split, fused into the west and rear walls
+clamp_lo = ['// the USB-C clamp, bottom half: the block under the female end',
+            'union() { difference() { ' + bx(XLI - 0.5, CL_E, -CLR - 0.5, CL_Y1, FLOOR - 0.01, ZS_)
+            + ' ' + ' '.join(fem_pocket()) + ' } ' + ' '.join(fem_ribs(False)) + ' }']
+# the top block: the split to the top, clear of the bottom half's lip on the
+# west wall (which is the inner LIP_T of the wall itself: 0.3 for the snap
+# catch's flex inward and 0.15 more) up to the lip's top, then into the wall
+LIP_ROOM = 0.45
+clamp_hi = ['      // the USB-C clamp, top half: the block over the female end',
+            '      union() { difference() { union() { '
+            + bx(XLI + LIP_ROOM, CL_E, -CLR - 0.5, CL_Y1, ZS_, ZW + 0.01) + ' '
+            + bx(XLI - 0.5, CL_E, -CLR - 0.5, CL_Y1, LIP_TOP + 0.3, ZW + 0.01)
+            + ' } ' + ' '.join(fem_pocket()) + ' } ' + ' '.join(fem_ribs(True)) + ' }']
+if UC - EXT_FEM_W / 2 - FEM_CLR < XLI + LIP_ROOM + 0.8:
+    print('CASE CHECK FAILED:\n  USB-C clamp: the female end does not clear the west wall\'s lip'); sys.exit(1)
+
 tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_case.py; edit that, not this',
         '$fn = 64;'] + body + [
         '// everything, less the screws\' holes: clearance right through the floor,',
@@ -749,15 +811,15 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_c
         'union() {',
         'intersection() { body(); lower0(); }',
         '// the snap catches: a ridge on the lip near each rear corner'] + [
-        wall_prism(wall, u0, u1, snap_profile(0.0)) for wall, u0, u1 in SNAPS] + [
+        wall_prism(wall, u0, u1, snap_profile(0.0)) for wall, u0, u1 in SNAPS] + clamp_lo + [
     '// a fillet along the inside of every wall at the floor, under the board',
     'intersection() {',
-    '  translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (-CLR, -CLR, FLOOR - 0.01, BW + 2 * CLR, BH + 2 * CLR, BEAD + 0.01),
+    '  translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (XLI, -CLR, FLOOR - 0.01, BW + CLR - XLI, BH + 2 * CLR, BEAD + 0.01),
     '  difference() {',
-    '    translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (-CLR, -CLR, FLOOR - 0.01, BW + 2 * CLR, BH + 2 * CLR, BEAD),
+    '    translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (XLI, -CLR, FLOOR - 0.01, BW + CLR - XLI, BH + 2 * CLR, BEAD),
     '    hull() {',
-    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (-CLR + BEAD, -CLR + BEAD, FLOOR - 0.01, BW + 2 * CLR - 2 * BEAD, BH + 2 * CLR - 2 * BEAD),
-    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (-CLR, -CLR, FLOOR + BEAD, BW + 2 * CLR, BH + 2 * CLR),
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (XLI + BEAD, -CLR + BEAD, FLOOR - 0.01, BW + CLR - XLI - 2 * BEAD, BH + 2 * CLR - 2 * BEAD),
+    '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, 0.01]);' % (XLI, -CLR, FLOOR + BEAD, BW + CLR - XLI, BH + 2 * CLR),
     '    }',
     '  }',
     '}',
@@ -810,15 +872,15 @@ lid = body + ['module lid() {',
     '      // of the vent band, and between its two groups',
     '      difference() {',
     '        translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        -CLR, -CLR, ZW - RIB_H, BW + 2 * CLR, BH + 2 * CLR, RIB_H + 0.01),
+        XLI, -CLR, ZW - RIB_H, BW + CLR - XLI, BH + 2 * CLR, RIB_H + 0.01),
     '        translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        -CLR + RIB_T, -CLR + RIB_T, ZW - RIB_H - 1, BW + 2 * CLR - 2 * RIB_T, BH + 2 * CLR - 2 * RIB_T, RIB_H + 2),
+        XLI + RIB_T, -CLR + RIB_T, ZW - RIB_H - 1, BW + CLR - XLI - 2 * RIB_T, BH + 2 * CLR - 2 * RIB_T, RIB_H + 2),
     '      }'] + [
     '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        -CLR, BH - yb - RIB_T / 2, ZW - RIB_H, BW + 2 * CLR, RIB_T, RIB_H + 0.01)
+        XLI, BH - yb - RIB_T / 2, ZW - RIB_H, BW + CLR - XLI, RIB_T, RIB_H + 0.01)
     for yb in (VENT_Y[0] - 1.5, VENT_Y[1] + 1.5)] + [
     '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        BW / 2 - RIB_T / 2, BH - VENT_Y[1] - 1.5, ZW - RIB_H, RIB_T, VENT_Y[1] - VENT_Y[0] + 3.0, RIB_H + 0.01),
+        BW / 2 - RIB_T / 2, BH - VENT_Y[1] - 1.5, ZW - RIB_H, RIB_T, VENT_Y[1] - VENT_Y[0] + 3.0, RIB_H + 0.01)] + clamp_hi + [
     '    }']
 lid += ['    // the grooves the snap ridges on the bottom half click into'] + [
     '    ' + wall_prism(wall, u0 - 0.5, u1 + 0.5, snap_profile(SNAP_CLR)) for wall, u0, u1 in SNAPS] + [
@@ -838,44 +900,8 @@ lid_print = ['// CoCo Nano REV 6 case, the top half as it prints: top down, wall
              '$fn = 64;'] + lid + [
              'translate([0, %.3f, %.3f]) rotate([180, 0, 0]) lid();' % (Y0 + Y1, ZW + LID)]
 
-# the USB-C cradle, standing as it prints and as it sits on the board: x across
-# the Pico (0 between its header rows), y from the cradle's back (against the
-# rear wall) toward the front, z up from the board.  The tunnel's roof bridges
-# the housing; no supports.
-def ribs_x(x, n, y0, y1):                # n vertical crush ribs along one side
-    pitch = (y1 - y0) / n
-    return ['  translate([%.3f, %.3f, 0]) cylinder(d = %.3f, h = %.3f, $fn = 16);' % (
-        x, y0 + pitch * (j + 0.5), 2 * CR_RIB, CR_TOP) for j in range(n)]
-cradle = ['// CoCo Nano REV 6: the cradle for the USB-C extension\'s female end, under the',
-          '// Pico between its header rows -- generated by gen_coconano_case.py; edit that, not this',
-          '// Print as it comes (it stands as it sits on the board): PLA or PETG, 0.2 mm, no supports.',
-          '$fn = 48;',
-          'union() {',
-          '  difference() {',
-          '    translate([%.3f, 0, 0]) cube([%.3f, %.3f, %.3f]);' % (-CR_W / 2, CR_W, CR_L, CR_TOP),
-          '    // the tunnel for the housing, open underneath and at the back',
-          '    translate([%.3f, -1, -1]) cube([%.3f, %.3f, %.3f]);' % (-CR_TUN_W / 2, CR_TUN_W, CR_TUN_L + 1, CR_TUN_H + 1),
-          '    // the strain relief\'s channel through the shoulder, round-topped',
-          '    hull() {',
-          '      translate([%.3f, %.3f, -1]) cube([%.3f, %.3f, %.3f]);' % (-CR_SR_W / 2, CR_TUN_L - 1, CR_SR_W, CR_SHOULDER + 2, 1 + EXT_SR_D / 2),
-          '      translate([0, %.3f, %.3f]) rotate([-90, 0, 0]) cylinder(d = %.3f, h = %.3f);' % (CR_TUN_L - 1, EXT_SR_D / 2 + 0.1, CR_SR_W, CR_SHOULDER + 2),
-          '    }',
-          '    // a lead-in on the tunnel\'s mouth',
-          '    translate([0, -0.01, 0]) rotate([-90, 0, 0]) linear_extrude(0.81, scale = [%.4f, 1]) translate([%.3f, %.3f]) square([%.3f, %.3f]);' % (
-              CR_TUN_W / (CR_TUN_W + 1.2), -(CR_TUN_W + 1.2) / 2, -CR_TUN_H, CR_TUN_W + 1.2, CR_TUN_H + 1),
-          '  }',
-          '  // crush ribs on the sides, into the header rows']
-cradle += ribs_x(-CR_W / 2, 3, 1.0, CR_L - 1.0) + ribs_x(CR_W / 2, 3, 1.0, CR_L - 1.0)
-cradle += ['  // crush ribs in the tunnel\'s roof, onto the housing'] + [
-    '  translate([%.3f, %.3f, %.3f]) rotate([-90, 0, 0]) cylinder(d = %.3f, h = %.3f, $fn = 16);' % (
-        x, 1.5, CR_TUN_H, 2 * CR_ROOF_RIB, CR_TUN_L - 2.5) for x in (-CR_TUN_W / 4, CR_TUN_W / 4)]
-cradle += ['  // pips on top, for the Pico to press on'] + [
-    '  translate([%.3f, %.3f, %.3f]) cylinder(d1 = 1.6, d2 = 0.8, h = %.3f);' % (x, y, CR_TOP - 0.01, CR_PIP + 0.01)
-    for x in (-CR_W / 2 + 2.0, CR_W / 2 - 2.0) for y in (2.5, CR_L - 2.5)]
-cradle += ['}']
-
 import shutil
-OUT = [('coconano_case', tray), ('coconano_lid', lid_print), ('coconano_lid_assembled', lid_asm), ('coconano_usbc_cradle', cradle)]
+OUT = [('coconano_case', tray), ('coconano_lid', lid_print), ('coconano_lid_assembled', lid_asm)]
 for name, lines in OUT:
     open(os.path.join(HERE, name + '.scad'), 'w').write('\n'.join(lines) + '\n')
 HAVE_SCAD = bool(shutil.which('openscad'))
@@ -904,10 +930,12 @@ print('  top half posts: ' + ', '.join('H%d %.1f mm' % (i + 1, d) for i, d in en
 print('  gussets: ' + (', '.join('H%d %s %.1f mm' % (i + 1, side, L) for i, side, dx, dy, L in GUSSETS) or 'none'))
 print('  posts moulded into the walls: ' + (', '.join('H%d %s %.1f mm' % (i + 1, '+'.join(sides), w) for i, sides, r_, w in WEBS) or 'none'))
 print('  thinnest wall where a plug needs it thinned: %.1f mm; step corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
-print('  USB-C cradle: %.1f x %.1f x %.1f mm between header rows %.2f mm apart, for a %.1f x %.1f x %.1f mm female end'
-      % (CR_W + 2 * CR_RIB, CR_L, CR_TOP + CR_PIP, HDR_GAP, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L))
+print('  west bay %.1f mm; USB-C clamp %.1f x %.1f mm at its rear for a %.1f x %.1f x %.1f mm female end, centre %.1f mm up (on the split), east wall %.1f mm'
+      % (XW, CL_E - XLI, CL_Y1 + CLR, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L, ZT + SPLIT, CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)))
+print('  USB-C cable: %.1f mm corridor between H1 and the DevKitC; %.1f mm under H1\'s brace on the bay floor'
+      % (CORR_Y1 - CORR_Y0, ZT + 0.5 - FLOOR))
 if HAVE_SCAD:
-    print('wrote coconano_case.scad/.stl, coconano_lid.scad/.stl, coconano_lid_assembled.stl, coconano_usbc_cradle.scad/.stl')
+    print('wrote coconano_case.scad/.stl, coconano_lid.scad/.stl, coconano_lid_assembled.stl')
 else:
     print('wrote the .scad files only: the .stl files need openscad, which is not installed')
     sys.exit(2)

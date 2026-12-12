@@ -68,5 +68,14 @@ for side in top bottom; do
   if [ $side = top ]; then L=F.Cu,F.Silkscreen,Edge.Cuts; else L=B.Cu,B.Silkscreen,Edge.Cuts; fi
   $K pcb export svg --mode-single --page-size-mode 2 --exclude-drawing-sheet \
      -l $L -o /tmp/coconano_pcb_$side.svg coconano_pcb.kicad_pcb > /dev/null 2>&1
-  rsvg-convert -w 1600 -b white /tmp/coconano_pcb_$side.svg -o board_${side}_layout.png
+  if command -v rsvg-convert > /dev/null; then
+    rsvg-convert -w 1600 -b white /tmp/coconano_pcb_$side.svg -o board_${side}_layout.png
+  else
+    # no librsvg: plot a PDF instead and cut the board's 100 mm square out of
+    # its page (the board sits at the page's top-left corner) at 1626 px
+    $K pcb export pdf --mode-single -l $L -o /tmp/coconano_pcb_$side.pdf \
+       coconano_pcb.kicad_pcb > /dev/null 2>&1
+    pdftoppm -png -r 406.4 -x 0 -y 0 -W 1626 -H 1626 -singlefile \
+       /tmp/coconano_pcb_$side.pdf board_${side}_layout
+  fi
 done

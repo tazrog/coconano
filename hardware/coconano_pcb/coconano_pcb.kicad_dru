@@ -7,3 +7,10 @@
     (condition "A.Reference == 'SW4' && B.Reference == 'U1'")
     (constraint courtyard_clearance (min -100mm))
     (severity ignore))
+
+# The ESP32-DevKitC (U4, REV 7) stands 8.5 mm up on its female headers too, and
+# D1 and the speed resistors R13-R15 lie flat under it on purpose.
+(rule "parts under the DevKitC"
+    (condition "B.Reference == 'U4' && (A.Reference == 'D1' || A.Reference == 'R13' || A.Reference == 'R14' || A.Reference == 'R15')")
+    (constraint courtyard_clearance (min -100mm))
+    (severity ignore))

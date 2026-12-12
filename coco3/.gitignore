@@ -55,8 +55,9 @@ Coco2&3/
 COCO3Only/
 *.zip
 
-# made from build.tcl by the Makefile (make 6309)
+# made from build.tcl by the Makefile (make 6309, make fujinet)
 build_6309.tcl
+build_fujinet.tcl
 
 # the reference CPUs, built from an XRoar tree (sim/cpu/README.md)
 sim/cpu/ref6809

@@ -1,5 +1,5 @@
 (footprint "SW_Tactile_SPST_Angled_PTS645Vx31-2LFS"
-	(version 20260206)
+	(version 20241229)
 	(generator "pcbnew")
 	(generator_version "10.0")
 	(layer "F.Cu")
@@ -54,7 +54,6 @@
 		)
 	)
 	(attr through_hole)
-	(duplicate_pad_numbers_are_jumpers no)
 	(fp_line
 		(start -1.61 -0.9)
 		(end -1.61 1.2)

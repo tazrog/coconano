@@ -13,6 +13,7 @@ SYS_FT := $(firstword $(wildcard /usr/lib/libfreetype.so.6 /usr/lib64/libfreetyp
 GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(SYS_FT),LD_PRELOAD=$(SYS_FT))
 
 .PHONY: all roms clean flash sram firmware report sim check monitor flash-monitor sram-monitor
+.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet
 
 all: impl/pnr/coco2.fs
 
@@ -71,6 +72,46 @@ impl/pnr/coco2_monitor.fs: $(MON_RTL) \
 	python3 tools/check_states.py
 	$(GW_ENV) $(GW_SH) build_monitor.tcl
 	test impl/pnr/coco2_monitor.fs -nt build_monitor.tcl
+
+# The FujiNet edition: the same machine with the bit-banger serial port on
+# header pads 38 and 37 (FPGA pins 71 and 72), for an ESP32-DevKitC running
+# FujiNet, and no virtual printer.  impl/pnr/coco2_fujinet.fs.  See
+# ../docs/fujinet.md.  build_fujinet.tcl and build/coco2_fujinet.cst are made
+# from build.tcl and coco2.cst every time, so the two editions are always the
+# same sources but for src/edition_fujinet.v (FUJINET and NO_PRINTER for
+# every file after it) and constraints/fujinet.cst (the two pins).
+fujinet: impl/pnr/coco2_fujinet.fs
+
+sram-fujinet: fujinet
+	FS=impl/pnr/coco2_fujinet.fs ./tools/flash.sh sram
+
+flash-fujinet: fujinet
+	FS=impl/pnr/coco2_fujinet.fs ./tools/flash.sh flash
+
+build/coco2_fujinet.cst: constraints/coco2.cst constraints/fujinet.cst
+	@mkdir -p build
+	cat constraints/coco2.cst constraints/fujinet.cst > $@
+
+build_fujinet.tcl: build.tcl Makefile
+	sed -e 's|^add_file -type verilog \./src/edition\.v$$|add_file -type verilog ./src/edition.v\nadd_file -type verilog ./src/edition_fujinet.v|' \
+	    -e 's|^add_file -type cst \./constraints/coco2\.cst$$|add_file -type cst ./build/coco2_fujinet.cst|' \
+	    -e 's|^set_option -output_base_name coco2$$|set_option -output_base_name coco2_fujinet|' \
+	    -e '1s|$$| -- FUJINET EDITION (made from build.tcl by the Makefile: do not edit)|' \
+	    build.tcl > $@
+	grep -q edition_fujinet $@ && grep -q coco2_fujinet.cst $@ && grep -q 'base_name coco2_fujinet$$' $@
+
+impl/pnr/coco2_fujinet.fs: $(RTL) src/edition_fujinet.v build_fujinet.tcl \
+                   build/coco2_fujinet.cst constraints/coco2.sdc \
+                   src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex \
+                   src/video/charrom_init.vh
+	cp src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex .
+	python3 tools/check_states.py
+	$(GW_ENV) $(GW_SH) build_fujinet.tcl
+	test impl/pnr/coco2_fujinet.fs -nt build_fujinet.tcl
+
+report-fujinet:
+	@python3 -c "s=open('impl/pnr/coco2_fujinet.rpt.txt').read();\
+	print(s[s.find('Resource Usage Summary'):][:1200])"
 
 src/video/charrom_init.vh: src/video/charrom.hex tools/gen_charrom_init.py
 	python3 tools/gen_charrom_init.py $< $@

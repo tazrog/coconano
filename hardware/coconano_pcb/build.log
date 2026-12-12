@@ -21,7 +21,14 @@ routed PHONES
 routed FIRE2_R
 routed FIRE2_L
 routed KBD_TX
+routed FUJI_TX
+routed FUJI_RX
+routed ESP_3V3
+routed SPD_COM
+routed SPD_SVP
+routed SPD_SVN
 routed +5V
+routed ESP_5V
 board 100 x 100 mm
-tracks: 295 vias: 33
+tracks: 392 vias: 51
 UNROUTED: NONE
