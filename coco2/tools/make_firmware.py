@@ -85,13 +85,13 @@ then unplug the board and plug it back in.
 
 Power the board off and on afterwards to start the new build.
 
-Newer builds: https://github.com/tazrog/coco2nano/releases
+Newer builds: https://github.com/tazrog/coconano/releases
 
 Licences
 --------
 This firmware is free software, released under the GNU General Public
-License version 3 (LICENSE.txt).  Its source is the coco2nano repository,
-https://github.com/tazrog/coco2nano, at the tag of this release.
+License version 3 (LICENSE.txt).  Its source is the coconano repository,
+https://github.com/tazrog/coconano, at the tag of this release.
 
 The 6809 CPU in it is the project's own.  It contains, from XRoar by
 Ciaran Anscomb, the MC6847T1 lowercase character set and the sound level

@@ -4,7 +4,7 @@ A Tandy Color Computer 3 rebuilt in Verilog for the Sipeed Tang Nano 20K
 (Gowin GW2AR-18C), with HDMI video and sound, a USB keyboard, real or USB
 joysticks with two buttons, and a microSD card for cartridges, disks, tapes
 and ROMs. It runs on the same board as the
-[CoCo Nano](https://github.com/tazrog/coco2nano) (the CoCo 2 core) and keeps
+[CoCo 2 Nano](../coco2/README.md) (the CoCo 2 core) and keeps
 that machine's menu, card layout and keys; only the bitstream differs.
 
 **You supply the ROMs.** Nothing here contains the CoCo 3's ROM or Disk
@@ -66,11 +66,10 @@ the CoCo 2 Nano. The 6309 edition is full without it
 (`NO_PRINTER` in `src/edition_6309.v`), so there PB0, the printer's BUSY line,
 reads ready, and `LLIST` and `PRINT #-2` run through into nothing.
 
-Resource use (build @@VERSION@@): **@@LOGIC@@ logic, @@REG@@ registers,
-@@CLS@@ CLS, @@BSRAM@@ block RAM**. `pclk` reaches @@FMAX@@ MHz against its
-27 MHz requirement. (Before the printer came back, at build 20261116.10b, the
-standard edition was 10034/10368; with it, an earlier build came to 10324/10368
-CLS.)
+Resource use: the figures for the current build are not recorded here yet; a
+build writes them to `impl/pnr/coco3.rpt.txt`. Before the printer came back,
+at build 20261116.10b, the standard edition was 10034/10368 CLS; with it, an
+earlier build came to 10324/10368 CLS. `pclk` has to reach 27 MHz.
 
 ---
 
