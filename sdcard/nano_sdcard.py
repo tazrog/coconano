@@ -109,6 +109,12 @@ def cli(argv):
     ap.add_argument("--videos", metavar="DIR",
                     help="with --emu: save its Ctrl-R screen recordings in DIR (remembered; "
                          "the Emulator tab's choice, ~/Videos/CoCo Nano at first)")
+    ap.add_argument("--fujinet", nargs="?", const="", metavar="HOST:PORT",
+                    help="with --emu: FujiNet on (remembered): the CoCo's serial port talks "
+                         "DriveWire to FujiNet-PC at HOST:PORT (localhost:65504), which is "
+                         "started with the emulator if it is built and not already running")
+    ap.add_argument("--no-fujinet", action="store_true",
+                    help="with --emu: FujiNet off (remembered): the printer is back")
     ap.add_argument("--tnfs", action="store_true",
                     help="sync the disks of a TNFS server into the profile's DISKS "
                          "folder (into DISKS/TNFS), and do nothing else: one way, new "
@@ -125,6 +131,22 @@ def cli(argv):
     ap.add_argument("--tnfs-folder", metavar="NAME",
                     help=f"with --tnfs: the folder in DISKS it goes into "
                          f"(default {tnfs.DEFAULT_FOLDER})")
+    ap.add_argument("--tnfs-push", action="store_true",
+                    help="with --tnfs: the other way: send back to the server the disks "
+                         "in DISKS/TNFS the CoCo saved to since they came from it, each "
+                         "to where it came from, if the server's copy is unchanged")
+    ap.add_argument("--tnfs-ls", nargs="?", const="", metavar="PATH",
+                    help="with --tnfs: list a folder on the server (default: the last one)")
+    ap.add_argument("--tnfs-mkdir", metavar="PATH",
+                    help="with --tnfs: make a folder on the server (and those above it)")
+    ap.add_argument("--tnfs-send", nargs="+", metavar="FILE",
+                    help="with --tnfs: copy these files (a folder: all of it) to the "
+                         "server folder --tnfs-to; one already there with the same "
+                         "bytes is skipped, one that differs too unless --tnfs-replace")
+    ap.add_argument("--tnfs-to", metavar="PATH",
+                    help="with --tnfs-send: the server folder (default: the last one)")
+    ap.add_argument("--tnfs-replace", action="store_true",
+                    help="with --tnfs-send: replace server files that differ")
     ap.add_argument("--pico", nargs="?", const="", metavar="UF2",
                     help="copy the profile's keyboard firmware (or UF2) onto a Pico "
                          "plugged in with BOOTSEL held, and do nothing else")
@@ -177,6 +199,13 @@ def cli(argv):
         if a.videos:
             conf.setdefault("emulator", {})["videos"] = os.path.abspath(os.path.expanduser(a.videos))
             sdcore.save_config(conf)
+        if a.fujinet is not None or a.no_fujinet:
+            import emulator
+            kw = {"on": not a.no_fujinet}
+            if a.fujinet:
+                kw["server"] = a.fujinet
+            emulator.set_fujinet(conf, **kw)
+            sdcore.save_config(conf)
         return run_emulator(conf, a.emu, update=not a.no_update, fullscreen=a.fullscreen)
 
     if a.tnfs:
@@ -194,7 +223,9 @@ def cli(argv):
         sdcore.mirror_coco(conf)
         sdcore.save_config(conf)
         try:
-            res = tnfs.sync_tnfs(ts, disks)
+            if a.tnfs_ls is not None or a.tnfs_mkdir or a.tnfs_send:
+                return tnfs_by_hand(a, conf, ts)
+            res = (tnfs.push_tnfs if a.tnfs_push else tnfs.sync_tnfs)(ts, disks)
         except tnfs.TNFSError as e:
             print(f"TNFS: {e}", file=sys.stderr)
             return 2
@@ -320,6 +351,56 @@ def cli(argv):
     return 1 if problems else 0
 
 
+def tnfs_by_hand(a, conf, ts):
+    """coco tnfs --tnfs-ls / --tnfs-mkdir / --tnfs-send: what the TNFS tab
+    does, from a terminal."""
+    def remember(path):
+        ts["browse"] = path
+        conf["tnfs"] = ts
+        sdcore.save_config(conf)
+
+    with tnfs.Client(ts["host"], ts["port"], ts.get("mount") or "/",
+                     ts.get("user") or "", ts.get("password") or "") as c:
+        if a.tnfs_mkdir:
+            c.makedirs(a.tnfs_mkdir)
+            print(f"TNFS: made {a.tnfs_mkdir}")
+        if a.tnfs_send:
+            to = a.tnfs_to or ts.get("browse") or "/"
+            pairs = []
+            for f in a.tnfs_send:
+                f = os.path.abspath(os.path.expanduser(f))
+                if os.path.isdir(f):
+                    base = os.path.dirname(f.rstrip(os.sep))
+                    for rel in tnfs.local_files(f):
+                        full = os.path.join(f, *rel.split("/"))
+                        pairs.append((full, tnfs._join(
+                            to, os.path.relpath(full, base).replace(os.sep, "/"))))
+                elif os.path.isfile(f):
+                    pairs.append((f, tnfs._join(to, os.path.basename(f))))
+                else:
+                    print(f"TNFS: no file {f}", file=sys.stderr)
+                    return 2
+            plan = tnfs.plan_send(c, pairs)
+            replace = {i.dst for i in plan if i.state == tnfs.DIFFERS} if a.tnfs_replace else set()
+            for i in plan:
+                if i.state == tnfs.DIFFERS and i.dst not in replace:
+                    print(f"TNFS: skipped {i.dst}: differs on the server (--tnfs-replace "
+                          "to replace it)")
+                elif i.state == tnfs.BLOCKED:
+                    print(f"TNFS: skipped {i.dst}: {i.why}")
+            res = tnfs.send(c, plan, replace=replace)
+            print(f"TNFS: {res.summary()}")
+            remember(to)
+            if res.problems:
+                return 1
+        if a.tnfs_ls is not None:
+            path = a.tnfs_ls or ts.get("browse") or "/"
+            for name, st in c.entries(path):
+                print(f"{name}/" if st.is_dir else f"{name:40} {st.size:>10}")
+            remember(path)
+    return 0
+
+
 def run_emulator(conf, machine, update=True, fullscreen=False):
     """The Emulator tab from a terminal: update the simulated card, run the
     emulator on it, and sync back what it saved when it closes."""
@@ -342,8 +423,24 @@ def run_emulator(conf, machine, update=True, fullscreen=False):
               f"can start on: put one in its ROM folder (ROMS/{sdcore.LIB_MACHINE[machine]})", file=sys.stderr)
     print(f"the {sdcore.PLATFORMS[machine].name} emulator: F12 its menu, Ctrl-R records "
           f"into {emulator.videos_folder(conf)}")
-    proc = emulator.start(machine, fullscreen=fullscreen, card=card, conf=conf)
-    proc.wait()
+    fn, fnpc = emulator.fujinet(conf), None
+    if fn["on"]:
+        print(f"FujiNet on: DriveWire to {fn['server']}; pick FUJIDOS in CARTS, then hold F5")
+        if fn["start_pc"] and emulator.is_local(fn["server"]):
+            try:
+                fnpc = emulator.start_fujinet_pc(conf)
+                print(f"FujiNet-PC started (its output: {emulator.FNPC_LOG})" if fnpc
+                      else "FujiNet-PC is already running: using that one")
+            except (OSError, RuntimeError) as e:
+                print(f"warning: FujiNet-PC: {e}", file=sys.stderr)
+        if not emulator.has_fujidos((conf["profiles"].get(machine, {}).get("sources") or {}).get("cart")):
+            print("warning: no FUJIDOS*.CCC in the CARTS folder (the Emulator tab's "
+                  "Get FujiDOS fetches it)", file=sys.stderr)
+    try:
+        proc = emulator.start(machine, fullscreen=fullscreen, card=card, conf=conf)
+        proc.wait()
+    finally:
+        emulator.stop_fujinet_pc(fnpc)
     results, problems = emulator.sync_back(conf, log=lambda t: None, card=card)
     sdcore.save_config(conf)
     for res in results:
@@ -783,7 +880,6 @@ def gui():
                 "<small>Every transfer syncs first, so nothing the machine saved is "
                 "lost. Here is what the last sync did.</small>")
             box.pack_start(note, False, False, 0)
-            self.build_tnfs(box)
             # card file, what happened, where here, colour
             self.sync_store = Gtk.ListStore(str, str, str, str)
             stv = Gtk.TreeView(model=self.sync_store)
@@ -803,6 +899,15 @@ def gui():
             ssw.set_min_content_height(140)
             ssw.add(stv)
             box.pack_start(ssw, True, True, 0)
+
+            # --- tab: a TNFS server, the FujiNet's disks ---------------------------
+            import tnfs_page
+            self.tnfs_page = tnfs_page.TNFSPage(self)
+            tp = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
+            tp.pack_start(self.tnfs_page, True, True, 0)
+            self.tabs.append_page(tp, self.tab_label(
+                "TNFS", "The disks a FujiNet sees on a TNFS server: send yours there, "
+                "make its folders, sync both ways"))
 
             # --- tabs: the emulator, capturing from a real CoCo -----------------
             import ui_pages
@@ -850,7 +955,7 @@ def gui():
             self.help_page = ui_pages.HelpPage(self)
             self.help_tab = self.tabs.append_page(self.help_page, self.tab_label(
                 "Help", "This program's help, and the whole Operator's Manual"))
-            self.pages = (self.emu_page, self.capture_page, self.help_page)
+            self.pages = (self.emu_page, self.capture_page, self.help_page, self.tnfs_page)
 
             # --- the log, under the tabs ----------------------------------------
             logbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -1175,7 +1280,6 @@ def gui():
         def set_busy(self, busy):
             self.busy = busy
             for w in (self.card_combo, self.format_btn, self.eject_btn, self.sync_btn,
-                      self.tnfs_btn, *self.tnfs_entry.values(),
                       self.flash_btn, self.pico_btn, self.opt_syncall,
                       self.opt_blank, self.opt_folders,
                       self.opt_replace, self.opt_tidy, self.opt_prune,
@@ -1352,101 +1456,6 @@ def gui():
             self.refresh_cards(select=mountpoint)
 
         # --- sync ----------------------------------------------------------
-        # --- TNFS: a server's disks into DISKS/TNFS ---------------------------
-        def build_tnfs(self, box):
-            ts = tnfs.settings(self.conf)
-            box.pack_start(self.heading("TNFS server"), False, False, 0)
-            grid = Gtk.Grid(column_spacing=8, row_spacing=4)
-            self.tnfs_entry = {}
-            fields = [("host", "Server", "tnfs.example.org, or the address of yours"),
-                      ("port", "Port", f"UDP port, {tnfs.DEFAULT_PORT} unless the server says"),
-                      ("path", "Folder on it", "the folder whose disks are synced, e.g. /coco"),
-                      ("folder", "Into DISKS/", "the folder in your DISKS folder they go in")]
-            for r, (field, label, tip) in enumerate(fields):
-                lab = Gtk.Label(label=label, xalign=0)
-                e = Gtk.Entry()
-                e.set_text(str(ts.get(field) or ""))
-                e.set_tooltip_text(tip)
-                e.set_hexpand(True)
-                e.connect("changed", lambda *_: self.save_tnfs())
-                grid.attach(lab, 0, r, 1, 1)
-                grid.attach(e, 1, r, 1, 1)
-                self.tnfs_entry[field] = e
-            box.pack_start(grid, False, False, 0)
-            row = Gtk.Box(spacing=8)
-            self.tnfs_btn = Gtk.Button(label="Sync from TNFS")
-            self.tnfs_btn.set_tooltip_text(
-                "Copy the server's .DSK disks that are new or changed there into "
-                "DISKS/TNFS on this computer; the next transfer puts them on the card. "
-                "One way: nothing is deleted, and a disk changed here (saved to on the "
-                "CoCo) is never overwritten.")
-            self.tnfs_btn.connect("clicked", lambda *_: self.tnfs_sync())
-            row.pack_start(self.tnfs_btn, False, False, 0)
-            box.pack_start(row, False, False, 0)
-
-        def save_tnfs(self):
-            if getattr(self, "loading", False):
-                return
-            ts = tnfs.settings(self.conf)
-            for field, e in self.tnfs_entry.items():
-                v = e.get_text().strip()
-                if field == "port":
-                    try:
-                        v = int(v) if v else tnfs.DEFAULT_PORT
-                    except ValueError:
-                        continue
-                ts[field] = v
-            self.conf["tnfs"] = ts
-            try:
-                sdcore.save_config(self.conf)
-            except OSError:
-                pass
-
-        def tnfs_sync(self):
-            if self.busy:
-                return
-            self.save_tnfs()
-            ts = tnfs.settings(self.conf)
-            if not ts["host"]:
-                self.message(Gtk.MessageType.INFO, "No TNFS server set.",
-                             "Type the server's name or address first.")
-                return
-            self.save_conf()
-            try:
-                disks = sdcore.profile_sources(self.conf["profiles"]["coco2"], "coco2",
-                                               need=("disk",))["disk"]
-            except OSError as e:
-                self.message(Gtk.MessageType.ERROR, "No DISKS folder", str(e))
-                return
-            self.reveal_log()
-            self.cancel_flag = False
-            self.set_busy(True)
-
-            def work():
-                try:
-                    res = tnfs.sync_tnfs(
-                        ts, disks, log=lambda t: GLib.idle_add(self.log, t),
-                        progress=lambda f, t="": GLib.idle_add(self.set_progress, f, t),
-                        cancel=lambda: self.cancel_flag)
-                    GLib.idle_add(self.tnfs_done, res, None)
-                except Exception as e:     # noqa: BLE001
-                    GLib.idle_add(self.tnfs_done, None, str(e))
-            threading.Thread(target=work, daemon=True).start()
-
-        def tnfs_done(self, res, error):
-            self.set_busy(False)
-            if error:
-                self.progress.set_text("TNFS sync failed")
-                self.log(f"TNFS FAILED: {error}")
-                if error != "cancelled":
-                    self.message(Gtk.MessageType.ERROR, "The TNFS sync did not finish.", error)
-                return
-            self.progress.set_text(f"TNFS: {res.summary()}")
-            self.loading = True
-            self.load_profile_widgets()
-            self.loading = False
-            self.rescan()
-
         def sync_now(self):
             if self.busy:
                 return

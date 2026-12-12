@@ -411,5 +411,25 @@ if project and os.path.isfile(os.path.join(project, "impl", "pnr", "coco2.fs")):
             print("  skip the project's bitstream is older than its sources: "
                   + r.stderr.strip())
 
+# the Emulator tab's FujiNet: its choices, the server, FujiDOS in CARTS
+import emulator  # noqa: E402
+c = {"emulator": {}}
+f = emulator.fujinet(c)
+check(f == {"on": False, "server": "localhost:65504", "start_pc": True, "pc_dir": ""},
+      "FujiNet is off at first, FujiNet-PC on this computer's port 65504")
+emulator.set_fujinet(c, on=True, server="localhost:65504")
+check(c["emulator"]["fujinet"]["on"] and c["emulator"]["fujinet"]["server"] == "",
+      "FujiNet on is kept; the default server is not written out")
+check(emulator.split_server("[::1]:99") == ("::1", 99) and
+      emulator.split_server("10.0.0.5") == ("10.0.0.5", 65504),
+      "HOST:PORT, a bare host and [IPv6]:PORT are understood")
+check(emulator.is_local("127.0.0.1:65504") and not emulator.is_local("fujinet.lan:65504"),
+      "FujiNet-PC is started only for a server on this computer")
+with tempfile.TemporaryDirectory() as d:
+    for n in ("FUJIDOS.CCC", "fujidos3.ccc", "OTHER.CCC"):
+        open(os.path.join(d, n), "wb").close()
+    check(emulator.has_fujidos(d) == {"coco2": "FUJIDOS.CCC", "coco3": "fujidos3.ccc"},
+          "FujiDOS in CARTS is found for each machine, in any case")
+
 print("\n" + ("ALL PASSED" if not fails else f"{len(fails)} FAILED"))
 sys.exit(1 if fails else 0)

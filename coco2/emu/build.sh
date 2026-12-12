@@ -49,7 +49,7 @@ for f in "$X/src/mc6809/mc6809.c" "$X/portalib/delegate.c" "$HERE/../sim/cpu/ref
 	gcc $CFLAGS -w -c "$f" -o "$o"
 done
 gcc $CFLAGS -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation $(sdl2-config --cflags) \
-	src/machine.c src/card.c src/menu.c src/keys.c src/record.c src/main.c \
+	src/machine.c src/card.c src/menu.c src/keys.c src/record.c src/fujinet.c src/main.c \
 	build/mc6809.o build/delegate.o build/ref_stubs.o \
 	$(sdl2-config --libs) -lm -o build/coconano-emu
 echo "built build/coconano-emu"

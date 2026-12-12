@@ -142,7 +142,7 @@ def main():
             check(not screen_has(out, 'COCO2 NANO BASIC'), 'a ROM set in /CUSTOM is ignored: /ROMS is the machine')
         print('Machines')
         cfgm = os.path.join(tmp, 'cfgm'); os.makedirs(cfgm)
-        run(card, ['100 key F4', '110 key Up', '112 key Up', '114 key Up', '120 key Return', '140 quit'], cfgm)
+        run(card, ['100 key F4', '110 key Up', '112 key Up', '114 key Up', '116 key Up', '120 key Return', '140 quit'], cfgm)
         st = open(os.path.join(cfgm, 'coconano-emu', 'state')).read()
         check('machine=1' in st, 'SETTINGS > MACHINE switches the CoCo 2 to a CoCo 3, remembered')
 

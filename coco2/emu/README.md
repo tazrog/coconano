@@ -47,6 +47,7 @@ folder each time. To change it:
   build/coconano-emu --choose-card     # the folder window first
   build/coconano-emu CARD --coco3      # start as the CoCo 3 (--coco2), whatever it was last
   build/coconano-emu CARD --videos DIR # Ctrl-R's recordings into DIR
+  build/coconano-emu CARD --fujinet    # FujiNet on: DriveWire to FujiNet-PC (below)
   ```
 
 If the remembered folder is not there when it starts (a microSD card not
@@ -107,6 +108,55 @@ records; neither is in the video. One picture is kept for every field the CoCo
 draws, with that field's sound, so the two stay together even if the PC falls
 behind. It needs `ffmpeg`. On the CoCo 3, CTRL-R does not reach the CoCo.
 
+## FujiNet
+
+The REV 7 board's FujiNet, an ESP32-DevKitC on the CoCo's serial port, is
+in the emulator too, as the FujiNet edition of the firmware has it
+(`docs/fujinet.md`):
+
+- **The line.** PIA1 PA1 out and PB0 in are a serial line timed in the
+  CoCo's own cycles, at 57,600 baud on the CoCo 2 and 115,200 on the CoCo 3
+  (JP1's two settings). A byte is whatever the CPU's bit timing makes it, so
+  **FujiDOS's serial ROM runs unchanged** (`fujidos-bitbanger-coco2` or
+  `-coco3`, from the fujidos-coco project; 16 KB, so it goes in CARTS, and a
+  cold start, F5 held, lets Disk BASIC find it).
+- **The other end.** The bytes go over TCP to **FujiNet-PC**, FujiNet's own
+  firmware built for a PC, whose CoCo build waits for DriveWire on port 65504
+  (the Becker port XRoar and VCC use). FujiNet-PC is then the DevKitC:
+  CONFIG, TNFS hosts, its storage (its `SD` folder), the clock, network files
+  and its web page (`http://localhost:8000`). A DriveWire 4 server or
+  pyDriveWire on the same port serves plain DriveWire disks instead.
+- **No printer** while it is on, as in the FujiNet edition: PA1 is the
+  line.
+- **Turning it on.** SETTINGS > **FUJINET** (Enter toggles it; the row says
+  `CONNECTED`, `NO SERVER` -- tried again every two seconds -- or `OFF`,
+  and the line under it where it connects), or `--fujinet`,
+  `--fujinet=HOST:PORT` (`localhost:65504` unless given), `--no-fujinet`.
+  The choice and the host are remembered. `--fujinet-baud=N` overrides the
+  speed.
+- **Waiting.** While FujiNet has a reply to send, the CoCo's time is held to
+  the PC's clock, so a slow server (a TNFS mount) looks the same to FujiDOS
+  in the window as on the board, and in `--script` too.
+- `COCONANO_FUJI_TRACE=1` prints each byte, each way, on stderr.
+
+The CoCo Nano program's **Emulator** tab does all of it: **Build
+FujiNet-PC**, **Get FujiDOS** (into CARTS), **FujiNet on**, and FujiNet-PC
+started with the emulator and stopped after it (`coco emu --fujinet` from a
+terminal). By hand, FujiNet-PC is built once from FujiNet's source by
+`build_fujinet.sh` (git, a C++20 compiler and python3; CMake and Ninja come
+in a venv, and MbedTLS, zlib and expat are built under `build/fujinet/deps`
+if their development packages are missing, so no root is needed):
+
+```bash
+./build_fujinet.sh                 # into build/fujinet/fujinet-firmware/build/dist
+cd build/fujinet/fujinet-firmware/build/dist && ./run-fujinet   # leave it running
+build/coconano-emu CARD --fujinet  # (from coco2/emu)
+```
+
+For a TNFS server on the same PC, put `127.0.0.1` in a CONFIG host slot:
+many `tnfsd` builds listen only on IPv4. The Operator's Manual's FujiNet
+part covers CONFIG and mounting disks.
+
 **Gamepads** drive the joysticks: the first is the right joystick (its second
 stick, if it has one, the left), the second the left. Any button is fire.
 
@@ -133,6 +183,8 @@ It runs the Nano's machine, from `basic/tools/cocomini.c` and the Nano's RTL:
   `CSAVE` onto `CSAVE`, `BLANKn` and `TAPEnn`, a `BLANKn` renamed `TAPEnn`
   once recorded on, and the `*`, `<<<` and `>>>` marks;
 - the virtual printer, decoded as `printer_rx.v` decodes it;
+- FujiNet on the bit-banger, as the FujiNet edition has it, bit-timed in the
+  CoCo's cycles (above);
 - the 1 MB extended memory at `$FF50-$FF53`;
 - the keyboard as the Pico bridge makes it, from `tools/pico/coco_kbd.c`'s own
   tables, with its strokes timed in the CoCo's own time.
@@ -150,10 +202,12 @@ at the Nano's 0.8969 MHz.
 | `src/card.c` | the card folder: catalogue, ROM rules, COCO2.CFG, new disks, renames, the emulator's state |
 | `src/menu.c` | the F12 menu, as `menu_overlay.v` draws it |
 | `src/keys.c` | the keyboard, as the Pico bridge makes it |
+| `src/fujinet.c` | FujiNet: the bit-banger as a serial line, DriveWire to FujiNet-PC over TCP |
 | `src/main.c` | the window, sound, keys, gamepads, and the test script |
 | `build.sh`, `install.sh` | build; menu entry |
+| `build_fujinet.sh` | FujiNet-PC for the CoCo, from FujiNet's source |
 | `make_icon.py` | `icon.png`, in the VDG's own letters |
-| `test_emu.py` | the tests |
+| `test_emu.py`, `test_fujinet.py` | the tests |
 
 ## Tests
 
@@ -168,7 +222,18 @@ typing, NEW BLANK DISK and a program saved and read back in a new session,
 the T1 setting in `COCO2.CFG`, the pitch of `SOUND`, a card with no BASIC,
 and a ROM set in `CUSTOM/` being ignored.
 
+```bash
+FUJIDOS_ROMS=DIR python3 test_fujinet.py
+```
+
+runs FujiDOS's serial ROM over the emulated bit-banger: against a small
+DriveWire server in the script (DIR, RUN, and SAVE written back, on the
+CoCo 2, and on the CoCo 3 if `$COCO3_ROM` names Tandy's ROM), then against
+FujiNet-PC, if `$FUJINET_PC` names its `dist` folder (or it is built under
+`build/fujinet/`): CONFIG boots, mounts a disk from FujiNet-PC's SD folder,
+and from the TNFS server `$TNFS_HOST` if that is set, and DIR reads it.
+
 A script is lines of `FIELD COMMAND ...`: `key NAME`, `keydown NAME`,
 `keyup NAME`, `text "..."` (`\r` for ENTER), `shot FILE.ppm`, `screen`,
-`dump ADDR LEN` (hex), `wav FILE` (raw 16-bit 48 kHz from then on) and
-`quit`. Key names are SDL's (`F12`, `Down`, `Return`, `Escape`).
+`dump ADDR LEN` (hex), `wav FILE` (raw 16-bit 48 kHz from then on),
+`coldreset` (F5 held) and `quit`. Key names are SDL's (`F12`, `Down`, `Return`, `Escape`).

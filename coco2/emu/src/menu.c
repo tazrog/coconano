@@ -15,7 +15,7 @@ int menu_open;
  * 2026-11-30, as on the Nano: LEFT ejects, on a disk or on the DRIVE row.) */
 enum { L_ROOT, L_CARTS, L_DISKS, L_TAPES, L_SET };
 enum { R_ROM, R_CAT, R_RESET, R_HARD, R_EXIT, R_BACK, R_DRIVE, R_NEW, R_FILE,
-       R_SETTING, R_CARD, R_MACHINE, R_FULL };
+       R_SETTING, R_CARD, R_MACHINE, R_FULL, R_FUJI };
 struct row { int kind, arg; };
 
 static int level, sel, scroll;
@@ -104,6 +104,7 @@ static void reload(void) {
 		rows[nrows++] = (struct row){R_MACHINE, 0};
 		rows[nrows++] = (struct row){R_CARD, 0};
 		rows[nrows++] = (struct row){R_FULL, 0};
+		rows[nrows++] = (struct row){R_FUJI, 0};
 		first_file = nrows;
 		return;
 	}
@@ -245,6 +246,7 @@ static void row_text(int i, char *lbl, char *val, uint32_t *fg) {
 		setting_value(r.arg, val); break;
 	case R_MACHINE: strcpy(lbl, "MACHINE"); strcpy(val, MACHINE_NAME[machine]); break;
 	case R_FULL: strcpy(lbl, "FULL SCREEN"); strcpy(val, emu_fullscreen() ? "ON" : "OFF"); break;
+	case R_FUJI: strcpy(lbl, "FUJINET"); snprintf(val, 17, "%s", fuji_on ? fuji_status() : "OFF"); break;
 	case R_CARD: strcpy(lbl, "SD CARD FOLDER"); {
 		const char *b = base_of(card_root); int k = 0;
 		for (; b[k] && k < 16; k++) val[k] = b[k];
@@ -339,6 +341,12 @@ void menu_draw(void) {
 		if (l <= 56) snprintf(h, sizeof h, "%s", card_root);
 		else snprintf(h, sizeof h, "...%s", card_root + l - 53);
 		put_str(2, 18, h, K_DIM);
+	} else if (sel < nrows && rows[sel].kind == R_FUJI) {   /* where FujiNet-PC is */
+		char h[64], hp[300];
+		snprintf(hp, sizeof hp, strchr(fuji_host, ':') ? "[%s]:%d" : "%s:%d", fuji_host, fuji_port);
+		snprintf(h, sizeof h, "DRIVEWIRE TO %.40s  %d BAUD", hp, fuji_baud ? fuji_baud : machine == M_COCO3 ? 115200 : 57600);
+		for (char *q = h; *q; q++) *q = toupper((unsigned char)*q);
+		put_str(2, 18, h, K_DIM);
 	} else if (cpu_held && card_ok) {   /* where the ROMs go (the emulator's own hint) */
 		char h[64], d[1024];
 		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/%s", card_root, machine == M_COCO3 ? "ROMS/COCO3" : "ROMS/COCO2");
@@ -394,6 +402,11 @@ static void activate(void) {
 		if (cpu_held) menu_no_basic(); else { go(L_SET, ""); for (int i = 0; i < nrows; i++) if (rows[i].kind == R_MACHINE) sel = i; }
 		break; }
 	case R_FULL: emu_set_fullscreen(!emu_fullscreen()); break;
+	case R_FUJI:                               /* the FujiNet edition, or the standard one */
+		printer_flush();
+		fuji_enable(!fuji_on); state_save();
+		menu_message(fuji_on ? "FUJINET ON: NO PRINTER, PA1/PB0 ARE ITS LINE" : "FUJINET OFF: THE PRINTER IS BACK");
+		break;
 	case R_CARD:
 		if (emu_choose_start("Choose the CoCo Nano SD card folder (it holds ROMS, CARTS, DISKS ...)", card_root))
 			menu_message("CHOOSE THE SD CARD FOLDER IN ITS WINDOW");

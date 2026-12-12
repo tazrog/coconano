@@ -1,7 +1,7 @@
 # CoCo Nano
 
 **CoCo Nano** (until 2026-12-08 *Nano SD Card*) is the desktop program for the
-CoCo Nano. Besides the SD card and the board, below, it has three tabs of
+CoCo Nano. Besides the SD card and the board, below, it has these tabs of
 its own:
 
 - **Emulator** — the [CoCo Nano emulator](../coco2/emu/README.md) on a
@@ -10,6 +10,9 @@ its own:
 - **Capture** — cartridges and tapes from a **real CoCo**, through a USB sound
   adapter: record, decode, and save as a `.CCC`, a `.CAS`, or a file added to
   a disk, each into the folder the card wants it in
+- **TNFS** — the disks a **FujiNet** sees: your DISKS folder beside a TNFS
+  server's folders, to send disks there, make and tidy its folders, and sync
+  both ways ([The TNFS tab](#the-tnfs-tab-a-servers-disks-for-the-fujinet))
   ([Capture](#capture-cartridges-and-tapes-from-a-real-coco)).
 - **Help** — the program's own pages (`help.html`), then the whole
   Operator's Manual, read from `docs/operator_manual.html`, with search.
@@ -91,6 +94,7 @@ to `~/.local/bin`:
 ```bash
 coco                        # the window (the terminal is left free)
 coco emu coco3              # the emulator on the simulated card (coco2 by default)
+coco emu --fujinet          # ... with FujiNet, FujiNet-PC started alongside
 coco card /media/$USER/COCONANO --dry-run    # a card, without the window
 coco flash --latest         # the latest firmware from GitHub onto the board
 coco help                   # the rest; coco card --help for every option
@@ -126,7 +130,7 @@ first, until another folder is chosen on the **Folders** tab
 The window has the machine and the card at the top, always in view, and the
 rest in tabs: **On the card** (what the transfer will do), **Folders**,
 **Options** (with the machine's settings and the printouts),
-(CoCo 2), **Sync**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
+(CoCo 2), **Sync**, **TNFS**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
 the line between them to give either more room. The window remembers its
 size, the log's height and the tab it was on.
 
@@ -246,13 +250,43 @@ machine cannot write them. The machine's printouts (`/PRINTS`, the CoCo 3's
 card's settings file is kept in the profile, so a card that has lost it gets
 the same settings back.
 
-### Disks from a TNFS server
+### The TNFS tab: a server's disks, for the FujiNet
 
-TNFS is the file server FujiNet reads its disks from. The **Sync** tab's
-**TNFS server** rows -- the server, its UDP port (16384 unless it says
-otherwise), the folder on it, and the folder in DISKS they go into (`TNFS`) --
-and **Sync from TNFS** bring the server's disks into the profile's DISKS
-folder, and the next transfer puts them on the card as `/DISKS/TNFS`:
+TNFS is the file server FujiNet reads its disks from. The **TNFS** tab puts the
+profile's DISKS folder beside a TNFS server, so you choose what the FujiNet
+sees and move disks between the two:
+
+- **Server** and **Port** (UDP, 16384 unless the server says otherwise), then
+  **Connect**. IPv4 is tried first: many `tnfsd` builds listen on IPv4 only.
+- **On this computer** (left): every file in DISKS, its folders too
+  (`DISKS/TNFS` among them). **Send to server →** copies the chosen files
+  into the server folder shown on the right; a chosen folder goes as a
+  folder, all of it.
+- **On the server** (right): one folder at a time; double-click a folder to
+  open it, **Up** to go back. The folder shown is where a send goes ("Sends
+  go to"), and it is remembered. **← Get** copies the chosen server files (or
+  folders) into the DISKS folder chosen on the left ("Gets go to"). **New
+  folder…**, **Rename…** and **Delete…** work on the server; delete asks
+  first, and takes files and *empty* folders only.
+
+Before anything is copied, the file at the other end is looked at:
+
+| Already there | What happens |
+|---|---|
+| nothing | copied |
+| the same bytes | skipped |
+| a different file of that name | asked: one list, each ticked to replace or not. On the server it is replaced; here, yours is kept as `NAME~` |
+| a folder of that name | skipped, and said so |
+
+A file is written on the server as a hidden `.NAME.part` and renamed when it
+is whole, so a send cut short never leaves half a disk under the real name.
+
+**Sync** at the bottom does whole folders, both ways, with the server folder
+(**This folder** takes the one shown above) and the folder in DISKS they go
+into (`TNFS`):
+
+**Sync from TNFS** brings the server's disks into the profile's DISKS folder,
+and the next transfer puts them on the card as `/DISKS/TNFS`:
 
 | On the server | What happens |
 |---|---|
@@ -263,18 +297,32 @@ folder, and the next transfer puts them on the card as `/DISKS/TNFS`:
 | a disk here of the same name that did not come from the server | kept: never overwritten |
 | a disk over 256 KB, or empty | left on the server: the FPGA cannot mount it |
 
-**One way, and nothing is ever deleted**, here or on the server. What it
+**Sync to TNFS** is the way back: each disk in `DISKS/TNFS` that the CoCo
+saved to since it was fetched goes back to the server path it came from, so
+the FujiNet sees the saves -- but only if the server's copy is still the one
+fetched. Changed on both sides, or gone from the server: not sent, and the log
+says so. A disk that never came from the server is not sent by the sync (send
+it with **Send**).
+
+**Neither sync ever deletes anything**, here or on the server. What was
 fetched, with the server's size and time for each, is kept in
 `DISKS/TNFS/.tnfs-sync.json`. The server's folders are kept one level deep
 (`/DISKS/TNFS/GAMES`), as far as the menu opens; a disk deeper on the server
 goes into its top folder. It stops at 1000 disks, so point it at the CoCo
-folder of a big public server. The client is `tnfs.py`, the standard library
-only, over UDP. The server is kept in the settings (`"tnfs"`), the password too
-if the server needs one -- in plain text, and in the `settings.json` backup.
+folder of a big public server (most public servers are read only: sending,
+folders and deletes need your own). The client is `tnfs.py`, the standard
+library only, over UDP. The server is kept in the settings (`"tnfs"`), the
+password too if the server needs one -- in plain text, and in the
+`settings.json` backup.
 
 ```bash
-coco tnfs --tnfs-host tnfs.example.org --tnfs-path /coco   # remembered after
+coco tnfs --tnfs-host tnfs.example.org --tnfs-path /coco   # sync from; remembered after
 coco tnfs                                                  # the same server again
+coco tnfs --tnfs-push                                      # sync to: the CoCo's saves back
+coco tnfs --tnfs-ls /coco                                  # list a server folder
+coco tnfs --tnfs-mkdir /coco/mine                          # make a folder (and those above it)
+coco tnfs --tnfs-send ~/disks/game.dsk ~/disks/GAMES --tnfs-to /coco/mine
+                                                           # differing ones skipped unless --tnfs-replace
 ```
 
 ### One card, two machines
@@ -431,7 +479,7 @@ in your home folder holding everything the program copies from:
 ```
 ~/CoCo Nano profiles/
   DISKS          → /DISKS          (both CoCos)
-  DISKS/TNFS     → /DISKS/TNFS     disks synced from a TNFS server (below)
+  DISKS/TNFS     → /DISKS/TNFS     disks synced from a TNFS server (the TNFS tab, above)
   TAPES          → /TAPES          (both CoCos)
   CARTS          → /CARTS          (both CoCos)
   ROMS/COCO2     → /ROMS/COCO2     the CoCo 2's BASIC and disk ROM
@@ -532,6 +580,7 @@ first. `./install.sh --remove` leaves the folder alone.
 ./nano_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
 ./nano_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
 ./nano_sdcard.py --cli --tnfs --tnfs-host HOST        # a TNFS server's disks into DISKS/TNFS
+./nano_sdcard.py --cli --tnfs --tnfs-push             # ... and the CoCo's saves back to it
 ./nano_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
 ./nano_sdcard.py --cli --help
 ```
@@ -556,6 +605,22 @@ again; **Build emulator** runs `coco2/emu/build.sh`. **Save recordings in** is
 where the emulator's Ctrl-R screen recordings go (`~/Videos/CoCo Nano` at
 first; `coco emu --videos DIR` sets it too), passed to it as `--videos`. The emulator is started
 with `--coco2` or `--coco3`, which it takes on its command line.
+
+The tab's **FujiNet** section drives the emulator's FujiNet (the REV 7
+board's, on the CoCo's serial port; see the emulator's README). **FujiNet on**
+passes `--fujinet=HOST:PORT` (**FujiNet-PC at**, `localhost:65504` at first),
+and off `--no-fujinet`: always one or the other, so the tab's choice wins over
+what the emulator remembers. With **Start FujiNet-PC with the emulator**, a
+server on this computer is started first from its folder (`fujinet -c
+fnconfig.ini`, its output in `~/.cache/coconano/fujinet-pc.log`), unless its
+port is already taken, and stopped when the emulator closes (or with the
+window, if the emulator is not running). **Build FujiNet-PC** runs
+`coco2/emu/build_fujinet.sh`; the folder chooser is for a FujiNet-PC built
+elsewhere. **Get FujiDOS** downloads the bit-banger ROMs of the newest
+`RichStephens/fujidos-coco` release into the profile's CARTS folder as
+`FUJIDOS2.CCC` and `FUJIDOS3.CCC`. They are kept in `config.json` under
+`emulator.fujinet`; `coco emu --fujinet[=HOST:PORT]` / `--no-fujinet` set
+them too.
 
 ## Capture: cartridges and tapes from a real CoCo
 
@@ -594,7 +659,7 @@ python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync
 python3 tests/test_capture.py   # a cartridge as tape audio decoded and saved, disks, help, the emulator's card
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
-python3 test_tnfs.py            # the TNFS client against a small server of its own, and the sync's rules
+python3 test_tnfs.py            # the TNFS client against a small server of its own (reads and writes), the syncs' rules, send and get
 ```
 
 `test_card.py` formats a disk image as FAT32 and loop-mounts it (no root
@@ -654,12 +719,13 @@ missing; nothing else here depends on them.
 |---|---|
 | `nano_sdcard.py` | the window, and the `--cli` front end |
 | `ui_pages.py` | the window's Emulator, Capture and Help tabs |
-| `emulator.py` | the simulated SD card, and starting the emulator on it |
+| `emulator.py` | the simulated SD card, starting the emulator on it, FujiNet-PC and FujiDOS for its FujiNet |
 | `capture.py` | recording from a USB sound adapter; saving as .CCC, .CAS, or onto a disk |
 | `cocotape.py` | CoCo cassette audio to files and back (from `~/coco-rec`) |
 | `helpdoc.py`, `help.html` | the Help tab: its own pages, and the Operator's Manual read from its HTML |
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for both machines, firmware |
-| `tnfs.py`, `test_tnfs.py` | a TNFS client (UDP, standard library only), and the one-way sync of a server's disks into DISKS/TNFS |
+| `tnfs.py`, `test_tnfs.py` | a TNFS client (UDP, standard library only; reads, writes, folders), the syncs with DISKS/TNFS both ways, and send/get with their checks |
+| `tnfs_page.py` | the window's TNFS tab: DISKS beside the server's folders |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |

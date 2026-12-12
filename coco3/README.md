@@ -154,7 +154,8 @@ two header pins for an ESP32-DevKitC running FujiNet: PIA1 PA1 on FPGA pin 71
 out (`NO_PRINTER`), because PA1 carries DriveWire here. As in the 6309 edition, the menu has no PRINTS page. The wiring, the
 ESP32's speed resistors and its firmware are in
 [`docs/fujinet.md`](../docs/fujinet.md). **Written but not yet built or
-tested.**
+tested.** The emulator has the same line, for trying FujiNet software
+against FujiNet-PC ([`emu/`](../coco2/emu/README.md#fujinet)).
 
 ## Programming
 

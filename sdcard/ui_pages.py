@@ -124,6 +124,81 @@ class EmulatorPage(Gtk.Box):
         row.pack_start(b, False, False, 0)
         self.pack_start(row, False, False, 0)
 
+        # --- FujiNet: the REV 7 board's, on the emulator's serial port -------
+        self.fnpc = None                # the FujiNet-PC this tab started
+        self.pack_start(heading("FujiNet"), False, False, 0)
+        self.pack_start(note(
+            "The REV 7 board's FujiNet in the emulator: the CoCo's serial port talks "
+            "DriveWire to <b>FujiNet-PC</b>, FujiNet's own firmware built for a PC — "
+            "CONFIG, disks from TNFS servers, the clock and network files. Without it "
+            "the printer is there instead. In the emulator pick <b>FUJIDOS2</b> "
+            "(<b>FUJIDOS3</b> on the CoCo 3) in CARTS, then <b>hold F5</b> for a cold "
+            "start: CONFIG comes up."), False, False, 0)
+        fn = emulator.fujinet(win.conf)
+        row = Gtk.Box(spacing=6)
+        self.opt_fuji = Gtk.CheckButton(label="FujiNet on")
+        self.opt_fuji.set_tooltip_text(
+            "The FujiNet edition: PA1 and PB0 are FujiNet's serial line, and there is no "
+            "virtual printer (the emulator's SETTINGS > FUJINET; this choice wins)")
+        self.opt_fuji.set_active(fn["on"])
+        row.pack_start(self.opt_fuji, False, False, 0)
+        row.pack_start(Gtk.Label(label="   FujiNet-PC at"), False, False, 0)
+        self.fuji_server = Gtk.Entry()
+        self.fuji_server.set_text(fn["server"])
+        self.fuji_server.set_width_chars(22)
+        self.fuji_server.set_tooltip_text(
+            "HOST:PORT where FujiNet-PC (or a DriveWire server) waits: localhost:65504 "
+            "for one on this computer")
+        row.pack_start(self.fuji_server, False, False, 0)
+        self.fuji_web = Gtk.Button(label="Web page")
+        self.fuji_web.set_tooltip_text("FujiNet-PC's web page, http://localhost:8000")
+        self.fuji_web.connect("clicked", lambda *_: self.open_web())
+        row.pack_start(self.fuji_web, False, False, 0)
+        self.pack_start(row, False, False, 0)
+        self.opt_fnpc = Gtk.CheckButton(
+            label="Start FujiNet-PC with the emulator, and stop it when it closes")
+        self.opt_fnpc.set_tooltip_text(
+            "Only when FujiNet-PC is on this computer and not already running. Its "
+            "output goes to " + emulator.FNPC_LOG)
+        self.opt_fnpc.set_active(fn["start_pc"])
+        self.pack_start(self.opt_fnpc, False, False, 0)
+        for w in (self.opt_fuji, self.opt_fnpc):
+            w.connect("toggled", lambda *_: (self.save(), self.refresh()))
+        self.fuji_server.connect("changed", lambda *_: self.save())
+
+        row = Gtk.Box(spacing=6)
+        row.pack_start(Gtk.Label(label="FujiNet-PC folder"), False, False, 0)
+        self.fnpc_btn = Gtk.FileChooserButton(title="FujiNet-PC's folder (the one with fujinet)",
+                                              action=Gtk.FileChooserAction.SELECT_FOLDER)
+        self.fnpc_btn.set_hexpand(True)
+        d = emulator.fujinet_pc(win.conf) or fn["pc_dir"]
+        if d and os.path.isdir(d):
+            self.fnpc_btn.set_filename(d)
+        self.fnpc_btn.connect("file-set", lambda *_: (self.save(), self.refresh()))
+        row.pack_start(self.fnpc_btn, True, True, 0)
+        self.fnpc_build_btn = Gtk.Button(label="Build FujiNet-PC")
+        self.fnpc_build_btn.set_tooltip_text(
+            "Run coco2/emu/build_fujinet.sh: fetch FujiNet's source and build FujiNet-PC "
+            "for the CoCo (git, a C++ compiler and python3; a few minutes the first time)")
+        self.fnpc_build_btn.connect("clicked", lambda *_: self.build_fnpc())
+        row.pack_start(self.fnpc_build_btn, False, False, 0)
+        self.pack_start(row, False, False, 0)
+        self.fnpc_label = Gtk.Label(xalign=0, wrap=True)
+        self.pack_start(self.fnpc_label, False, False, 0)
+
+        row = Gtk.Box(spacing=6)
+        self.fujidos_btn = Gtk.Button(label="Get FujiDOS")
+        self.fujidos_btn.set_tooltip_text(
+            "Download FujiDOS's serial-port ROMs for the CoCo 2 and the CoCo 3 from "
+            "github.com/" + emulator.FUJIDOS_REPO + " into the CARTS folder (Folders "
+            "tab), as FUJIDOS2.CCC and FUJIDOS3.CCC. They go on the simulated card, "
+            "and on a real card at its next transfer")
+        self.fujidos_btn.connect("clicked", lambda *_: self.get_fujidos())
+        row.pack_start(self.fujidos_btn, False, False, 0)
+        self.fujidos_label = Gtk.Label(xalign=0, wrap=True)
+        row.pack_start(self.fujidos_label, True, True, 0)
+        self.pack_start(row, False, False, 0)
+
         self.pack_start(heading("The simulated SD card"), False, False, 0)
         self.card_label = Gtk.Label(xalign=0, wrap=True, selectable=True)
         self.pack_start(self.card_label, False, False, 0)
@@ -168,7 +243,13 @@ class EmulatorPage(Gtk.Box):
         self.win.conf["emulator"] = {"update": self.opt_update.get_active(),
                                      "sync": self.opt_sync.get_active(),
                                      "fullscreen": self.opt_full.get_active(),
-                                     "videos": "" if videos == emulator.VIDEOS else videos}
+                                     "videos": "" if videos == emulator.VIDEOS else videos,
+                                     "fujinet": econf.get("fujinet") or {}}
+        if hasattr(self, "opt_fnpc"):
+            emulator.set_fujinet(self.win.conf, on=self.opt_fuji.get_active(),
+                                 server=self.fuji_server.get_text().strip() or emulator.SERVER,
+                                 start_pc=self.opt_fnpc.get_active(),
+                                 pc_dir=self.fnpc_btn.get_filename() or "")
         self.win.save_conf()
 
     def open_videos(self):
@@ -201,7 +282,39 @@ class EmulatorPage(Gtk.Box):
                 "<small>Build emulator makes it (gcc and SDL2 needed).</small>")
             self.build_btn.set_label("Build emulator")
         self.build_btn.set_visible(emulator.can_build())
+        if hasattr(self, "fnpc_label"):
+            self.refresh_fujinet()
         self.update_sensitive()
+
+    def carts_folder(self):
+        prof = self.win.conf["profiles"].get(self.win.conf.get("profile") or "coco2") or {}
+        return (prof.get("sources") or {}).get("cart") or ""
+
+    def refresh_fujinet(self):
+        fn = emulator.fujinet(self.win.conf)
+        d = emulator.fujinet_pc(self.win.conf)
+        if d:
+            self.fnpc_label.set_markup(f"<small>FujiNet-PC: {esc(os.path.join(d, 'fujinet'))}</small>")
+            self.fnpc_build_btn.set_label("Rebuild FujiNet-PC")
+        else:
+            self.fnpc_label.set_markup(
+                f"<small><span foreground='{ORANGE}'>FujiNet-PC is not built yet.</span> "
+                "Build FujiNet-PC makes it, or choose its folder if you have one. A "
+                "DriveWire server on that port works too, with no CONFIG.</small>")
+            self.fnpc_build_btn.set_label("Build FujiNet-PC")
+        self.fnpc_build_btn.set_visible(emulator.can_build_fujinet_pc())
+        carts = self.carts_folder()
+        have = emulator.has_fujidos(carts)
+        if not carts:
+            self.fujidos_label.set_markup("<small>No CARTS folder is set on the Folders tab.</small>")
+        elif have:
+            self.fujidos_label.set_markup(
+                "<small>In CARTS: " + esc(", ".join(have[k] for k in sorted(have))) + "</small>")
+        else:
+            colour = f" foreground='{ORANGE}'" if fn["on"] else ""
+            self.fujidos_label.set_markup(
+                f"<small><span{colour}>No FujiDOS in CARTS yet</span>: "
+                "it is the disk ROM FujiNet needs.</small>")
 
     def update_sensitive(self):
         busy = self.win.busy
@@ -209,6 +322,9 @@ class EmulatorPage(Gtk.Box):
         for b in self.start_btn.values():
             b.set_sensitive(idle and bool(emulator.find()))
         for w in (self.rebuild_btn, self.sync_btn, self.build_btn, self.opt_update):
+            w.set_sensitive(idle)
+        for w in (self.fnpc_build_btn, self.fujidos_btn, self.opt_fuji, self.opt_fnpc,
+                  self.fuji_server, self.fnpc_btn):
             w.set_sensitive(idle)
         self.stop_btn.set_sensitive(self.running is not None)
         if self.running:
@@ -295,11 +411,48 @@ class EmulatorPage(Gtk.Box):
                     "menu and say so.", "Start anyway"):
                 self.state.set_text("")
                 return
+        fn = emulator.fujinet(self.win.conf)
+        if fn["on"] and fn["start_pc"] and emulator.is_local(fn["server"]) and self.fnpc is None:
+            self.state.set_text("starting FujiNet-PC…")
+            self.win.set_busy(True)
+            conf = self.win.conf
+
+            def work():
+                try:
+                    p, err = emulator.start_fujinet_pc(conf), None
+                except (OSError, RuntimeError) as e:
+                    p, err = None, str(e)
+                GLib.idle_add(self.fnpc_started, key, p, err)
+            threading.Thread(target=work, daemon=True).start()
+            return
+        self.run_emulator(key)
+
+    def fnpc_started(self, key, p, err):
+        self.win.set_busy(False)
+        if err:
+            self.win.log(f"FujiNet-PC: {err}")
+            if not self.win.ask("FujiNet-PC did not start.", err +
+                                "\n\nThe emulator's FujiNet will say NO SERVER until "
+                                "something answers on that port.", "Start anyway"):
+                self.state.set_text("")
+                self.update_sensitive()
+                return
+        elif p:
+            self.fnpc = p
+            self.win.log(f"FujiNet-PC started (its output: {emulator.FNPC_LOG})")
+        else:
+            self.win.log("FujiNet-PC is already running: using that one")
+        self.run_emulator(key)
+
+    def run_emulator(self, key):
+        card = self.card()
+        name = sdcore.PLATFORMS[key].name
         try:
             self.proc = emulator.start(key, fullscreen=self.opt_full.get_active(), card=card,
                                        conf=self.win.conf)
         except OSError as e:
             self.win.message(Gtk.MessageType.ERROR, "Could not start the emulator", str(e))
+            self.stop_fnpc()
             self.update_sensitive()
             return
         self.running = key
@@ -317,12 +470,84 @@ class EmulatorPage(Gtk.Box):
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()
 
+    def closing(self):
+        """The window closes: FujiNet-PC goes too, unless the emulator it
+        serves is still open."""
+        if self.running is None:
+            self.stop_fnpc()
+
+    def open_web(self):
+        try:
+            Gio.AppInfo.launch_default_for_uri("http://localhost:8000", None)
+        except GLib.Error as e:
+            self.win.message(Gtk.MessageType.ERROR, "Could not open FujiNet-PC's web page", str(e))
+
+    def stop_fnpc(self):
+        if self.fnpc is not None:
+            emulator.stop_fujinet_pc(self.fnpc)
+            self.fnpc = None
+            self.win.log("FujiNet-PC stopped")
+
+    # --- FujiNet: building FujiNet-PC, fetching FujiDOS ---------------------
+    def background(self, what, job, done):
+        """Run job(log) in a thread, its lines in the log; done(result, error)."""
+        win = self.win
+        win.reveal_log()
+        win.log(f"--- {what}")
+        win.set_busy(True)
+
+        def log(t):
+            GLib.idle_add(win.log, t)
+
+        def work():
+            try:
+                r, e = job(log), None
+            except Exception as ex:     # noqa: BLE001
+                r, e = None, f"{type(ex).__name__}: {ex}"
+            GLib.idle_add(finish, r, e)
+
+        def finish(r, e):
+            win.set_busy(False)
+            done(r, e)
+            self.refresh()
+        threading.Thread(target=work, daemon=True).start()
+
+    def build_fnpc(self):
+        def done(rc, e):
+            if e or rc:
+                self.win.message(Gtk.MessageType.ERROR, "FujiNet-PC was not built.",
+                                 e or "The log below says why.")
+            else:
+                self.win.progress.set_text("FujiNet-PC built")
+                d = emulator.fujinet_pc(self.win.conf)
+                if d:
+                    self.fnpc_btn.set_filename(d)
+                    self.save()
+        self.background("building FujiNet-PC (coco2/emu/build_fujinet.sh)",
+                        emulator.build_fujinet_pc, done)
+
+    def get_fujidos(self):
+        carts = self.carts_folder()
+        if not carts:
+            self.win.message(Gtk.MessageType.INFO, "Set a CARTS folder on the Folders tab first.")
+            return
+
+        def done(files, e):
+            if e or not files:
+                self.win.message(Gtk.MessageType.ERROR, "FujiDOS was not downloaded.",
+                                 e or "The release had no serial-port ROMs: see the log.")
+            else:
+                self.win.progress.set_text(f"FujiDOS in {carts}")
+        self.background("FujiDOS, into " + carts,
+                        lambda log: emulator.get_fujidos(carts, log), done)
+
     def exited(self, rc, err):
         name = sdcore.PLATFORMS[self.running].name if self.running else "emulator"
         self.running, self.proc = None, None
         self.win.log(f"the {name} emulator closed" + (f" (exit {rc})" if rc else ""))
         for line in (err or "").strip().splitlines()[-5:]:
             self.win.log(f"  {line}")
+        self.stop_fnpc()
         self.update_sensitive()
         if self.opt_sync.get_active():
             self.sync_back(then=None, quiet=True)

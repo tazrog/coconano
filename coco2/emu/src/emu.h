@@ -5,6 +5,7 @@
  * card.c      the SD card: a folder in the Nano's layout, its catalogue, the
  *             ROM rules, COCO2.CFG, making and renaming files
  * menu.c      the F12 menu, as the Nano draws it
+ * fujinet.c   the FujiNet on the bit-banger: DriveWire to FujiNet-PC over TCP
  * keys.c      the USB keyboard, as the Nano's Pico bridge turns it into the
  *             CoCo's matrix
  * main.c      the window, the sound card, the keyboard and gamepads
@@ -88,6 +89,19 @@ extern void (*tape_renamed_hook)(void);   /* a BLANKn became TAPEnn */
 
 /* the printer */
 void printer_flush(void);
+
+/* ---- fujinet.c: the REV 7 board's FujiNet, on the bit-banger --------------- */
+extern int  fuji_on;                      /* the FujiNet edition: PA1/PB0 to FujiNet, no printer */
+extern char fuji_host[256];               /* FujiNet-PC (or a DriveWire server), TCP */
+extern int  fuji_port;                    /* 65504 */
+extern int  fuji_baud;                    /* 0: 57,600 on the CoCo 2, 115,200 on the CoCo 3 */
+void fuji_enable(int on);
+void fuji_tx(int level, unsigned long long hc);   /* PA1 as the line has it, 1 mark */
+int  fuji_rx(unsigned long long hc);              /* PB0, 1 mark */
+void fuji_field(unsigned long long hc);
+const char *fuji_status(void);            /* OFF, CONNECTED, NO SERVER ... */
+int  fuji_set_host(const char *hostport);  /* HOST, HOST:PORT or [V6]:PORT; 0 if bad */
+extern int state_fujinet;                 /* FujiNet on when last used */
 
 /* ---- card.c ------------------------------------------------------------- */
 enum { CAT_CARTS, CAT_DISKS, CAT_TAPES, CAT_ROMS, CAT_CUSTOM, NCAT };

@@ -12,7 +12,7 @@
  *
  * For testing, --script FILE runs a list of "FIELD COMMAND ..." lines:
  * key NAME, keydown NAME, keyup NAME, text "...", shot FILE.ppm, screen,
- * dump ADDR LEN, quit.  Names are SDL's key names (F12, Down, Return ...).
+ * dump ADDR LEN, coldreset (F5 held), quit.  Names are SDL's key names (F12, Down, Return ...).
  *
  * Ctrl-R records the screen and the sound to an MP4 (record.c), and stops.
  */
@@ -261,7 +261,7 @@ static void pads_read(void) {
 /* ---- the test script --------------------------------------------------------- */
 struct sev { unsigned long field; int kind; int sc, shift; char arg[256]; };
 static struct sev *sevs; static int nsev, sev_at, sev_cap;
-enum { E_DOWN, E_UP, E_SHOT, E_SCREEN, E_DUMP, E_QUIT, E_WAV };
+enum { E_DOWN, E_UP, E_SHOT, E_SCREEN, E_DUMP, E_QUIT, E_WAV, E_COLD };
 static FILE *wav_out;
 static void sev_add(unsigned long f, int kind, int sc, int shift, const char *arg) {
 	if (nsev == sev_cap) { sev_cap = sev_cap ? sev_cap * 2 : 256; sevs = realloc(sevs, sev_cap * sizeof *sevs); }
@@ -332,6 +332,7 @@ static void load_script(const char *fn) {
 		else if (!strcmp(cmd, "dump")) sev_add(fr, E_DUMP, 0, 0, a);
 		else if (!strcmp(cmd, "quit")) sev_add(fr, E_QUIT, 0, 0, NULL);
 		else if (!strcmp(cmd, "wav")) sev_add(fr, E_WAV, 0, 0, a);
+		else if (!strcmp(cmd, "coldreset")) sev_add(fr, E_COLD, 0, 0, NULL);   /* F5 held */
 	}
 	fclose(f);
 	qsort(sevs, nsev, sizeof *sevs, sev_cmp);
@@ -378,6 +379,7 @@ static void run_script(void) {
 			break; }
 		case E_QUIT: quit_now = 1; break;
 		case E_WAV: wav_out = fopen(e->arg, "wb"); break;   /* raw 16-bit 48 kHz mono from here on */
+		case E_COLD: m_reset(1); break;            /* F5 held, whatever the PC's speed */
 		}
 	}
 }
@@ -423,7 +425,8 @@ static void default_card(char *out, int len) {
 
 int main(int argc, char **argv) {
 	const char *card = NULL, *script = NULL;
-	int choose = 0, force = -1;
+	int choose = 0, force = -1, fuji_arg = -1, fuji_host_arg = 0;
+	char fuji_host_cmd[300] = "";
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--choose-card")) choose = 1;
 		else if (!strcmp(argv[i], "--fullscreen")) fullscreen = 1;
@@ -431,9 +434,19 @@ int main(int argc, char **argv) {
 		else if (!strcmp(argv[i], "--videos") && i + 1 < argc) rec_set_dir(argv[++i]);
 		else if (!strcmp(argv[i], "--coco2")) force = M_COCO2;
 		else if (!strcmp(argv[i], "--coco3")) force = M_COCO3;
+		else if (!strcmp(argv[i], "--fujinet")) fuji_arg = 1;
+		else if (!strncmp(argv[i], "--fujinet=", 10)) {
+			fuji_arg = 1;
+			if (!fuji_set_host(argv[i] + 10)) { fprintf(stderr, "coconano-emu: --fujinet=HOST[:PORT], not %s\n", argv[i] + 10); return 1; }
+			fuji_host_arg = 1; snprintf(fuji_host_cmd, sizeof fuji_host_cmd, "%s", argv[i] + 10);
+		} else if (!strcmp(argv[i], "--no-fujinet")) fuji_arg = 0;
+		else if (!strncmp(argv[i], "--fujinet-baud=", 15)) fuji_baud = atoi(argv[i] + 15);
 		else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
 			printf("usage: coconano-emu [CARD-FOLDER] [--choose-card] [--fullscreen] [--coco2|--coco3]\n"
 			       "                    [--videos DIR]   where Ctrl-R's recordings go\n"
+			       "                    [--fujinet[=HOST[:PORT]] | --no-fujinet]\n"
+			       "                    FujiNet on the bit-banger: DriveWire to FujiNet-PC,\n"
+			       "                    localhost:65504 unless given (remembered)\n"
 			       "  F12 menu, F5 reset (hold: cold), F7 full screen, F9-F11 volume,\n"
 			       "  Ctrl-R record the screen to ~/Videos/CoCo Nano\n");
 			return 0;
@@ -444,6 +457,8 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	state_load();
+	if (fuji_host_arg) fuji_set_host(fuji_host_cmd);    /* the command line over the remembered */
+	fuji_enable(fuji_arg >= 0 ? fuji_arg : state_fujinet);
 	char def[1024];
 	if (!card && !choose && state_card[0]) card = state_card;
 	if (!card || choose) card = emu_choose_folder("Choose the CoCo Nano SD card folder (it holds ROMS, CARTS, DISKS ...)");

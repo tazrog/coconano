@@ -19,7 +19,8 @@
  *   tape      .CAS and .WAV; the tape stays where it stopped; leader until
  *             the CoCo is listening; CSAVE onto CSAVE, BLANKn and TAPEnn
  *   printer   as printer_rx.v: writes to $FF20 counted after a BUSY poll,
- *             each job filed as /PRINTS/PRINTnn.TXT
+ *             each job filed as /PRINTS/PRINTnn.TXT; with FujiNet on, none
+ *             (the FujiNet edition): PA1 and PB0 are its serial line (fujinet.c)
  *   memory    64K, and the Nano's 1 MB extended memory at $FF50-$FF53
  *
  * Time is counted in half cycles, so a cycle at double speed is one of them
@@ -373,6 +374,8 @@ static uint8_t pia_read(struct pia *p, int reg) {
 	}
 	if (p == &pia1 && port == 1) {
 		poll_at = cycles;
+		if (fuji_on)                           /* PB0: FujiNet's serial out, 1 mark */
+			return (p->out[1] & p->ddr[1]) | ((0x04 | fuji_rx(hcyc)) & ~p->ddr[1]);
 		return (p->out[1] & p->ddr[1]) | (0x04 & ~p->ddr[1]);   /* PB2: 64K; PB0: never BUSY */
 	}
 	return (p->out[port] & p->ddr[port]) | (0xff & ~p->ddr[port]);
@@ -395,9 +398,13 @@ static void pia_write(struct pia *p, int reg, uint8_t v) {
 		if (p == &pia1 && port == 0) {
 			listen_reads = 0;
 			if (motor()) rec_dac(v);
-			printer_write((v >> 1) & 1);
+			if (fuji_on) fuji_tx(((v | ~p->ddr[0]) >> 1) & 1, hcyc);   /* as fuji_tx in the RTL */
+			else printer_write((v >> 1) & 1);
 		}
-	} else p->ddr[port] = v;
+	} else {
+		p->ddr[port] = v;
+		if (fuji_on && p == &pia1 && port == 0) fuji_tx(((p->out[0] | ~v) >> 1) & 1, hcyc);
+	}
 	audio_level();
 }
 
@@ -815,6 +822,7 @@ void m_run_field(void) {
 		cpu->running = 1;
 		cpu->run(cpu);
 	}
+	fuji_field(hcyc);
 	if (machine != M_COCO3) render();          /* (the CoCo 3 draws each line as it ends) */
 }
 

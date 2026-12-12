@@ -425,6 +425,21 @@ If nothing happens at `DOS`, keep the DevKitC's console open while you type it
 and look for any sign of DriveWire activity; then go through the bench list
 below.
 
+## In the emulator
+
+The CoCo Nano Emulator (`coco2/emu`) has the same line: with SETTINGS >
+FUJINET on (or `--fujinet`), PIA1 PA1 and PB0 are a serial line timed in the
+CoCo's own cycles, at this page's two speeds, and the bytes go over TCP to
+**FujiNet-PC**, FujiNet's firmware built for a PC (`coco2/emu/build_fujinet.sh`
+builds it; it waits on port 65504). The CoCo Nano program's Emulator tab
+builds it, fetches FujiDOS into CARTS, and starts FujiNet-PC with the
+emulator. The same FujiDOS serial ROM runs on it unchanged, from CARTS, with
+a cold start. Tried on 2026-12-11 on the CoCo 2: FujiDOS boots CONFIG from
+FujiNet-PC, and CONFIG mounts disks from FujiNet-PC's storage and from a
+local `tnfsd` (host `127.0.0.1`). Not tried: the CoCo 3 at 115,200. Setting
+it up is in [`coco2/emu/README.md`](../coco2/emu/README.md#fujinet) and the
+Operator's Manual's FujiNet part.
+
 ## What has to be proved on the bench
 
 In this order, on the CoCo 2 core first:

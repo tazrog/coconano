@@ -489,6 +489,7 @@ static void state_file(char *out, int len) {
 	if (x && *x) snprintf(out, len, "%s/coconano-emu", x);
 	else snprintf(out, len, "%s/.config/coconano-emu", h ? h : ".");
 }
+int state_fujinet;
 void state_load(void) {
 	char d[1024], p[1100], ln[1200];
 	state_file(d, sizeof d);
@@ -501,6 +502,8 @@ void state_load(void) {
 		else if (!strncmp(ln, "tape=", 5)) snprintf(state_tape, sizeof state_tape, "%s", ln + 5);
 		else if (!strncmp(ln, "set=", 4)) snprintf(state_set, sizeof state_set, "%s", ln + 4);
 		else if (!strncmp(ln, "machine=", 8)) state_machine = atoi(ln + 8);
+		else if (!strncmp(ln, "fujinet=", 8)) state_fujinet = atoi(ln + 8);
+		else if (!strncmp(ln, "fujihost=", 9)) fuji_set_host(ln + 9);
 	}
 	fclose(f);
 	rom_set[0] = 0;                            /* a saved ROM set is ignored now */
@@ -514,6 +517,7 @@ void state_save(void) {
 	snprintf(p, sizeof p, "%s/state", d);
 	FILE *f = fopen(p, "w");
 	if (!f) return;
-	fprintf(f, "card=%s\ntape=%s\nset=%s\nmachine=%d\n", card_root, state_tape, rom_set, machine);
+	fprintf(f, "card=%s\ntape=%s\nset=%s\nmachine=%d\nfujinet=%d\nfujihost=%s:%d\n",
+	        card_root, state_tape, rom_set, machine, fuji_on, fuji_host, fuji_port);
 	fclose(f);
 }

@@ -5,10 +5,12 @@
 #   coco                       open the window (the terminal is left free)
 #   coco emu [coco2|coco3]     the emulator on the simulated SD card: updated from
 #                              your folders first, what it saved synced back after
-#                              (--no-update, --fullscreen, --videos DIR)
+#                              (--no-update, --fullscreen, --videos DIR,
+#                              --fujinet[=HOST:PORT], --no-fujinet)
 #   coco card CARD [options]   set up a card from the terminal (coco card --help)
 #   coco flash [--latest]      program the board (coco card --help: --flash ...)
 #   coco tnfs [--tnfs-host H]  sync a TNFS server's disks into the profile's DISKS
+#                              (--tnfs-push back; --tnfs-ls, --tnfs-mkdir, --tnfs-send)
 #   coco help                  this
 set -euo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -22,7 +24,9 @@ coco -- the CoCo Nano program
   coco                         open the window
   coco emu [coco2|coco3]       run the emulator on the simulated SD card
                                (--no-update: as it is; --fullscreen;
-                               --videos DIR: where Ctrl-R recordings go, remembered)
+                               --videos DIR: where Ctrl-R recordings go, remembered;
+                               --fujinet[=HOST:PORT] / --no-fujinet: FujiNet through
+                               FujiNet-PC, started with it; remembered)
   coco card CARD [options]     set up an SD card without the window
                                (--dry-run, --sync, --cfg, --profile coco3 ...)
   coco flash [ZIP] [--latest]  program the board: a zip, or the latest from GitHub
@@ -30,6 +34,9 @@ coco -- the CoCo Nano program
   coco pico                    the keyboard Pico's firmware
   coco tnfs [--tnfs-host HOST] sync a TNFS server's disks into DISKS/TNFS
                                (--tnfs-path /coco; the server is remembered)
+                               --tnfs-push: send back the ones the CoCo saved to
+                               --tnfs-ls [PATH], --tnfs-mkdir PATH: the server's folders
+                               --tnfs-send FILE... --tnfs-to PATH [--tnfs-replace]
   coco help                    this; coco card --help for every option
 EOF
 }

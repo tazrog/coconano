@@ -40,7 +40,7 @@
     <b>The SD card, the on-screen menu page by page,</b> cartridges, disks and tapes,
     the printer, joysticks, sound and displays &mdash; <b>programming it in
     Color BASIC</b>, with every listing run on the real ROMs, and <b>a beginner's
-    guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b>. Building the board is in the companion
+    guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
   <div class="foot"><b>COCO NANO</b><span>CoCo&nbsp;2 20261115.04b &nbsp;·&nbsp; CoCo&nbsp;3 20261116.03b &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 11 December 2026</span></div>
@@ -64,7 +64,9 @@ cartridges, disks, tapes, the printer, joysticks, sound and displays — and par
 five is programs and Color BASIC. <b>Part six is a beginner's guide to the
 extended memory</b>, the megabyte a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
-about it. Part eight is for when something is wrong.</p>
+about it. <b>Part eight is FujiNet</b>: network disks from TNFS servers, its
+CONFIG menu, and FujiNet in the emulator. Part nine is for when something is
+wrong.</p>
 
 <div class="toc">
 <!--TOC-->
@@ -229,10 +231,11 @@ lays them out on the card the way the machine reads them, brings back whatever
 the machine saved on the card, and programs the board's firmware. You never have
 to arrange the card by hand.</p>
 
-<p>It does four jobs, and each has its own place in the window:</p>
+<p>It does these jobs, and each has its own place in the window:</p>
 <table class="keep two">
   <tr><td><b>Fill the card</b></td><td>Copies your files on, sorted into the right folders under names the machine can show, with your subfolders kept as menu folders — <a class="xref" href="#s-sd-card"></a> to <a class="xref" href="#s-sd-options"></a></td></tr>
   <tr><td><b>Bring back what the machine saved</b></td><td>A game saved to a disk, a disk made with NEW BLANK DISK, a tape recorded with <code>CSAVE</code>, and every printout — back into your folders on the PC, before anything is written to the card — <a class="xref" href="#s-sd-sync"></a></td></tr>
+  <tr><td><b>Disks for the FujiNet</b></td><td>Sends your disks to a TNFS server, the FujiNet's file server, makes and tidies its folders, and syncs its disks with your DISKS folder both ways — <a class="xref" href="#s-sd-tnfs"></a></td></tr>
   <tr><td><b>Program the board</b></td><td>Flashes a firmware zip onto the FPGA and the keyboard firmware onto the Pico, and formats cards — <a class="xref" href="#s-sd-board"></a></td></tr>
 </table>
 
@@ -278,7 +281,7 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
   <tr><td><b>Machines</b></td><td>One screen for both machines: no machine to choose. The line says which machines the card holds — by their settings files and ROM folders, <code>/ROMS/COCO2</code>, <code>/ROMS/COCO3</code> — and <b>Transfer all to card</b> copies both machines' files from the <b>Folders</b> tab</td></tr>
   <tr><td><b>SD card</b></td><td>Insert the card and pick it from the list; press the refresh button if it does not appear. <b>Folder…</b> uses any folder instead — a card you mounted yourself, or a staging folder to copy onto a card later. <b>Eject</b> unmounts the card so it can come out safely</td></tr>
   <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many of the machine&#8217;s printouts are waiting in its print folder (<code>/PRINTS</code> for the CoCo&nbsp;2, <code>/PRINTS3</code> for the CoCo&nbsp;3) — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
-  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b> and <b>Board</b>, each below</td></tr>
+  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b>, <b>TNFS</b> and <b>Board</b>, each below</td></tr>
   <tr><td>The log</td><td>Under the tabs: everything the program did, file by file. Drag the line between the tabs and the log to give either more room</td></tr>
   <tr><td><b>Transfer all to card</b></td><td>Does it, for every machine: syncs the card first, shows every deletion and asks, then writes</td></tr>
 </table>
@@ -427,27 +430,55 @@ OS-9 disk, a copy-protected one — comes back whole, the card's copy. Untick
 is not the same as yours, rather than only the ones the machine changed.
 Cartridges and ROMs never come back, because the machine cannot write them.</p>
 
-<h4>Disks from a TNFS server</h4>
-<p>Under the sync table, <b>TNFS server</b> takes a TNFS server — the file
-server FujiNet reads its disks from — and brings its disks into your DISKS
-folder, so they go on the card like any other disk:</p>
+<h3 class="sec" id="s-sd-tnfs">TNFS: the FujiNet&#8217;s disks on a server</h3>
+<p><b>TNFS</b> is the file server FujiNet reads its disks from (<a class="xref"
+href="#s-fuji-tnfs"></a>). The <b>TNFS</b> tab puts your DISKS folder beside a
+TNFS server, so you choose which disks the FujiNet sees, and move disks
+between the server and the card&#8217;s folders. Type the server&#8217;s name or
+address and its <b>Port</b> — 16384 unless the server says otherwise — and
+press <b>Connect</b>; your own <code>tnfsd</code> on the same PC is
+<code>127.0.0.1</code>. Public servers are read only: sending, folders and
+deletes need a server of your own.</p>
+<table class="two">
+  <tr><th>Part of the tab</th><th>What it is for</th></tr>
+  <tr><td>On this computer</td><td>Every file in your DISKS folder, its folders too — <code>DISKS/TNFS</code> among them. Choose several with Ctrl or Shift</td></tr>
+  <tr><td><b>Send to server →</b></td><td>Copies the chosen files into the server folder shown on the right (<i>Sends go to</i>). A chosen folder goes as a folder, all of it</td></tr>
+  <tr><td>On the server</td><td>One folder of the server. Double-click a folder to open it; <b>Up</b> goes back. The folder shown is where a send goes, and it is remembered</td></tr>
+  <tr><td><b>← Get</b></td><td>Copies the chosen server files, or folders, into the DISKS folder chosen on the left (<i>Gets go to</i>)</td></tr>
+  <tr><td><b>New folder…</b>, <b>Rename…</b></td><td>Make a folder in the server folder shown; rename the chosen file or folder</td></tr>
+  <tr><td><b>Delete…</b></td><td>Deletes the chosen files, and folders that are empty, from the server, after asking. It cannot be undone, and every FujiNet using the server loses them</td></tr>
+</table>
+<p>Before anything is copied the program looks at the other end. A file there
+with the same bytes is skipped. One that differs is asked about: a list, each
+ticked to replace or not. On the server it is replaced; here, yours is kept as
+<code>NAME~</code>. A send that is cut short never leaves half a disk on the
+server under the real name.</p>
+
+<h4>Sync, both ways</h4>
+<p>Under the two lists, <b>Sync</b> does whole folders:</p>
 <table class="two">
   <tr><th>Row</th><th>What it is</th></tr>
-  <tr><td>Server</td><td>Its name or address</td></tr>
-  <tr><td>Port</td><td>Its UDP port: 16384 unless the server says otherwise</td></tr>
-  <tr><td>Folder on it</td><td>Where on the server the disks are, <code>/</code> for all of it. A public server holds thousands of disks for many machines, so name the CoCo folder</td></tr>
+  <tr><td>Server folder</td><td>Where on the server the disks are, <code>/</code> for all of it; <b>This folder</b> takes the one shown above. A public server holds thousands of disks for many machines, so name the CoCo folder</td></tr>
   <tr><td>Into DISKS/</td><td>The folder in your DISKS folder they go into, <code>TNFS</code> to start with: on the card, <code>/DISKS/TNFS</code></td></tr>
 </table>
-<p><b>Sync from TNFS</b> copies the server's <code>.DSK</code> disks, up to
-256&nbsp;KB, that are new or changed there. It is one way, and it never
-deletes anything, here or on the server. A disk it fetched that you have since
+<p><b>Sync from TNFS</b> copies the server&#8217;s <code>.DSK</code> disks, up to
+256&nbsp;KB, that are new or changed there. A disk it fetched that you have since
 changed — the CoCo saved to it, and the sync brought it back — is never
 overwritten, and one you deleted here is not fetched again. A disk of yours
 with the same name, that did not come from the server, is left alone. The
-server's folders are kept one level deep (<code>/DISKS/TNFS/GAMES</code>), as
-far as the CoCo's menu opens; a disk deeper on the server goes into its top
-folder. It stops at 1000 disks. From a terminal it is <code>coco tnfs
---tnfs-host <i>server</i> --tnfs-path /coco</code>.</p>
+server&#8217;s folders are kept one level deep (<code>/DISKS/TNFS/GAMES</code>), as
+far as the CoCo&#8217;s menu opens; a disk deeper on the server goes into its top
+folder. It stops at 1000 disks.</p>
+<p><b>Sync to TNFS</b> is the way back: each disk in <code>DISKS/TNFS</code>
+that the CoCo saved to since it was fetched goes back to where it came from on
+the server, so a FujiNet mounting it there sees the saves — but only if the
+server&#8217;s copy has not changed meanwhile. A disk changed on both sides, or
+gone from the server, is left as it is, and the log says so.</p>
+<p>Neither sync ever deletes anything, here or on the server. From a terminal
+it is <code>coco tnfs --tnfs-host <i>server</i> --tnfs-path /coco</code>, and
+<code>coco tnfs --tnfs-push</code> for the way back; <code>--tnfs-ls</code>,
+<code>--tnfs-mkdir</code> and <code>--tnfs-send</code> list, make folders and
+send (<code>coco help</code>).</p>
 
 <h3 class="sec" id="s-sd-board">Board: programming it, and formatting cards</h3>
 
@@ -2240,7 +2271,180 @@ firmware. The program remembers which edition you flashed last and offers
 that one first. To go back, flash the standard CoCo&nbsp;3 zip.</p>
 
 <!-- ============================ PART EIGHT ============================ -->
-<h2 class="part" data-hue="red" data-part="Part eight · Reference" id="s-trouble">If something is wrong</h2>
+<h2 class="part" data-hue="green" data-part="Part eight · FujiNet" id="s-fuji">FujiNet</h2>
+
+<p class="lede"><b>FujiNet</b> is a network adapter for 8-bit computers: WiFi,
+disks from file servers on the network, a network device that BASIC can open
+like a file, a clock and a printer. A REV&nbsp;7 board takes one: an
+<b>ESP32-DevKitC</b> running FujiNet's own CoCo firmware, plugged into the
+board's front-left corner. This part is how to use it, on the board and in the
+emulator. Fitting it is in the Build Manual (<a class="xref" href="#s-assembly"></a>);
+flashing it and the wiring for an older board are in <code>docs/fujinet.md</code>
+and the <b>FujiNet Build &amp; Wiring Guide</b>.</p>
+
+<h3 class="sec" id="s-fuji-what">What it is on the CoCo Nano</h3>
+<p>A real CoCo talks to a FujiNet through its <b>serial port</b>, the
+bit-banger. The CPU sends on PIA1 PA1 and receives on PIA1 PB0, timing every
+bit itself, and speaks <b>DriveWire</b>, the protocol a CoCo uses for disks on
+another machine. The CoCo Nano does exactly that. Its PIA1 is the same PIA,
+and the firmware brings those two bits out to the DevKitC. So FujiNet's
+firmware runs unchanged, and so does the CoCo software made for it.</p>
+<table class="keep two">
+  <tr><td><b>The firmware</b></td><td>Each machine has a <b>FujiNet edition</b>, a separate bitstream beside the standard one (<code>make fujinet</code> in <code>coco2/</code> or <code>coco3/</code>). The standard firmware leaves the two pins unused, so a DevKitC on the board sits idle there</td></tr>
+  <tr><td><b>The DOS</b></td><td><b>FujiDOS</b>: HDB-DOS with FujiNet's commands, one serial ROM for each machine. It is 16&nbsp;KB, so it is loaded as a cartridge from CARTS (<a class="xref" href="#s-cartload"></a>)</td></tr>
+  <tr><td><b>The speed</b></td><td>57,600 baud on the CoCo&nbsp;2 and 115,200 on the CoCo&nbsp;3. The DevKitC learns which from jumper <b>JP1</b> (<b>COCO2</b> or <b>COCO3</b>), and reads it only when it starts</td></tr>
+  <tr><td><b>The printer</b></td><td>The FujiNet edition has no virtual printer: PA1 carries DriveWire, and the printer's decoder would file it as print jobs. <code>FPRINT ON</code> sends <code>LLIST</code> and <code>PRINT #-2</code> to FujiNet's own printer, which you collect from its web page</td></tr>
+  <tr><td><b>Power</b></td><td>From the board's 5&nbsp;V, through diode D1. Its micro-USB is for flashing and its console only, and the case has no window for it</td></tr>
+</table>
+<div class="box">
+  <span class="h">How far this has been tested</span>
+  <p>On 10 December 2026, FujiDOS booted from a FujiNet on the CoCo&nbsp;2
+  edition, with a DevKitC wired by hand to a REV&nbsp;6 board, at 57,600
+  baud. A built REV&nbsp;7 board and the CoCo&nbsp;3 at
+  115,200 have not been tried yet. <code>docs/fujinet.md</code> lists what is
+  still to be proved on the bench. In the emulator, on the CoCo&nbsp;2
+  (<a class="xref" href="#s-fuji-emu"></a>), FujiDOS has booted CONFIG from
+  FujiNet-PC, and CONFIG has mounted disks from FujiNet-PC's storage and from
+  a TNFS server for <code>DIR</code> to read. <code>RUN</code> and
+  <code>SAVE</code> over DriveWire have been run against a test server.
+  FujiNet's network files, lobby and printer have not been tried.</p>
+</div>
+
+<h3 class="sec" id="s-fuji-setup">Setting it up</h3>
+<ol>
+  <li><b>Flash the DevKitC</b> with FujiNet's <code>fujinet-coco-devkitc</code>
+      build, from a PC, with the board <b>unpowered</b>. <code>docs/fujinet.md</code>
+      has the commands, and how to check what a second-hand DevKitC already has
+      on it.</li>
+  <li><b>Set JP1</b> for the machine you will run: COCO2 or COCO3.</li>
+  <li><b>Load the FujiNet edition</b> of that machine's firmware. It is a
+      separate bitstream, built and written from the machine's folder with the
+      Gowin tools: <code>make fujinet</code>, then <code>make flash-fujinet</code>
+      (<code>make sram-fujinet</code> to try it until power-off). The SD card
+      program's firmware zips are the standard editions, so <b>Flash Nano…</b>
+      one of those to go back (<a class="xref" href="#s-sd-board"></a>).</li>
+  <li><b>Put FujiDOS on the card.</b> Get the serial ROM for the machine,
+      <code>fujidos-bitbanger-coco2</code> or <code>-coco3</code>, from the
+      fujidos-coco project's releases (not the Becker-port
+      <code>fujidos.rom</code>), and put it in your CARTS folder. The SD card
+      program copies it to <code>/CARTS</code>, as a <code>.CCC</code>.</li>
+  <li><b>Start it.</b> Pick FujiDOS in <b>CARTS</b>, then <b>hold the reset
+      button</b> (<kbd>Pause</kbd>, or <kbd>F5</kbd> in the emulator) for a
+      cold start, so that Disk BASIC finds the new DOS. The banner ends
+      <code>FUJI-DOS 1.2 DW3 COCO 2</code> (or <code>COCO 3</code>).</li>
+  <li><b>WiFi</b>, the first time: FujiNet opens a WiFi network of its own
+      for setup. Join it from a phone and give it your WiFi's name and
+      password. After that it joins your network by itself.</li>
+</ol>
+
+<h3 class="sec" id="s-fuji-config">CONFIG: FujiNet's own menu</h3>
+<figure class="screen">
+  <img src="img/fujinet/config.png" alt="">
+  <figcaption>FujiNet's CONFIG, as FujiDOS boots it. Its eight host slots
+  are where disks come from: 1 is FujiNet's own storage, and the rest are TNFS
+  servers (here 2 is one on the local network). The four drive slots are the
+  CoCo's drives 0 to 3.</figcaption>
+</figure>
+<p>With no disk in drive 0, a cold start with FujiDOS boots <b>CONFIG</b>
+from the FujiNet. It is FujiNet's own program, the same on every machine.
+Typing <code>CONFIG</code> at the <code>OK</code> prompt boots it again at
+any time. Its keys are shown along its bottom edge:</p>
+<table class="keep keys">
+  <tr><th>Key</th><th>In CONFIG</th></tr>
+  <tr><td><kbd>1</kbd>–<kbd>8</kbd>, <kbd>↑</kbd> <kbd>↓</kbd></td><td>Pick a host slot</td></tr>
+  <tr><td><kbd>E</kbd></td><td>Edit the slot: type a server's name or address</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Browse the server's folders and disks</td></tr>
+  <tr><td><kbd>Shift</kbd>+<kbd>↓</kbd></td><td>Over to the drive slots, to eject a disk</td></tr>
+  <tr><td><kbd>L</kbd>, <kbd>C</kbd></td><td>The game lobby; FujiNet's settings (WiFi, and its clock's time zone)</td></tr>
+  <tr><td><kbd>Break</kbd> (<kbd>Esc</kbd>)</td><td>Leave CONFIG: the CoCo starts again, with the disks it mounted</td></tr>
+</table>
+<p>Besides CONFIG, FujiDOS adds commands to BASIC: <code>LOBBY</code>;
+<code>TIME$</code>, <code>DATE$</code> and <code>IP$</code> from the FujiNet;
+<code>FPRINT ON</code>/<code>OFF</code>; <code>DSKINI #d,"NAME"</code> and
+<code>BACKUP #s TO #d</code> for disk images on FujiNet's storage; and network
+files: <code>OPEN "I",#1,"N:https://…"</code> reads a web page as a file. The
+fujidos-coco project's README lists them all.</p>
+
+<h3 class="sec" id="s-fuji-tnfs">Mounting a disk over TNFS</h3>
+<figure class="screen detail">
+  <img src="img/fujinet/browse.png" alt="">
+  <figcaption>Browsing host slot 2, a TNFS server: Enter on a disk picks
+  it.</figcaption>
+</figure>
+<p><b>TNFS</b> is the small file server FujiNet reads disks from. There are
+public ones, already in the host slots, and you can run your own:
+<code>tnfsd</code> serving a folder of <code>.DSK</code> files from a PC on
+your network.</p>
+<ol>
+  <li>In CONFIG, pick a host slot. For your own server, press <kbd>E</kbd> and
+      type its address, for example <code>192.168.1.20</code>.</li>
+  <li><kbd>Enter</kbd> browses it. Folders open with <kbd>Enter</kbd>, and
+      <kbd>←</kbd> goes back up.</li>
+  <li><kbd>Enter</kbd> on a disk shows its details and the four drive slots.
+      Pick a slot with the arrows, then press <kbd>Enter</kbd> to mount it
+      <b>read only</b>, or <kbd>W</kbd> to let the CoCo <b>write</b> to it.</li>
+  <li><kbd>Break</kbd> twice leaves CONFIG. At <code>OK</code>,
+      <code>DIR</code> lists the disk, and <code>RUN"…"</code> and
+      <code>LOADM"…"</code> work on it as on any disk.</li>
+</ol>
+<p>A disk mounted this way stays on the server. <code>BACKUP #0 TO #1</code>
+copies the one in drive 0 to FujiNet's own storage and mounts the copy in
+drive 1. For a copy on the CoCo Nano's card, which the machine's own drives
+can use without the FujiNet, let the SD card program's <b>Sync from TNFS</b>
+bring the server's disks into your DISKS folder; its <b>TNFS</b> tab also sends
+your own disks to a server of yours, makes its folders, and sends back the
+disks the CoCo saved to (<a class="xref" href="#s-sd-tnfs"></a>).</p>
+
+<h3 class="sec" id="s-fuji-emu">FujiNet in the emulator</h3>
+<p>The CoCo Nano Emulator (<code>coco2/emu</code>) does what the FujiNet
+edition does. With <b>SETTINGS&nbsp;›&nbsp;FUJINET</b> on, PA1 and PB0 become a
+serial line timed in the CoCo's own cycles, at 57,600 baud for the CoCo&nbsp;2
+and 115,200 for the CoCo&nbsp;3, and there is no virtual printer. The same
+FujiDOS ROM runs on it unchanged. The bytes go over the network to
+<b>FujiNet-PC</b>, FujiNet's own firmware built to run on a PC, which then
+behaves like the DevKitC: CONFIG, TNFS hosts, FujiNet's storage (a folder on
+the PC), the clock, network files and its web page.</p>
+<p><b>The easy way is the SD card program's Emulator tab</b>, under
+<b>FujiNet</b>: <b>Build FujiNet-PC</b> once, <b>Get
+FujiDOS</b> once (it puts <code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code>
+in your CARTS folder), tick <b>FujiNet on</b> and start the machine. The tab
+starts FujiNet-PC with the emulator and stops it afterwards; <b>Web page</b>
+opens FujiNet-PC's page. From a terminal, <code>coco emu --fujinet</code> does
+the same. Then pick FujiDOS in CARTS and hold <kbd>F5</kbd>. By hand, the steps
+are these:</p>
+<ol>
+  <li><b>Build FujiNet-PC</b> for the CoCo from FujiNet's source, once:
+      <code>coco2/emu/build_fujinet.sh</code> fetches it and builds it into
+      <code>coco2/emu/build/fujinet</code>. It needs <code>git</code>, a C++20
+      compiler and <code>python3</code>; MbedTLS, zlib and expat are built
+      too if their development packages are not installed.</li>
+  <li><b>Start it</b>, and leave it running: <code>cd build/dist</code>, then
+      <code>./run-fujinet</code>. It waits for DriveWire on TCP port
+      <b>65504</b>, the Becker port that XRoar and VCC use. Its web page is
+      at <code>http://localhost:8000</code>. Its storage is the
+      <code>SD</code> folder beside it.</li>
+  <li><b>Turn FujiNet on in the emulator:</b> <kbd>F12</kbd>, SETTINGS,
+      <b>FUJINET</b>, <kbd>Enter</kbd>. The row shows <code>CONNECTED</code>,
+      <code>NO SERVER</code> (it tries again every two seconds) or
+      <code>OFF</code>, and the line below it shows where it connects. From a
+      terminal, <code>coconano-emu CARD --fujinet</code> turns it on, and
+      <code>--fujinet=HOST:PORT</code> names another machine or port.
+      <code>--no-fujinet</code> turns it off. The choice is remembered.</li>
+  <li><b>Load FujiDOS</b> from CARTS and hold <kbd>F5</kbd> for a cold start,
+      as on the board. CONFIG comes up.</li>
+</ol>
+<p>The emulator connects to anything that serves DriveWire on a TCP port, so
+a DriveWire&nbsp;4 server or pyDriveWire on port 65504 works in place of
+FujiNet-PC. It serves plain DriveWire disks to FujiDOS, or to HDB-DOS's serial
+ROM, with no CONFIG and no network device. For a TNFS server on the same PC, put
+<code>127.0.0.1</code> in a host slot rather than <code>localhost</code>:
+many <code>tnfsd</code> builds listen only on IPv4.</p>
+<p>What has not been tried in the emulator: the CoCo&nbsp;3 at 115,200, for
+want of Tandy's CoCo&nbsp;3 ROM on the test machine. The CoCo&nbsp;3's line
+is the same code at twice the speed.</p>
+
+<!-- ============================ PART NINE ============================ -->
+<h2 class="part" data-hue="red" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
 
 <h4>The diagnostics disk</h4>
 
@@ -2325,6 +2529,9 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
   <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder (<code>/PRINTS3</code> on the CoCo&nbsp;3), so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
+  <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
+  <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Picking a cartridge gives a warm reset, and Disk BASIC looks for a DOS only on a cold start. Hold the reset button — <a class="xref" href="#s-fuji-setup"></a></td></tr>
+  <tr><td><b>Emulator: SETTINGS › FUJINET says <code>NO SERVER</code></b></td><td>FujiNet-PC is not running, or is on another port or machine: give <code>--fujinet=HOST:PORT</code> — <a class="xref" href="#s-fuji-emu"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>
 

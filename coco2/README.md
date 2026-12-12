@@ -669,7 +669,8 @@ two header pins for an ESP32-DevKitC running FujiNet: PIA1 PA1 on FPGA pin 71
 out (`NO_PRINTER`), because PA1 carries DriveWire here. The wiring, the
 ESP32's speed resistors and its firmware are in
 [`docs/fujinet.md`](../docs/fujinet.md). **Written but not yet built or
-tested.**
+tested.** The emulator has the same line, for trying FujiNet software
+against FujiNet-PC ([`emu/`](emu/README.md#fujinet)).
 
 ---
 
@@ -679,7 +680,9 @@ tested.**
 running from an SD card folder in the Nano's layout, with the Nano's F12
 menu, ROM rules, settings and keys. A card made for the board works in it, and
 what it saves goes back to the board. `emu/install.sh` builds it and adds
-**CoCo Nano Emulator** to the application menu.
+**CoCo Nano Emulator** to the application menu. With SETTINGS > FUJINET on
+it is the FujiNet edition: the bit-banger talks DriveWire to FujiNet-PC
+(see [its README](emu/README.md#fujinet)).
 
 ---
 
