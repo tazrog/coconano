@@ -55,7 +55,9 @@ class Release:
 
 # the machines a release has zips for, as Flash Nano… offers them
 CHOICES = [("coco2", "", "CoCo 2"), ("coco3", "", "CoCo 3"),
-           ("coco3", "6309", "CoCo 3, 6309 edition")]
+           ("coco3", "6309", "CoCo 3, 6309 edition"),
+           ("coco2", "fujinet", "CoCo 2, FujiNet edition"),
+           ("coco3", "fujinet", "CoCo 3, FujiNet edition")]
 
 
 def _token():

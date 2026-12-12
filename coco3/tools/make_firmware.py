@@ -139,19 +139,32 @@ no CSAVE.  Use the standard CoCo 3 firmware for tapes.
 """
 
 
+FUJINET_TEXT = """
+The FujiNet edition
+-------------------
+For the REV 7 board with an ESP32-DevKitC running FujiNet's CoCo firmware.
+The CoCo's bit-banger serial port (PIA1 PA1 out, PB0 in) is wired to the
+DevKitC on header pads 38 and 37 (FPGA pins 71 and 72), and FujiNet talks
+DriveWire over it: boot FujiDOS and CONFIG to mount disks from TNFS
+servers.  The virtual printer is off, since PA1 carries DriveWire.  The
+menu and everything else are as on the standard firmware.  See
+docs/fujinet.md in the source for setting up the DevKitC.
+"""
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default=os.path.join(ROOT, "release"),
                     help="folder for the zip (default: release/)")
-    ap.add_argument("--edition", choices=("standard", "6309"), default="standard",
-                    help="6309: the 6309 edition's bitstream, impl/pnr/coco3_6309.fs")
+    ap.add_argument("--edition", choices=("standard", "6309", "fujinet"), default="standard",
+                    help="6309: impl/pnr/coco3_6309.fs; fujinet: impl/pnr/coco3_fujinet.fs")
     a = ap.parse_args(argv)
-    ed = a.edition == "6309"
-    FS = os.path.join(ROOT, "impl", "pnr", "coco3_6309.fs" if ed else "coco3.fs")
+    ed = a.edition != "standard"
+    FS = os.path.join(ROOT, "impl", "pnr", f"coco3_{a.edition}.fs" if ed else "coco3.fs")
 
     version, built = read("VERSION"), read(os.path.join("build", "version_built"))
     if not os.path.isfile(FS):
-        sys.exit(f"no bitstream at {os.path.relpath(FS, ROOT)} -- run 'make{' 6309' if ed else ''}' first")
+        sys.exit(f"no bitstream at {os.path.relpath(FS, ROOT)} -- run 'make{' ' + a.edition if ed else ''}' first")
     # build/version_built is written only after a build makes a .fs, so the
     # two differing means the sources moved on and this .fs is an older build
     # than VERSION says: the zip would carry the wrong number.
@@ -173,15 +186,15 @@ def main(argv=None):
         "built": when.isoformat(timespec="seconds"),
     }
     if ed:
-        manifest["edition"] = "6309"
-    ed_title = " 6309 edition" if ed else ""
+        manifest["edition"] = a.edition
+    ed_title = {"6309": " 6309 edition", "fujinet": " FujiNet edition"}.get(a.edition, "")
     title = f"CoCo 3 Nano{ed_title} firmware {version}"
     readme = README.format(version=version, rule="=" * len(title), built=when.strftime("%-d %B %Y %H:%M"),
                            device=manifest["device"], ed_title=ed_title,
-                           ed_text=ED6309_TEXT if ed else "")
+                           ed_text={"6309": ED6309_TEXT, "fujinet": FUJINET_TEXT}.get(a.edition, ""))
 
     os.makedirs(a.out, exist_ok=True)
-    out = os.path.join(a.out, f"coco3nano-{'6309-' if ed else ''}firmware-{version}.zip")
+    out = os.path.join(a.out, f"coco3nano-{a.edition + '-' if ed else ''}firmware-{version}.zip")
     part = out + ".partial"
     stamp = when.timetuple()[:6]
 

@@ -93,9 +93,10 @@ def cli(argv):
     ap.add_argument("--latest", action="store_true",
                     help="with --flash or --flash-sram: download the latest release's "
                          f"zip for the profile from GitHub ({github_fw.REPO}) and use it "
-                         "(--edition 6309 for the CoCo 3's 6309 edition)")
+                         "(--edition 6309 for the CoCo 3's 6309 edition, --edition fujinet "
+                         "for either machine's FujiNet edition)")
     ap.add_argument("--edition", default="", metavar="ED",
-                    help="with --latest: an edition of the machine (6309)")
+                    help="with --latest: an edition of the machine (6309, fujinet)")
     ap.add_argument("--flash-sram", nargs="?", const="", metavar="ZIP",
                     help="same, but into the FPGA's SRAM: gone at power off")
     ap.add_argument("--emu", nargs="?", const="coco2", choices=sdcore.PROFILE_ORDER,
@@ -1666,8 +1667,9 @@ def gui():
                 combo.append(str(i), label)
             want = last.get("choice")
             if want is None:                 # the edition flashed last, else the CoCo 2
+                ed2 = self.conf["profiles"]["coco2"].get("firmware_edition") or ""
                 ed3 = self.conf["profiles"]["coco3"].get("firmware_edition") or ""
-                want = 2 if ed3 == "6309" else 0
+                want = {"6309": 2, "fujinet": 4}.get(ed3, 3 if ed2 == "fujinet" else 0)
             combo.set_active_id(str(want))
             row.pack_start(combo, False, False, 0)
             info = Gtk.Label(xalign=0, wrap=True, margin_start=26)

@@ -3235,12 +3235,13 @@ class Firmware:
     bitstream: str        # its name inside the zip
     platform: str = ""    # the machine it is: a PLATFORMS key, "" if unknown
     uf2: str = ""         # the Pico keyboard firmware inside it, if any
-    edition: str = ""     # "6309" for the CoCo 3's 6309 edition, else ""
+    edition: str = ""     # "6309" or "fujinet" for those editions, else ""
 
     def label(self):
         """What to call it: 'CoCo 3', or 'CoCo 3 6309 edition'."""
         name = PLATFORMS[self.platform].name if self.platform else "Nano"
-        return f"{name} {self.edition} edition" if self.edition else name
+        ed = EDITION_NAMES.get(self.edition, self.edition)
+        return f"{name} {ed} edition" if self.edition else name
 
 
 def firmware_platform(manifest, bitstream):
@@ -3322,8 +3323,12 @@ def _zip_version(name):
 
 # Other editions of a machine's firmware, as their zips are named: the CoCo
 # 3's 6309 edition (coco3/Makefile: make 6309) is the same machine with an
-# HD6309, flashed from the same profile.
-EDITION_PREFIXES = {"coco3": {"coco3nano-6309-firmware-": "6309"}}
+# HD6309, flashed from the same profile.  The FujiNet editions (make fujinet,
+# both machines) put the bit-banger on the REV 7 board's ESP32-DevKitC.
+EDITION_PREFIXES = {"coco2": {"coco2nano-fujinet-firmware-": "fujinet"},
+                    "coco3": {"coco3nano-6309-firmware-": "6309",
+                              "coco3nano-fujinet-firmware-": "fujinet"}}
+EDITION_NAMES = {"6309": "6309", "fujinet": "FujiNet"}
 
 
 def zip_edition(name):

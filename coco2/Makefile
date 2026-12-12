@@ -13,7 +13,7 @@ SYS_FT := $(firstword $(wildcard /usr/lib/libfreetype.so.6 /usr/lib64/libfreetyp
 GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(SYS_FT),LD_PRELOAD=$(SYS_FT))
 
 .PHONY: all roms clean flash sram firmware report sim check monitor flash-monitor sram-monitor
-.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet
+.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet firmware-fujinet
 
 all: impl/pnr/coco2.fs
 
@@ -108,6 +108,10 @@ impl/pnr/coco2_fujinet.fs: $(RTL) src/edition_fujinet.v build_fujinet.tcl \
 	python3 tools/check_states.py
 	$(GW_ENV) $(GW_SH) build_fujinet.tcl
 	test impl/pnr/coco2_fujinet.fs -nt build_fujinet.tcl
+	python3 tools/make_firmware.py --edition fujinet
+
+firmware-fujinet: fujinet
+	python3 tools/make_firmware.py --edition fujinet
 
 report-fujinet:
 	@python3 -c "s=open('impl/pnr/coco2_fujinet.rpt.txt').read();\

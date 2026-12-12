@@ -12,7 +12,7 @@ GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(GW_
 
 .PHONY: all roms clean flash sram firmware report sim check fit fit-6309 \
         6309 flash-6309 sram-6309 firmware-6309 report-6309
-.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet
+.PHONY: fujinet sram-fujinet flash-fujinet report-fujinet firmware-fujinet
 
 all: impl/pnr/coco3.fs
 
@@ -131,6 +131,10 @@ impl/pnr/coco3_fujinet.fs: $(RTL) src/edition_fujinet.v build_fujinet.tcl \
 	python3 tools/check_states.py
 	$(GW_ENV) $(GW_SH) build_fujinet.tcl
 	test impl/pnr/coco3_fujinet.fs -nt build_fujinet.tcl
+	python3 tools/make_firmware.py --edition fujinet
+
+firmware-fujinet: fujinet
+	python3 tools/make_firmware.py --edition fujinet
 
 report-fujinet:
 	@python3 -c "s=open('impl/pnr/coco3_fujinet.rpt.txt').read();\
