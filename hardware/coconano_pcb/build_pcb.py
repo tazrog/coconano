@@ -1,6 +1,6 @@
-"""CoCo Nano board, REV 6: 100 x 100 mm, every connector on the rear.
+"""CoCo Nano board, REV 7: 100 x 100 mm, every connector on the rear.
 
-    python3 build_pcb.py        (KiCad 10's pcbnew Python; make_fab.sh runs it)
+    python3 build_pcb.py        (KiCad 9 or 10's pcbnew Python; make_fab.sh runs it)
 
 Writes coconano_pcb.kicad_pcb and netlist.json.  NETLIST.md is the design.
 
@@ -14,11 +14,16 @@ front.  The REAR edge is y = 0.
               and the SD card module, its slot out of the right edge
   front edge  nothing: RESET and the cold start are Pause and End on the
               keyboard (2026-11-25), so SW1 and its J4 header are gone
+  left side   the FujiNet ESP32-DevKitC (2026-12-10), its micro-USB toward
+              the west edge but not brought out of the case (2026-12-11): the
+              DevKitC stands in two female headers in the south-west corner,
+              fed from the Nano's 5 V through D1, so one supply runs both
 
-The Tang Nano's USB-C faces the front.  A USB-C cable with a 90 degree plug
-goes in there, its cable leaving to the west, under the Pico (between its
-header rows) and out through the case's rear wall below the Pico's micro-USB
-(../coconano_case/gen_coconano_case.py), so power and programming are at the rear too.
+The Tang Nano's USB-C faces the front.  A 90 degree USB-C extension's
+right-angle plug goes in there, its cable leaving to the west, past H1 and
+into the case's west bay, to the extension's female end clamped in the case's
+rear wall (../coconano_case/gen_coconano_case.py, 2026-12-11), so power and
+programming are at the rear too.
 The board leaves the space in front of the Nano's USB-C clear for that plug.
 
 There is no schematic: the NETS table below is the source, and route.py (a
@@ -32,11 +37,14 @@ os.chdir(HERE)
 import route
 
 MM = pcbnew.FromMM; TOMM = pcbnew.ToMM
+# KiCad 9 names the rule area's pour flag differently from KiCad 10
+if not hasattr(pcbnew.ZONE, 'SetDoNotAllowZoneFills'):
+    pcbnew.ZONE.SetDoNotAllowZoneFills = pcbnew.ZONE.SetDoNotAllowCopperPour
 LIB = os.path.join(HERE, 'footprints.pretty')
 
 W, H = 100.0, 100.0
 BOARD_NAME = 'CoCo Nano by tazrog'
-BOARD_REV = 'PCB REV 6  2026-11-08'
+BOARD_REV = 'PCB REV 7  2026-12-10'
 
 b = pcbnew.CreateEmptyBoard()
 b.GetDesignSettings().SetCopperLayerCount(2)
@@ -177,18 +185,61 @@ _l, _r, _t, _b = crtyd(J5)
 move(J5, W - _r, (62.0 + 95.5) / 2 - (_t + _b) / 2)
 
 # Mounting holes, M3, plated, on GND.
-HOLES = [(4.5, 57.5), (51.0, 58.5), (4.5, 95.5), (95.5, 95.5), (95.5, 62.0)]
+# H3 was (4.5, 95.5) until REV 7: the DevKitC took the corner, and a lid post
+# cannot come down through it, so H3 is east of the module.
+HOLES = [(4.5, 57.5), (51.0, 58.5), (61.5, 95.5), (95.5, 95.5), (95.5, 62.0)]
 for i, (x, y) in enumerate(HOLES):
     h = add('MountingHole_3.2mm_M3_Pad', 'H%d' % (i + 1), 'M3')
     h.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
     h.Reference().SetVisible(False); h.Value().SetVisible(False)
+
+# --- the south-west corner: FujiNet (2026-12-10) -----------------------------
+# An ESP32-DevKitC V4 (DevKitC-VE) in two 1x19 female headers, rows 25.4 mm
+# apart, its micro-USB out of the LEFT edge so the console and reflashing stay
+# reachable.  Seen from above with the USB to the west, the 3V3/5V header (J2)
+# is the north row and the GND/IO21 header (J3) the south row.  It stands
+# about 8.5 mm up, so D1 and the speed resistors lie flat underneath it; only
+# the speed jumper, JP1, is outside it, east of the module, where a finger can
+# reach it.  See docs/fujinet.md.
+#
+#   FUJI_TX   Nano pad 38 (FPGA 71, PIA1 PA1)  -> DevKitC IO33 (its RX)
+#   FUJI_RX   Nano pad 37 (FPGA 72, PIA1 PB0)  <- DevKitC IO21 (its TX)
+#   +5V       Nano pad 21 -> D1 (1N5817) -> DevKitC 5V.  The diode lets the
+#             DevKitC's own USB be plugged in while the board is on: whichever
+#             5 V is higher feeds the ESP32 and the two never join.
+#   speed     SVP and SVN each 10k to GND (R13, R14); the DevKitC's own 3V3
+#             through R15 (1k) to JP1's middle pin, jumpered to SVP (CoCo 2,
+#             57,600) or SVN (CoCo 3, 115,200).
+# Espressif's drawing (esp32_devkitc_v4_dimensions.pdf): the 5V / CLK pins are
+# 1.29 mm from the USB end of the DevKitC's board, and its micro-USB stands
+# about 1 mm past that.  1.4 mm is as close to the edge as their pads can go
+# (0.55 mm of copper to the edge, the rule is 0.5), which puts the DevKitC's
+# board edge 0.11 mm inside ours and the USB's face 0.9 mm outside it.
+DK_USB_TO_PIN, DK_LEN, DK_ANT = 1.29, 48.26, 6.04
+DK_PIN19_X = 1.4
+DK_ROW_N = 72.0           # the J2 row; J3 is 25.4 mm south of it
+U4 = add('ESP32_DevKitC_V4_Socket', 'U4', 'ESP32-DevKitC')
+put_pad_at(U4, '19', DK_PIN19_X, DK_ROW_N)
+D1 = add('D_DO-41_P10.16mm', 'D1', '1N5817')
+put_pad_at(D1, '1', 4.0, 75.6)                    # cathode to the DevKitC's 5V, west
+# the speed resistors stand north-south beside SVN, SVP and 3V3 (J2 pins 4, 3, 1)
+R14 = add('R_Axial_P10.16mm', 'R14', '10k', 270); put_pad_at(R14, '1', 38.5, 76.0)
+R13 = add('R_Axial_P10.16mm', 'R13', '10k', 270); put_pad_at(R13, '1', 42.5, 76.0)
+R15 = add('R_Axial_P10.16mm', 'R15', '1k', 270); put_pad_at(R15, '1', 46.5, 76.0)
+# the back's lettering goes under the module, west of the resistors: no copper
+# on the back there (BACK_TEXT is kept clear by the router, below)
+BACK_TEXT = (2.5, 79.0, 37.0, 95.8)
+BACK_X = (BACK_TEXT[0] + BACK_TEXT[2]) / 2
+JP1 = add('PinHeader_1x03_P2.54mm', 'JP1', 'SPEED')
+put_pad_at(JP1, '1', 61.5, 78.0)
+UNDER_MODULE |= {('D1', 'U4'), ('R13', 'U4'), ('R14', 'U4'), ('R15', 'U4')}
 
 # small parts carry their reference in the middle of their body, where
 # nothing else can overlap it
 def mid_ref(fp, dy=0.0):
     xs = [padpos(fp, p.GetNumber()) for p in fp.Pads()]
     small_ref(fp, sum(x for x, _ in xs) / len(xs), sum(y for _, y in xs) / len(xs) + dy, 0.8)
-for fp in [R10, R11, C10, C11, R12, C5, C6] + CAPS:
+for fp in [R10, R11, C10, C11, R12, C5, C6, D1, R13, R14, R15] + CAPS:
     mid_ref(fp)
 mid_ref(C12, 2.1)
 for fp in [U3, J5]:
@@ -213,9 +264,10 @@ if not (_rows[0] < body['SW4'][0] and body['SW4'][1] < _rows[1]):
 # parts allowed past an edge: J3's barrel (east) and the tactiles' plungers
 for ref, (l, r, t, bo) in body.items():
     east = W + (4.0 if ref == 'J3' else 0.6)
+    west = -1.3 if ref == 'U4' else -0.6     # the DevKitC's micro-USB, out of the left edge
     north = -(TACT_OUT + 0.01) if ref == 'SW4' else -0.6
     south = H + 0.6
-    if l < -0.6 or r > east or t < north or bo > south:
+    if l < west or r > east or t < north or bo > south:
         clash.append(('off-board', ref, (round(l, 2), round(r, 2), round(t, 2), round(bo, 2))))
 def mean(fp, axis):
     v = [padpos(fp, p.GetNumber())[axis] for p in fp.Pads() if p.GetNumber()]
@@ -236,6 +288,9 @@ _l, _r, _t, nano_s = body['U1']
 for ref, (l, r, t, bo) in body.items():
     if ref != 'U1' and l < X_NANO + 7 and r > X_NANO - 7 and t < nano_s + 12 and bo > nano_s:
         clash.append(('in the USB-C plug space', ref))
+# the DevKitC's USB end really is on the west edge, its rows 25.4 mm apart
+if not (padpos(U4, '19')[0] < padpos(U4, '1')[0] and abs(padpos(U4, '38')[1] - padpos(U4, '19')[1] - 25.4) < 0.01):
+    clash.append(('DevKitC turned the wrong way',))
 if clash:
     print('PLACEMENT:', clash); raise SystemExit(1)
 
@@ -255,14 +310,28 @@ _l, _r, _t, _b = body['SW4']
 small_ref(SW4, (_l + _r) / 2, _b + 1.0, 0.8)
 silk('DISPLAY', (_l + _r) / 2, _b + 2.4, 0.8)
 silk('USB-C: 90 DEG PLUG, CABLE WEST', X_NANO, 60.5, 0.9)
-silk('UNDER THE PICO, OUT THE REAR', X_NANO, 62.0, 0.9)
+silk('TO THE WEST BAY, OUT THE REAR', X_NANO, 62.0, 0.9)   # the case's west bay (2026-12-11)
 silk('KEYBOARD', X_PICO, 2.4 + 52.6 + 1.6, 0.8)
+for _g in U4.GraphicalItems():            # its outline and USB run past the west edge:
+    if _g.GetLayer() == pcbnew.F_SilkS:     # keep them on fab, and draw the outline
+        _g.SetLayer(pcbnew.F_Fab)           # again clipped to the board
+_ux0 = 0.3; _ux1 = DK_PIN19_X - DK_USB_TO_PIN + DK_LEN; _uy0 = DK_ROW_N - 1.25; _uy1 = DK_ROW_N + 25.4 + 1.25
+for a, z in [((_ux0, _uy0), (_ux1, _uy0)), ((_ux1, _uy0), (_ux1, _uy1)), ((_ux1, _uy1), (_ux0, _uy1))]:
+    _s = pcbnew.PCB_SHAPE(b); _s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+    _s.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); _s.SetEnd(pcbnew.VECTOR2I(MM(z[0]), MM(z[1])))
+    _s.SetLayer(pcbnew.F_SilkS); _s.SetWidth(MM(0.12)); b.Add(_s)
+small_ref(U4, 26.0, DK_ROW_N + 4.0, 1.0)
+silk('FUJINET  ESP32-DevKitC', 26.0, DK_ROW_N + 21.0, 1.0)
+silk('<- USB END', 9.0, DK_ROW_N + 12.7, 0.9)    # which way round it goes in; the case has no window for it (2026-12-11)
+small_ref(JP1, 61.5, 75.6, 0.8)
+silk('COCO2', 65.4, 78.0, 0.8); silk('COCO3', 65.4, 83.08, 0.8)
+silk('SPEED', 61.5, 86.4, 0.8)
 # the board's name on the back, which is otherwise bare
-silk(BOARD_NAME, 30.0, 72.0, 2.2, pcbnew.B_SilkS, True)
-silk(BOARD_REV, 30.0, 75.8, 1.4, pcbnew.B_SilkS, True)
-silk('BUZZ J1/J2 PINS BEFORE SOLDERING', 30.0, 68.5, 1.2, pcbnew.B_SilkS, True)
-silk('REAR: KEYBOARD  HDMI  DISPLAY  JOY L  JOY R', 30.0, 79.0, 1.0, pcbnew.B_SilkS, True)
-silk('RIGHT: PHONES  SD CARD', 30.0, 80.8, 1.0, pcbnew.B_SilkS, True)
+silk(BOARD_NAME, BACK_X, 81.6, 1.8, pcbnew.B_SilkS, True)
+silk(BOARD_REV, BACK_X, 84.6, 1.2, pcbnew.B_SilkS, True)
+silk('BUZZ J1/J2 PINS BEFORE SOLDERING', BACK_X, 87.2, 0.9, pcbnew.B_SilkS, True)
+silk('REAR: USB-C  KEYBOARD  HDMI  DISPLAY  JOY L/R', BACK_X, 89.6, 0.8, pcbnew.B_SilkS, True)
+silk('RIGHT: PHONES  SD CARD', BACK_X, 91.4, 0.8, pcbnew.B_SilkS, True)
 
 # --- nets ---------------------------------------------------------------------
 PICO_GND = ['3', '8', '13', '18', '23', '28', '33', '38']
@@ -273,11 +342,21 @@ NETS = {
         [('C%d' % i, '1') for i in (1, 2, 3, 4, 5, 6)] +
         [('SW4', '2'), ('J5', '3'),
          ('C10', '1'), ('C11', '1'), ('R12', '2'), ('J3', '1')] +
-        [('H%d' % (i + 1), '1') for i in range(len(HOLES))],
+        [('H%d' % (i + 1), '1') for i in range(len(HOLES))] +
+        [('U4', '14'), ('U4', '20'), ('U4', '26'), ('R13', '2'), ('R14', '2')],
  '+3V3': [('U1', '19'), ('U3', '16'), ('U3', '15'), ('C5', '2'), ('C6', '2'),
           ('J1', '1'), ('J2', '1')],
  # the Nano's USB-C 5 V: the Pico's VBUS (so the keyboard), and the SD module
- '+5V': [('U1', '21'), ('U2', '40'), ('J5', '1')],
+ '+5V': [('U1', '21'), ('U2', '40'), ('J5', '1'), ('D1', '2')],
+ # FujiNet: the bit-banger to the DevKitC (pads 20-38 are its J3 pins 1-19)
+ 'FUJI_TX': [('U1', '38'), ('U4', '8')],          # PA1 -> IO33
+ 'FUJI_RX': [('U1', '37'), ('U4', '25')],         # IO21 -> PB0
+ 'ESP_5V': [('D1', '1'), ('U4', '19')],
+ # the DevKitC's own 3.3 V, kept apart from the Nano's +3V3
+ 'ESP_3V3': [('U4', '1'), ('R15', '1')],
+ 'SPD_COM': [('R15', '2'), ('JP1', '2')],
+ 'SPD_SVP': [('U4', '3'), ('R13', '1'), ('JP1', '1')],
+ 'SPD_SVN': [('U4', '4'), ('R14', '1'), ('JP1', '3')],
  'ADC_CS': [('U1', '1'), ('U3', '10')], 'ADC_CLK': [('U1', '2'), ('U3', '13')],
  'ADC_DIN': [('U1', '3'), ('U3', '11')], 'ADC_DOUT': [('U1', '5'), ('U3', '12')],
  'JOY1_X': [('J1', '3'), ('U3', '1'), ('C1', '2')], 'JOY1_Y': [('J1', '5'), ('U3', '2'), ('C2', '2')],
@@ -322,7 +401,8 @@ ORDER = ['+3V3', 'AUD_RAW', 'VID_BTN_N', 'JOY1_X', 'JOY1_Y', 'JOY2_X', 'JOY2_Y',
          'FIRE_L', 'FIRE_R', 'ADC_CS', 'ADC_CLK', 'ADC_DIN', 'ADC_DOUT',
          'SD_CS', 'SD_MOSI', 'SD_SCK', 'SD_MISO',
          'AUD_A', 'AUD_B', 'PHONES', 'FIRE2_R', 'FIRE2_L',
-         'KBD_TX', '+5V', 'GND']
+         'KBD_TX', 'FUJI_TX', 'FUJI_RX', 'ESP_3V3', 'SPD_COM', 'SPD_SVP', 'SPD_SVN',
+         '+5V', 'ESP_5V', 'GND']
 if os.environ.get('ROUTE_ORDER'):
     head = os.environ['ROUTE_ORDER'].split(',')
     ORDER = head + [n for n in ORDER if n not in head]
@@ -342,6 +422,12 @@ for ix in range(int(SD_KEEPOUT[0] / _k), int(SD_KEEPOUT[2] / _k) + 2):
     for iy in range(int(SD_KEEPOUT[1] / _k), min(route.NY, int(SD_KEEPOUT[3] / _k) + 2)):
         if 0 <= ix < route.NX:
             owner[0][ix * route.NY + iy] = -2; owner[1][ix * route.NY + iy] = -2
+
+# the back's lettering: no track on the back, and no via, inside BACK_TEXT
+for ix in range(int(BACK_TEXT[0] / _k), int(BACK_TEXT[2] / _k) + 2):
+    for iy in range(int(BACK_TEXT[1] / _k), int(BACK_TEXT[3] / _k) + 2):
+        used[1][ix * route.NY + iy] = -3
+        owner[1][ix * route.NY + iy] = -2
 
 def ppos(ref, num):
     q = pads(ref, num)[0].GetPosition(); return TOMM(q.x), TOMM(q.y)
@@ -372,11 +458,24 @@ for name in ORDER:
                      for r, n in NETS[name] for p in pads(r, n)])
     print('routed', name, flush=True)
 
+# the router can leave two vias of one net a grid step apart where a path
+# changes layer, goes one cell and changes back: keep one
+_vias = [t for t in b.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+_kept = []
+for v in _vias:
+    p = v.GetPosition()
+    if any(k.GetNetCode() == v.GetNetCode() and abs(TOMM(k.GetPosition().x - p.x)) < 0.6
+           and abs(TOMM(k.GetPosition().y - p.y)) < 0.6 for k in _kept):
+        b.Remove(v)
+    else:
+        _kept.append(v)
+
 # --- ground pour --------------------------------------------------------------
 # solid to the pour: the module and ADC grounds (as on REV 5), the mounting
 # holes, and the ground pads the thermal spokes could not all reach
 for ref, nums in (('U1', ['20', '22', '35']), ('U2', PICO_GND),
-                  ('U3', ['9', '14', '5', '6', '7', '8']), ('SW4', ['2']), ('C11', ['1'])) + \
+                  ('U3', ['9', '14', '5', '6', '7', '8']), ('SW4', ['2']), ('C11', ['1']),
+                  ('U4', ['14', '20', '26'])) + \
                  tuple(('H%d' % (i + 1), ['1']) for i in range(len(HOLES))):
     for num in nums:
         for p in pads(ref, num): p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
@@ -411,6 +510,24 @@ for x, y in [(SD_KEEPOUT[0], SD_KEEPOUT[1]), (W - 0.3, SD_KEEPOUT[1]),
              (W - 0.3, SD_KEEPOUT[3]), (SD_KEEPOUT[0], SD_KEEPOUT[3])]:
     o.Append(MM(x), MM(y))
 b.Add(rb)
+# no pour under the DevKitC's WROVER antenna, on either layer: a ground plane
+# under it detunes it.  (Tracks may cross; the antenna is 13 mm above them.)
+_ax0 = DK_PIN19_X - DK_USB_TO_PIN + DK_LEN; _ax1 = _ax0 + DK_ANT
+_ay0 = DK_ROW_N + 12.7 - 9.5; _ay1 = DK_ROW_N + 12.7 + 9.5
+for _layer, _nm in ((pcbnew.F_Cu, 'antenna F'), (pcbnew.B_Cu, 'antenna B')):
+    _ka = pcbnew.ZONE(b); _ka.SetIsRuleArea(True); _ka.SetLayer(_layer)
+    _ka.SetDoNotAllowTracks(False); _ka.SetDoNotAllowVias(False); _ka.SetDoNotAllowZoneFills(True)
+    _ka.SetDoNotAllowPads(False); _ka.SetDoNotAllowFootprints(False)
+    _ka.SetZoneName('DevKitC antenna, no pour (%s)' % _nm)
+    _o = _ka.Outline(); _o.NewOutline()
+    for x, y in [(_ax0, _ay0), (_ax1, _ay0), (_ax1, _ay1), (_ax0, _ay1)]:
+        _o.Append(MM(x), MM(y))
+    b.Add(_ka)
+b.Save('coconano_pcb.kicad_pcb')
+# fill the pour on the board as read back from disk: KiCad 9's filler crashes
+# on a board that was only ever built in memory
+b = pcbnew.LoadBoard('coconano_pcb.kicad_pcb')
+b.BuildConnectivity()
 pcbnew.ZONE_FILLER(b).Fill(b.Zones())
 b.Save('coconano_pcb.kicad_pcb')
 

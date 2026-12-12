@@ -6,6 +6,12 @@ and two joystick ports, replacing the breadboard.
 This file is the **design**: every net, and the reasoning behind it. For
 assembling one, see [`docs/build_guide.md`](../../docs/build_guide.md).
 
+**REV 7 (2026-12-10): REV 6 plus FujiNet.** An ESP32-DevKitC stands in two
+female headers in the south-west corner, its micro-USB at the left edge,
+wired to the bit-banger pins and fed from the Nano's 5 V, so one supply runs
+the whole machine. See [FujiNet](#fujinet-the-esp32-devkitc-rev-7) below.
+Everything else is REV 6, except that mounting hole H3 moved east to make room.
+
 **REV 6 (2026-11-08): 100 x 100 mm, every connector on the rear.** The board
 was redrawn from scratch around one rule: cables go in at the back and hands
 reach in at the front.
@@ -14,16 +20,22 @@ reach in at the front.
 |---|---|
 | **Rear edge**, left to right | **Pico** micro-USB (the keyboard, through its OTG adapter), **Tang Nano** HDMI with **SW4**, the **DISPLAY** button, under it, **J2 JOY LEFT**, **J1 JOY RIGHT** |
 | **Right side** | **J3 PHONES** near the rear corner; **J5**, the microSD module (Adafruit 254), its card slot out of the right edge further forward |
+| **Left side** | **U4**, the FujiNet ESP32-DevKitC's micro-USB (REV 7), for its console and reflashing. Inside the case: it has no window, so open the case to use it |
 | **Front edge** | nothing. RESET was SW1 here, a right-angle tactile with the J4 header in parallel; both went on 2026-11-25, when Pause and End on the keyboard took over the warm and cold reset |
 
 **The Nano's USB-C goes to the rear on a cable.** The Tang Nano has HDMI at
 one end and USB-C at the other, so only one of them can be on the rear edge;
-HDMI is. Its USB-C faces the front, and a **USB-C cable with a 90° plug** goes
-in there, the cable leaving to the west, under the Pico (between its header
-rows; the Pico stands 8.5 mm up) and out of the case through a slot in the
-rear wall below the Pico's micro-USB (`hardware/coconano_case/gen_coconano_case.py`). It
-carries power and programming. The board leaves 12 mm in front of the Nano's
-USB-C empty for the plug (`build_pcb.py` checks it); use a compact plug.
+HDMI is. Its USB-C faces the front, and the right-angle end of a short
+**90° USB-C extension** (male right-angle to straight female, 0.66 ft) goes in
+there, the cable leaving to the west. Since 2026-12-11 the cable runs west in
+front of the Pico, past H1, into a bay the case adds 15.2 mm (0.6 in) west of
+the board, and along its floor to the extension's female end, which the two
+case halves clamp at the back of the bay with its socket in the rear wall, in
+line with the other connectors (`hardware/coconano_case/gen_coconano_case.py`,
+`hardware/coconano_case/README.md`). Until then a 90° cable ran under the Pico
+and out of a slot below its micro-USB. The extension carries power and
+programming, so it needs its data lines. The board leaves 12 mm in front of
+the Nano's USB-C empty for the plug (`build_pcb.py` checks it).
 
 **Why the jack is on the side.** The rear edge would need 102.4 mm of
 courtyard for all five rear parts — Nano 23.7, Pico 21.6, two DINs at 22.1
@@ -32,7 +44,7 @@ The owner chose to put the jack on the right side rather than put a second
 module port on a cable.
 
 The silkscreen, on the **back**, carries `CoCo Nano by tazrog` and
-`PCB REV 6  2026-11-08` (`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`), the
+`PCB REV 7  2026-12-10` (`BOARD_NAME`, `BOARD_REV` in `build_pcb.py`), the
 connector map and `BUZZ J1/J2 PINS BEFORE SOLDERING`. Five M3 holes, plated,
 on `GND`. Both modules are on 1x20 female headers and lift out; nothing is
 soldered to either. The board is powered from the **Tang Nano's own USB-C**;
@@ -584,6 +596,75 @@ which a 500 kΩ source is nearly nothing.
 Leave them out if both ports are always occupied — a real CoCo does not have
 them either.
 
+## FujiNet: the ESP32-DevKitC (REV 7)
+
+An **ESP32-DevKitC V4** (the DevKitC-VE, WROVER-E) running FujiNet's
+`fujinet-coco-devkitc` firmware, in two **1x19 female headers**, so it lifts
+out like the two other modules. It is the bench wiring of
+[`docs/fujinet.md`](../../docs/fujinet.md) put on the board: the same two
+Nano pads, the same speed resistors, and the Nano's 5 V instead of the
+DevKitC's own USB.
+
+**Where.** The south-west corner, the module's long side along the front
+edge, its micro-USB at the **left** edge, its face about 0.9 mm past it. It
+was put there so a cable could reach it through the case wall; since
+2026-12-11 the case has no window for it (it faces the west bay, where the
+power extension's cable runs), so the FujiNet console and reflashing mean
+opening the case, with the board unpowered. Seen from above with the USB to the west, the
+DevKitC's **J2** header (3V3 ... 5V) is the north row and **J3** (GND ...
+CLK) the south row. H3, the hole that was in this corner, moved to
+(61.5, 95.5), east of the module: a lid post cannot come down through the
+DevKitC.
+
+| Net | From | To | |
+|---|---|---|---|
+| `FUJI_TX` | U1 pad 38 (FPGA 71, PIA1 PA1) | U4 J2-8, **IO33** (the ESP32's RX) | inverted by the FPGA: low is mark |
+| `FUJI_RX` | U4 J3-6, **IO21** (the ESP32's TX) | U1 pad 37 (FPGA 72, PIA1 PB0) | likewise; the FPGA pulls it down |
+| `+5V` | U1 pad 21 | D1 anode | the Nano's USB-C 5 V, as for the Pico and the SD module |
+| `ESP_5V` | D1 cathode | U4 J2-19, **5V** | |
+| `GND` | U4 J2-14, J3-1, J3-7 | the pour | |
+| `ESP_3V3` | U4 J2-1, the DevKitC's own **3V3** | R15 | never the Nano's `+3V3`: two regulators must not be joined |
+| `SPD_COM` | R15 (1 kΩ) | JP1 pin 2 | |
+| `SPD_SVP` | U4 J2-3, **SVP** (GPIO 36) | JP1 pin 1, R13 10 kΩ to GND | jumper 1-2: **COCO2**, 57,600 baud |
+| `SPD_SVN` | U4 J2-4, **SVN** (GPIO 39) | JP1 pin 3, R14 10 kΩ to GND | jumper 2-3: **COCO3**, 115,200 baud |
+
+**D1, one supply and a USB socket that can still be used.** A 1N5817
+Schottky from the board's 5 V to the DevKitC's 5V pin. Without it, plugging a
+cable into the DevKitC's micro-USB while the board is on would join the PC's
+5 V and the board's 5 V. With it, whichever is higher feeds the ESP32 (the
+board's arrives about 0.3 V down, 4.7 V, plenty for the DevKitC's 3.3 V
+regulator) and the board's 5 V is never back-fed. The DevKitC's own USB still
+works with the board off, for flashing.
+
+**The speed jumper, JP1.** FujiNet reads SVP and SVN once at boot; they have
+no internal pulls, so each has a 10 kΩ pull-down, and the jumper takes the
+1 kΩ from the DevKitC's 3V3 to one of them: **COCO2** (pins 1-2) for the
+CoCo 2 core, **COCO3** (pins 2-3) for the CoCo 3 core. A single jumper cannot
+select both. Press the DevKitC's EN button, or power-cycle, after moving it.
+JP1 is outside the module, east of it, where a finger reaches it; D1 and
+R13-R15 lie flat **under** the module (it stands about 8.5 mm up on its
+headers, as the Nano does over SW4), so fit them before the headers.
+
+**Power budget.** The ESP32 draws up to about 0.5 A in WiFi bursts, on top
+of the FPGA, the Pico, the keyboard and the SD card, all from the Nano's
+USB-C: use a supply of at least **2 A**. Not measured yet.
+
+**The footprint is Espressif's own drawing** (`esp32_devkitc_v4_dimensions.pdf`,
+linked from the [DevKitC V4 user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)):
+two 19-pin rows **25.40 mm apart** on 2.54 mm pitch, a 27.94 x 48.26 mm
+board, the first pin **1.29 mm** from its USB end, and the WROVER antenna
+**6.04 mm** past the far end, over which the board keeps no ground pour (a
+rule area on both layers). The 5V / CLK pins sit 1.4 mm in from the board's
+left edge, so the micro-USB's face is about 0.9 mm outside it. Buy the
+genuine Espressif board: some DevKitC clones put their rows 22.86 mm apart
+and will not fit.
+
+**On headers, like the Nano and the Pico.** The DevKitC-VE comes with its
+male pins fitted; it plugs into two **1x19 2.54 mm female headers**, 8.5 mm
+tall, the same kind as the Nano's and the Pico's 1x20s, so its underside is
+11 mm up, as the Pico's is, and it lifts out. Solder D1 and R13-R15 first:
+they are under it.
+
 ## The board
 
 100 x 100 mm, two layers, 1.6 mm, hand-solderable throughout: every part is
@@ -596,7 +677,9 @@ through-hole and the smallest feature is a 0.3 mm trace with 0.2 mm clearance.
 - Front edge: nothing
 - Right side, front half: J5, the microSD module, slot out of the edge
 - In front of the Nano's USB-C: nothing, for the 90° plug
-- GND is a pour on both layers, except the top copper under the SD module (295 tracks, 33 vias, REV 6)
+- South-west corner: U4, the ESP32-DevKitC, USB at the left edge; D1 and R13-R15 under it, JP1 east of it (REV 7)
+- GND is a pour on both layers, except the top copper under the SD module (392 tracks, 51 vias, REV 7);
+  the back copper is also kept clear under the back's lettering, which REV 7 moved under the DevKitC
 
 `render.py` makes 3D pictures of the board, bare and populated, in
 `renders/` (the USB-C extension's 90° plug is drawn in, to show its space).
@@ -630,15 +713,31 @@ Generated entirely by `build_pcb.py` (placement, nets, routing, pour) with
 file *is* the source. `build_pcb.py` owns the board outline and hands the
 router its grid, so the two cannot drift apart.
 
-REV 6: 25 nets, 295 tracks, 33 vias, every net routed, **DRC clean: 0
-violations, 0 unconnected items**. `check_pcb.py` compares the finished board
+REV 7: 33 nets, 392 tracks, 51 vias, every net routed, **DRC clean: 0
+violations, 0 unconnected items** (REV 6: 25 nets, 295 tracks, 33 vias). `check_pcb.py` compares the finished board
 against `netlist.json` on top of that, `check_pins.py` checks the net table
 against Sipeed's labels, `coco2.cst` and the datasheets, and `make_fab.sh`
 reads every pad's net back out of the Gerbers.
 
-REV 6 is routed by `route.py`, and every footprint is in `footprints.pretty`: the
-system KiCad 10 has no stock library. The two switches came from KiCad's own
-library (`Button_Switch_THT.pretty`), the rest are generated.
+REV 7 is routed by `route.py`, and every footprint is in `footprints.pretty`: the
+system KiCad has no stock library. The two switches came from KiCad's own
+library (`Button_Switch_THT.pretty`), the rest are generated. REV 7 was built
+with KiCad 9.0.8: the two switch footprints are saved in KiCad 9's format
+(KiCad 10 reads them too), and `build_pcb.py` fills the pour on the board as
+read back from disk, because KiCad 9's filler crashes on one built only in
+memory.
+
+### Where to buy the FujiNet parts (REV 7)
+
+| Part | Where |
+|---|---|
+| ESP32-DevKitC-VE | DigiKey: <https://www.digikey.com/en/products/result?keywords=ESP32-DEVKITC-VE> · Mouser: <https://www.mouser.com/c/?q=ESP32-DevKitC-VE> · Espressif (samples and retail contacts): <https://www.espressif.com/en/company/contact/buy-a-sample> |
+| 1x19 female header, 2.54 mm, 8.5 mm (x2) | DigiKey: <https://www.digikey.com/en/products/result?keywords=PPTC191LFBN-RC> · Mouser: <https://www.mouser.com/c/?q=PPTC191LFBN-RC> |
+| 1N5817 Schottky, DO-41 | DigiKey: <https://www.digikey.com/en/products/result?keywords=1N5817> · Mouser: <https://www.mouser.com/c/?q=1N5817> |
+| 1x3 pin header + jumper | any 2.54 mm break-away header and a 2.54 mm shunt |
+
+Order by the exact code **ESP32-DevKitC-VE**: the listings carry the other
+DevKitC variants too.
 
 ## Fabrication
 
@@ -651,7 +750,8 @@ Regenerate and check everything with:
 
     ./make_fab.sh
 
-It needs KiCad 10 (its `pcbnew` Python and `kicad-cli`) and `rsvg-convert`,
+It needs KiCad 9 or 10 (its `pcbnew` Python and `kicad-cli`), and
+`rsvg-convert` or, failing that, `pdftoppm` for the layout pictures,
 and stops at the first failure: routing incomplete, any DRC error or
 warning, a pad on the wrong net, a Gerber mismatch or a pin-check failure.
 
@@ -677,12 +777,21 @@ Distributor links, and why a cheaper DIN socket is a risk, are in
 | C11 | 220 nF ceramic disc | second pole; 5.00 mm lead pitch |
 | C12 | 220 µF 16 V electrolytic | DC block; ⌀6.3 mm radial, 2.50 mm pitch. **The only polarised part on the board** — pad 1 (square) is +, the west pad |
 | J3 | PJ-307 3.5 mm stereo jack | on the right side, barrel out of the edge |
+| U4 | Espressif **ESP32-DevKitC-VE** (DevKitC V4 with the ESP32-WROVER-E: 8 MB flash, 8 MB PSRAM, PCB antenna) | FujiNet, on 2 x **1x19** female header; micro-USB at the left edge (REV 7). Not the -32E / -32UE (4 MB, no PSRAM) or the -VIE (external antenna) |
+| D1 | 1N5817 Schottky, DO-41 | the board's 5 V to the DevKitC; band (cathode, square pad) to the west. Under U4 |
+| R13, R14 | 10 kΩ | SVP and SVN pull-downs; flat, under U4 |
+| R15 | 1 kΩ | 3V3 to the speed jumper; flat, under U4 |
+| JP1 | 1x3 2.54 mm pin header + a jumper | FujiNet speed: COCO2 (1-2) or COCO3 (2-3) |
 
 Nothing powers the board but the Tang Nano's own USB-C, so there is no inlet
-connector, no diode and no series resistors to buy.
+connector to buy. D1 is the only diode, and only to keep the DevKitC's USB
+from back-feeding the board.
 
 Also needed, not on the board: 4 x 1x20 2.54 mm female header (two per
-module), a **USB-C cable with a 90° (right-angle) plug**, up to about 5 mm
-thick (USB 2.0 data is enough, for programming), five **M3 x 6 self-tapping
-screws** for the case (`hardware/coconano_case/`), and optionally four 1 MΩ
+module), 2 x 1x19 female header for the DevKitC (8.5 mm tall, e.g. Sullins
+PPTC191LFBN-RC), a **90° USB-C extension**, right-angle male to straight
+female, 0.66 ft, its female end about 12 x 6.5 x 22 mm (it must carry data, for
+programming), a 5 V supply of at least 2 A with its own USB-C cable, five
+**M3 x 16 countersunk screws** for the case (`hardware/coconano_case/`), and
+optionally four 1 MΩ
 resistors if you run one joystick.

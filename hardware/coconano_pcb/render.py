@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""3D renders of the CoCo Nano board, REV 6: bare and populated.
+"""3D renders of the CoCo Nano board, REV 7: bare and populated.
 
     python3 render.py        (make_fab.sh does not run it; it is slow)
 
@@ -7,8 +7,8 @@ KiCad's stock 3D library is not installed here, so this writes simple VRML
 models (models3d/) for every footprint on the board, saves a render-only copy of the board with them attached
 (coconano_pcb_3d.kicad_pcb, not for the fab) and ray-traces it with kicad-cli
 into renders/.  The 90 degree USB-C plug and its cable are drawn in too, so
-the picture shows the space they need, and the cable's route under the Pico
-to the case's rear slot.  If ../coconano_case/coconano_case.stl exists, the board is also
+the picture shows the space they need, and the cable's route into the
+case's west bay, to the extension's female end clamped at its rear.  If ../coconano_case/coconano_case.stl exists, the board is also
 rendered in it (coconano_pcb_case_3d.kicad_pcb, case_*.png).
 
     python3 render.py manual
@@ -103,14 +103,25 @@ def models():
     m.box(-4.5, 4.5, 20.0, 27.9, 12.6, 15.9, SILVER)         # USB-C, south
     # the extension's 90 degree plug in it, cable leaving sideways
     m.box(-5.5, 5.5, 27.9, 35.5, 11.4, 17.1, DGREY)
-    # the cable: west out of the plug, down in front of the Pico, then back
-    # under the Pico (between its header rows) and out through the case's
-    # rear slot.  Footprint coords: the Nano's centre is (0, 0); the Pico's
-    # centre line is 24.4 mm west of it.
-    PX, CY, CZ = -24.4, 31.7, 14.25
-    m.cyl((CY, CZ), 'x', 2.0, PX, -5.5, BLACK, 16)
-    m.cyl((PX, CY), 'z', 2.0, 2.2, CZ, BLACK, 16)
-    m.cyl((PX, 2.2), 'y', 2.0, -27.55 - 8.0, CY, BLACK, 16)
+    # the cable (2026-12-11): west out of the plug, jogging south past the top
+    # half's H1 post, into the case's west bay, down to its floor, north up
+    # it under H1's brace, and into the female end, clamped at the bay's rear
+    # with its port in the rear wall.  Footprint coords: the Nano's centre is
+    # (0, 0), board x 36.0, y 27.55.
+    CY, CZ = 31.7, 14.25
+    CY2 = 38.5                                             # board y 66: between H1 and the DevKitC
+    XB = -8.02 - 36.0                                      # the bay's centre line
+    ZF, ZS = 2.0 - 7.6 + 2.0, 3.0                          # on the bay floor; the split
+    FY0, FY1 = -2.9 - 27.55, 19.1 - 27.55                  # the female end's face and back
+    m.cyl((CY, CZ), 'x', 2.0, -22.0, -5.5, BLACK, 16)
+    m.cyl((-22.0, CZ), 'y', 2.0, CY, CY2, BLACK, 16)
+    m.cyl((CY2, CZ), 'x', 2.0, XB, -22.0, BLACK, 16)
+    m.cyl((XB, CY2), 'z', 2.0, ZF, CZ, BLACK, 16)
+    m.cyl((XB, ZF), 'y', 2.0, FY1 + 5.0, CY2, BLACK, 16)
+    m.cyl((XB, FY1 + 5.0), 'z', 2.0, ZF, ZS, BLACK, 16)
+    m.cyl((XB, ZS), 'y', 3.5, FY1, FY1 + 5.0, BLACK, 20)  # its strain relief
+    m.box(XB - 6.0, XB + 6.0, FY0, FY1, ZS - 3.25, ZS + 3.25, DGREY)   # the female end
+    m.box(XB - 4.2, XB + 4.2, FY0 - 0.01, FY0 + 6.0, ZS - 1.3, ZS + 1.3, BLACK)   # its socket
     out['Sipeed_TangNano20K'] = m.write('Sipeed_TangNano20K')
     m = Model()                                            # Lumberg 0105 06 DIN
     m.box(-10, 10, 0.3, 18.9, 0, 19.5, BLACK)
@@ -143,6 +154,35 @@ def models():
     m.box(25.5, 31.5, 3.4, 14.4, z + 2.2, z + 2.9, (0.15, 0.15, 0.6))           # a card in it
     m.box(4.5, 9.5, 3.0, 13.0, z + 1.6, z + 3.2, BLACK)                         # the 74HC4050
     out['SD_Adafruit_254_MicroSD'] = m.write('SD_Adafruit_254_MicroSD')
+    # the FujiNet ESP32-DevKitC-VE (REV 7) on two 1x19 female headers.  The
+    # footprint's origin is J2-19 (5V), the J2 row runs east along y = 0 to
+    # 3V3 at x = 45.72, J3 is the row at y = 25.4, and the micro-USB is at
+    # the west end.  Sizes from Espressif's drawing: board 27.94 x 48.26, the
+    # first pin 1.29 from the USB end, the WROVER-E antenna 6.04 past the far
+    # end; the DevKitC's underside 11 mm up, as the Pico's
+    m = Model()
+    for y in (0.0, 25.4):
+        m.box(-1.27, 46.99, y - 1.27, y + 1.27, 0, 8.5, BLACK)            # the female headers
+        m.box(-1.27, 46.99, y - 1.27, y + 1.27, 8.5, 11.0, DGREY)         # its own pin plastic
+    x0, x1, yc = -1.29, -1.29 + 48.26, 12.7
+    m.box(x0, x1, yc - 13.97, yc + 13.97, 11.0, 12.6, BLACK)              # the board
+    m.box(x1 - 31.4 + 6.04, x1 + 6.04, yc - 9.0, yc + 9.0, 12.6, 13.4, BLACK)   # WROVER-E module board
+    m.box(x1 - 31.4 + 6.8, x1 - 1.0, yc - 8.4, yc + 8.4, 13.4, 16.0, SILVER)    # its shield
+    m.box(x0 - 1.0, x0 + 4.7, yc - 3.75, yc + 3.75, 12.6, 15.4, SILVER)    # micro-USB, out of the west end
+    for dy in (-8.0, 8.0):                                                 # EN and BOOT
+        m.box(x0 + 0.8, x0 + 4.8, yc + dy - 1.8, yc + dy + 1.8, 12.6, 14.1, SILVER)
+        m.box(x0 + 1.8, x0 + 3.8, yc + dy - 0.8, yc + dy + 0.8, 14.1, 14.8, BLACK)
+    m.box(14.0, 19.0, yc - 2.5, yc + 2.5, 12.6, 13.6, BLACK)               # the CP2102N
+    m.box(9.0, 13.0, yc + 2.5, yc + 6.0, 12.6, 14.2, DGREY)                # the regulator
+    out['ESP32_DevKitC_V4_Socket'] = m.write('ESP32_DevKitC_V4_Socket')
+    m = Model(); m.cyl((0, 1.35), 'x', 1.35, 2.2, 7.9, BLACK, 16)           # 1N5817, DO-41
+    m.cyl((0, 1.35), 'x', 1.37, 2.4, 3.2, SILVER, 16)                      # the band, cathode end (pad 1)
+    m.box(0, 2.2, -0.3, 0.3, 1.1, 1.6, SILVER); m.box(7.9, 10.16, -0.3, 0.3, 1.1, 1.6, SILVER)
+    out['D_DO-41_P10.16mm'] = m.write('D_DO-41_P10.16mm')
+    m = Model(); m.box(-1.27, 1.27, -1.27, 6.35, 0, 2.5, BLACK)            # 1x3 header and its jumper (COCO2)
+    for y in (0, 2.54, 5.08): m.box(-0.32, 0.32, y - 0.32, y + 0.32, 2.5, 8.5, GOLD)
+    m.box(-1.25, 1.25, -1.25, 3.79, 2.5, 8.6, (0.10, 0.10, 0.85))
+    out['PinHeader_1x03_P2.54mm'] = m.write('PinHeader_1x03_P2.54mm')
     return out
 
 def stl_tris(path):
@@ -226,16 +266,19 @@ def main():
     render('coconano_pcb_3d.kicad_pcb', 'populated_front', '-55,0,-20', 0.8)
     render('coconano_pcb_3d.kicad_pcb', 'populated_rear', '-55,0,160', 0.8)
     render('coconano_pcb_3d.kicad_pcb', 'populated_right', '-60,0,-100', 0.8)
+    render('coconano_pcb_3d.kicad_pcb', 'populated_left', '-60,0,100', 0.8)
     if case:
         render('coconano_pcb_case_3d.kicad_pcb', 'case_front', '-55,0,-25', 0.75)
         render('coconano_pcb_case_3d.kicad_pcb', 'case_rear', '-55,0,160', 0.75)
         render('coconano_pcb_case_3d.kicad_pcb', 'case_right', '-60,0,-100', 0.75)
+        render('coconano_pcb_case_3d.kicad_pcb', 'case_left', '-60,0,100', 0.75)
         render('coconano_pcb_case_3d.kicad_pcb', 'case_rear_left', '-65,0,200', 0.75)
         render('coconano_pcb_case_3d.kicad_pcb', 'case_top', '0,0,0', 0.7)
     if 'closed' in lids:
         render(lids['closed'], 'closed_front', '-55,0,-25', 0.75)
         render(lids['closed'], 'closed_rear', '-55,0,160', 0.75)
         render(lids['closed'], 'closed_right', '-60,0,-100', 0.75)
+        render(lids['closed'], 'closed_left', '-60,0,100', 0.75)
         render(lids['exploded'], 'exploded_rear', '-50,0,150', 0.6)
 
 def manual(icon=False):
