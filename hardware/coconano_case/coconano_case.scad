@@ -63,41 +63,44 @@ intersection() {
     }
   }
 }
-// standoffs under the board's five mounting holes, each on a boss in the
+// standoffs under the board's mounting holes H2-H5 and a pillar up to
+// the board's top for the SW post in the bay, each on a boss in the
 // floor, the screw's clearance through it and its head sunk from below
 difference() {
   union() {
-    translate([4.500, 42.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([51.000, 41.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([61.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 38.000, 1.990]) cylinder(d = 6.50, h = 4.010);
-    translate([4.500, 42.500, 0]) cylinder(d = 9.00, h = 3.500);
+    translate([-10.640, 4.600, 1.990]) cylinder(d = 8.50, h = 5.610);
+    // H1: a plain standoff, solid, no screw
+    translate([4.500, 42.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([51.000, 41.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([61.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([95.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([95.500, 38.000, 0]) cylinder(d = 9.00, h = 3.500);
-    translate([4.500, 42.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
+    translate([-10.640, 4.600, 0]) cylinder(d = 9.00, h = 3.500);
     translate([51.000, 41.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([61.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 38.000, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
+    translate([-10.640, 4.600, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
   }
 }
 }
-translate([4.500, 42.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([51.000, 41.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([61.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 38.000, -1]) cylinder(d = 3.40, h = 8.000);
-translate([4.500, 42.500, -1]) cylinder(d = 6.80, h = 1.200);
+translate([-10.640, 4.600, -1]) cylinder(d = 3.40, h = 9.600);
 translate([51.000, 41.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([61.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 38.000, -1]) cylinder(d = 6.80, h = 1.200);
-translate([4.500, 42.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
+translate([-10.640, 4.600, -1]) cylinder(d = 6.80, h = 1.200);
 translate([51.000, 41.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([61.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 38.000, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
+translate([-10.640, 4.600, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 }

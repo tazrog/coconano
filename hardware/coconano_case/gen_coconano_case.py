@@ -37,11 +37,15 @@ so the top half comes down past them.
 The two halves screw together from UNDERNEATH, as a real CoCo 2's do, so the
 top is left clean for its vents.  Their join is stepped (check 12 below): a
 lip on the bottom half's wall rises inside the top half's wall, so no gap
-shows through it.  The top half carries five posts, one over each of the
-board's mounting holes (H1-H5).  Five M3 x 16 countersunk screws go up through
-the bottom half's floor (flat heads in countersinks), through its standoffs
-and the board, and thread into 2.5 mm pilots in the top half's posts: each one
-clamps the board between a standoff and a post and holds the halves together.
+shows through it.  The top half carries five posts: four over the board's
+mounting holes H2-H5, and one in the south-west corner of the west bay (SW),
+off the board.  Five M3 x 16 countersunk screws go up through the bottom
+half's floor (flat heads in countersinks) and thread into 2.5 mm pilots in
+the top half's posts.  H2-H5 each pass a standoff and the board, so they
+clamp the board between a standoff and a post; SW passes a pillar as tall as
+standoff and board together, and only holds the halves.  H1, mid-way along
+the west edge, has a plain standoff under it and no screw or post
+(2026-12-11): the SW post holds that side of the case instead.
 
 The top has two groups of vent slots toward the rear, one over each half of
 the case, the slots running side to side, over the same band the old
@@ -65,8 +69,8 @@ The USB-C power port (2026-12-11).  The case runs 0.6 in (XW) further west
 than the board: a bay off the board's west edge.  The Nano's USB-C faces the
 front; a 90 degree USB-C extension (0.66 ft, right-angle male to straight
 female) plugs into it with the cable leaving west, runs west between the top
-half's H1 post and the DevKitC, drops into the bay and runs north along its
-floor (under H1's brace) to the female end, which lies at the bay's rear,
+H1 and the DevKitC, drops into the bay and runs north along its floor to
+the female end, which lies at the bay's rear,
 its face flush with the outside of the rear wall, in line with the other
 connectors.  The female end is clamped between the halves: its centre is on
 the split, the bottom half has a block under it and the top half one over
@@ -273,7 +277,15 @@ while k + 1 < len(COL):
         k += 1
 STEPS = [c for c in COL if c[3] != SPLIT]
 
-HOLES = [at('H%d' % i) for i in range(1, 6)]
+# the screws: H2-H5 through the board, and SW in the west bay's south-west
+# corner, off the board (2026-12-11, in place of H1: the DevKitC fills the
+# board's own south-west corner).  SW_IN from the inside of the west and
+# front walls, so its post is moulded into both, as H4's is.
+SW_IN = 5.0
+NAMES = ['H2', 'H3', 'H4', 'H5', 'SW']
+HOLES = [at(n) for n in NAMES[:4]] + [(XLI + SW_IN, BH + CLR - SW_IN)]
+BAY = {4}                                # posts off the board: a pillar up to the board's top, not a standoff
+SUPPORTS = [at('H1')]                    # plain standoffs, no screw and no post over them
 SO_D, PILOT = 6.5, 2.5                   # standoff, and an M3 self-tapping pilot
 POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.8  # lid posts (at least), the screw's clearance, the countersink's mouth
 POST_MAX = 8.5                           # a post grows to this where its neighbours leave room
@@ -390,31 +402,32 @@ for c in STEPS:
 if SPLIT < 1.0:
     fails.append('the split runs too near the board')
 # 5. standoffs clear of every pad under the board
-for i, (hx, hy) in enumerate(HOLES):
+for name, (hx, hy) in list(zip(NAMES, HOLES)) + [('H1', h) for h in SUPPORTS]:
     for ref, f in FP.items():
-        if ref == 'H%d' % (i + 1) or ref in ('U1', 'U2', 'U4'):
+        if ref == name or ref in ('U1', 'U2', 'U4'):
             continue                     # modules stand 8.5 mm up: the standoff is under the board anyway
         for p in f['pads']:
             dx, dy = p['at'][0] - OFF - hx, p['at'][1] - OFF - hy
             if (dx * dx + dy * dy) ** 0.5 < SO_D / 2 + max(p['w'], p['h']) / 2 + 0.3:
-                fails.append('standoff H%d touches %s pad %s' % (i + 1, ref, p['num']))
+                fails.append('standoff %s touches %s pad %s' % (name, ref, p['num']))
 # 6. the lid's posts come down onto the board: clear of every part's courtyard,
 #    and of the extension's right-angle male end in the Nano's USB-C (from
 #    27.9 mm south of the Nano's centre) and its cable (not footprints): west
-#    from the plug in a corridor between the top half's H1 post and the
-#    DevKitC, then north up the west bay, on its floor under H1's brace, to the
+#    from the plug in a corridor between H1 and the DevKitC (H1 has no post
+#    now, but the corridor is kept to the same width), then north up the west
+#    bay, on its floor, to the
 #    female end's clamp
 ncx, ncy = at('U1')
 PLUG_Y = ncy + 27.9
-H1X, H1Y = HOLES[0]
+H1X, H1Y = at('H1')
 CORR_Y0, CORR_Y1 = H1Y + POST_MAX / 2 + 0.3, box('U4')[2]     # the corridor, south of H1, north of the DevKitC
 EXTRA = {'USB-C plug': (ncx - EXT_RA_W / 2, ncx + EXT_RA_W / 2, PLUG_Y, PLUG_Y + EXT_RA_L),
          'USB-C cable': (XLI, ncx, CORR_Y0, CORR_Y1),
          'USB-C clamp': (XLI, CL_E, -CLR, CL_Y1)}
 if CORR_Y1 - CORR_Y0 < CABLE_D + 1.0:
     fails.append('USB-C cable: only %.1f mm between H1 and the DevKitC' % (CORR_Y1 - CORR_Y0))
-if ZT + 0.5 - FLOOR < CABLE_D + 0.5:
-    fails.append('USB-C cable: no room for it on the bay floor under H1\'s brace')
+if HOLES[4][1] - POST_MAX / 2 < CORR_Y1:
+    fails.append('USB-C cable: the SW post is in its way into the bay')
 if (CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)) < KEEP:
     fails.append('USB-C clamp: its east wall is under %.1f mm' % KEEP)
 if ZT + SPLIT - EXT_FEM_H / 2 - FEM_CLR - FLOOR < 1.5:
@@ -426,7 +439,7 @@ if UC - EXT_FEM_W / 2 - FEM_CLR < XLI:
 #    room for.
 def post_room(i):
     hx, hy = HOLES[i]
-    others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
+    others = {ref: box(ref) for ref in FP if ref != NAMES[i]}
     others.update(EXTRA)
     room = 99.0
     for ref, (l, rr, t, b) in others.items():
@@ -437,7 +450,7 @@ PD = []
 for i in range(len(HOLES)):
     d = min(POST_MAX, int(post_room(i) * 2 / 0.1) * 0.1)
     if d < POST_D:
-        fails.append('lid post H%d: room for only %.1f mm' % (i + 1, d))
+        fails.append('lid post %s: room for only %.1f mm' % (NAMES[i], d))
     PD.append(max(d, POST_D))
 # 6b. each post near a wall is moulded into it (it was tied to it by a 2 mm
 #     web, 2026-11-29): a BRACE as wide as the post, from its centre to the
@@ -460,7 +473,7 @@ for i, (hx, hy) in enumerate(HOLES):
              if dist <= WEB_REACH]
     if not sides:
         continue
-    others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
+    others = {ref: box(ref) for ref in FP if ref != NAMES[i]}
     others.update(EXTRA)
     w = PD[i]
     while w >= WEB_T - 1e-6:
@@ -470,7 +483,7 @@ for i, (hx, hy) in enumerate(HOLES):
             WEBS.append((i, sides, r_, round(w, 2))); break
         w -= 0.1
     else:
-        fails.append('lid post H%d: no room for a brace to the %s wall' % (i + 1, ' and '.join(sides)))
+        fails.append('lid post %s: no room for a brace to the %s wall' % (NAMES[i], ' and '.join(sides)))
 #     where a brace runs into a wall, the wall there is whole: no window's
 #     slot along it
 for i, sides, r_, w in WEBS:
@@ -479,14 +492,14 @@ for i, sides, r_, w in WEBS:
         a0, a1 = (y0, y1) if side in ('left', 'right') else (x0, x1)
         for c in COL:
             if c[0] == side and a0 < c[2] and a1 > c[1]:
-                fails.append('lid post H%d: its brace meets a window in the %s wall' % (i + 1, side))
+                fails.append('lid post %s: its brace meets a window in the %s wall' % (NAMES[i], side))
 # 6c. gussets for the posts with no web, each arm cut short to stay 0.3 mm
 #     clear of every courtyard; an arm shorter than the flare is dropped
 GUSSETS = []
 LONE = [i for i in range(len(HOLES)) if not any(w[0] == i for w in WEBS)]
 for i in LONE:
     hx, hy = HOLES[i]
-    others = {ref: box(ref) for ref in FP if ref != 'H%d' % (i + 1)}
+    others = {ref: box(ref) for ref in FP if ref != NAMES[i]}
     others.update(EXTRA)
     for side, (dx, dy) in (('west', (-1, 0)), ('east', (1, 0)), ('north', (0, -1)), ('south', (0, 1))):
         want = GUS_L
@@ -505,7 +518,7 @@ for i in LONE:
         if L >= LONE_FLARE_D / 2 + 1.0:
             GUSSETS.append((i, side, dx, dy, L))
     if len([g for g in GUSSETS if g[0] == i]) < 3:
-        fails.append('lid post H%d: room for only %d gussets' % (i + 1, len([g for g in GUSSETS if g[0] == i])))
+        fails.append('lid post %s: room for only %d gussets' % (NAMES[i], len([g for g in GUSSETS if g[0] == i])))
 # 7. each button's body, where it pokes into the wall, fits its pocket; the
 #    pocket leaves at least 1 mm of wall round the hole; and the body slides
 #    down its slot as the board goes in
@@ -544,7 +557,7 @@ for i, (hx, hy) in enumerate(HOLES):
         rf = PD[i] / 2 + max(0.0, h - (HEAD - fh)) / fh * (fd - PD[i]) / 2
         nx_ = min(max(hx, l), rr); ny_ = min(max(hy, t), b)
         if ((hx - nx_) ** 2 + (hy - ny_) ** 2) ** 0.5 < rf + 0.5:
-            fails.append('lid post H%d flare hits a part %.1f mm tall' % (i + 1, h))
+            fails.append('lid post %s flare hits a part %.1f mm tall' % (NAMES[i], h))
 # 9. the vents stay over the board, clear of the lid's posts
 VENTS = []                               # slot rear edges, y from the board's rear
 y = VENT_Y[0]
@@ -553,7 +566,7 @@ while y + VENT_W <= VENT_Y[1] + 0.01:
 VENT_GROUPS = ((VENT_X[0], VENT_MID - VENT_GAP / 2), (VENT_MID + VENT_GAP / 2, VENT_X[1]))
 for i, (hx, hy) in enumerate(HOLES):
     if VENT_Y[0] - PD[i] / 2 - 1 < hy < VENT_Y[1] + PD[i] / 2 + 1:
-        fails.append('vents over the lid post at H%d' % (i + 1))
+        fails.append('vents over the lid post at %s' % NAMES[i])
 # 11. (the USB-C cradle under the Pico is gone, 2026-12-11: the clamp in the
 #     west bay, checked in 6, holds the extension's female end now)
 if EXT_SR_D + 0.6 > EXT_FEM_W - 2.0:
@@ -632,7 +645,7 @@ if LIP_TOP + 0.2 > ZW - 3.0:
 # the webs from the top half's posts come down beside the lip: clear of it
 for i, sides, (x0, x1, y0, y1), w in WEBS:
     if min(x0 - XLI, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
-        fails.append('overlap: the brace from H%d meets the lip' % (i + 1))
+        fails.append('overlap: the brace from %s meets the lip' % NAMES[i])
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
 
@@ -827,20 +840,26 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_c
     '    }',
     '  }',
     '}',
-    '// standoffs under the board\'s five mounting holes, each on a boss in the',
+    '// standoffs under the board\'s mounting holes H2-H5 and a pillar up to',
+    '// the board\'s top for the SW post in the bay, each on a boss in the',
     '// floor, the screw\'s clearance through it and its head sunk from below',
     'difference() {',
     '  union() {'] + [
     '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
-        hx, BH - hy, FLOOR - 0.01, SO_D, STAND + 0.01) for hx, hy in HOLES] + [
+        hx, BH - hy, FLOOR - 0.01, PD[i] if i in BAY else SO_D, (ZT if i in BAY else ZB) - FLOOR + 0.01)
+    for i, (hx, hy) in enumerate(HOLES)] + [
+    '    // H1: a plain standoff, solid, no screw',
+    ] + [
+    '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
+        hx, BH - hy, FLOOR - 0.01, SO_D, STAND + 0.01) for hx, hy in SUPPORTS] + [
     '    translate([%.3f, %.3f, 0]) cylinder(d = %.2f, h = %.3f);' % (
         hx, BH - hy, BOSS_D, FLOOR + 1.5) for hx, hy in HOLES] + [
     '    translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = 1.5);' % (
         hx, BH - hy, FLOOR + 1.5 - 0.01, BOSS_D, SO_D) for hx, hy in HOLES] + [
     '  }'] + [
     '}'] + ['}'] + [
-    'translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, CLEAR_D, ZB + 2)
-    for hx, hy in HOLES] + [
+    'translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, CLEAR_D, (ZT if i in BAY else ZB) + 2)
+    for i, (hx, hy) in enumerate(HOLES)] + [
     'translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, HEAD_D, SINK + 1)
     for hx, hy in HOLES] + [
     'translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = %.3f);' % (hx, BH - hy, SINK - 0.01, HEAD_D, CLEAR_D, CSK_DEPTH + 0.01)
@@ -930,14 +949,14 @@ print('  screws: five M3 x %g from below, %.1f mm into the top half\'s posts; %d
       % (SCREW, SINK + SCREW - ZT, len(VENTS)))
 for name, d in PROUD.items():
     print('  %s: %.1f mm round hole, %.1f mm up; the body in a %.1f mm pocket in the wall' % (name, BTN_HOLE, BTN_Z, d))
-print('  top half posts: ' + ', '.join('H%d %.1f mm' % (i + 1, d) for i, d in enumerate(PD)))
-print('  gussets: ' + (', '.join('H%d %s %.1f mm' % (i + 1, side, L) for i, side, dx, dy, L in GUSSETS) or 'none'))
-print('  posts moulded into the walls: ' + (', '.join('H%d %s %.1f mm' % (i + 1, '+'.join(sides), w) for i, sides, r_, w in WEBS) or 'none'))
+print('  top half posts: ' + ', '.join('%s %.1f mm' % (NAMES[i], d) for i, d in enumerate(PD)))
+print('  gussets: ' + (', '.join('%s %s %.1f mm' % (NAMES[i], side, L) for i, side, dx, dy, L in GUSSETS) or 'none'))
+print('  posts moulded into the walls: ' + (', '.join('%s %s %.1f mm' % (NAMES[i], '+'.join(sides), w) for i, sides, r_, w in WEBS) or 'none'))
 print('  thinnest wall where a plug needs it thinned: %.1f mm; step corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
 print('  west bay %.1f mm; USB-C clamp %.1f x %.1f mm at its rear for a %.1f x %.1f x %.1f mm female end, centre %.1f mm up (on the split), east wall %.1f mm'
       % (XW, CL_E - XLI, CL_Y1 + CLR, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L, ZT + SPLIT, CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)))
-print('  USB-C cable: %.1f mm corridor between H1 and the DevKitC; %.1f mm under H1\'s brace on the bay floor'
-      % (CORR_Y1 - CORR_Y0, ZT + 0.5 - FLOOR))
+print('  USB-C cable: %.1f mm corridor between H1 and the DevKitC; SW post at %.1f, %.1f (board coordinates), H1 a plain standoff'
+      % (CORR_Y1 - CORR_Y0, HOLES[4][0], HOLES[4][1]))
 if HAVE_SCAD:
     print('wrote coconano_case.scad/.stl, coconano_lid.scad/.stl, coconano_lid_assembled.stl')
 else:

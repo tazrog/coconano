@@ -11,9 +11,9 @@ east of the DevKitC. Everything below is otherwise as it was for REV 6.
 west** than the board, 121.0 x 105.8 x 32.1 mm closed, for the USB-C power
 port: a **90° USB-C extension, 0.66 ft** (right-angle male to straight
 female). The right-angle end plugs into the Nano's USB-C with the cable
-leaving **west**; the cable runs west between the top half's H1 post and the
+leaving **west**; the cable runs west between the H1 hole and the
 DevKitC (an 8.4 mm corridor), drops into the bay, and runs north along the
-bay's floor (under H1's brace, 6.1 mm clear) to the **female end**, which
+bay's floor to the **female end**, which
 lies at the bay's rear with its port **flush in the rear wall**, in line with
 the other connectors. The female end is **clamped between the halves**: its
 centre is on the split, so the bottom half has a solid block under it (5.2 mm
@@ -23,7 +23,7 @@ pocket (0.15 mm clear round a 12 x 6.5 x 22 mm housing), two crush ribs biting
 shoulder behind it, with a round channel for the strain relief, so a plug
 pushed in pushes the housing against the shoulder. **Measure your extension's
 female end** (`EXT_FEM_*` in the script) before printing. The slack (about
-10 cm) loops in the bay between the clamp and H1's brace.
+10 cm) loops in the bay between the clamp and the SW post.
 
 The old round cable hole under the Pico's micro-USB, and the cradle under
 the Pico before it, are gone, and so are its files, `coconano_usbc_cradle.*`.
@@ -100,12 +100,13 @@ half goes on. `../coconano_pcb/renders/case_*.png` show the route.
 CoCo 2's do, so the top stays clean. Drop the board into the bottom half, press
 the USB-C extension's female end into its pocket and lay the cable, and put the top half on (its notches go over the
 joystick tab, its wall goes down outside the bottom half's lip, and its five
-posts come down onto the board's mounting holes). Turn the case over and drive
+posts come down, four onto the board's mounting holes and one into the bay's
+south-west corner). Turn the case over and drive
 five **M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
-screws cutting their own thread) up through the floor: each goes through a
-standoff and the board and 8.6 mm into a 2.5 mm pilot in a top-half post, so
-each one holds the halves together and clamps the board between standoff and
-post. The heads sit in 90° countersinks, 6.8 mm across and 0.2 mm below the
+screws cutting their own thread) up through the floor and 8.6 mm into a
+2.5 mm pilot in a top-half post. Four (H2-H5) go through a standoff and the
+board, so they also clamp the board between standoff and post; the fifth
+(SW) goes up a pillar in the bay and only holds the halves together. The heads sit in 90° countersinks, 6.8 mm across and 0.2 mm below the
 underside, in bosses under the floor, so the case stands flat. Print both
 parts as they come, flat side down: PETG or PLA, 0.2 mm layers, no supports.
 
@@ -147,16 +148,23 @@ straight off. No supports: the ridge and the groove are 45° overhangs at most.
   feet are filleted into the split line by the same radius, so a crack has no
   sharp corner to start from; the top half's notch follows them. The script
   checks no window meets a rounded corner.
+- **The south-west post** (2026-12-11, `SW_IN`). The mid-west post over H1
+  is gone, and a post in the west bay's south-west corner, 5 mm in from the
+  west and front walls, holds that side instead (the DevKitC fills the
+  board's own south-west corner, so the board has no hole there). Its screw
+  goes up an 8.5 mm pillar from the floor to the board's top, then into the
+  post. H1 keeps a plain standoff under the board, with no screw or post.
 - **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
-  (H1, H2 and H3 8.5, H4 and H5 7.5; they were all 7), for more plastic
+  (H2, H3 and SW 8.5, H4 and H5 7.5; they were all 7), for more plastic
   round each screw's pilot, and still flared into the top.
 - **The four outer posts are moulded into the walls** (2026-11-29; they were
   tied to them by 2 mm webs). Each has a brace as wide as the post running
-  from it to its wall, the full height under the top: H1 to the left wall,
+  from it to its wall, the full height under the top: SW to the left wall
+  and the front, filling the corner,
   H5 to the right, H4 to the right wall and the front, filling the corner,
   and H3 (in its REV 7 place, east of the DevKitC) to the front. Below the top of the bottom half's lip the brace stops 0.25 mm short
   of the wall, so the lip still rises past it; above, it runs 1 mm into the
-  wall itself. H1 and H3 are 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
+  wall itself. SW and H3 are 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
   stay 0.3 mm clear of the microSD module, as every brace is of every part.
 - **The centre post (H2) is gusseted.** It has no wall near enough for a web,
   and a print snapped it where it meets the top. It now flares deeper and

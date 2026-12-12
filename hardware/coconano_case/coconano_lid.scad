@@ -48,16 +48,16 @@ module lid() {
     union() {
       difference() { body(); lower1(); }
       // posts down onto the board over its mounting holes, flared into the top
-      translate([4.500, 42.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([51.000, 41.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([61.500, 4.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([95.500, 4.500, 7.600]) cylinder(d = 7.50, h = 22.010);
       translate([95.500, 38.000, 7.600]) cylinder(d = 7.50, h = 22.010);
-      translate([4.500, 42.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
+      translate([-10.640, 4.600, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([51.000, 41.500, 23.600]) cylinder(d1 = 8.50, d2 = 15.00, h = 6.010);
       translate([61.500, 4.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
       translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
+      translate([-10.640, 4.600, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       // gussets from the lone post(s) out under the top, tapering
       hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([41.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
       hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([63.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
@@ -65,14 +65,14 @@ module lid() {
       hull() { translate([50.000, 41.450, 17.600]) cube([2.000, 0.100, 12.010]); translate([50.000, 29.950, 28.100]) cube([2.000, 0.100, 1.510]); }
       // the posts near a wall moulded into it: a brace as wide as the post,
       // FIT clear of the wall beside the lip, run into the wall above it
-      hull() { translate([4.500, 42.500, 8.100]) cylinder(d = 8.50, h = 9.100); translate([-15.390, 38.250, 8.100]) cube([24.140, 8.500, 9.100]); }
-      hull() { translate([4.500, 42.500, 17.200]) cylinder(d = 8.50, h = 12.410); translate([-16.640, 38.250, 17.200]) cube([25.390, 8.500, 12.410]); }
       hull() { translate([61.500, 4.500, 8.100]) cylinder(d = 8.50, h = 9.100); translate([57.250, -0.150, 8.100]) cube([8.500, 8.900, 9.100]); }
       hull() { translate([61.500, 4.500, 17.200]) cylinder(d = 8.50, h = 12.410); translate([57.250, -1.400, 17.200]) cube([8.500, 10.150, 12.410]); }
       hull() { translate([95.500, 4.500, 8.100]) cylinder(d = 6.90, h = 9.100); translate([92.050, -0.150, 8.100]) cube([8.100, 8.100, 9.100]); }
       hull() { translate([95.500, 4.500, 17.200]) cylinder(d = 6.90, h = 12.410); translate([92.050, -1.400, 17.200]) cube([9.350, 9.350, 12.410]); }
       hull() { translate([95.500, 38.000, 8.100]) cylinder(d = 6.90, h = 9.100); translate([92.050, 34.550, 8.100]) cube([8.100, 6.900, 9.100]); }
       hull() { translate([95.500, 38.000, 17.200]) cylinder(d = 6.90, h = 12.410); translate([92.050, 34.550, 17.200]) cube([9.350, 6.900, 12.410]); }
+      hull() { translate([-10.640, 4.600, 8.100]) cylinder(d = 8.50, h = 9.100); translate([-15.390, -0.150, 8.100]) cube([9.000, 9.000, 9.100]); }
+      hull() { translate([-10.640, 4.600, 17.200]) cylinder(d = 8.50, h = 12.410); translate([-16.640, -1.400, 17.200]) cube([10.250, 10.250, 12.410]); }
       // ribs under the top: round the inside of the walls, either side
       // of the vent band, and between its two groups
       difference() {
@@ -89,11 +89,11 @@ module lid() {
     multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.000],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(13.000) polygon([[1.000, 12.900], [1.700, 13.500], [1.700, 14.100], [1.000, 14.700]]);
     multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.000],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(13.000) polygon([[1.000, 12.900], [1.700, 13.500], [1.700, 14.100], [1.000, 14.700]]);
     // a pilot up each post for the screw from below; the top stays whole
-    translate([4.500, 42.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([51.000, 41.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([61.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([95.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([95.500, 38.000, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([-10.640, 4.600, 6.600]) cylinder(d = 2.50, h = 14.000);
     // vents toward the rear: two groups of side-to-side slots, one over each half
     hull() for (x = [-9.340, 38.480]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);
     hull() for (x = [-9.340, 38.480]) translate([x, 83.100, 28.600]) cylinder(d = 1.80, h = 4.500);
