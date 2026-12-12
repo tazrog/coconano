@@ -25,11 +25,11 @@ CoCo Nano's 1 MB extended memory when the port at `$FF50` is there.
 make            # build/COCO3.ROM (and build/scnbasic.rom, the same 32K)
 ```
 
-Copy `build/COCO3.ROM` into **`/ROM3`** on the SD card. The FPGA takes
+Copy `build/COCO3.ROM` into **`/ROMS/COCO3`** on the SD card. The FPGA takes
 `COCO3.ROM` first for the CoCo 3's internal ROM. No disk ROM is needed:
 the disk system is inside, so there is no BASIC ROM and disk ROM to keep
 in step, and the drives are still there with a cartridge in the slot. A
-Tandy disk ROM (or HDB-DOS) left in `/ROM3` does no harm. It is loaded into
+Tandy disk ROM (or HDB-DOS) left in `/ROMS/COCO3` does no harm. It is loaded into
 the cartridge slot, and this BASIC knows it for a DOS and leaves it alone. To
 switch between this BASIC and Tandy's, put each in a ROM-set folder under
 `/CUSTOM` and pick it from ROM SETS.

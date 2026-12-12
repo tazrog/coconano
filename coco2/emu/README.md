@@ -56,19 +56,20 @@ The folder is the Nano's card layout:
 
 ```
 CARTS/  DISKS/  TAPES/    cartridges, disks and tapes; folders two levels deep
-ROM2/  ROM3/              the machine: Color BASIC, the Extended half, a disk ROM
-                          (ROM3: the CoCo 3's 32 KB ROM); ROMS/ is read too
+ROMS/COCO2/ ROMS/COCO3/   the machine: Color BASIC, the Extended half, a disk ROM
+                          (COCO3: the CoCo 3's 32 KB ROM); a card's old ROM2/,
+                          ROM3/, or ROMs loose in ROMS/, are read too
 CUSTOM/                   not read (ROM sets went on 2026-11-30, as on the Nano)
 PRINTS/                   print jobs land here
 COCO2.CFG                 the settings, shared with a real card
 ```
 
-- **Your ROMs.** None comes with it. Each machine's ROM folder -- `ROM2/` for
-  the CoCo 2, `ROM3/` for the CoCo 3, as the SD card program writes them, else
-  `ROMS/` -- is read by the Nano's rules: a
+- **Your ROMs.** None comes with it. Each machine's ROM folder -- `ROMS/COCO2/`
+  for the CoCo 2, `ROMS/COCO3/` for the CoCo 3, as the SD card program writes
+  them, else a card's old `ROM2/` or `ROM3/`, else `ROMS/` -- is read by the Nano's rules: a
   16 KB `COCOBAS.ROM`, or `bas13.rom` and `extbas11.rom` as two files, and a
   disk ROM whose name begins `D` (`DECB11.ROM`, `DISK11.ROM`) for drives.
-  With no BASIC the menu opens on its home page and says so: put one in its ROM folder (`ROM2/`)
+  With no BASIC the menu opens on its home page and says so: put one in its ROM folder (`ROMS/COCO2/`)
   and press **F5**.
 - **The CoCo Nano program's Emulator tab** starts it on a simulated card made
   from your folders, and syncs back what it saved when it closes.

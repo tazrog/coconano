@@ -19,6 +19,12 @@ What you get: DriveWire disks from TNFS servers on the network and from the
 FujiNet's own storage, FujiNet's network device, clock and printer, and WiFi,
 all set up from FujiNet's CONFIG program on the CoCo.
 
+The same disks can also go on the SD card, for the machine's own drives
+without the FujiNet: the CoCo Nano program's **Sync from TNFS** (Sync tab, or
+`coco tnfs --tnfs-host HOST`) copies a TNFS server's `.DSK` disks into your
+DISKS folder as `DISKS/TNFS`, one way, and the next transfer puts them on the
+card (see [`sdcard/README.md`](../sdcard/README.md#disks-from-a-tnfs-server)).
+
 > **Status.** Bench-proved on 2026-12-10 on the CoCo 2 edition, with a
 > DevKitC wired by hand to a REV 6 board: FujiDOS boots from the FujiNet at
 > 57,600 baud, with the FPGA inverting both lines (see Polarity). Not yet

@@ -121,7 +121,7 @@ check(not probs, "the simulated card is made")
 check(os.path.isfile(os.path.join(card, "CARTS", "GAME.CCC")), "with the cartridges, in /CARTS")
 check(not emulator.has_basic(card, "coco2"), "it knows the CoCo 2 has no BASIC to start on")
 if have3:
-    check(emulator.has_basic(card, "coco3"), "and that the CoCo 3 can start, on its ROM in /ROM3")
+    check(emulator.has_basic(card, "coco3"), "and that the CoCo 3 can start, on its ROM in /ROMS/COCO3")
 check(sdcore.card_holds(card) == ["coco2", "coco3"], "it holds both machines, as a real card")
 
 # --- the latest firmware from GitHub: the right zip for each machine (offline) ---

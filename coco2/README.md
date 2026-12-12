@@ -271,11 +271,11 @@ pin. See [`docs/headphones.md`](../docs/headphones.md).
 
 ## The SD card
 
-**One card serves all three machines.** This machine's ROMs go in **`/ROM2`**,
-which it reads in preference to `/ROMS` (still read on a card that has no
-`/ROM2`); `/CARTS`, `/DISKS`, `/TAPES`, and `/CUSTOM` are shared with
-the other CoCo. Below, `/ROMS` means
-whichever of the two the card has. The SD card program (`sdcard/`) writes this
+**One card serves both machines.** This machine's ROMs go in
+**`/ROMS/COCO2`**, the other CoCo's in `/ROMS/COCO3` beside it; `/CARTS`, `/DISKS` and
+`/TAPES` are shared with the other CoCo. A card from before 2026-12-11 still
+works: with no `/ROMS/COCO2`, this machine reads `/ROM2`, and failing that
+ROMs loose in `/ROMS`. Below, `/ROMS` means whichever of these the card has. The SD card program (`sdcard/`) writes this
 layout.
 
 The easy way is the desktop program in
@@ -298,7 +298,7 @@ which builds this layout:
 /CARTS/*.CCC          cartridge images (16 KB at most)
 /DISKS/*.DSK          RS-DOS disk images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
-/ROMS/*.ROM           the machine: Color BASIC, the Extended half, the disk ROM
+/ROMS/COCO2/*.ROM     the machine: Color BASIC, the Extended half, the disk ROM
 /PRINTS/              print jobs, one PRINTnn.TXT each
 /COCO2.CFG            the settings and what is in the drives, 512 bytes
 ```
@@ -355,7 +355,7 @@ saved by an older build is ignored: the machine comes up on `/ROMS`.
 ### With no BASIC at all
 
 The CPU is held in reset, and the menu opens itself on the home page with
-`NO BASIC ROM -- PUT ONE IN /ROM2, RESET` on its message row. The menu is drawn
+`NO BASIC ROM - PUT IN /ROMS/COCO2, RESET` on its message row. The menu is drawn
 by the FPGA and needs no CPU: put a ROM on the card and choose HARD RESET (or
 switch off and on), and the menu takes itself away. A machine that finds its
 ROM boots straight into it and never shows the menu.

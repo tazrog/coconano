@@ -164,7 +164,8 @@ void menu_card_chosen(const char *p) {
 void menu_no_basic(void) {
 	menu_open = 1;
 	go(L_ROOT, "");
-	snprintf(msg, sizeof msg, "NO BASIC ROM -- PUT ONE IN /ROMS, RESET");
+	snprintf(msg, sizeof msg, "%s", machine == M_COCO3 ? "NO BASIC ROM - PUT IN /ROMS/COCO3, RESET"
+	                                            : "NO BASIC ROM - PUT IN /ROMS/COCO2, RESET");
 	msg_sticky = 1; msg_warn = 1;
 }
 
@@ -340,9 +341,11 @@ void menu_draw(void) {
 		put_str(2, 18, h, K_DIM);
 	} else if (cpu_held && card_ok) {   /* where the ROMs go (the emulator's own hint) */
 		char h[64], d[1024];
-		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/%s", card_root, machine == M_COCO3 ? "ROM3" : "ROM2");
+		if (!card_folder(CAT_ROMS, "", d, sizeof d)) snprintf(d, sizeof d, "%s/%s", card_root, machine == M_COCO3 ? "ROMS/COCO3" : "ROMS/COCO2");
+		/* the folder below the card (ROMS/COCO2), not only its last name */
+		const char *rel = strncmp(d, card_root, strlen(card_root)) ? base_of(d) : d + strlen(card_root) + 1;
 		snprintf(h, sizeof h, machine == M_COCO3 ? "PUT THE 32K COCO 3 ROM IN %s/ THEN PAUSE"
-		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", base_of(d));
+		                                              : "PUT A COLOR BASIC IN %s/ THEN PAUSE", rel);
 		put_str(2, 18, h, K_DIM);
 	}
 	/* no "R RENAME": the Nano's menu has no rename (src/edition.v) */

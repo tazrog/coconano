@@ -10,8 +10,8 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
   * /CARTS  *.CCC   cartridges, at most 16 KB
     /DISKS  *.DSK   RS-DOS images, at most 512 sectors (256 KB)
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
-    /ROM2   *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
-            (/ROMS on a card from before, read when there is no /ROM2)
+    /ROMS/COCO2  *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
+            (on a card from before: /ROM2, else files loose in /ROMS)
     /COCO2.CFG      settings: "CC2CFG01", settings word, then zero (10-13, once the ROM set)
     Singular folder names (CART, DISK, TAPE) also work,
     so a card that already uses them keeps them.
@@ -37,7 +37,7 @@ its own folders, settings and firmware (PLATFORMS below):
 
   * CoCo 2   the layout above, COCO2.CFG
   * CoCo 3   the same folders, SHARED with the CoCo 2 (coco3/src/sd/sd_store.v),
-             32 KB cartridges, its own /ROM3 with the 32 KB CoCo 3 ROM, COCO3.CFG
+             32 KB cartridges, its own /ROMS/COCO3 with the 32 KB CoCo 3 ROM, COCO3.CFG
   A card's /TANG09 folder, from the Tang09 machine that was, is left as it is.
 
 The card says which machine it was last set up for by the .CFG file in its
@@ -104,7 +104,7 @@ FOLDERS = {
     "cart": ("CARTS", ("CARTS", "CART")),
     "disk": ("DISKS", ("DISKS", "DISK")),
     "tape": ("TAPES", ("TAPES", "TAPE")),
-    "rom":  ("ROM2",  ("ROM2",)),        # /ROM2 or /ROM3: see use_platform
+    "rom":  ("ROMS/COCO2", ("ROMS/COCO2",)),  # or ROMS/COCO3: see use_platform
     "custom": ("CUSTOM", ("CUSTOM", "CUSTOMS")),
 }
 ORDER = ("cart", "disk", "tape", "rom")   # the card's folders, catalogue order after root
@@ -170,9 +170,14 @@ _COCO_RULES = {
                              "disk11.rom": "DECB11", "hdbdosdw3cc3.rom": "HDBDOS",
                              "hdbdw3bc3.rom": "HDBBACK"}),
 }
-# each CoCo's ROM folder on a shared card, and the names a card that was one
-# machine's alone used for it
-ROM_DIRS = {"coco2": "ROM2", "coco3": "ROM3"}
+# each CoCo's ROM folder on a shared card: a folder of its own inside /ROMS
+# (from 2026-12-11; FPGA builds since then look there first).  Before that it
+# was /ROM2 or /ROM3 in the root (LEGACY_ROM_DIRS), and before cards were
+# shared, ROMs loose in /ROMS (/ROM, /COCO).  The FPGA still boots from those
+# when the card has no /ROMS/COCOn; this program writes only the new one.
+ROMS_TOP = "ROMS"
+ROM_DIRS = {"coco2": "ROMS/COCO2", "coco3": "ROMS/COCO3"}
+LEGACY_ROM_DIRS = {"coco2": "ROM2", "coco3": "ROM3"}
 OLD_ROM_DIRS = ("ROMS", "ROM", "COCO")
 # a card's /TANG09, from the Tang09 machine that was: never the CoCos', so a
 # transfer leaves it alone
@@ -189,11 +194,10 @@ def use_platform(key):
     old = PLATFORM.key
     PLATFORM = PLATFORMS[key]
     globals().update(_COCO_RULES.get(key, _COCO_RULES["coco2"]))
-    # One card holds all three machines: the CoCos share /CARTS /DISKS /TAPES
-    # and /AUTO, and each has its own ROM folder, /ROM2 or /ROM3,
-    # which its FPGA prefers to /ROMS (the folder of a card that was one
-    # machine's alone, still read by the FPGA when there is no /ROMn).
-    rom = ROM_DIRS.get(key, "ROM2")
+    # One card holds both machines: the CoCos share /CARTS /DISKS /TAPES,
+    # and each has its own ROM folder, /ROMS/COCO2 or /ROMS/COCO3, which its
+    # FPGA prefers to the old /ROM2 (/ROM3) and to ROMs loose in /ROMS.
+    rom = ROM_DIRS.get(key, ROM_DIRS["coco2"])
     FOLDERS["rom"] = (rom, (rom,))
     # ... and its own print folder, /PRINTS or /PRINTS3
     global PRINTS_FOLDER, PRINTS_ALIASES
@@ -949,16 +953,43 @@ def is_short_name(name):
     return bool(SHORT_RE.match(name))
 
 
+def _resolve_ci(parent, name):
+    """A folder below `parent` named `name` (upper case, "/" between levels,
+    as in ROMS/COCO2), as the disk spells it, or None."""
+    got = []
+    here = parent
+    for part in name.split("/"):
+        try:
+            hit = next((n for n in os.listdir(here) if n.upper() == part
+                        and os.path.isdir(os.path.join(here, n))), None)
+        except OSError:
+            return None
+        if hit is None:
+            return None
+        got.append(hit)
+        here = os.path.join(here, hit)
+    return "/".join(got)
+
+
 def find_ci(parent, names):
-    """Existing children of `parent` matching `names`, in `names` order."""
-    try:
-        present = {}
-        for n in os.listdir(parent):
-            present.setdefault(n.upper(), n)
-    except OSError:
-        return []
-    return [present[w] for w in names
-            if w in present and os.path.isdir(os.path.join(parent, present[w]))]
+    """Existing children of `parent` matching `names`, in `names` order.  A
+    name may be a path (ROMS/COCO2), matched level by level."""
+    out = []
+    for w in names:
+        if "/" in w:
+            hit = _resolve_ci(parent, w)
+            if hit:
+                out.append(hit)
+            continue
+        try:
+            present = {}
+            for n in os.listdir(parent):
+                present.setdefault(n.upper(), n)
+        except OSError:
+            return out
+        if w in present and os.path.isdir(os.path.join(parent, present[w])):
+            out.append(present[w])
+    return out
 
 
 def fpga_folder(card, kind):
@@ -968,6 +999,10 @@ def fpga_folder(card, kind):
     and keeps the last, so with both /cart and /CARTS on a card only whichever
     comes later in the directory is catalogued."""
     alts = FOLDERS[kind][1]
+    if any("/" in a for a in alts):
+        # a folder inside a folder (ROMS/COCO2): the FPGA looks for it by name
+        got = find_ci(card, alts)
+        return got[0] if got else None
     last = None
     try:
         for n in os.listdir(card):             # vfat lists in directory order
@@ -1123,8 +1158,10 @@ def same_card_path(path, kind, sub, name):
     Two folders can hold the same name, so the folder has to be part of it."""
     parts = path.upper().replace(os.sep, "/").split("/")
     want = [w.upper() for w in sub_parts(sub)] + [name.upper()]
-    return (len(parts) > len(want) and parts[-len(want):] == want
-            and parts[-len(want) - 1] in FOLDERS[kind][1])
+    if len(parts) <= len(want) or parts[-len(want):] != want:
+        return False
+    head = parts[:-len(want)]
+    return any(head[-len(a.split("/")):] == a.split("/") for a in FOLDERS[kind][1])
 
 
 def file_on_card(card, kind, name, sub=None):
@@ -1889,8 +1926,9 @@ def platform_files(card, key, dirs=False, auto=True):
     layout, in directory order; dirs=True lists the folders instead.
 
     A CoCo: everything in its folders -- the ones the two CoCos share (any
-    alias, any depth), its own ROM folder (/ROM2 or /ROM3, or a card's old
-    /ROMS) -- and its cartridges loose in the root; paths below the card.
+    alias, any depth), its own ROM folder (/ROMS/COCO2 or /ROMS/COCO3, and a
+    card's old /ROM2 or /ROM3, or ROMs loose in /ROMS) -- and its cartridges
+    loose in the root; paths below the card.
     Never the other CoCo's ROM folder, /PRINTS, /AUTO, /TANG09 or /CUSTOM
     (which no firmware since 20261130 reads: it is left as it is).  The card
     reader's own folders and the settings files are never in it.  (`auto` is
@@ -1898,7 +1936,9 @@ def platform_files(card, key, dirs=False, auto=True):
     out = []
     base = card
     mine = ({a for k, (_, alts) in FOLDERS.items() if k not in ("rom", "custom") for a in alts}
-            | {ROM_DIRS[key]} | set(OLD_ROM_DIRS))
+            | {ROM_DIRS[key].split("/")[0], LEGACY_ROM_DIRS[key]} | set(OLD_ROM_DIRS))
+    # /ROMS holds every CoCo's ROM folder: never walk into another machine's
+    others = {d.upper() for k, d in ROM_DIRS.items() if k != key}
 
     def walk(rel):
         try:
@@ -1909,6 +1949,8 @@ def platform_files(card, key, dirs=False, auto=True):
             if _system(e.name):
                 continue
             r = f"{rel}/{e.name}"
+            if r.upper() in others:
+                continue
             if e.is_dir(follow_symlinks=False):
                 if dirs:
                     out.append((r, e.path))
@@ -1937,7 +1979,8 @@ def platform_files(card, key, dirs=False, auto=True):
 
 def card_holds(card):
     """The machines a card holds something of, in PROFILE_ORDER: a CoCo by
-    its settings file or its ROM folder (/ROM2, /ROM3) -- and, on a card
+    its settings file or its ROM folder (/ROMS/COCO2, /ROMS/COCO3, or the
+    old /ROM2, /ROM3) -- and, on a card
     from before cards were shared, the one
     machine card_platform takes it for."""
     held = set()
@@ -1950,7 +1993,7 @@ def card_holds(card):
                         held.add(k)
             except OSError:
                 pass
-    held |= {k for k, d in ROM_DIRS.items() if find_ci(card, (d,))}
+    held |= {k for k, d in ROM_DIRS.items() if find_ci(card, (d, LEGACY_ROM_DIRS[k]))}
     if not held:
         on, _ = card_platform(card)
         if on:
@@ -1985,9 +2028,9 @@ def mirror_coco(conf):
 
 def coco3_rom_plan(card, conf, include=None, prune=None):
     """The CoCo 3's part of a CoCo transfer from the shared screen: its ROM
-    folder (/ROM3) and its settings file only -- the shared folders are the
+    folder (/ROMS/COCO3) and its settings file only -- the shared folders are the
     CoCo 2's part's, written first from the same folders.  `include` maps an
-    item's source to its tick.  Each item says /ROM3 as its folder."""
+    item's source to its tick.  Each item says /ROMS/COCO3 as its folder."""
     c3 = (conf.get("profiles") or {}).get("coco3") or default_profile("coco3")
     with platform("coco3"):
         rom = (c3.get("sources") or {}).get("rom") or ""
@@ -2078,7 +2121,9 @@ def card_platform(card):
                 continue
             if head.startswith(PLATFORMS[k].cfg_magic):
                 found.append(k)
-    coco_files = bool(platform_files(card, "coco2"))
+    every = platform_files(card, "coco2")
+    every += [f for f in platform_files(card, "coco3") if f not in every]
+    coco_files = bool(every)
     if len(found) == 1:
         return found[0], "cfg"
     if len(found) > 1:
@@ -2087,7 +2132,7 @@ def card_platform(card):
             return cocos[0], "several"
         return found[0], "several"
     if coco_files:
-        roms = [p for _, p in platform_files(card, "coco2")
+        roms = [p for _, p in every
                 if p.upper().endswith(".ROM") and os.path.getsize(p) == 32768]
         with platform("coco3"):
             if any(rom_role(p) == "basic" for p in roms):
@@ -2204,39 +2249,100 @@ def record_card(card, key):
 # Profiles
 # --------------------------------------------------------------------------
 PROFILE_HOME = os.path.join(os.path.expanduser("~"), "CoCo Nano profiles")
-SYNC_FOLDER = {"disk": "Disks", "tape": "Tapes", "custom": "Custom ROMs",
-               "cart": "Cartridges", "rom": "System ROMs"}
+SYNC_FOLDER = {"disk": "DISKS", "tape": "TAPES", "cart": "CARTS", "rom": "ROMS"}
 SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 
 
-# The default folders: one folder, ~/CoCo Nano profiles, holding a folder for
-# each machine and each kind of file, and a copy of this program's settings
-# (settings.json).  install.sh makes them, a new install starts out pointed at
-# them, and copying that one folder somewhere keeps everything: paste it back
-# after installing again (or on another computer) and the folders and the
-# settings come back with it.  Any folder can still be changed in the window.
-# The CoCo 3 shares the CoCo 2's cartridges, disks, tapes and custom ROMs
-# (COCO_SHARED_KINDS), so it has only its own System ROMs and Prints.
-LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom", "custom"),
+# The default folders: one folder, ~/CoCo Nano profiles, laid out like the
+# card -- DISKS, TAPES, CARTS, and ROMS with a folder for each machine's ROMs,
+# ROMS/COCO2 and ROMS/COCO3 -- with PRINTS/COCO2 and PRINTS/COCO3 for what
+# each CoCo printed, and a copy of this program's settings (settings.json).
+# install.sh makes them, a new install starts out pointed at them, and copying
+# that one folder somewhere keeps everything: paste it back after installing
+# again (or on another computer) and the folders and the settings come back
+# with it.  Any folder can still be changed in the window.  The two CoCos
+# share DISKS, TAPES and CARTS (COCO_SHARED_KINDS).  There is no default
+# Custom ROMs folder any more (2026-12-11): a ROM that is not part of the
+# machine goes in the machine's ROM folder and is run as a cartridge.
+#
+# Until 2026-12-11 the layout was one folder a machine ("CoCo 2/Disks",
+# "CoCo 2/System ROMs", "CoCo 3/System ROMs" ...); migrate_library moves an
+# install's folders across, once.
+LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom"),
                  "coco3": ("rom",)}
 LIBRARY_README = "README.txt"
 SETTINGS_BACKUP = "settings.json"
+LIB_MACHINE = {"coco2": "COCO2", "coco3": "COCO3"}   # ROMS/COCO2, PRINTS/COCO2
+OLD_LIBRARY = {                     # old folder -> new, below PROFILE_HOME
+    os.path.join("CoCo 2", "Cartridges"): "CARTS",
+    os.path.join("CoCo 2", "Disks"): "DISKS",
+    os.path.join("CoCo 2", "Tapes"): "TAPES",
+    os.path.join("CoCo 2", "System ROMs"): os.path.join("ROMS", "COCO2"),
+    os.path.join("CoCo 3", "System ROMs"): os.path.join("ROMS", "COCO3"),
+    os.path.join("CoCo 2", "Prints"): os.path.join("PRINTS", "COCO2"),
+    os.path.join("CoCo 3", "Prints"): os.path.join("PRINTS", "COCO3"),
+}
 
 
 def library_folder(key, kind):
-    """The default folder for one kind of file of one machine."""
-    if key == "coco3" and kind in COCO_SHARED_KINDS:
-        key = "coco2"
-    return os.path.join(PROFILE_HOME, PLATFORMS[key].name, SYNC_FOLDER[kind])
+    """The default folder for one kind of file of one machine ("" for the
+    custom ROMs, which have none)."""
+    if kind not in SYNC_FOLDER:
+        return ""
+    if kind == "rom":
+        return os.path.join(PROFILE_HOME, SYNC_FOLDER["rom"], LIB_MACHINE[key])
+    return os.path.join(PROFILE_HOME, SYNC_FOLDER[kind])
 
 
 def library_prints(key):
-    return os.path.join(PROFILE_HOME, PLATFORMS[key].name, "Prints")
+    return os.path.join(PROFILE_HOME, "PRINTS", LIB_MACHINE[key])
+
+
+def migrate_library(log=None):
+    """Move an install's default folders from the layout before 2026-12-11
+    (CoCo 2/Disks ...) to the new one (DISKS ...).  A folder moves only if
+    its new place does not exist yet or is empty, so nothing is ever
+    overwritten; what cannot move stays where it was, and is said.  Returns
+    {old path: new path} for every folder moved, to repoint the settings."""
+    moved = {}
+    for old_rel, new_rel in OLD_LIBRARY.items():
+        old = os.path.join(PROFILE_HOME, old_rel)
+        new = os.path.join(PROFILE_HOME, new_rel)
+        if not os.path.isdir(old) or os.path.islink(old):
+            continue
+        if os.path.isdir(new) and _has_files(new):
+            if _has_files(old) and log:
+                log(f"{old} was not moved: {new} already has files in it")
+            continue
+        try:
+            os.makedirs(os.path.dirname(new), exist_ok=True)
+            if os.path.isdir(new):
+                os.rmdir(new)                   # empty: made by an install
+            os.rename(old, new)
+            moved[old] = new
+        except OSError as e:
+            if log:
+                log(f"{old} was not moved to {new}: {e}")
+    for machine in ("CoCo 2", "CoCo 3"):        # the old machine folders, if empty
+        try:
+            os.rmdir(os.path.join(PROFILE_HOME, machine))
+        except OSError:
+            pass
+    return moved
+
+
+def _repoint(path, moved):
+    """A path inside a moved folder, at the folder's new place."""
+    for old, new in moved.items():
+        if path == old or path.startswith(old + os.sep):
+            return new + path[len(old):]
+    return path
 
 
 def make_library():
-    """Make the default folders (those missing) and the README in them.
-    Returns the folders it made."""
+    """Make the default folders (those missing) and the README in them,
+    after moving an old install's across.  Returns the folders it made."""
+    migrate_library()
     made = []
     want = [library_folder(k, kind) for k, kinds in LIBRARY_KINDS.items() for kind in kinds]
     want += [library_prints(k) for k in ("coco2", "coco3")]
@@ -2245,28 +2351,35 @@ def make_library():
             os.makedirs(d, exist_ok=True)
             made.append(d)
     readme = os.path.join(PROFILE_HOME, LIBRARY_README)
-    if not os.path.exists(readme):
+    text = ("CoCo Nano profiles -- the CoCo Nano program's default folders\n"
+            "\n"
+            "Put your files here and the program copies them onto the card,\n"
+            "into the folders of the same names:\n"
+            "  DISKS        -> /DISKS        (both CoCos)\n"
+            "  TAPES        -> /TAPES        (both CoCos)\n"
+            "  CARTS        -> /CARTS        (both CoCos)\n"
+            "  ROMS/COCO2   -> /ROMS/COCO2   (the CoCo 2's BASIC and disk ROM)\n"
+            "  ROMS/COCO3   -> /ROMS/COCO3   (the CoCo 3's 32 KB ROM and disk ROM)\n"
+            "  PRINTS/COCO2, PRINTS/COCO3: what each CoCo printed\n"
+            "  DISKS/TNFS: disks synced from a TNFS server\n"
+            "\n"
+            "settings.json is a copy of the program's settings (the folders\n"
+            "chosen, the options, each machine's settings), kept up to date.\n"
+            "\n"
+            "To keep a backup, copy this whole folder.  After installing the\n"
+            "program again, or on another computer, paste it back into your\n"
+            "home folder as \"CoCo Nano profiles\" before starting the program\n"
+            "and every folder and setting comes back.  Folders can still be\n"
+            "changed in the program's Folders tab.\n")
+    try:
+        with open(readme) as f:
+            old = f.read()
+    except OSError:
+        old = None
+    # the README is the program's own: rewritten when the layout it tells of changed
+    if old is None or "CoCo 2/Disks" in old:
         with open(readme, "w") as f:
-            f.write(
-                "CoCo Nano profiles -- the CoCo Nano program's default folders\n"
-                "\n"
-                "Put your files here and the program copies them onto the card:\n"
-                "  CoCo 2/Cartridges   -> /CARTS     (the CoCo 3 uses them too)\n"
-                "  CoCo 2/Disks        -> /DISKS     (the CoCo 3 uses them too)\n"
-                "  CoCo 2/Tapes        -> /TAPES     (the CoCo 3 uses them too)\n"
-                "  CoCo 2/Custom ROMs  -> /CARTS     (as cartridges; the CoCo 3 too)\n"
-                "  CoCo 2/System ROMs  -> /ROM2\n"
-                "  CoCo 3/System ROMs  -> /ROM3\n"
-                "  CoCo 2/Prints, CoCo 3/Prints: what each CoCo printed\n"
-                "\n"
-                "settings.json is a copy of the program's settings (the folders\n"
-                "chosen, the options, each machine's settings), kept up to date.\n"
-                "\n"
-                "To keep a backup, copy this whole folder.  After installing the\n"
-                "program again, or on another computer, paste it back into your\n"
-                "home folder as \"CoCo Nano profiles\" before starting the program\n"
-                "and every folder and setting comes back.  Folders can still be\n"
-                "changed in the program's Folders tab.\n")
+            f.write(text)
     return made
 
 
@@ -2282,6 +2395,8 @@ def _default_folder(key, kind, guess=""):
     """The default folder: the library's once anything is in it (a backup
     pasted back), else a folder found in the project, else the library's."""
     lib = library_folder(key, kind)
+    if not lib:
+        return guess if guess and os.path.isdir(guess) else ""
     if _has_files(lib) or not (guess and os.path.isdir(guess)):
         return lib
     return guess
@@ -2624,6 +2739,12 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
             raise Cancelled()
         progress(i / max(1, len(files)) * 0.95, f"comparing {rel}")
         parts = rel.split("/")
+        # a ROM folder inside /ROMS (ROMS/COCO2) counts as one folder
+        for a in alias_kind:
+            if "/" in a and rel.upper().startswith(a + "/"):
+                n = len(a.split("/"))
+                parts = [a] + parts[n:]
+                break
         name = parts[-1]
         ext = name.upper().rsplit(".", 1)[-1] if "." in name else ""
         if len(parts) == 1:
@@ -3003,10 +3124,23 @@ def load_config():
     if "profiles" not in saved:
         saved = {"profile": "coco2", "last_folder": saved.get("last_folder", ""),
                  "profiles": {"coco2": saved}}
+    # the default folders' layout before 2026-12-11 (CoCo 2/Disks ...): moved
+    # to the new one (DISKS ...), and the settings pointed at the new places
+    # (moved now, or by install.sh's make_library before this program ran)
+    if os.path.isdir(PROFILE_HOME):
+        migrate_library()
+        gone = {os.path.join(PROFILE_HOME, o): os.path.join(PROFILE_HOME, n)
+                for o, n in OLD_LIBRARY.items()
+                if not os.path.isdir(os.path.join(PROFILE_HOME, o))
+                and os.path.isdir(os.path.join(PROFILE_HOME, n))}
+        saved = _map_paths(saved, lambda p: _repoint(p, gone))
     if saved.get("profile") in PLATFORMS:
         cfg["profile"] = saved["profile"]
     cfg["last_folder"] = saved.get("last_folder") or ""
     cfg["sync_all"] = bool(saved.get("sync_all", False))
+    # the TNFS server whose disks are synced into DISKS/TNFS (tnfs.py)
+    if isinstance(saved.get("tnfs"), dict):
+        cfg["tnfs"] = saved["tnfs"]
     # the window's own: its size and tab, the Emulator and Capture tabs' choices
     for name in WINDOW_KEYS:
         if isinstance(saved.get(name), dict):

@@ -234,11 +234,11 @@ core uses: changing the board's machine never means reflashing the Pico.
 
 ## The SD card
 
-**One card serves all three machines.** This machine's ROMs go in **`/ROM3`**,
-which it reads in preference to `/ROMS` (still read on a card that has no
-`/ROM3`); `/CARTS`, `/DISKS`, `/TAPES`, and `/CUSTOM` are shared with
-the other CoCo. Below, `/ROMS` means
-whichever of the two the card has. The SD card program (`sdcard/`) writes this
+**One card serves both machines.** This machine's ROMs go in
+**`/ROMS/COCO3`**, the other CoCo's in `/ROMS/COCO2` beside it; `/CARTS`, `/DISKS` and
+`/TAPES` are shared with the other CoCo. A card from before 2026-12-11 still
+works: with no `/ROMS/COCO3`, this machine reads `/ROM3`, and failing that
+ROMs loose in `/ROMS`. Below, `/ROMS` means whichever of these the card has. The SD card program (`sdcard/`) writes this
 layout.
 
 Format a microSD card as **FAT32** and run
@@ -255,7 +255,7 @@ program with its CoCo 3 profile):
 /CARTS/*.CCC          cartridge images, up to 32 KB
 /DISKS/*.DSK          RS-DOS disk images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
-/ROMS/*.ROM *.BIN     the machine: the 32 KB CoCo 3 ROM and a disk ROM
+/ROMS/COCO3/*.ROM *.BIN  the machine: the 32 KB CoCo 3 ROM and a disk ROM
 /COCO3.CFG            the settings and what is in the drives, 512 bytes
 ```
 
@@ -286,15 +286,15 @@ into Disk BASIC 2.1 itself; a 16128-byte dump of the patched `$C000-$FEFF`
 (often passed round as `Disk21.bin`) works the same way, since its first 8 KB
 is that ROM.
 
-**No ROM is remembered.** Every power-up rebuilds the machine from `/ROM3`
-(or `/ROMS`). Another ROM -- an HDB-DOS, EDTASM -- is run as a cartridge:
+**No ROM is remembered.** Every power-up rebuilds the machine from `/ROMS/COCO3`
+(or a card's old `/ROM3` or `/ROMS`). Another ROM -- an HDB-DOS, EDTASM -- is run as a cartridge:
 put it in `/CARTS` as a `.CCC` and pick it from CARTS, for that session.
 
 ### SUPER COCO NANO BASIC
 
 [`basic/`](basic/README.md) is this project's own BASIC for the CoCo 3: one
 32 KB ROM with Color, Extended, Disk and Super Extended BASIC's language and
-a disk system built in. Put `basic/build/COCO3.ROM` in `/ROM3` and no
+a disk system built in. Put `basic/build/COCO3.ROM` in `/ROMS/COCO3` and no
 Microsoft or Tandy ROM is needed at all. Cartridges, disks and tapes work as
 they do with Tandy's: CoCo 2 and CoCo 3 cartridges start (Downland's `DK`
 start too), and the places in Tandy's ROM that cartridges and machine-code
@@ -309,14 +309,14 @@ machine of its own, picked from the menu and remembered in `COCO3.CFG`. That
 was taken out to make room for the print viewer on F4, and on 2026-11-30 the
 rest of the page -- ROM SETS / CUSTOM ROMS, which still loaded a loose ROM
 from `/CUSTOM` for one session -- went too, on both editions, with the
-`/CUSTOM` catalogue. The card's `/ROM3` (or `/ROMS`) is always the machine,
+`/CUSTOM` catalogue. The card's `/ROMS/COCO3` (or its old `/ROM3` or `/ROMS`) is always the machine,
 `/CUSTOM` is not read, and a `COCO3.CFG` that names a set is read as the
 standard machine.
 
 ### With no ROM at all
 
 The CPU is held in reset, and the menu opens itself on the home page with
-`NO BASIC ROM -- PUT ONE IN /ROM3, RESET` on its message row. The menu is drawn
+`NO BASIC ROM - PUT IN /ROMS/COCO3, RESET` on its message row. The menu is drawn
 by the FPGA and needs no CPU: put a ROM on the card and choose HARD RESET (or
 switch off and on), and the menu takes itself away. A machine that finds its ROM boots
 straight into it and never shows the menu.

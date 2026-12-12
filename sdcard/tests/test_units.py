@@ -155,8 +155,8 @@ for name, want in [("MEGABUG.CCC", "CARTS"), ("DIGDUG.CCC", "CARTS/ARCADE"),
                    ("PACMAN.CCC", "CARTS/ARCADE"), ("ZAXXON.CCC", "CARTS/ARCADE/DEEP"),
                    ("ZORK.DSK", "DISKS/GAMES/ADVENTUR"), ("BOUNCE.CAS", "TAPES/SIDEA")]:
     check(where.get(name) == want, f"{name} goes to /{want} (got /{where.get(name)})")
-check(all(it.where == "ROM2" for it in fold if it.kind == "rom"),
-      "ROMs stay flat: the FPGA lists no folders in /ROM2 ("
+check(all(it.where == "ROMS/COCO2" for it in fold if it.kind == "rom"),
+      "ROMs stay flat: the FPGA lists no folders in /ROMS/COCO2 ("
       + ", ".join(sorted({it.where for it in fold if it.kind == "rom"})) + ")")
 check(all(len(sdcore.sub_parts(it.sub)) <= sdcore.MAX_DEPTH for it in fold),
       "no folder is deeper than the two levels the FPGA can open")
@@ -203,14 +203,14 @@ check(sdcore.folder_problem(os.path.expanduser("~")) and "home folder" in
 print("\nfolders on the card take menu entries (the FPGA lists them)")
 card = os.path.join(tmp, "card")
 for rel in ("CARTS/ARCADE/DIGDUG.CCC", "CARTS/GALAGA.CCC", "TAPES/SAVES/TAPE01.CAS",
-            "ROM2/SUB/OTHER.ROM", "CARTS/.hidden/X.CCC"):
+            "ROMS/COCO2/SUB/OTHER.ROM", "CARTS/.hidden/X.CCC"):
     pth = os.path.join(card, rel)
     os.makedirs(os.path.dirname(pth), exist_ok=True)
     open(pth, "wb").write(b"\x01" * 8192)
 plan = sdcore.make_plan(card, [], write_cfg=False)
 check(("cart", "ARCADE/") in plan.catalogue and ("tape", "SAVES/") in plan.catalogue,
       "a folder in CARTS or TAPES is counted")
-check(not any(n == "SUB/" for _, n in plan.catalogue), "a folder in ROM2 is not (the menu has none there)")
+check(not any(n == "SUB/" for _, n in plan.catalogue), "a folder in ROMS/COCO2 is not (the menu has none there)")
 check(not any(n.startswith(".") for _, n in plan.catalogue), "hidden folders are not counted")
 check(not any(n == "DIGDUG.CCC" for _, n in plan.catalogue), "files inside a folder are not top-level entries")
 check(os.path.exists(os.path.join(card, "CARTS/ARCADE/DIGDUG.CCC")), "and are left alone")
@@ -241,7 +241,7 @@ with tempfile.TemporaryDirectory() as t:
     its = sdcore.scan_sources({"rom": t})
     it = [i for i in its if i.src == pth]
     check(it and it[0].ok and it[0].kind == "rom",
-          f"and it is copied to /ROM2 ({[(i.kind, i.ok, i.note) for i in it]})")
+          f"and it is copied to /ROMS/COCO2 ({[(i.kind, i.ok, i.note) for i in it]})")
 REAL = os.path.join(sdcore.default_sources()["rom"] or "", "bas13.rom")
 if os.path.isfile(REAL):
     check(sdcore.rom_role(data=open(REAL, "rb").read()) == "basic",
@@ -250,16 +250,16 @@ else:
     print("  skip no bas13.rom of your own beside the project")
 
 card2 = os.path.join(tmp, "card2")
-os.makedirs(os.path.join(card2, "ROM2"), exist_ok=True)
-open(os.path.join(card2, "ROM2", "DISK11.ROM"), "wb").write(image("cart", 8192))
+os.makedirs(os.path.join(card2, "ROMS", "COCO2"), exist_ok=True)
+open(os.path.join(card2, "ROMS", "COCO2", "DISK11.ROM"), "wb").write(image("cart", 8192))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(any("no operating system" in w for w in plan.warnings),
       "an 8 KB cartridge ROM is not a BASIC, and the preview says so")
-open(os.path.join(card2, "ROM2", "EXTBAS.ROM"), "wb").write(image("extended", 8192))
+open(os.path.join(card2, "ROMS", "COCO2", "EXTBAS.ROM"), "wb").write(image("extended", 8192))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(any("no operating system" in w for w in plan.warnings),
       "nor is an Extended half on its own")
-open(os.path.join(card2, "ROM2", "COCOBAS.ROM"), "wb").write(image("basic", 8192))
+open(os.path.join(card2, "ROMS", "COCO2", "COCOBAS.ROM"), "wb").write(image("basic", 8192))
 plan = sdcore.make_plan(card2, [], write_cfg=False)
 check(not any("no operating system" in w for w in plan.warnings),
       "an 8 KB Color BASIC is enough, and the warning goes")

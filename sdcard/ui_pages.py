@@ -287,7 +287,7 @@ class EmulatorPage(Gtk.Box):
         card = self.card()
         name = sdcore.PLATFORMS[key].name
         if not emulator.has_basic(card, key):
-            folder = "the CoCo 3's System ROMs" if key == "coco3" else "the CoCo 2's System ROMs"
+            folder = "ROMS/COCO3" if key == "coco3" else "ROMS/COCO2"
             if not self.win.ask(
                     f"The simulated card has no ROM the {name} can start on.",
                     f"Put {'the 32 KB CoCo 3 ROM' if key == 'coco3' else 'a Color BASIC (bas13.rom, and extbas11.rom)'} "

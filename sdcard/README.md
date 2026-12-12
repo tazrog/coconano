@@ -33,8 +33,8 @@ tape recorded with `CSAVE` (see [Sync](#sync) and
 
 | Profile | On the card | Its settings file | Firmware zips |
 |---|---|---|---|
-| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` (shared with the CoCo 3); its own `/ROM2` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
-| CoCo 3 | the same shared folders; 32 KB cartridges; its own `/ROM3`, the 32 KB `coco3.rom` in it as `COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip`, or the 6309 edition's `coco3nano-6309-firmware-*.zip` (same card; the program remembers which edition was flashed last and offers it first) |
+| CoCo 2 | `/CARTS` `/DISKS` `/TAPES` (shared with the CoCo 3); its own `/ROMS/COCO2` | `COCO2.CFG` | `coco2/release/coco2nano-firmware-*.zip` |
+| CoCo 3 | the same shared folders; 32 KB cartridges; its own `/ROMS/COCO3`, the 32 KB `coco3.rom` in it as `COCO3.ROM` | `COCO3.CFG` | `coco3/release/coco3nano-firmware-*.zip`, or the 6309 edition's `coco3nano-6309-firmware-*.zip` (same card; the program remembers which edition was flashed last and offers it first) |
 
 **The card says which machines it holds**: each CoCo by its settings file or its
 ROM folder. The program shows "The card holds: CoCo 2, CoCo 3" whenever a card is chosen, and every transfer
@@ -43,23 +43,23 @@ one synced off a card, or the machine's own defaults.
 
 **The card carries the machine's operating system.** The bitstream has no
 BASIC in it — Color BASIC and Extended Color BASIC are Microsoft's and
-Tandy's — so a card needs a BASIC in `/ROM2` or the CoCo will not start at
+Tandy's — so a card needs a BASIC in `/ROMS/COCO2` or the CoCo will not start at
 all. The least it takes is **Color BASIC, 8 KB**: give
-this program your own `bas13.rom` and it writes `/ROM2/COCOBAS.ROM`. Add
+this program your own `bas13.rom` and it writes `/ROMS/COCO2/COCOBAS.ROM`. Add
 `extbas11.rom` beside it and the two are joined into the full 16 KB image, with
 Extended BASIC as well. It warns you before the transfer if a card would end up
 with nothing that can start, and it tells the two apart by reading them, not by
 their names.
 
-Add your `disk11.rom` and it is written as `/ROM2/DECB11.ROM`, which **the CoCo
+Add your `disk11.rom` and it is written as `/ROMS/COCO2/DECB11.ROM`, which **the CoCo
 loads on top of BASIC at every power-up without being asked** — so a card with
 those three files comes up as a CoCo with drives, the first time, with nothing
-chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROM2`
+chosen and no `COCO2.CFG` on it. Nothing is remembered: the CoCo reads `/ROMS/COCO2`
 every time it is switched on.
 
-**`/ROM2` is the machine; every other ROM is a cartridge.** This program sorts
+**`/ROMS/COCO2` is the machine; every other ROM is a cartridge.** This program sorts
 them for you — a Color BASIC, the Extended half and an 8 KB disk ROM named
-`DECB11`/`DISK11` go to `/ROM2`; an HDB-DOS, an EDTASM, anything else goes to
+`DECB11`/`DISK11` go to `/ROMS/COCO2`; an HDB-DOS, an EDTASM, anything else goes to
 `/CARTS` as a `.CCC`, whichever source folder (the ROM folder or the Custom
 ROMs folder) you kept it in, and the CoCo loads it from CARTS. A ROM already in
 your Cartridges folder byte for byte is copied once. A BASIC in the Custom ROMs
@@ -132,8 +132,8 @@ size, the log's height and the tab it was on.
 
 1. **Machines** — one screen for both; nothing to choose. The line
    says which machines the card holds, and **Transfer all to card** copies
-   both machines' files: the CoCos' shared folders, **CoCo 2 ROMs → /ROM2** and
-   **CoCo 3 ROMs → /ROM3**, and both settings files (**Write COCO2.CFG**,
+   both machines' files: the CoCos' shared folders, **CoCo 2 ROMs → /ROMS/COCO2** and
+   **CoCo 3 ROMs → /ROMS/COCO3**, and both settings files (**Write COCO2.CFG**,
    **Write COCO3.CFG**). **Sync now** syncs every machine the card holds.
    Underneath they are still two profiles: the shared folders and options
    are copied from the CoCo 2's to the CoCo 3's (`mirror_coco`), and the
@@ -157,7 +157,7 @@ size, the log's height and the tab it was on.
 4. **Options** — see below.
 5. **On the card** — every file, what will happen to it, and how
    many menu entries the card will have, in tabs of their own: **Disks**,
-   **Tapes**, **ROMs** (`/ROM2`/`/ROM3`), **Carts**, and
+   **Tapes**, **ROMs** (`/ROMS/COCO2`/`/ROMS/COCO3`), **Carts**, and
    **All**, each with how many files it holds. **A tick means "on the card after
    the transfer"**, and every row can be unticked:
    - a file from your folders is not copied — and if the card already has it,
@@ -246,6 +246,37 @@ machine cannot write them. The machine's printouts (`/PRINTS`, the CoCo 3's
 card's settings file is kept in the profile, so a card that has lost it gets
 the same settings back.
 
+### Disks from a TNFS server
+
+TNFS is the file server FujiNet reads its disks from. The **Sync** tab's
+**TNFS server** rows -- the server, its UDP port (16384 unless it says
+otherwise), the folder on it, and the folder in DISKS they go into (`TNFS`) --
+and **Sync from TNFS** bring the server's disks into the profile's DISKS
+folder, and the next transfer puts them on the card as `/DISKS/TNFS`:
+
+| On the server | What happens |
+|---|---|
+| a `.DSK` the folder does not have | fetched |
+| one fetched before, changed on the server, not changed here | fetched again |
+| one fetched before and **changed here** (the CoCo saved to it, synced back) | kept: the server's is not fetched |
+| one fetched before and deleted here | left deleted |
+| a disk here of the same name that did not come from the server | kept: never overwritten |
+| a disk over 256 KB, or empty | left on the server: the FPGA cannot mount it |
+
+**One way, and nothing is ever deleted**, here or on the server. What it
+fetched, with the server's size and time for each, is kept in
+`DISKS/TNFS/.tnfs-sync.json`. The server's folders are kept one level deep
+(`/DISKS/TNFS/GAMES`), as far as the menu opens; a disk deeper on the server
+goes into its top folder. It stops at 1000 disks, so point it at the CoCo
+folder of a big public server. The client is `tnfs.py`, the standard library
+only, over UDP. The server is kept in the settings (`"tnfs"`), the password too
+if the server needs one -- in plain text, and in the `settings.json` backup.
+
+```bash
+coco tnfs --tnfs-host tnfs.example.org --tnfs-path /coco   # remembered after
+coco tnfs                                                  # the same server again
+```
+
 ### One card, two machines
 
 One card holds the CoCo 2 and the CoCo 3 together, and the board
@@ -254,11 +285,11 @@ changes machine by **Flash Nano…** alone, the card staying in:
 | On the card | Whose |
 |---|---|
 | `/CARTS` `/DISKS` `/TAPES` | both CoCos': a disk saved on one is there on the other |
-| `/ROM2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
-| `/ROM3`, `COCO3.CFG`, `/PRINTS3` | the CoCo 3's |
+| `/ROMS/COCO2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
+| `/ROMS/COCO3`, `COCO3.CFG`, `/PRINTS3` | the CoCo 3's |
 
-**Transfer all to card** copies everything -- the shared folders, `/ROM2`,
-`/ROM3` and both settings files -- each machine synced first, with the usual
+**Transfer all to card** copies everything -- the shared folders, `/ROMS/COCO2`,
+`/ROMS/COCO3` and both settings files -- each machine synced first, with the usual
 question before anything is removed. A machine with nothing to put on and
 nothing on the card yet is left off. It never takes another machine's files
 off.
@@ -271,9 +302,13 @@ and nothing here touches it. Nor is a `/TANG09` folder or `TANG09.CFG`, from
 the Tang09 machine this board used to run: no machine reads them, and a
 transfer leaves them as they are.
 
-**A card from before** still works: each CoCo's FPGA reads `/ROMS` when there
-is no `/ROM2` or `/ROM3`. The next transfer writes the new folders, and a
-CoCo's old `/ROMS` is left alone, unused once the new folder is there.
+**A card from before** still works. Until 2026-12-11 the ROMs were in
+`/ROM2` and `/ROM3` at the top of the card (and before that, loose in `/ROMS`). Each
+CoCo's FPGA from 2026-12-11 on reads `/ROMS/COCO2` (`/ROMS/COCO3`) first, then
+its old `/ROM2` (`/ROM3`), then ROMs loose in `/ROMS`. The next transfer writes the
+new folders, and the old ones are left alone, unused once the new folder is
+there. **Flash the new firmware too:** firmware from before 2026-12-11 reads
+only `/ROM2` and `/ROM3`, so on a card this program has just made it finds no BASIC.
 
 ### The CoCo's printouts
 
@@ -287,8 +322,8 @@ there, so **every transfer makes both**.
 **Save the CoCo 2's printouts** and **Save the CoCo 3's printouts, as text and
 PDF, to** (both on by default), one row for each CoCo on the Options tab, copy the
 machine's own print jobs to its own folder on this computer at each sync:
-the CoCo 2 profile the card's `/PRINTS` into `CoCo 2/Prints`, the CoCo 3
-profile `/PRINTS3` into `CoCo 3/Prints`, in the default folders, unless you pick
+the CoCo 2 profile the card's `/PRINTS` into `PRINTS/COCO2`, the CoCo 3
+profile `/PRINTS3` into `PRINTS/COCO3`, in the default folders, unless you pick
 others. If you already have the older `~/CoCo2 prints` or `~/CoCo3 prints`,
 that one is kept. Each row's **Save now** does it without a transfer, for that CoCo. From
 the command line, `--prints DIR` saves the CoCo 2's, and with `--profile coco3`
@@ -313,7 +348,7 @@ copies are left where they are; delete them on the card when you are done.
 
 | Option | What it does |
 |---|---|
-| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROM2` (`/ROM3` on the CoCo 3) and `/CUSTOM`. |
+| Keep my subfolders as folders on the card | `disks/Games/zork.dsk` goes to `/DISKS/GAMES/ZORK.DSK`, and the CoCo's menu shows `GAMES` as a row that opens. Two levels deep, and not for either ROM folder — that is all the FPGA lists. Off, every file goes straight into `/CARTS`, `/DISKS`, `/TAPES`, `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3) and `/CUSTOM`. |
 | Add blank tapes BLANK0–BLANK9 | Ten empty 256 KB tapes in `/TAPES/BLANK`, a folder of their own so they cost the menu **one** entry instead of ten. Mount one on the CoCo and `CSAVE` records into it; after the save the CoCo renames it `TAPEnn`, in the same folder. A blank tape already on the card is **never** overwritten, because it may hold a recording. One thing a tape in a folder does not do: the CoCo puts the tape it remembers back on the deck at power-up only from the top of `/TAPES`. |
 | Replace card files that differ | A card file with the same name but different contents is replaced. Off: the card's copy stays. Identical files are always skipped. |
 | Tidy every folder | **The menus are A–Z after every transfer anyway** (see below). Tidy also rewrites the categories that did not change, renames long file names to proper 8.3 names, and merges a hand-made `/cart` into `/CARTS`. **Every file is kept**; only byte-for-byte duplicates are dropped. |
@@ -321,7 +356,7 @@ copies are left where they are; delete them on the card when you are done.
 | Save the CoCo's printouts | See above. On by default; it only ever reads the card and writes to the folder you choose. |
 | Write COCO2.CFG | Writes the settings chosen in **Settings…** — the same eight settings, with the same names, as the CoCo's SETTINGS menu: artifact color, aspect ratio, VDG chip (on the CoCo 3, monitor: RGB or composite), video standard, keyboard layout, display (HDMI TV or PC monitor) and HDMI audio. (Speed poke went from the CoCo's menu, and from here, on 2026-11-30; its bits are written as zero.) **Read from card** loads the card's current ones. Unticked, a card with no settings file still gets one, so it says which machine it is for. |
 
-**The ROMs are not a setting.** The CoCo builds its machine out of `/ROM2` (`/ROM3` on the CoCo 3) at
+**The ROMs are not a setting.** The CoCo builds its machine out of `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3) at
 every power-up — the BASIC, plus the Extended half if the card has it, plus a
 disk ROM named `DECB11.ROM` or `DISK11.ROM` on top. Anything else — an
 HDB-DOS, an EDTASM — goes to `/CARTS` and is loaded from CARTS. **There are no ROM sets
@@ -395,16 +430,25 @@ in your home folder holding everything the program copies from:
 
 ```
 ~/CoCo Nano profiles/
-  CoCo 2/Cartridges    → /CARTS    (the CoCo 3 uses these too)
-  CoCo 2/Disks         → /DISKS    (the CoCo 3 uses these too)
-  CoCo 2/Tapes         → /TAPES    (the CoCo 3 uses these too)
-  CoCo 2/Custom ROMs   → /CARTS    (as cartridges; the CoCo 3 uses these too)
-  CoCo 2/System ROMs   → /ROM2
-  CoCo 3/System ROMs   → /ROM3
-  CoCo 2/Prints, CoCo 3/Prints     each CoCo's printouts
-  settings.json        a copy of the program's settings
+  DISKS          → /DISKS          (both CoCos)
+  DISKS/TNFS     → /DISKS/TNFS     disks synced from a TNFS server (below)
+  TAPES          → /TAPES          (both CoCos)
+  CARTS          → /CARTS          (both CoCos)
+  ROMS/COCO2     → /ROMS/COCO2     the CoCo 2's BASIC and disk ROM
+  ROMS/COCO3     → /ROMS/COCO3     the CoCo 3's 32 KB ROM and disk ROM
+  PRINTS/COCO2, PRINTS/COCO3       each CoCo's printouts
+  settings.json  a copy of the program's settings
   README.txt
 ```
+
+It is laid out like the card. **Until 2026-12-11 it was one folder a machine**
+(`CoCo 2/Disks`, `CoCo 2/System ROMs`, `CoCo 3/System ROMs` ...). The first
+time the program (or `./install.sh`) runs, each old folder is **moved** to its
+new place, and the settings that pointed at it follow. A folder whose new place
+already has files in it is left where it was, and still used. There is no
+default Custom ROMs folder any more: a ROM that is not part of the machine can
+go in the machine's ROM folder, and still goes to `/CARTS` as a cartridge. An
+old `CoCo 2/Custom ROMs` is left where it is and stays chosen.
 
 Every time the settings are saved, a copy goes into `settings.json` there.
 Folders in your home folder are written as `~/…`, so the copy works under
@@ -425,7 +469,7 @@ first. `./install.sh --remove` leaves the folder alone.
 | `/CARTS` | `.ccc` `.rom` `.bin` → `.CCC` | at most 16 KB |
 | `/DISKS` | `.dsk` `.jvc` `.vdk` → `.DSK` | at most 256 KB (35/40-track single-sided); bigger disks are refused because the FPGA cannot mount them |
 | `/TAPES` | `.cas` `.wav` | WAV must be 8-bit mono PCM at 8000/11025/22050/44100/48000 Hz — anything else is **converted** on the way |
-| `/ROM2` (`/ROM3` on the CoCo 3) | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
+| `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3) | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
 | `/CUSTOM` | — | **Not written** since firmware 20261130, which does not read it. Every ROM that is not part of the machine goes to `/CARTS` as a `.CCC` instead. A card's existing `/CUSTOM` is left exactly as it is |
 
 - **Subfolders are searched too**, however deep, and **each folder supplies
@@ -446,7 +490,7 @@ first. `./install.sh --remove` leaves the folder alone.
   - **Two levels**, because that is as deep as the menu can open. Anything
     deeper is put in the second-level folder, and the preview's Note column
     says where it came from.
-  - **No folders for ROMs.** The menu lists none in `/ROM2` (`/ROM3` on the CoCo 3), so ROMs are
+  - **No folders for ROMs.** The menu lists none in `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3), so ROMs are
     always copied flat, whatever folder they were in.
 
   Untick **Keep my subfolders** for five flat folders.
@@ -463,7 +507,7 @@ first. `./install.sh --remove` leaves the folder alone.
   off. Nothing is deleted without the list and the question first.
 - **The 128-entry limit, and one menu per folder.** The FPGA keeps one list of
   128 entries, filled in the order: cartridges loose in the root, `/CARTS`,
-  `/DISKS`, `/TAPES`, `/ROM2` (`/ROM3` on the CoCo 3). **A folder is one entry**, however much is in
+  `/DISKS`, `/TAPES`, `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3). **A folder is one entry**, however much is in
   it, which is what makes folders worth using on a full card. Opening a folder
   puts its contents in place of that whole card folder's own list, so each
   folder is really a menu of its own with its own 128 — the preview counts the
@@ -487,6 +531,7 @@ first. `./install.sh --remove` leaves the folder alone.
 ./nano_sdcard.py --cli --flash                        # program the profile's newest firmware zip
 ./nano_sdcard.py --cli --profile coco3 --flash        # the CoCo 3's
 ./nano_sdcard.py --cli --pico                         # its keyboard firmware, onto a Pico in BOOTSEL
+./nano_sdcard.py --cli --tnfs --tnfs-host HOST        # a TNFS server's disks into DISKS/TNFS
 ./nano_sdcard.py --cli --flash coco2nano-firmware-20261002.02b.zip
 ./nano_sdcard.py --cli --help
 ```
@@ -501,7 +546,7 @@ nothing).
 The **Emulator** tab starts the emulator (`coco2/emu/build/coconano-emu`,
 or `coconano-emu` on the `PATH`) as the CoCo 2 or the CoCo 3, on
 `~/CoCo Nano profiles/Emulator SD card`: a folder laid out as a real card,
-`/ROM2` and `/ROM3` included (the emulator reads each machine's own ROM
+`/ROMS/COCO2` and `/ROMS/COCO3` included (the emulator reads each machine's own ROM
 folder, then `/ROMS`). Before it starts, the card is synced back and brought
 up to date from the folders, as a transfer does (`emulator.stage`: the same
 `profile_plan` and `coco3_rom_plan` as a real card); when the emulator's
@@ -549,6 +594,7 @@ python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync
 python3 tests/test_capture.py   # a cartridge as tape audio decoded and saved, disks, help, the emulator's card
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
+python3 test_tnfs.py            # the TNFS client against a small server of its own, and the sync's rules
 ```
 
 `test_card.py` formats a disk image as FAT32 and loop-mounts it (no root
@@ -577,7 +623,7 @@ in each folder, its folders first and then its files, with the blank tapes
 last. FAT puts a new file in the first free directory slot, which may be a hole
 left by a file deleted earlier, so a file can only be put in its place by
 rewriting its folder. So each category -- `/CARTS`, `/DISKS`, `/TAPES`,
-`/ROM2` (`/ROM3` on the CoCo 3) -- is planned plainly first, and rewritten in order if the
+`/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3) -- is planned plainly first, and rewritten in order if the
 transfer adds or removes anything in it, or if it is out of order on the card
 already. Every file is kept; the preview says which categories are rewritten,
 because those transfers take longer. A category with nothing to change is not
@@ -613,6 +659,7 @@ missing; nothing else here depends on them.
 | `cocotape.py` | CoCo cassette audio to files and back (from `~/coco-rec`) |
 | `helpdoc.py`, `help.html` | the Help tab: its own pages, and the Operator's Manual read from its HTML |
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for both machines, firmware |
+| `tnfs.py`, `test_tnfs.py` | a TNFS client (UDP, standard library only), and the one-way sync of a server's disks into DISKS/TNFS |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |

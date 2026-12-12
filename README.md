@@ -10,7 +10,7 @@ onto the same hardware.
 | [`coco2/`](coco2/README.md) | **CoCo 2 Nano** -- a Tandy Color Computer 2: 64K, the MC6847, the menu, a virtual printer, 1 MB of extended memory |
 | [`coco3/`](coco3/README.md) | **CoCo 3 Nano** -- a Tandy Color Computer 3: GIME, MMU, 512K (or 2 MB) |
 | [`hardware/`](hardware/) | the board (`coconano_pcb/`) and its printed case (`coconano_case/`), shared by both |
-| [`sdcard/`](sdcard/README.md) | **CoCo Nano**, the desktop program that sets up a card for both, syncs back what the machine saved, flashes the board, runs the emulator on a simulated card, captures cartridges and tapes from a real CoCo, and has the Operator's Manual as its Help |
+| [`sdcard/`](sdcard/README.md) | **CoCo Nano**, the desktop program that sets up a card for both, syncs back what the machine saved, flashes the board, runs the emulator on a simulated card, captures cartridges and tapes from a real CoCo, syncs a TNFS server's disks into its DISKS folder, and has the Operator's Manual as its Help |
 | [`docs/`](docs/) | the **Operator's Manual** (both machines) and the **Build Manual**, as HTML sources and PDFs, and the joystick, headphone and build notes |
 
 Build a core from inside its folder (`make` there); each README says what

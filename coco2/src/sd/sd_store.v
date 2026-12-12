@@ -8,7 +8,8 @@
 //         /CARTS   *.CCC     cartridge images
 //         /DISKS   *.DSK     RS-DOS floppy images
 //         /TAPES   *.CAS *.WAV   catalogued only; playback is not built yet
-//         /ROMS    *.ROM *.CCC   operating-system ROMs (DECB, HDB-DOS, ...)
+//         /ROMS/COCO2 *.ROM *.CCC  operating-system ROMs (DECB, HDB-DOS, ...)
+//              (a card from before 2026-12-11: /ROM2, else ROMs loose in /ROMS)
 //     plus any *.CCC left in the root, so cards made for the old layout still
 //     work.  Entries are catalogued in that order, so each category occupies a
 //     contiguous run of indices and the menu only needs the three boundaries.
@@ -1220,12 +1221,21 @@ module sd_store #(
                      ((name8 == "DISKS   ") || (name8 == "DISK    "));
     wire hit_tapes = ent_live && ent_dir &&
                      ((name8 == "TAPES   ") || (name8 == "TAPE    "));
-    // /ROM2 is this machine's own on a card shared by the CoCo 2, the CoCo 3
-    // and the Tang09 (each CoCo its ROM folder, the rest shared); it wins over
-    // /ROMS wherever either comes in the directory.  /ROMS for a card that
-    // is this machine's alone.
+    // This machine's ROMs are in /ROMS/COCO2 (the SD card program writes
+    // them there from 2026-12-11; the other CoCo's are in its own folder of
+    // /ROMS beside it).  The root scan takes /ROMS as the ROM folder and
+    // walks it looking for COCO2; when it is there the walk starts again
+    // inside it (H_STAGE), so only COCO2's ROMs are catalogued.  A card from
+    // before has none: then /ROM2, the machine's own folder on a card
+    // shared from 2026-10 to 2026-12, and failing that the ROMs loose in
+    // /ROMS, from when a card was one machine's alone.
     wire hit_rom2  = ent_live && ent_dir && (name8 == "ROM2    ");
-    reg  rom_pref;                     // /ROM2 found: /ROMS is not wanted
+    reg  rom_pref;                     // /ROMS found: it is the one walked
+    reg  rom_seek;                     // walking /ROMS for COCO2
+    reg  rom_sub_have, rom_leg_have;   // /ROMS/COCO2 seen, /ROM2 seen
+    reg [31:0] rom_sub_clust, rom_leg_clust;
+    wire hit_romsub = ent_live && ent_dir && rom_seek && (stage == 3'd4)
+                      && (name8 == "COCO2   ");
     wire hit_roms  = ent_live && ent_dir &&
                      ((name8 == "ROMS    ") || (name8 == "ROM     ") ||
                       (name8 == "COCO    "));
@@ -1416,6 +1426,7 @@ module sd_store #(
             cmd_byte  <= 3'd0;
             stage     <= 3'd0;
             sub_have  <= 7'd0; rom_pref <= 1'b0;
+            rom_seek  <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
             au_done   <= 1'b0; au_found <= 1'b0; au_ready <= 1'b0;
             found     <= 8'd0;
             phase     <= PH_NONE;
@@ -1885,9 +1896,17 @@ module sd_store #(
                 end else if (stage == 3'd0 && hit_tapes) begin
                     sub_clust[2] <= dclust; sub_have[2] <= 1'b1;
                 end else if (stage == 3'd0 && hit_rom2) begin
-                    sub_clust[3] <= dclust; sub_have[3] <= 1'b1; rom_pref <= 1'b1;
-                end else if (stage == 3'd0 && hit_roms && !rom_pref) begin
+                    // the old place: walked only if /ROMS has no COCO2
+                    rom_leg_clust <= dclust; rom_leg_have <= 1'b1;
+                    if (!rom_pref) begin
+                        sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
+                    end
+                end else if (stage == 3'd0 && hit_roms) begin
                     sub_clust[3] <= dclust; sub_have[3] <= 1'b1;
+                    rom_pref <= 1'b1; rom_seek <= 1'b1;
+                end else if (hit_romsub) begin
+                    // /ROMS/COCO2: the walk moves into it at the end of /ROMS
+                    rom_sub_clust <= dclust; rom_sub_have <= 1'b1;
                 end else if (stage == 3'd0 && hit_prints) begin
                     sub_clust[5] <= dclust; sub_have[5] <= 1'b1;
                 end else if (stage == 3'd0 && hit_auto) begin
@@ -2449,7 +2468,25 @@ module sd_store #(
                 // matched by first cluster while the ROM folder's directory
                 // entries go past, so its value has to be in hand before that
                 // scan starts.
-                if ((stage == 3'd0) && set_present && !cfg_done) begin
+                // /ROMS walked, looking for /ROMS/COCO2: found, the ROM
+                // category is walked again from inside it -- and failing it,
+                // from a card's old /ROM2.  What the first walk catalogued
+                // and ranked (ROMs loose in /ROMS) is dropped; the catalogue
+                // starts again where the ROMs begin.  `stage` stays at 4, the
+                // walk of the ROM folder.
+                if ((stage == 3'd4) && rom_seek && (rom_sub_have || rom_leg_have)) begin
+                    rom_seek     <= 1'b0;
+                    sub_clust[3] <= rom_sub_have ? rom_sub_clust : rom_leg_clust;
+                    cur_cluster  <= rom_sub_have ? rom_sub_clust : rom_leg_clust;
+                    found        <= b_rom;
+                    bas_rank     <= 2'd0;
+                    ext_found    <= 1'b0;
+                    dk_found     <= 1'b0;
+                    big_found    <= 1'b0;
+                    sec_in_clust <= 8'd0;
+                    dir_end      <= 1'b0;
+                    st           <= H_DIRSEC;
+                end else if ((stage == 3'd0) && set_present && !cfg_done) begin
                     cfg_done     <= 1'b1;
                     status       <= ST_DIR;
                     phase        <= PH_CFG;
@@ -3642,6 +3679,7 @@ module sd_store #(
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
+                rom_seek      <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;
@@ -4051,6 +4089,7 @@ module sd_store #(
                 stage         <= 3'd0;
                 dir_end       <= 1'b0;
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
+                rom_seek      <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
                 au_ready      <= 1'b0;
                 dk_found      <= 1'b0;
                 big_found     <= 1'b0;

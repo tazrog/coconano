@@ -41,8 +41,26 @@ window, <code>coco emu coco3</code> runs the emulator on the simulated card,
 --latest</code> programs the board with the latest release, and <code>coco
 help</code> lists the rest.</p>
 
-<p>The program used to be called <i>Nano SD Card</i>; its settings and the
-default folders, <code>~/CoCo Nano profiles</code>, are the same.</p>
+<p>The program used to be called <i>Nano SD Card</i>; its settings are the
+same. Its default folders, <code>~/CoCo Nano profiles</code>, are laid out like
+the card since 2026-12-11: <code>DISKS</code>, <code>TAPES</code>,
+<code>CARTS</code>, and <code>ROMS</code> with <code>ROMS/COCO2</code> and
+<code>ROMS/COCO3</code> for each machine's ROMs (and <code>PRINTS/COCO2</code>,
+<code>PRINTS/COCO3</code> for the printouts). An install with the old folders
+(<code>CoCo 2/Disks</code> …) has them moved across the first time it starts.</p>
+
+<h4>Disks from a TNFS server</h4>
+<p>The <b>Sync</b> tab's <b>TNFS server</b> rows take a TNFS server (the file
+server FujiNet reads its disks from): its name, its port (16384 unless it says
+otherwise), the folder on it, and the folder in your DISKS folder the disks go
+into, <code>TNFS</code> to start with. <b>Sync from TNFS</b> copies the
+server's <code>.DSK</code> disks that are new or changed there into
+<code>DISKS/TNFS</code>; the next transfer puts them on the card. It is one
+way: nothing is deleted, here or on the server, and a disk changed here — one
+the CoCo saved to, synced back off the card — is never overwritten. The
+server's own folders are kept one level deep, which the CoCo's menu opens.
+From a terminal: <code>coco tnfs --tnfs-host <i>server</i> --tnfs-path
+/coco</code> (the server is remembered).</p>
 
 <h2 id="p-emu">The emulator</h2>
 
@@ -66,7 +84,7 @@ folders.</p>
 
 <p>The simulated card is a folder, <code>~/CoCo Nano profiles/Emulator SD card</code>,
 laid out exactly as a real card: <code>/CARTS</code>, <code>/DISKS</code>,
-<code>/TAPES</code>, <code>/ROM2</code>, <code>/ROM3</code>, <code>COCO2.CFG</code>,
+<code>/TAPES</code>, <code>/ROMS/COCO2</code>, <code>/ROMS/COCO3</code>, <code>COCO2.CFG</code>,
 <code>COCO3.CFG</code>. <b>Open card folder</b> shows it. <b>Rebuild</b> empties it
 and makes it again from your folders (after a sync, so nothing is lost).</p>
 

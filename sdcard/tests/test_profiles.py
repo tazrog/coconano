@@ -81,7 +81,7 @@ try:
         its = sdcore.scan_sources({"rom": os.path.join(src, "roms")})
         r = [i for i in its if i.kind == "rom"]
         check(len(r) == 1 and r[0].card_name == "COCO3.ROM" and r[0].ok,
-              "the CoCo 3 ROM goes to /ROM3 as COCO3.ROM")
+              "the CoCo 3 ROM goes to /ROMS/COCO3 as COCO3.ROM")
         check(sdcore.cfg_bytes(sdcore.Settings.default())[:10] == b"CC3CFG01\x09\x00",
               "COCO3.CFG starts CC3CFG01 and the CoCo 3's own defaults ($0009)")
     check(sdcore.PLATFORM.key == "coco2", "and the CoCo 2's rules are back after")
@@ -275,12 +275,12 @@ try:
     c3cart = os.path.join(tmp, "c3carts")
     put(os.path.join(c3cart, "rampage.ccc"), b"\x33" * 32768)
     c3["sources"]["cart"] = c3cart
-    rom2_before = sorted(os.listdir(os.path.join(card, "ROM2")))
+    rom2_before = sorted(os.listdir(os.path.join(card, "ROMS", "COCO2")))
     plan, problems = transfer(card, "coco3", c3)
-    check(problems == [] and os.path.isfile(os.path.join(card, "ROM3", "COCO3.ROM")),
-          "its ROM goes to /ROM3")
-    check(sorted(os.listdir(os.path.join(card, "ROM2"))) == rom2_before,
-          "and the CoCo 2's /ROM2 is left as it was")
+    check(problems == [] and os.path.isfile(os.path.join(card, "ROMS", "COCO3", "COCO3.ROM")),
+          "its ROM goes to /ROMS/COCO3")
+    check(sorted(os.listdir(os.path.join(card, "ROMS", "COCO2"))) == rom2_before,
+          "and the CoCo 2's /ROMS/COCO2 is left as it was")
     check(os.path.isfile(os.path.join(card, "CARTS", "RAMPAGE.CCC")),
           "its cartridge goes in the shared /CARTS")
     check(sdcore.card_holds(card) == ["coco2", "coco3"], "the card holds both")
@@ -295,7 +295,7 @@ try:
           "the CoCo 3's cartridge stays")
     check(not os.path.exists(os.path.join(card, "CARTS", "ONLYHERE.CCC")),
           "one neither profile has goes")
-    check(os.path.isfile(os.path.join(card, "ROM3", "COCO3.ROM"))
+    check(os.path.isfile(os.path.join(card, "ROMS", "COCO3", "COCO3.ROM"))
           and os.path.isdir(os.path.join(card, "TANG09")),
           "and the other machines' own parts are never looked at")
 
@@ -311,10 +311,10 @@ try:
           "mirror_coco copies the shared folders and options to the CoCo 3, its ROMs kept")
     p3 = sdcore.coco3_rom_plan(card, conf2)
     roms3 = [it for it in p3.items if it.kind == "rom"]
-    check(roms3 and all(it.where == "ROM3" for it in roms3)
+    check(roms3 and all(it.where == "ROMS/COCO3" for it in roms3)
           and not any(it.status in ("new", "replace", "remove") for it in p3.items
                       if it.kind != "rom"),
-          "the CoCo 3's part of a CoCo transfer is its /ROM3 only")
+          "the CoCo 3's part of a CoCo transfer is its /ROMS/COCO3 only")
     put(os.path.join(card, "AUTO", "APEX.DSK"), b"\x01" * 161280)
     res = sdcore.sync_card(card, "coco3", c3, **quiet)
     check(not any(r.upper().startswith("AUTO/") for r, _ in res.copied),

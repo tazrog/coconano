@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sdcore  # noqa: E402
 import github_fw  # noqa: E402
+import tnfs  # noqa: E402
 
 APP_TITLE = "CoCo Nano"
 
@@ -108,6 +109,22 @@ def cli(argv):
     ap.add_argument("--videos", metavar="DIR",
                     help="with --emu: save its Ctrl-R screen recordings in DIR (remembered; "
                          "the Emulator tab's choice, ~/Videos/CoCo Nano at first)")
+    ap.add_argument("--tnfs", action="store_true",
+                    help="sync the disks of a TNFS server into the profile's DISKS "
+                         "folder (into DISKS/TNFS), and do nothing else: one way, new "
+                         "and changed disks only, nothing deleted, a disk changed here "
+                         "never overwritten; no card needed.  The server is the one "
+                         "set with --tnfs-host (remembered)")
+    ap.add_argument("--tnfs-host", metavar="HOST", help="with --tnfs: the server (remembered)")
+    ap.add_argument("--tnfs-port", type=int, metavar="PORT",
+                    help=f"with --tnfs: its UDP port (default {tnfs.DEFAULT_PORT})")
+    ap.add_argument("--tnfs-path", metavar="PATH",
+                    help="with --tnfs: the folder on the server to sync from (default /)")
+    ap.add_argument("--tnfs-mount", metavar="PATH",
+                    help="with --tnfs: the mount point asked for (default /)")
+    ap.add_argument("--tnfs-folder", metavar="NAME",
+                    help=f"with --tnfs: the folder in DISKS it goes into "
+                         f"(default {tnfs.DEFAULT_FOLDER})")
     ap.add_argument("--pico", nargs="?", const="", metavar="UF2",
                     help="copy the profile's keyboard firmware (or UF2) onto a Pico "
                          "plugged in with BOOTSEL held, and do nothing else")
@@ -161,6 +178,27 @@ def cli(argv):
             conf.setdefault("emulator", {})["videos"] = os.path.abspath(os.path.expanduser(a.videos))
             sdcore.save_config(conf)
         return run_emulator(conf, a.emu, update=not a.no_update, fullscreen=a.fullscreen)
+
+    if a.tnfs:
+        ts = tnfs.settings(conf)
+        for opt, field in (("tnfs_host", "host"), ("tnfs_port", "port"),
+                           ("tnfs_path", "path"), ("tnfs_mount", "mount"),
+                           ("tnfs_folder", "folder")):
+            if getattr(a, opt) is not None:
+                ts[field] = getattr(a, opt)
+        conf["tnfs"] = ts
+        if not ts["host"]:
+            ap.error("--tnfs needs a server: --tnfs-host HOST (remembered after)")
+        # the CoCos share one DISKS folder: the CoCo 2's profile's
+        disks = sdcore.profile_sources(conf["profiles"]["coco2"], "coco2", need=("disk",))["disk"]
+        sdcore.mirror_coco(conf)
+        sdcore.save_config(conf)
+        try:
+            res = tnfs.sync_tnfs(ts, disks)
+        except tnfs.TNFSError as e:
+            print(f"TNFS: {e}", file=sys.stderr)
+            return 2
+        return 1 if res.problems else 0
 
     if a.pico is not None:
         if a.pico:
@@ -301,7 +339,7 @@ def run_emulator(conf, machine, update=True, fullscreen=False):
             return 1
     if not emulator.has_basic(card, machine):
         print(f"warning: the simulated card has no ROM the {sdcore.PLATFORMS[machine].name} "
-              "can start on: put one in its System ROMs folder", file=sys.stderr)
+              f"can start on: put one in its ROM folder (ROMS/{sdcore.LIB_MACHINE[machine]})", file=sys.stderr)
     print(f"the {sdcore.PLATFORMS[machine].name} emulator: F12 its menu, Ctrl-R records "
           f"into {emulator.videos_folder(conf)}")
     proc = emulator.start(machine, fullscreen=fullscreen, card=card, conf=conf)
@@ -376,12 +414,12 @@ def gui():
             note = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
             note.set_markup(
                 "<small>There is no boot ROM to set: the CoCo 3 starts on the "
-                "32 KB ROM in /ROM3 at every power-up, with a disk ROM named "
+                "32 KB ROM in /ROMS/COCO3 at every power-up, with a disk ROM named "
                 "DECB11 or DISK11 on top. Other ROMs can be loaded as "
                 "cartridges from /CARTS.</small>"
                 if sdcore.PLATFORM.key == "coco3" else
                 "<small>There is no boot ROM to set: the CoCo builds its machine "
-                "from what is in /ROM2 at every power-up -- Color BASIC, the "
+                "from what is in /ROMS/COCO2 at every power-up -- Color BASIC, the "
                 "Extended half if the card has it, and a disk ROM named DECB11 "
                 "or DISK11 on top. The CoCo's menu no longer lists /CUSTOM "
                 "(ROM sets and custom ROMs went on 2026-11-30): load other ROMs "
@@ -745,6 +783,7 @@ def gui():
                 "<small>Every transfer syncs first, so nothing the machine saved is "
                 "lost. Here is what the last sync did.</small>")
             box.pack_start(note, False, False, 0)
+            self.build_tnfs(box)
             # card file, what happened, where here, colour
             self.sync_store = Gtk.ListStore(str, str, str, str)
             stv = Gtk.TreeView(model=self.sync_store)
@@ -994,9 +1033,14 @@ def gui():
             self.loading = True
             for kind in rows:
                 key = "coco3" if kind == "rom3" else self.key
-                self.src_btn[kind].set_filename(
-                    sdcore.library_folder(key, "rom" if kind == "rom3" else kind))
-                self.src_check[kind].set_active(True)
+                path = sdcore.library_folder(key, "rom" if kind == "rom3" else kind)
+                if path:
+                    self.src_btn[kind].set_filename(path)
+                    self.src_check[kind].set_active(True)
+                else:
+                    # no default folder (the custom ROMs, since 2026-12-11)
+                    self.src_btn[kind].unselect_all()
+                    self.src_check[kind].set_active(False)
             self.loading = False
             self.save_conf()
             self.rescan()
@@ -1131,6 +1175,7 @@ def gui():
         def set_busy(self, busy):
             self.busy = busy
             for w in (self.card_combo, self.format_btn, self.eject_btn, self.sync_btn,
+                      self.tnfs_btn, *self.tnfs_entry.values(),
                       self.flash_btn, self.pico_btn, self.opt_syncall,
                       self.opt_blank, self.opt_folders,
                       self.opt_replace, self.opt_tidy, self.opt_prune,
@@ -1307,6 +1352,101 @@ def gui():
             self.refresh_cards(select=mountpoint)
 
         # --- sync ----------------------------------------------------------
+        # --- TNFS: a server's disks into DISKS/TNFS ---------------------------
+        def build_tnfs(self, box):
+            ts = tnfs.settings(self.conf)
+            box.pack_start(self.heading("TNFS server"), False, False, 0)
+            grid = Gtk.Grid(column_spacing=8, row_spacing=4)
+            self.tnfs_entry = {}
+            fields = [("host", "Server", "tnfs.example.org, or the address of yours"),
+                      ("port", "Port", f"UDP port, {tnfs.DEFAULT_PORT} unless the server says"),
+                      ("path", "Folder on it", "the folder whose disks are synced, e.g. /coco"),
+                      ("folder", "Into DISKS/", "the folder in your DISKS folder they go in")]
+            for r, (field, label, tip) in enumerate(fields):
+                lab = Gtk.Label(label=label, xalign=0)
+                e = Gtk.Entry()
+                e.set_text(str(ts.get(field) or ""))
+                e.set_tooltip_text(tip)
+                e.set_hexpand(True)
+                e.connect("changed", lambda *_: self.save_tnfs())
+                grid.attach(lab, 0, r, 1, 1)
+                grid.attach(e, 1, r, 1, 1)
+                self.tnfs_entry[field] = e
+            box.pack_start(grid, False, False, 0)
+            row = Gtk.Box(spacing=8)
+            self.tnfs_btn = Gtk.Button(label="Sync from TNFS")
+            self.tnfs_btn.set_tooltip_text(
+                "Copy the server's .DSK disks that are new or changed there into "
+                "DISKS/TNFS on this computer; the next transfer puts them on the card. "
+                "One way: nothing is deleted, and a disk changed here (saved to on the "
+                "CoCo) is never overwritten.")
+            self.tnfs_btn.connect("clicked", lambda *_: self.tnfs_sync())
+            row.pack_start(self.tnfs_btn, False, False, 0)
+            box.pack_start(row, False, False, 0)
+
+        def save_tnfs(self):
+            if getattr(self, "loading", False):
+                return
+            ts = tnfs.settings(self.conf)
+            for field, e in self.tnfs_entry.items():
+                v = e.get_text().strip()
+                if field == "port":
+                    try:
+                        v = int(v) if v else tnfs.DEFAULT_PORT
+                    except ValueError:
+                        continue
+                ts[field] = v
+            self.conf["tnfs"] = ts
+            try:
+                sdcore.save_config(self.conf)
+            except OSError:
+                pass
+
+        def tnfs_sync(self):
+            if self.busy:
+                return
+            self.save_tnfs()
+            ts = tnfs.settings(self.conf)
+            if not ts["host"]:
+                self.message(Gtk.MessageType.INFO, "No TNFS server set.",
+                             "Type the server's name or address first.")
+                return
+            self.save_conf()
+            try:
+                disks = sdcore.profile_sources(self.conf["profiles"]["coco2"], "coco2",
+                                               need=("disk",))["disk"]
+            except OSError as e:
+                self.message(Gtk.MessageType.ERROR, "No DISKS folder", str(e))
+                return
+            self.reveal_log()
+            self.cancel_flag = False
+            self.set_busy(True)
+
+            def work():
+                try:
+                    res = tnfs.sync_tnfs(
+                        ts, disks, log=lambda t: GLib.idle_add(self.log, t),
+                        progress=lambda f, t="": GLib.idle_add(self.set_progress, f, t),
+                        cancel=lambda: self.cancel_flag)
+                    GLib.idle_add(self.tnfs_done, res, None)
+                except Exception as e:     # noqa: BLE001
+                    GLib.idle_add(self.tnfs_done, None, str(e))
+            threading.Thread(target=work, daemon=True).start()
+
+        def tnfs_done(self, res, error):
+            self.set_busy(False)
+            if error:
+                self.progress.set_text("TNFS sync failed")
+                self.log(f"TNFS FAILED: {error}")
+                if error != "cancelled":
+                    self.message(Gtk.MessageType.ERROR, "The TNFS sync did not finish.", error)
+                return
+            self.progress.set_text(f"TNFS: {res.summary()}")
+            self.loading = True
+            self.load_profile_widgets()
+            self.loading = False
+            self.rescan()
+
         def sync_now(self):
             if self.busy:
                 return

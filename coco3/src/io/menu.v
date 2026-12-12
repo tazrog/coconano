@@ -25,7 +25,7 @@
 //   EXIT                      close the menu, change nothing
 //
 // (ROM SETS / CUSTOM ROMS, a list of /CUSTOM, was removed on 2026-11-30 to
-// make room on the part: the machine is whatever /ROM3 or /ROMS describes.)
+// make room on the part: the machine is whatever /ROMS/COCO3 (or an old /ROM3 or /ROMS) describes.)
 //
 // Controls
 //   S2         open the menu (on the home page); inside, S2 activates the

@@ -479,7 +479,7 @@ module menu_overlay (
     reg [8*40-1:0] msgline;
     always @(*) begin
         case (msg_eff)
-            3'd1: msgline = "NO BASIC ROM -- PUT ONE IN /ROM3, RESET ";
+            3'd1: msgline = "NO BASIC ROM - PUT IN /ROMS/COCO3, RESET";
             // Three outcomes from two 2:1 choices over disjoint parts, not
             // three whole 320-bit literals -- see the ASPECT row in `val`.
             3'd2: msgline = {ren_fail ? "RENAME FAILED: " : "RENAMED        ",

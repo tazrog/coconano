@@ -29,7 +29,17 @@ import sys
 import tempfile
 import wave
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    # numpy is only needed to decode audio.  Without it the module still
+    # loads -- the CoCo Nano window imports it, and must start anyway -- and
+    # the first use of numpy says what is missing, as a TapeError.
+    class _NoNumpy:
+        def __getattr__(self, name):
+            raise TapeError("decoding tape audio needs python3-numpy "
+                            "(sudo apt install python3-numpy)")
+    np = _NoNumpy()
 
 SR_OUT = 44100
 FILETYPES = {0: "BASIC", 1: "DATA", 2: "ML"}
