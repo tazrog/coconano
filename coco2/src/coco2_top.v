@@ -944,16 +944,20 @@ module coco2_top (
     // FujiNet on the bit-banger (docs/fujinet.md).  The ESP32 speaks
     // DriveWire to the CoCo's own serial routines, which drive PA1 and poll
     // PB0 bit by bit, so all the port needs is the two lines: PA1 out as it
-    // is written, idling high (mark) while PA1 is not an output, and the
+    // is written, idling at mark while PA1 is not an output, and the
     // ESP32's TX into PB0 through two flops, since it comes from the ESP32's
-    // own clock.  Both are plain logic levels, high for mark, as the DevKitC
-    // build of FujiNet (fujinet-coco-devkitc) sends and expects them, with
-    // no inversion and no RS-232 levels.  The .cst gives pin 72 a pull-up,
-    // so with no ESP32 plugged in PB0 reads idle.
-    reg  [1:0] fuji_rx_s = 2'b11;
+    // own clock.  Both pins are INVERTED: low for mark, high for space.
+    // FujiNet's DevKitC build runs DriveWire on the ESP32's UART 2 (only the
+    // Centipede board sets UART 1), and on UART 2 it inverts both lines, the
+    // sense a real CoCo's bit-banger has at its DIN socket.  Sent the PIA's
+    // own levels, the ESP32 saw a permanent break and never a byte.  Inside
+    // the CoCo PA1 = 1 and PB0 = 1 are still mark, so the inversion is here,
+    // at the pins.  The .cst gives pin 72 a pull-down, so with no ESP32
+    // plugged in PB0 reads idle (mark).
+    reg  [1:0] fuji_rx_s = 2'b00;
     always @(posedge pclk) fuji_rx_s <= {fuji_rx_s[0], fuji_rx};
-    assign pia1_pb0 = fuji_rx_s[1];
-    assign fuji_tx  = pia1_pa_out[1] | ~pia1_pa_ddr[1];
+    assign pia1_pb0 = ~fuji_rx_s[1];
+    assign fuji_tx  = ~(pia1_pa_out[1] | ~pia1_pa_ddr[1]);
 `else
     assign pia1_pb0 = prn_busy;
 `endif

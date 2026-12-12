@@ -7,7 +7,8 @@
 // fuji_tx: PIA1 PA1, the CoCo's serial out -> the ESP32's RX (GPIO33)
 IO_LOC  "fuji_tx" 71;
 IO_PORT "fuji_tx" IO_TYPE=LVCMOS33 DRIVE=8;
-// fuji_rx: the ESP32's TX (GPIO21) -> PIA1 PB0, the CoCo's serial in.  The
-// pull-up holds it at idle (mark) with no ESP32 plugged in.
+// fuji_rx: the ESP32's TX (GPIO21) -> PIA1 PB0, the CoCo's serial in.  Both
+// lines are inverted (low = mark, as FujiNet's UART 2 sends them), so the
+// pull-down holds it at idle (mark) with no ESP32 plugged in.
 IO_LOC  "fuji_rx" 72;
-IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
