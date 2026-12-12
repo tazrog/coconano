@@ -409,6 +409,22 @@ in `/CARTS` as a `.CCC` (the CoCo Nano program does this for you) and pick it
 from CARTS. *Running FujiDOS this way is expected to work, as HDB-DOS does,
 but has not been tried.*
 
+**Double speed on the CoCo 2.** FujiDOS's serial line is timed in CPU cycles,
+and FujiDOS 1.2 slows the CPU for a transfer only on a CoCo 3. On a CoCo 2, a
+program that sets double speed with `POKE 65497,0` and then loads from a
+FujiNet disk gets `?IO ERROR`. That happens on the board, in the emulator and
+on a stock CoCo 2: at 1.79 MHz the 57,600-baud loops run at 115,200, and
+FujiNet logs `Unhandled opcode`. Every DriveWire command then fails until
+`POKE 65496,0` or a reset. CHOMP's loader is the case that found it. The fix
+is a patched FujiDOS, built by [`apps/fujidos`](../apps/fujidos/README.md)
+(`./build.sh`; it needs lwasm). It always runs each transfer at normal
+speed, times two scan lines to learn the program's speed and puts it back
+afterwards. Two lines, because the Nano's last scan line in each field is
+half length and fooled a one-line timing. It resends a command FujiNet has
+not answered within about 10 s, and signs on as `COCO 2 NANO`. It also stops
+HDB-DOS turning `POKE 65495,0` off at the first disk access. Put its
+`FUJIDOS2.CCC` in CARTS in place of the release's ROM.
+
 ## First start
 
 1. Wire the DevKitC, fit the speed resistors for the core you are running,

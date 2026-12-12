@@ -576,7 +576,7 @@ static void wr(uint16_t a, uint8_t v) {
 /* ===========================================================================
  * Time, and the sound
  * =========================================================================== */
-static uint8_t lmode[312];                 /* $FF22 for each picture line */
+static uint8_t lmode[313];                 /* $FF22 for each picture line */
 static int lmode_taken, field_done;
 
 /* The analogue bus, in volts: XRoar's measured levels (src/sound.c). */
@@ -604,11 +604,27 @@ static void c3_half_cycles(int n);
 static void c3_line_end(int L);
 static int c3_fs(int L);
 static uint8_t g_irqp, g_firqp, g_ctrl[16];
+/* The board's SAM counts the CPU's cycles in each scan line, at either
+   speed, in six bits (sam.v's line_cyc).  At normal speed, once 57 are
+   spent, E waits for the next HS: that locks E to the line.  At double speed
+   there is no wait, so the count runs past 57.  The first normal-speed cycle
+   that finds it at 57 then waits for the rest of the line: after leaving
+   double speed part way along a line, the CPU can stop for most of a line.
+   At steady normal speed a line is exactly 57 cycles and this never waits. */
+static int line_ecyc;
+/* And the board's field is not a whole number of lines.  HS falls at every
+   other HDMI line (mc6847.v), and an HDMI field has an odd number of them,
+   525 (625 on PAL), so the field ends with HALF a line: HS comes 28.5 E
+   cycles after the one before, once a field.  A CoCo 2 core only; a real
+   CoCo 2's field is 262 whole lines. */
+static int line_len = 2 * CYC_PER_LINE;         /* this line, in half cycles */
 static void tick(uint16_t a, int fetch) {
 	(void)fetch;
 	int fast = machine == M_COCO3 ? (SAM_R1 || SAM_R0) : (SAM_R1 || (SAM_R0 && !is_ram(a)));
 	if (!motor() && boot_turbo) fast = 1;        /* (SPEED POKE went on 2026-11-30) */
 	int step = fast ? 1 : 2;
+	if (machine != M_COCO3 && !fast && (line_ecyc & 63) == CYC_PER_LINE && line_cyc < line_len)
+		step += line_len - line_cyc;           /* the wait for HS, then this cycle */
 	hcyc += step;
 	if (machine == M_COCO3) c3_half_cycles(step);
 	cycles = hcyc >> 1;
@@ -627,14 +643,18 @@ static void tick(uint16_t a, int fetch) {
 			abuf[alen++] = s > 32767 ? 32767 : s < -32768 ? -32768 : (int16_t)s;
 	}
 	line_cyc += step;
+	line_ecyc++;                               /* one E cycle, at either speed */
 	if (!lmode_taken && line_cyc >= CYC_PER_LINE) { lmode[line] = pia1.out[1]; lmode_taken = 1; }
-	if (line_cyc >= 2 * CYC_PER_LINE) {
+	if (line_cyc >= line_len) {
 		lmode_taken = 0;
-		line_cyc -= 2 * CYC_PER_LINE;
+		line_cyc -= line_len;
+		line_ecyc = 0;
 		pia_c1(&pia0, 0, 0);                   /* HS */
 		pia_c1(&pia0, 0, 1);
+		fuji_line(hcyc);                       /* a reply due: time kept, socket read */
 		if (machine == M_COCO3) c3_line_end(line);
-		if (++line >= lines_per_field()) { line = 0; field_done = 1; cpu->running = 0; }
+		if (++line >= lines_per_field() + (machine != M_COCO3)) { line = 0; field_done = 1; cpu->running = 0; }
+		line_len = machine != M_COCO3 && line == lines_per_field() ? CYC_PER_LINE : 2 * CYC_PER_LINE;
 		if (machine == M_COCO3) pia_c1(&pia0, 1, !c3_fs(line));
 		else pia_c1(&pia0, 1, line < 192);     /* FS falls after the picture */
 	}
@@ -796,7 +816,7 @@ void m_reset(int cold) {
 }
 
 int m_field_hz_x100(void) {
-	return (int)(100.0 * CPU_HZ / (lines_per_field() * CYC_PER_LINE));
+	return (int)(100.0 * CPU_HZ / ((lines_per_field() + (machine != M_COCO3) * 0.5) * CYC_PER_LINE));
 }
 
 static int g_il0_d;

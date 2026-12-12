@@ -99,6 +99,7 @@ void fuji_enable(int on);
 void fuji_tx(int level, unsigned long long hc);   /* PA1 as the line has it, 1 mark */
 int  fuji_rx(unsigned long long hc);              /* PB0, 1 mark */
 void fuji_field(unsigned long long hc);
+void fuji_line(unsigned long long hc);
 const char *fuji_status(void);            /* OFF, CONNECTED, NO SERVER ... */
 int  fuji_set_host(const char *hostport);  /* HOST, HOST:PORT or [V6]:PORT; 0 if bad */
 extern int state_fujinet;                 /* FujiNet on when last used */

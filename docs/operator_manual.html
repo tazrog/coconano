@@ -2326,7 +2326,10 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   <li><b>Put FujiDOS on the card.</b> Get the serial ROM for the machine,
       <code>fujidos-bitbanger-coco2</code> or <code>-coco3</code>, from the
       fujidos-coco project's releases (not the Becker-port
-      <code>fujidos.rom</code>), and put it in your CARTS folder. The SD card
+      <code>fujidos.rom</code>), and put it in your CARTS folder. On the CoCo&nbsp;2,
+      use the patched build from <code>apps/fujidos</code> instead, so that
+      programs that set double speed can still load
+      (<code>apps/fujidos/README.md</code>). The SD card
       program copies it to <code>/CARTS</code>, as a <code>.CCC</code>.</li>
   <li><b>Start it.</b> Pick FujiDOS in <b>CARTS</b>, then <b>hold the reset
       button</b> (<kbd>Pause</kbd>, or <kbd>F5</kbd> in the emulator) for a
@@ -2531,6 +2534,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder (<code>/PRINTS3</code> on the CoCo&nbsp;3), so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Picking a cartridge gives a warm reset, and Disk BASIC looks for a DOS only on a cold start. Hold the reset button — <a class="xref" href="#s-fuji-setup"></a></td></tr>
+  <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the patched FujiDOS that <code>apps/fujidos/build.sh</code> builds, which keeps the program's speed and does each transfer at normal speed. Put its <code>FUJIDOS2.CCC</code> in CARTS in place of the release's. Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
   <tr><td><b>Emulator: SETTINGS › FUJINET says <code>NO SERVER</code></b></td><td>FujiNet-PC is not running, or is on another port or machine: give <code>--fujinet=HOST:PORT</code> — <a class="xref" href="#s-fuji-emu"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>

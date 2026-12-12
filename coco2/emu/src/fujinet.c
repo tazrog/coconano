@@ -54,6 +54,13 @@ static char status[24] = "OFF";
 
 static uint8_t outb[4096]; static int outn;
 static uint8_t inq[65536]; static unsigned in_h, in_t;   /* FujiNet to the CoCo */
+static unsigned long long inq_at[65536];  /* when each byte reached the line, in half cycles */
+static unsigned long long now_hc;         /* the CoCo's time at the last call in */
+static double tx_last;                    /* when the CoCo's last byte ended */
+/* FujiNet's turnaround: the ESP32's UART hands a short command on only after
+   its receive timeout, so its reply starts at least this long after the
+   CoCo's last stop bit.  ($COCONANO_FUJI_LATENCY_US, 500 unless set) */
+static double latency_us = -1;
 static unsigned long long rx_checked;
 
 /* the line out: PA1 */
@@ -176,7 +183,7 @@ static void pump(void) {
 		ssize_t n = recv(sock, b, room < sizeof b ? room : sizeof b, MSG_DONTWAIT);
 		if (n == 0) { drop("NO SERVER"); return; }
 		if (n < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) drop("NO SERVER"); return; }
-		for (ssize_t i = 0; i < n; i++) inq[in_t++ & 0xffff] = b[i];
+		for (ssize_t i = 0; i < n; i++) { inq_at[in_t & 0xffff] = now_hc; inq[in_t++ & 0xffff] = b[i]; }
 		awaiting = 0;
 	}
 }
@@ -189,9 +196,32 @@ void fuji_enable(int on) {
 	else { drop("OFF"); retry_at = 0; strcpy(status, "OFF"); }
 }
 
+/* Waiting on FujiNet: the CoCo's time held to the wall's, so that a reply
+   reaches the line when it would on the board, whatever the CoCo is doing
+   meanwhile, and bytes it is not watching for are missed, as they are there. */
+static void hold(unsigned long long hc) {
+	if (!await_hc) { await_hc = hc; await_wall = wall(); }
+	double ahead = (double)(hc - await_hc) / HCYC_HZ - (wall() - await_wall);
+	if (ahead > 0) {
+		struct pollfd p = {sock, POLLIN, 0};
+		poll(&p, 1, ahead > 0.02 ? 20 : (int)(ahead * 1000) + 1);
+	}
+	pump();
+}
+
+/* once a scan line: while a reply is due, time kept and the socket read */
+void fuji_line(unsigned long long hc) {
+	if (!fuji_on || sock < 0 || connecting || !awaiting) return;
+	now_hc = hc;
+	fuji_tx(tx_line, hc);
+	pump();
+	if (awaiting && in_h == in_t) hold(hc);
+}
+
 /* once a field: the connection kept up, bytes moved */
 void fuji_field(unsigned long long hc) {
 	if (!fuji_on) return;
+	now_hc = hc;
 	fuji_tx(tx_line, hc);                      /* a last stop bit, read */
 	if (sock < 0) { if (wall() >= retry_at) start_connect(); return; }
 	pump();
@@ -201,6 +231,7 @@ void fuji_field(unsigned long long hc) {
 /* ---- the line out ---------------------------------------------------------- */
 static void tx_byte(uint8_t c, unsigned long long hc) {
 	tr("CoCo>", c, hc);
+	tx_last = tx_t0 + 10 * bit_hc();
 	if (sock < 0 || connecting) return;        /* nothing on the other end */
 	if (outn < (int)sizeof outb) outb[outn++] = c;
 	awaiting = 1; await_hc = 0;                 /* the clock starts at the first wait */
@@ -236,23 +267,23 @@ int fuji_rx(unsigned long long hc) {
 			if (in_h == in_t) {
 				if (hc - rx_checked < 64 && !awaiting) return 1;
 				rx_checked = hc;
+				now_hc = hc;
 				fuji_tx(tx_line, hc);
 				pump();
-				if (in_h == in_t && awaiting && sock >= 0) {
-					/* waiting on FujiNet: the CoCo's time no faster than the wall's */
-					if (!await_hc) { await_hc = hc; await_wall = wall(); }
-					double ahead = (double)(hc - await_hc) / HCYC_HZ - (wall() - await_wall);
-					if (ahead > 0) {
-						struct pollfd p = {sock, POLLIN, 0};
-						poll(&p, 1, ahead > 0.02 ? 20 : (int)(ahead * 1000) + 1);
-						pump();
-					}
-				}
+				if (in_h == in_t && awaiting && sock >= 0) hold(hc);
 				if (in_h == in_t) return 1;
 			}
+			/* FujiNet sends as soon as it has a byte, back to back: the
+			   frame starts then, not when the CoCo looks */
+			if (latency_us < 0) {
+				const char *e = getenv("COCONANO_FUJI_LATENCY_US");
+				latency_us = e ? atof(e) : 500;
+			}
+			double at = (double)inq_at[in_h & 0xffff], soonest = tx_last + latency_us * 1e-6 * HCYC_HZ;
+			if (at < soonest) at = soonest;
 			rx_byte = inq[in_h++ & 0xffff];
 			tr("<Fuji", rx_byte, hc);
-			rx_t0 = t > rx_end ? t : rx_end;
+			rx_t0 = at > rx_end ? at : rx_end;
 			rx_active = 1;
 		}
 		double k = (t - rx_t0) / T;

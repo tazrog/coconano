@@ -1,0 +1,282 @@
+diff --git a/dwread.asm b/dwread.asm
+index 839d814..eb3b013 100644
+--- a/dwread.asm
++++ b/dwread.asm
+@@ -282,7 +282,11 @@ XDWRDL
+           setdp     $ff
+           leau      ,x
+           ldx       #0
++          IFEQ      Level-1
++          lda       >VEXT+2             ; how long: XSLOW and HREAD set it
++          ELSE
+           lda       #FDLONG
++          ENDC
+           sta       ,u                  ; third timeout byte, where the first byte will go
+           lda       #$01
+ rxL0      ldb       #$ff
+@@ -464,7 +468,11 @@ XDWRDL
+           setdp     $ff
+           leau      ,x
+           ldx       #0
++          IFEQ      Level-1
++          lda       >VEXT+2             ; how long: XSLOW and HREAD set it
++          ELSE
+           lda       #FDLONG
++          ENDC
+           sta       ,u                  ; third timeout byte, where the first byte will go
+           lda       #$01
+ rxL0      bita      <BBIN
+diff --git a/fujidos.asm b/fujidos.asm
+index 6da9779..c0d65dc 100644
+--- a/fujidos.asm
++++ b/fujidos.asm
+@@ -4140,14 +4140,18 @@ SETUP          sta       <VCMD               Store command byte
+ 
+ * Exit: X = address of read/write buffer
+ SEND           ldy       #5
+-SENDY          ldx       #$FFD6              coco 2 normal speed address
++SENDY          equ       *
+                IFGT      Level-1
++               ldx       #$FFD6              coco 2 normal speed address
+                lda       >$FFFC              MSB of NMI vector
+                cmpa      #$FE                coco 3 uses FExx page
+                bne       SETSPD              branch if not coco 3
+                leax      3,x                 coco 3 fast speed address
+-               ENDC      
+ SETSPD         sta       ,x                  set speed
++               ENDC
++* (A CoCo 1 or 2 is no longer set to normal speed here for good, which
++* undid POKE 65495,0: DWRead and DWWrite slow it for each transfer and put
++* the speed back.)
+                ldd       <DCBPT              get read/write buffer
+                ldx       #256                sector size
+                pshs      x,d                 push receive params
+@@ -4157,6 +4161,13 @@ SETSPD         sta       ,x                  set speed
+ 
+ * Entry: A = DW opcode
+ EXECMD         pshs      cc                  save CC
++               IFEQ      Level-1
++* The serial port has no buffer, and FujiNet answers at once: an interrupt
++* handler run between a command and DWRead would make it miss the answer's
++* start, and a timeout is a disk error, with no retry. (XFDWR's speed
++* check counts on this too.)
++               orcc      #$50
++               ENDC
+                clr       <DCSTAT             assume no errors
+                ldb       CCODE               get timeout code
+                stb       RETRY               save off as retry count
+@@ -4181,7 +4192,11 @@ c2@            addb      ,x+
+                bsr       DWWrite
+                ldy       #$0001
+                leax      ,s
++               IFEQ      Level-1
++               jsr       >XSLOW              The write can wait on TNFS
++               ELSE
+                lbsr      DWRead
++               ENDC
+                puls      d
+                bcs       BADEX
+                bne       BADEX
+@@ -4195,14 +4210,34 @@ c2@            addb      ,x+
+                bne       HWRITE              keep going if more
+ BADEX          lda       #$80
+                sta       <DCSTAT
+-OKEX           puls      cc,pc
++OKEX           equ       *
++               IFEQ      Level-1
++               jsr       >XFDRS              The program's speed back, if it is waiting
++               ENDC
++               puls      cc,pc
+ 
+ 
+ * Get 256 bytes of sector data
+ HREAD          bsr       SEND
++               IFEQ      Level-1
++* FujiNet may be fetching the sector over TNFS, and on WiFi a lost packet
++* is sent again after 2 seconds (TNFS_TIMEOUT). DWRead gives up after about
++* 1.4, which made that a disk error. So the first byte gets FDWAIT times
++* that, about 10 seconds: four such retries. If nothing at all has come by
++* then, FujiNet never saw the command (a lost opcode: it throws away what
++* follows, and answers nothing), so the command goes again.
++               lda       #FDWAIT
++               sta       >VEXT+2
++               jsr       >XSLOWN
++               ELSE
+                bsr       DWRead
++               ENDC
+                bcs       BADEX               branch if framing error
++               IFEQ      Level-1
++               bne       HRSEND              branch if timeout: send it again
++               ELSE
+                bne       BADEX               branch if timeout
++               ENDC
+ * Send two byte checksum
+                pshs      y
+                leax      ,s
+@@ -4225,6 +4260,12 @@ HREAD          bsr       SEND
+                lda       #RRBLK
+                sta       VCMD
+                bra       HREAD               and try getting sector again
++               IFEQ      Level-1
++HRSEND         dec       RETRY
++               beq       BADEX
++               bra       HREAD
++FDWAIT         equ       6                   7 waits of about 1.4 s
++               ENDC
+ 
+                IFDEF     DW4
+                use       dw4write.asm
+@@ -4259,8 +4300,9 @@ FDSERU         sta       >$FFD9
+                jsr       ,u
+                puls      u,pc
+                ELSE
+-DWWrite        jmp       >XDWWR
+-DWRead         jmp       >XDWRD
++* A CoCo 1 or 2 at double speed: XFDWR and XFDRD, in the upper 8K.
++DWWrite        jmp       >XFDWR
++DWRead         jmp       >XFDRD
+                ENDC
+                ENDC
+                ENDC      
+@@ -5210,7 +5252,7 @@ SIGNON         fcc       "FUJI-DOS "
+                IFDEF     BAUD38400
+                fcc       "1"
+                ELSE      
+-               fcc       "2"
++               fcc       "2 NANO"            The CoCo Nano's CoCo 2 core
+                ENDC      
+                ENDC      
+                ENDC      
+@@ -5452,7 +5494,13 @@ FDOUT          pshs      d,x
+ * reads 0 too. Only the bit-banger's serial routines run from the cart at
+ * double speed: FDXIN times a scan line until it has seen double speed, and
+ * FDXOUT sets the speed back. XSPD makes FDXIN look again.
+-FDXOUT         pshs      cc,d
++FDXOUT         equ       *
++               IFEQ      Level-1
++               IFEQ      BECKER
++               jsr       >XFDRS              The program's speed back, if it is waiting
++               ENDC
++               ENDC
++               pshs      cc,d
+                ldb       #$3F
+                bra       FDXSET
+ FDXIN          pshs      cc,d
+@@ -5944,7 +5992,14 @@ XGX            leas      37,s
+ XGCMD          fcb       $E2,$BB,$E2,$02     OP_FUJI GENERATE_GUID, OP_FUJI SEND_ERROR
+ XGRSP          fcb       $E2,$01             OP_FUJI SEND_RESPONSE
+ 
+-XINIT          lda       #1
++XINIT
++               IFEQ      Level-1
++               IFEQ      BECKER
++               ldx       #VEXT+2             No speed to put back (XFDWR)
++               stx       <VEXT
++               ENDC
++               ENDC
++               lda       #1
+                sta       NOPERR
+                clr       PRSTAT
+                clr       CPFLG
+@@ -8029,12 +8084,100 @@ FDLONG         equ       21
+ XSLOW
+                IFGT      Level-1
+                sta       >$FFD9
+-               ENDC
+                jmp       >XDWRDL
+                ELSE
++               lda       #FDLONG
++               sta       >VEXT+2
++XSLOWN         jsr       >XDWRDL             (HREAD: VEXT+2 set to its own wait)
++               bra       XFDRS
++               ENDC
++               ELSE
+ XSLOW          equ       DWRead
+                ENDC
+ 
++               IFEQ      Level-1
++               IFEQ      BECKER
++* Double speed on a CoCo 1 or 2. The bit-banger's bits are timed with CPU
++* loops, so a program that has set double speed (POKE 65497,0 for R1, or
++* 65495,0 for R0) would send and read them at twice the baud rate.
++*
++* XFDWR, before a write: if no speed is waiting to be put back, time two
++* scan lines, as FDXIN does one. If the CPU is fast, turn R1 off and time
++* again; if it is still fast, R0 was on. VEXT keeps the address that puts
++* the speed back.
++*
++* Two lines, because one can mislead: the Nano's field ends with half a
++* line (HS comes at every other HDMI line, and a field has 525 of them), so
++* a one-line count at double speed came out as normal speed once a field,
++* and the command went out at twice the baud rate: FujiNet saw D2 00 00 00 C3
++* as 0F 08 FD. Over two lines normal speed counts at most about 10 passes,
++* half line or not, and double speed at least about 14.
++*
++* Then, whatever the counts said, R1 and R0 are both turned off, so a
++* wrong count can only leave a program slow afterwards, never send fast.
++* And it waits for one HS before sending: at normal speed the SAM locks E
++* to the scan line, and the first line after leaving double speed can
++* stall for most of a line, which in the middle of a byte would cost bits.
++*
++* The CPU stays slow until the next read is over: XFDRD (DWRead) and XSLOW
++* put the speed back then. Going back to double speed has no stall, and
++* nothing changes speed between a command and its answer, which FujiNet
++* may start at once. A write with no read after it leaves the CPU slow
++* until the next read, or the end of the disk call (OKEX, FDXOUT).
++*
++* Interrupts are masked: EXECMD and FDXGO do it. D, X, Y and the flags
++* come back as XDWWR and XDWRD leave them.
++XFDWR          pshs      cc,b,x
++               ldx       <VEXT
++               cmpx      #$FFD9              R1 to put back: slowed already
++               beq       XFDW2
++               cmpx      #$FFD7              R0 to put back: slowed already
++               beq       XFDW2
++               bsr       XFDLN
++               ldx       #VEXT+2             Normal speed: nothing to put back
++               bcs       XFDW1
++               sta       >$FFD8              R1 off
++               bsr       XFDLN
++               ldx       #$FFD9
++               bcs       XFDW1
++               ldx       #$FFD7              Still fast: R0
++XFDW1          stx       <VEXT
++XFDW2          sta       >$FFD8              Slow, whatever the counts said
++               sta       >$FFD6
++               bsr       XFDHS               The SAM settled
++               puls      cc,b,x
++               jmp       >XDWWR
++XFDRD          jsr       >XDWRD
++XFDRS          pshs      cc,x
++               ldx       <VEXT
++               sta       ,x                  The speed back
++               ldx       #VEXT+2             A byte only for the wait:
++               stx       <VEXT               nothing to put back
++               puls      cc,x,pc
++* Wait for HS. Returns X = $FF00, the HSYNC flag clear.
++XFDHS          ldx       #$FF00
++               tst       ,x                  Clear the HSYNC flag
++XFDH1          tst       1,x
++               bpl       XFDH1
++               tst       ,x
++               rts
++* Carry set if the CPU is at normal speed: passes of the loop in two scan
++* lines, about 10 at normal speed and 19 at double (7 and 14 when one of
++* them is the half line). Uses B and X.
++XFDLN          bsr       XFDHS
++               clrb
++XFDL2          incb
++               tst       1,x
++               bpl       XFDL2
++               tst       ,x
++XFDL3          incb
++               tst       1,x
++               bpl       XFDL3
++               cmpb      #12
++               rts
++               ENDC
++               ENDC
++
+                IFGT      *-$FE00
+                error     "Upper 8K past $FDFF: a CoCo 3 shows its vector page at $FE00-$FEFF"
+                ENDC

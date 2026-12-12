@@ -202,6 +202,8 @@ def fujinet_pc_test(tmp, roms, fpc, fd2):
     ini = os.path.join(run_dir, 'fnconfig.ini')
     txt = open(ini).read()
     txt = re.sub(r'\[BOIP\][^\[]*', '[BOIP]\nenabled=1\nhost=127.0.0.1\nport=%d\n\n' % port, txt)
+    # host slot 1 is FujiNet-PC's own SD folder, whatever CONFIG last saved there
+    txt = re.sub(r'\[Host1\][^\[]*', '[Host1]\ntype=SD\nname=SD\n\n', txt)
     tnfs = os.environ.get('TNFS_HOST', '')
     if tnfs:
         txt = re.sub(r'\[Host2\][^\[]*', '[Host2]\ntype=TNFS\nname=%s\n\n' % tnfs, txt)

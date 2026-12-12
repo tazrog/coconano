@@ -137,6 +137,19 @@ in the emulator too, as the FujiNet edition of the firmware has it
 - **Waiting.** While FujiNet has a reply to send, the CoCo's time is held to
   the PC's clock, so a slow server (a TNFS mount) looks the same to FujiDOS
   in the window as on the board, and in `--script` too.
+- **Timing in.** A byte from FujiNet reaches PB0 when it arrives, and the
+  next follows straight after it, whether or not the CoCo is watching. A
+  CoCo that is busy misses it, as on the board, where the bit-banger has no
+  buffer. FujiNet's reply starts at least 500 µs after the CoCo's last stop
+  bit, about the ESP32's turnaround (`COCONANO_FUJI_LATENCY_US` changes it).
+  While a reply is due, the CoCo's time is held to the PC's on every scan
+  line.
+- **The board's line timing.** The CoCo 2 core keeps two of the board's
+  quirks. At normal speed the SAM locks E to the scan line, so the first
+  cycle after leaving double speed can wait for most of a line. And each
+  field ends with half a line, because HSYNC comes at every other HDMI line
+  and a field has 525 of them. A speed test that times one line can be
+  fooled by that half line, as FujiDOS's first CoCo 2 patch was.
 - `COCONANO_FUJI_TRACE=1` prints each byte, each way, on stderr.
 
 The CoCo Nano program's **Emulator** tab does all of it: **Build
