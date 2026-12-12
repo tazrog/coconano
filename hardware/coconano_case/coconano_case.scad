@@ -3,11 +3,11 @@ $fn = 64;
 module body() {
   // the closed case, before it is split
   difference() {
-    hull() for (x = [-0.400, 100.400]) for (y = [-0.400, 100.400]) translate([x, y, 0.000]) cylinder(r = 2.500, h = 32.100);
-    translate([-0.400, -0.400, 2.000]) cube([100.800, 100.800, 27.600]);
+    hull() for (x = [-15.640, 100.400]) for (y = [-0.400, 100.400]) translate([x, y, 0.000]) cylinder(r = 2.500, h = 32.100);
+    translate([-15.640, -0.400, 2.000]) cube([116.040, 100.800, 27.600]);
     // the windows
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([6.600, 18.600]) square([10.000, 4.800]); }  // Pico micro-USB (keyboard OTG plug)
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([11.600, 10.200]) circle(r = 3.000); }  // USB-C cable exit
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([-14.420, 7.000]) square([12.800, 7.200]); }  // USB-C power (extension female end)
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([27.500, 19.200]) square([17.000, 8.000]); }  // Tang Nano HDMI
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([36.000, 11.100]) circle(r = 2.750); }  // DISPLAY button
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([61.000, 17.600]) circle(r = 7.800); }  // JOY LEFT (DIN)
@@ -27,8 +27,8 @@ module body() {
 module lower0() {
   difference() {
     union() {
-      translate([-3.900, -3.900, -1]) cube([107.800, 107.800, 11.600]);
-      difference() { union() { translate([0, 0, 10.100]) linear_extrude(6.300) difference() { offset(r = 1.150) translate([-0.400, -0.400]) square([100.800, 100.800]); offset(delta = -1.000) translate([-0.400, -0.400]) square([100.800, 100.800]); } translate([0, 0, 16.400]) linear_extrude(0.200) difference() { offset(r = 1.017) translate([-0.400, -0.400]) square([100.800, 100.800]); offset(delta = 0.100) translate([-0.400, -0.400]) square([100.800, 100.800]); } translate([0, 0, 16.600]) linear_extrude(0.200) difference() { offset(r = 0.883) translate([-0.400, -0.400]) square([100.800, 100.800]); offset(delta = 0.200) translate([-0.400, -0.400]) square([100.800, 100.800]); } translate([0, 0, 16.800]) linear_extrude(0.200) difference() { offset(r = 0.750) translate([-0.400, -0.400]) square([100.800, 100.800]); offset(delta = 0.300) translate([-0.400, -0.400]) square([100.800, 100.800]); } } multmatrix([[1,0,0,0],[0,1,0,100.400],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([107.800, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([20.250, -2.000, 9.600]) cube([13.500, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([69.210, -2.000, 9.600]) cube([22.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-0.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-0.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); }
+      translate([-19.140, -3.900, -1]) cube([123.040, 107.800, 11.600]);
+      difference() { union() { translate([0, 0, 10.100]) linear_extrude(6.300) difference() { offset(r = 1.150) translate([-15.640, -0.400]) square([116.040, 100.800]); offset(delta = -1.000) translate([-15.640, -0.400]) square([116.040, 100.800]); } translate([0, 0, 16.400]) linear_extrude(0.200) difference() { offset(r = 1.017) translate([-15.640, -0.400]) square([116.040, 100.800]); offset(delta = 0.100) translate([-15.640, -0.400]) square([116.040, 100.800]); } translate([0, 0, 16.600]) linear_extrude(0.200) difference() { offset(r = 0.883) translate([-15.640, -0.400]) square([116.040, 100.800]); offset(delta = 0.200) translate([-15.640, -0.400]) square([116.040, 100.800]); } translate([0, 0, 16.800]) linear_extrude(0.200) difference() { offset(r = 0.750) translate([-15.640, -0.400]) square([116.040, 100.800]); offset(delta = 0.300) translate([-15.640, -0.400]) square([116.040, 100.800]); } } multmatrix([[1,0,0,0],[0,1,0,100.400],[0,0,1,0],[0,0,0,1]]) translate([-19.140, -2.000, 9.600]) cube([123.040, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([-19.140, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([20.250, -2.000, 9.600]) cube([13.500, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([69.210, -2.000, 9.600]) cube([22.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); }
       multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, -0.500]) linear_extrude(4.500) { translate([0, -0.000]) offset(r = 0.000) { union() { hull() { translate([52.200, 16.100]) circle(r = 1.500); translate([95.300, 16.100]) circle(r = 1.500); translate([50.700, 9.600]) square([46.100, 6.500]); } difference() { translate([49.200, 10.590]) square([49.100, 1.510]); translate([49.200, 12.100]) circle(r = 1.500); translate([98.300, 12.100]) circle(r = 1.500); } } } }
     }
   }
@@ -36,8 +36,8 @@ module lower0() {
 module lower1() {
   difference() {
     union() {
-      translate([-3.900, -3.900, -1]) cube([107.800, 107.800, 11.600]);
-      difference() { union() { translate([0, 0, 10.100]) linear_extrude(7.100) difference() { offset(r = 1.300) translate([-0.400, -0.400]) square([100.800, 100.800]); offset(delta = -1.000) translate([-0.400, -0.400]) square([100.800, 100.800]); } } multmatrix([[1,0,0,0],[0,1,0,100.400],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([107.800, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([20.500, -2.000, 9.600]) cube([13.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([69.460, -2.000, 9.600]) cube([21.500, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-0.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-0.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); }
+      translate([-19.140, -3.900, -1]) cube([123.040, 107.800, 11.600]);
+      difference() { union() { translate([0, 0, 10.100]) linear_extrude(7.100) difference() { offset(r = 1.300) translate([-15.640, -0.400]) square([116.040, 100.800]); offset(delta = -1.000) translate([-15.640, -0.400]) square([116.040, 100.800]); } } multmatrix([[1,0,0,0],[0,1,0,100.400],[0,0,1,0],[0,0,0,1]]) translate([-19.140, -2.000, 9.600]) cube([123.040, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([-19.140, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[1,0,0,0],[0,-1,0,-0.400],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([20.500, -2.000, 9.600]) cube([13.000, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([69.460, -2.000, 9.600]) cube([21.500, 5.500, 8.400]); multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([-3.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) translate([102.900, -2.000, 9.600]) cube([1.000, 5.500, 8.400]); }
       multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, -0.500]) linear_extrude(4.500) { translate([0, -0.100]) offset(r = 0.100) { union() { hull() { translate([52.200, 16.100]) circle(r = 1.500); translate([95.300, 16.100]) circle(r = 1.500); translate([50.700, 9.600]) square([46.100, 6.500]); } difference() { translate([49.200, 10.590]) square([49.100, 1.510]); translate([49.200, 12.100]) circle(r = 1.500); translate([98.300, 12.100]) circle(r = 1.500); } } } }
     }
   }
@@ -49,15 +49,17 @@ union() {
 intersection() { body(); lower0(); }
 // the snap catches: a ridge on the lip near each rear corner
 multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.500],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(12.000) polygon([[1.100, 13.100], [1.600, 13.600], [1.600, 14.000], [1.100, 14.500]]);
-multmatrix([[0,-1,0,-0.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.500],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(12.000) polygon([[1.100, 13.100], [1.600, 13.600], [1.600, 14.000], [1.100, 14.500]]);
+multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.500],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(12.000) polygon([[1.100, 13.100], [1.600, 13.600], [1.600, 14.000], [1.100, 14.500]]);
+// the USB-C clamp, bottom half: the block under the female end
+union() { difference() { translate([-16.140, 75.750, 1.990]) cube([15.840, 25.150, 8.610]); translate([-14.170, 80.750, 7.200]) cube([12.300, 23.150, 6.800]); translate([-8.020, 81.400, 10.600]) rotate([90, 0, 0]) cylinder(d = 7.600, h = 7.000); translate([-8.020, 102.300, 10.600]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [0.9111, 0.8500]) square([13.500, 8.000], center = true); } translate([-11.020, 99.400, 7.200]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); translate([-5.020, 99.400, 7.200]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); }
 // a fillet along the inside of every wall at the floor, under the board
 intersection() {
-  translate([-0.400, -0.400, 1.990]) cube([100.800, 100.800, 2.010]);
+  translate([-15.640, -0.400, 1.990]) cube([116.040, 100.800, 2.010]);
   difference() {
-    translate([-0.400, -0.400, 1.990]) cube([100.800, 100.800, 2.000]);
+    translate([-15.640, -0.400, 1.990]) cube([116.040, 100.800, 2.000]);
     hull() {
-      translate([1.600, 1.600, 1.990]) cube([96.800, 96.800, 0.01]);
-      translate([-0.400, -0.400, 4.000]) cube([100.800, 100.800, 0.01]);
+      translate([-13.640, 1.600, 1.990]) cube([112.040, 96.800, 0.01]);
+      translate([-15.640, -0.400, 4.000]) cube([116.040, 100.800, 0.01]);
     }
   }
 }
@@ -67,17 +69,17 @@ difference() {
   union() {
     translate([4.500, 42.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([51.000, 41.500, 1.990]) cylinder(d = 6.50, h = 4.010);
-    translate([4.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
+    translate([61.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 38.000, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([4.500, 42.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([51.000, 41.500, 0]) cylinder(d = 9.00, h = 3.500);
-    translate([4.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
+    translate([61.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([95.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([95.500, 38.000, 0]) cylinder(d = 9.00, h = 3.500);
     translate([4.500, 42.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([51.000, 41.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
-    translate([4.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
+    translate([61.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 38.000, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
   }
@@ -85,17 +87,17 @@ difference() {
 }
 translate([4.500, 42.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([51.000, 41.500, -1]) cylinder(d = 3.40, h = 8.000);
-translate([4.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
+translate([61.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 38.000, -1]) cylinder(d = 3.40, h = 8.000);
 translate([4.500, 42.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([51.000, 41.500, -1]) cylinder(d = 6.80, h = 1.200);
-translate([4.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
+translate([61.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 38.000, -1]) cylinder(d = 6.80, h = 1.200);
 translate([4.500, 42.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([51.000, 41.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
-translate([4.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
+translate([61.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 38.000, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 }

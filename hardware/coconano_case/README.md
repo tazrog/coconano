@@ -1,8 +1,38 @@
 # Cases for the CoCo Nano board
 
-## REV 6 (100 x 100 mm board): `gen_coconano_case.py`
+## REV 7 (100 x 100 mm board): `gen_coconano_case.py`
 
-**Two halves, top and bottom**, 105.8 x 105.8 x 32.1 mm closed, with a
+REV 7 (2026-12-10) is REV 6 with the FujiNet ESP32-DevKitC in the board's
+south-west corner (its micro-USB window, added then, was dropped on
+2026-12-11), and the lid post over H3 moves with the hole, to (61.5, 95.5),
+east of the DevKitC. Everything below is otherwise as it was for REV 6.
+
+**The west bay** (2026-12-11). The case runs **0.6 in (15.2 mm) further
+west** than the board, 121.0 x 105.8 x 32.1 mm closed, for the USB-C power
+port: a **90° USB-C extension, 0.66 ft** (right-angle male to straight
+female). The right-angle end plugs into the Nano's USB-C with the cable
+leaving **west**; the cable runs west between the top half's H1 post and the
+DevKitC (an 8.4 mm corridor), drops into the bay, and runs north along the
+bay's floor (under H1's brace, 6.1 mm clear) to the **female end**, which
+lies at the bay's rear with its port **flush in the rear wall**, in line with
+the other connectors. The female end is **clamped between the halves**: its
+centre is on the split, so the bottom half has a solid block under it (5.2 mm
+of plastic to the floor) and the top half a block over it, each with half the
+pocket (0.15 mm clear round a 12 x 6.5 x 22 mm housing), two crush ribs biting
+0.15 mm into the housing, walls beside it 1.6 mm on the east and, in the top half, 1.0 mm on the west (clear of the bottom half's lip; the bottom half's is solid to the wall), and a 5 mm
+shoulder behind it, with a round channel for the strain relief, so a plug
+pushed in pushes the housing against the shoulder. **Measure your extension's
+female end** (`EXT_FEM_*` in the script) before printing. The slack (about
+10 cm) loops in the bay between the clamp and H1's brace.
+
+The old round cable hole under the Pico's micro-USB, and the cradle under
+the Pico before it, are gone; `coconano_usbc_cradle.*` is no longer made.
+
+**No window for the DevKitC's micro-USB** (2026-12-11): it isn't needed,
+so the west wall is plain (the lip runs its whole length). To reflash the
+DevKitC or reach its console, open the case.
+
+**Two halves, top and bottom**, 121.0 x 105.8 x 32.1 mm closed (105.8 wide before the west bay), with a
 close-fitting window for every connector: `coconano_case.stl` (the bottom half,
 10.6 mm tall, 17.6 at the joystick tab) and `coconano_lid.stl` (the top half,
 21.5 mm, printed upside down as it comes). The walls are 2.5 mm thick, 0.4 mm
@@ -12,7 +42,7 @@ tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | Wall | Window | Size | Split |
 |---|---|---|---|
 | rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm | whole in the top half |
-| rear | **USB-C cable**, under the Pico | 6 mm round, 1 mm over the DISPLAY hole | through it |
+| rear | **USB-C power**, the extension's female end, in the west bay | 12.8 x 7.2 mm | through it (the housing is clamped) |
 | rear | Tang Nano **HDMI** | 17 x 8 mm | whole in the top half |
 | rear | **DISPLAY** button, under the HDMI | 5.5 mm round | through it |
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
@@ -37,10 +67,11 @@ rings the line is level (2026-12-05; two steps at the same height less than
 tongue dropping between two tabs there. The flat of the line has no
 gap: the halves sit on each other there.
 
-The HDMI and the micro-USB are each stacked over a lower opening (DISPLAY, the
-USB-C cable) in the same stretch of wall. One stretch can split at only one
-height, and the lower opening has to be split for its part to go in, so those
-two windows are whole in the top half. That works because neither socket
+The HDMI is stacked over a lower opening (DISPLAY) in the same stretch of
+wall. One stretch can split at only one height, and the lower opening has to
+be split for its part to go in, so the HDMI window is whole in the top half.
+The Pico's micro-USB had the USB-C cable hole under it until 2026-12-11; it
+is kept whole in the top half too, rather than stepping the split up to it. That works because neither socket
 reaches into the wall (the modules stop at the board's edge; the script checks
 it from their courtyards), so the top half comes down past them.
 
@@ -58,17 +89,16 @@ the 4 mm plunger clears (checked). The board hangs the switch 1.3 mm past its
 edge, so its body pokes 0.7 mm into the wall; a 1.1 mm pocket in the wall's
 inside face takes it, through both halves.
 
-**The USB-C cable.** The Nano's USB-C faces the front. Plug a USB-C cable
-with a **90° plug** into it with the cable leaving to the **west** (toward the
-Pico), lead it down in front of the Pico, back underneath it between its two
-header rows (the Pico stands 8.5 mm up on them), and **lay it in the lower
-half of its slot** in the rear wall under the Pico's micro-USB before the top
-half goes on. A cable up to 5 mm thick fits. `../coconano_pcb/renders/case_*.png`
-show the route.
+**The USB-C cable.** See *The west bay* above. Plug the extension's
+right-angle end into the Nano with the cable leaving west (if yours turns up
+instead, let it rise and curve west under the top), run it west south of the
+H1 hole, down into the bay and north along its floor, and press the female
+end into its pocket at the bay's rear, port to the rear wall, before the top
+half goes on. `../coconano_pcb/renders/case_*.png` show the route.
 
 **Assembly.** The halves screw together from **underneath**, as a real
-CoCo 2's do, so the top stays clean. Drop the board into the bottom half, lay
-the USB-C cable in its slot, and put the top half on (its notches go over the
+CoCo 2's do, so the top stays clean. Drop the board into the bottom half, press
+the USB-C extension's female end into its pocket and lay the cable, and put the top half on (its notches go over the
 joystick tab, its wall goes down outside the bottom half's lip, and its five
 posts come down onto the board's mounting holes). Turn the case over and drive
 five **M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
@@ -118,13 +148,13 @@ straight off. No supports: the ridge and the groove are 45° overhangs at most.
   sharp corner to start from; the top half's notch follows them. The script
   checks no window meets a rounded corner.
 - **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
-  (H1 and H2 8.5, H3 7.3, H4 and H5 7.5; they were all 7), for more plastic
+  (H1, H2 and H3 8.5, H4 and H5 7.5; they were all 7), for more plastic
   round each screw's pilot, and still flared into the top.
 - **The four outer posts are moulded into the walls** (2026-11-29; they were
   tied to them by 2 mm webs). Each has a brace as wide as the post running
   from it to its wall, the full height under the top: H1 to the left wall,
-  H5 to the right, and H3 and H4 to the side wall and the front, filling the
-  corner. Below the top of the bottom half's lip the brace stops 0.25 mm short
+  H5 to the right, H4 to the right wall and the front, filling the corner,
+  and H3 (in its REV 7 place, east of the DevKitC) to the front. Below the top of the bottom half's lip the brace stops 0.25 mm short
   of the wall, so the lip still rises past it; above, it runs 1 mm into the
   wall itself. H1 and H3 are 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
   stay 0.3 mm clear of the microSD module, as every brace is of every part.
