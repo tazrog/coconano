@@ -22,11 +22,11 @@ GEOM = os.path.join(HERE, "..", "..", "hardware", "coconano_pcb", "board_geometr
 OUT = os.path.join(HERE, "..", "..", "docs", "img")
 
 STEPS = [
-    ("RESISTORS", ["R10", "R11", "R12"], "lying flat"),
-    ("THE DIP-16 SOCKET", ["U3"], "notch to the silkscreen"),
+    ("RESISTORS AND D1", ["R10", "R11", "R12", "R13", "R14", "R15", "D1"], "lying flat; D1's band to the left"),
+    ("THE DIP-16 SOCKET AND JP1", ["U3", "JP1"], "notch to the silkscreen"),
     ("CERAMIC CAPACITORS", ["C1", "C2", "C3", "C4", "C5", "C6", "C10", "C11"], "no polarity"),
     ("THE DISPLAY BUTTON", ["SW4"], "it goes in before the Nano"),
-    ("THE FOUR 1×20 HEADERS", ["U1", "U2"], "fit them on the modules first"),
+    ("THE SIX MODULE HEADERS", ["U1", "U2", "U4"], "fit them on the modules first"),
     ("C12, THE ELECTROLYTIC", ["C12"], "+ leg in the square pad"),
     ("THE JOYSTICK SOCKETS", ["J1", "J2"], "buzz them out first"),
     ("THE HEADPHONE JACK", ["J3"], "barrel out over the edge"),
@@ -177,6 +177,29 @@ def body(s, fp, state):
         for p in fp["pads"]:
             s.add('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>'
                   % (X(p["at"][0]), Y(p["at"][1]), 0.8 * S, col("#d4ab47", "#b5bcb6")))
+    elif lib.startswith("D_DO-41"):
+        (x1, y1), (x2, y2) = pad(fp, "1"), pad(fp, "2")
+        s.add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="2.4"/>'
+              % (x1, y1, x2, y2, col("#b8b8b8", "#9aa39c")))
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        L, R = 2.6 * S, 1.35 * S                  # half length, radius
+        s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="%s" stroke="%s" stroke-width="1.4"/>'
+              % (mx - L, my - R, 2 * L, 2 * R, col("#2a2a2c", "#b7bfb9"), col("#000", "#7d857f")))
+        side = -1 if x1 < x2 else 1               # the band at pad 1, the cathode
+        s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
+              % (mx + side * L * 0.62 - 0.45 * S, my - R, 0.9 * S, 2 * R, col("#dadada", "#e2e6e3")))
+    elif lib.startswith("ESP32_DevKitC"):
+        # two 1x19 headers, rows along x
+        rows = {}
+        for p in fp["pads"]:
+            rows.setdefault(round(p["at"][1], 1), []).append(p["at"][0])
+        for y, xs in rows.items():
+            s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="%s"/>'
+                  % (X(min(xs)) - 1.3 * S, Y(y) - 1.3 * S, (max(xs) - min(xs) + 2.6) * S, 2.6 * S,
+                     col("#232323", "#8e978f")))
+            for x in xs:
+                s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
+                      % (X(x) - 0.5 * S, Y(y) - 0.5 * S, 1.0 * S, 1.0 * S, col("#6b6b6b", "#b5bcb6")))
     elif lib.startswith("PinHeader"):
         xs = [p["at"][0] for p in fp["pads"]]; ys = [p["at"][1] for p in fp["pads"]]
         s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="1" fill="%s"/>'
@@ -193,7 +216,7 @@ def board(s, g, usb_note=True):
     # the modules' outlines, as the silkscreen draws them
     for fp in g["footprints"]:
         bx, by, bw, bh = fp["bbox"]
-        if fp["ref"] in ("U1", "U2"):
+        if fp["ref"] in ("U1", "U2", "U4"):
             s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#cfe0d2" '
                   'stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>' % (X(bx), Y(max(by, 0)), bw * S, min(bh, h) * S))
     # the Nano's USB-C end, read off its rotation: drawn south, 180 = north
@@ -225,6 +248,8 @@ VALUE = {"R10": "R10 220Ω", "R11": "R11 220Ω", "R12": "R12 1kΩ",
          "C6": "C6 1µ", "C10": "C10 47n", "C11": "C11 220n", "C12": "C12 220µF",
          "U3": "U3 socket", "U1": "U1 headers", "U2": "U2 headers", "J1": "J1", "J2": "J2",
          "J3": "J3", "SW4": "SW4 DISPLAY",
+         "R13": "R13 10k", "R14": "R14 10k", "R15": "R15 1kΩ", "D1": "D1 1N5817",
+         "JP1": "JP1", "U4": "U4 headers",
          "J5": "J5 microSD"}
 
 def render(step_i):
@@ -282,7 +307,7 @@ def render_map():
     for fp in g["footprints"]:
         draw_pads(s, fp)
     for fp in g["footprints"]:
-        if fp["ref"] not in ("U1", "U2"):
+        if fp["ref"] not in ("U1", "U2", "U4", "D1", "R13", "R14", "R15"):
             body(s, fp, "now")
     # the modules themselves, seated
     for ref, fill, edge in (("U2", "#1f9b4c", "#0f5a2a"), ("U1", "#1d3a2b", "#0c1c13")):
@@ -290,6 +315,24 @@ def render_map():
         s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="5" fill="%s" stroke="%s" '
               'stroke-width="2" opacity="0.94"/>' % (X(bx + 0.4), Y(max(by, 0) + 0.2), (bw - 0.8) * S,
                                                     (min(bh, 55.1) - 0.4) * S, fill, edge))
+    # the DevKitC, seated over D1 and R13-R15: its board, then the WROVER can
+    # and the antenna past its east end (Espressif's drawing: 48.26 x 27.94
+    # mm, the antenna 6.04 mm beyond)
+    u4 = fps["U4"]
+    rows = sorted(set(round(p["at"][1], 2) for p in u4["pads"]))
+    xs = [p["at"][0] for p in u4["pads"]]
+    x0 = min(xs) - 1.4                    # the micro-USB end, west
+    cy = (rows[0] + rows[-1]) / 2
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4" fill="#1b1b1b" stroke="#000" '
+          'stroke-width="2" opacity="0.94"/>' % (X(x0), Y(cy - 13.97), 48.26 * S, 27.94 * S))
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="#b9bec4" stroke="#6d7178"/>'
+          % (X(x0 + 48.26 - 25.5), Y(cy - 9), 19.0 * S, 18.0 * S))
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="#2d2d2d" stroke="#000"/>'
+          % (X(x0 + 48.26 - 6.5), Y(cy - 9), 12.5 * S, 18.0 * S))
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="#c9cdd3" stroke="#6d7178"/>'
+          % (X(x0 - 0.9), Y(cy - 3.9), 5.0 * S, 7.8 * S))
+    s.text(X(x0 + 14), Y(cy) - 4, "ESP32-DevKitC", 15, "#ffffff", 900, "middle")
+    s.text(X(x0 + 14), Y(cy) + 14, "FujiNet", 11.5, "#d4f0d3", 700, "middle")
     # U3's chip in its socket
     bx, by, bw, bh = fps["U3"]["bbox"]
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="#2a2a2c"/>'
@@ -332,7 +375,9 @@ def render_map():
             ("C6", "C5, C6 · converter supply", "#e39a33"),
             ("C12", "R10–R12, C10–C12 · audio filter", "#7fa7e8"),
             ("J5", "J5 · microSD card", "#7fa7e8"),
-            ("SW4", "SW4 · DISPLAY", "#f07a18")]
+            ("SW4", "SW4 · DISPLAY", "#f07a18"),
+            ("JP1", "JP1 · FujiNet speed jumper", "#f2c21b"),
+            ("D1", "D1, R13–R15 · under the DevKitC", "#b7bfb9")]
     # top to bottom, so the leaders do not cross
     tags.sort(key=lambda t: fps[t[0]]["bbox"][1] + fps[t[0]]["bbox"][3] / 2)
     tx = X(g["board"]["w"]) + 24

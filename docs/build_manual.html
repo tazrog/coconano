@@ -37,19 +37,19 @@
   <div class="rainbow"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="board"><img src="img/case_3d_cover.png" alt=""></div>
   <div class="what">
-    <b>Parts, the REV 6 board, assembly and the first checks,</b> the printed case,
+    <b>Parts, the REV 7 board, assembly and the first checks,</b> the printed case,
     programming the FPGA and the keyboard bridge, and <b>a breadboard build in three
     tested stages</b> before you order a board at all. How to use the finished machine is in the companion
     <b>Operator's Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261115.04b &nbsp;·&nbsp; board REV 6 2026-11-08 &nbsp;·&nbsp; manual 15 November 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261115.04b &nbsp;·&nbsp; board REV 7 2026-12-10 &nbsp;·&nbsp; manual 11 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
 <h2 class="part plain" id="s-contents"><span class="eyebrow">Contents</span><span class="t">What is in this manual</span></h2>
 
 <p class="lede">This manual builds the machine. Parts one to four build it on its
-own circuit board, REV 6, and close it in its printed case; part five programs
+own circuit board, REV 7, and close it in its printed case; part five programs
 its two modules with either of the two machines the board runs — the
 CoCo&nbsp;2 and the CoCo&nbsp;3. <b>Part six builds the
 same machine on a breadboard instead</b>, in three stages, each tested before the
@@ -82,18 +82,20 @@ card — no soldering, nothing to move:</p>
 you choose and flashes the board with its firmware
 (<a class="xref" href="#s-fpga"></a>; <a class="xref" href="#s-sdtool"></a>).</p>
 
-<p>The board in this manual is <b>REV 6</b>, 100 mm square. It carries the
+<p>The board in this manual is <b>REV 7</b>, 100 mm square. It carries the
 FPGA module, a Raspberry Pi Pico that turns a USB keyboard into a CoCo key
 matrix, an MCP3008 converter for real joysticks, two DIN joystick sockets, a
-headphone jack, a microSD card slot, and a <b>DISPLAY</b> button. It is laid out on one rule: <b>cables go in at the back, hands
+headphone jack, a microSD card slot, a <b>DISPLAY</b> button, and a socket for
+an <b>ESP32-DevKitC running FujiNet</b>: WiFi, network disks and FujiNet's
+clock and printer, through the CoCo's serial port. It is laid out on one rule: <b>cables go in at the back, hands
 reach in at the front.</b> One USB-C cable powers all of it, and a printed
 case in two halves closes round it.</p>
 
 <figure class="render">
   <img src="img/case_3d_closed.png" alt="">
   <figcaption>The finished machine from the back: the two joystick sockets, HDMI
-  with the DISPLAY button under it, and the keyboard's micro-USB with the USB-C
-  power cable's slot under it. Rendered by KiCad from the board's and the
+  with the DISPLAY button under it, the keyboard's micro-USB, and in the far
+  corner the USB-C power socket. Rendered by KiCad from the board's and the
   case's own files.</figcaption>
 </figure>
 
@@ -144,9 +146,10 @@ and power; what is different about it is in
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
   <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> twice cold</td></tr>
-  <tr><td>Power</td><td>5 V from the Tang Nano's USB-C. No other inlet</td></tr>
-  <tr><td>Board</td><td>REV 6: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
-  <tr><td>Case</td><td>Printed in two halves, top and bottom, 105.8 × 105.8 × 32.1 mm closed, a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
+  <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
+  <tr><td>Network</td><td>FujiNet, on an ESP32-DevKitC plugged into the board, through the CoCo's serial port (the bit-banger). WiFi; DriveWire disks from TNFS servers. <b>Not yet tested on the bench</b> — see the <b>FujiNet Build &amp; Wiring Guide</b></td></tr>
+  <tr><td>Board</td><td>REV 7: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
+  <tr><td>Case</td><td>Printed in two halves, top and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
 </table>
 
@@ -160,7 +163,7 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
 <h4>The board</h4>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
-  <tr><td>1</td><td>—</td><td>Printed circuit board, 100 × 100 mm, 2 layer, REV 6</td><td>Gerbers ship with the project; see <a class="xref" href="#s-fab"></a></td></tr>
+  <tr><td>1</td><td>—</td><td>Printed circuit board, 100 × 100 mm, 2 layer, REV 7</td><td>Gerbers ship with the project; see <a class="xref" href="#s-fab"></a></td></tr>
 </table>
 
 <h4>Modules — these are not soldered down</h4>
@@ -168,7 +171,9 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>U1</td><td>Sipeed Tang Nano 20K</td><td>The FPGA. Gowin GW2AR-18C</td></tr>
   <tr><td>1</td><td>U2</td><td>Raspberry Pi Pico</td><td><b>The plain Pico, not a Pico W, and a genuine one.</b> The USB-C "RP2040 core board" clones (the YD-RP2040 design) run the firmware but cannot power the keyboard — <a class="xref" href="#s-power"></a></td></tr>
-  <tr><td>4</td><td>—</td><td>1×20 female header, 2.54 mm, 8.5 mm tall, machined pins preferred</td><td>Two per module, so both lift out. The height matters: the USB-C cable runs under the Pico, and the DISPLAY button sits under the Nano</td></tr>
+  <tr><td>1</td><td>U4</td><td>Espressif <b>ESP32-DevKitC-VE</b></td><td>FujiNet. The DevKitC V4 with the WROVER-E module: 8 MB flash, 8 MB PSRAM, PCB antenna. <b>Not</b> the -32E or -32UE (4 MB, no PSRAM) or the -VIE (external antenna), and a genuine Espressif one: some clones put their pin rows 22.86 mm apart instead of 25.40 and will not fit. It comes with its pins fitted</td></tr>
+  <tr><td>4</td><td>—</td><td>1×20 female header, 2.54 mm, 8.5 mm tall, machined pins preferred</td><td>Two each for the Nano and the Pico, so they lift out. The height matters: the DISPLAY button sits under the Nano</td></tr>
+  <tr><td>2</td><td>—</td><td>1×19 female header, 2.54 mm, 8.5 mm tall (e.g. Sullins PPTC191LFBN-RC)</td><td>For the DevKitC. Same height, and for the same reason: D1 and R13–R15 lie under it</td></tr>
 </table>
 
 <h4>On the board</h4>
@@ -182,6 +187,17 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
   <tr><td>4</td><td>C1–C4</td><td>10 nF ceramic disc, 5.00 mm lead pitch</td><td>The four joystick channels</td></tr>
   <tr><td>1</td><td>C5</td><td>100 nF ceramic disc, 5.00 mm lead pitch</td><td>The converter's supply</td></tr>
   <tr><td>1</td><td>C6</td><td>1 µF</td><td>Converter reference. Ceramic preferred; an electrolytic works — stripe toward ground</td></tr>
+</table>
+
+<h4>FujiNet</h4>
+<p>The DevKitC's supply, its speed jumper and the jumper's resistors. D1 and
+R13–R15 lie flat <b>under</b> the DevKitC, so they go on before its headers.</p>
+<table class="qty">
+  <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
+  <tr><td>1</td><td>D1</td><td>1N5817 Schottky diode, DO-41</td><td>The board's 5 V to the DevKitC. Band to the left, in the square pad. See <a class="xref" href="#s-power"></a></td></tr>
+  <tr><td>2</td><td>R13, R14</td><td>10 kΩ, ¼ W axial</td><td>Pull-downs on the two speed pins, SVP and SVN. Flat, 10.16 mm pitch</td></tr>
+  <tr><td>1</td><td>R15</td><td>1 kΩ, ¼ W axial</td><td>The DevKitC's 3.3 V to the jumper. Same footprint</td></tr>
+  <tr><td>1</td><td>JP1</td><td>1×3 pin header, 2.54 mm, and a jumper</td><td>FujiNet's speed: <b>COCO2</b> (pins 1–2) or <b>COCO3</b> (pins 2–3), for whichever machine the board runs</td></tr>
 </table>
 
 <h4>The headphone output</h4>
@@ -205,7 +221,7 @@ footprints were drawn around.</p>
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/coconano_case/coconano_case.stl</code> and <code>coconano_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
   <tr><td>5</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
-  <tr><td>1</td><td>—</td><td>USB-C cable with a <b>90° (right-angle) plug</b></td><td>The power cable. Its plug turns sideways inside the case, and the cable runs out of the back. Up to 5 mm thick; USB 2.0 is enough, data included, for programming</td></tr>
+  <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end is clamped between the halves in the case's left-hand bay, its socket in the back wall. The case is cut for a female end about 12 × 6.5 × 22 mm — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
 </table>
 
 <h4>Optional</h4>
@@ -221,7 +237,7 @@ footprints were drawn around.</p>
   <tr><td>1</td><td>—</td><td>microSD card</td><td><b>FAT32.</b> Any size; the menu catalogues 128 entries</td></tr>
   <tr><td>1</td><td>—</td><td>USB keyboard</td><td>Wired, or a wireless receiver. It plugs into the <b>Pico</b>, not the FPGA</td></tr>
   <tr><td>1</td><td>—</td><td>micro-USB <b>OTG cable</b></td><td>The keyboard's route into the Pico. A plain cable will not do — the Pico has to be the USB host. A cable rather than a block-shaped adapter, which may not reach through the case's wall</td></tr>
-  <tr><td>1</td><td>—</td><td>5 V USB supply</td><td>For the USB-C cable above. Powers the entire board through the Tang Nano</td></tr>
+  <tr><td>1</td><td>—</td><td>5 V USB supply, <b>2 A or more</b>, and a USB-C cable</td><td>Into the socket in the case's back wall (or straight into the Tang Nano, out of the case). Powers the entire board, the DevKitC included</td></tr>
   <tr><td>1</td><td>—</td><td>HDMI cable and a display</td><td>See <a class="xref" href="#s-trouble"></a> if nothing appears</td></tr>
   <tr><td>—</td><td>—</td><td>Tandy joysticks</td><td>Optional. 26-3008 and every Deluxe — 26-3012, -3012A, -3012B — all work</td></tr>
 </table>
@@ -281,20 +297,29 @@ the microSD slot are on the right-hand side, because the rear edge has no room
 left: with the jack there too, the five parts would need 102.4 mm of a 100 mm
 edge.</p>
 
+<p><b>The DevKitC fills the front-left corner</b>, lying along the front edge
+with its micro-USB at the left-hand edge and its antenna toward the middle of
+the board, where neither the ground pour nor any track runs under it. Its
+diode and the speed jumper's resistors lie flat underneath it, as DISPLAY does
+under the Nano; JP1, the speed jumper, is just east of it, where a finger
+reaches it. The mounting hole that was in this corner on REV 6, H3, moved east
+of the module.</p>
+
 <p><b>The Tang Nano's USB-C faces the front</b>, because HDMI is at its other
-end and only one end can be on the rear edge. A USB-C cable with a 90° plug goes
-in there, turns west, runs under the Pico between its header rows and leaves
-through a slot in the case's rear wall, below the keyboard socket. The board
-keeps 12 mm in front of the Nano's USB-C clear for the plug, and says so on the
+end and only one end can be on the rear edge. The right-angle end of a short
+90° USB-C extension goes in there, its cable leaving west; the cable runs west
+in front of the Pico and into a bay on the left of the case, where the
+extension's female end is clamped with its socket in the case's rear wall,
+in line with the other connectors. The board keeps 12 mm in front of the Nano's USB-C clear for the plug, and says so on the
 silkscreen.</p>
 
 <p>Five plated M3 holes, all on ground, hold the board in its case. The back of
-the board carries the name, <code>PCB REV 6 2026-11-08</code>, and a map of the
+the board carries the name, <code>PCB REV 7 2026-12-10</code>, and a map of the
 connectors.</p>
 
 <h4>What the numbers say</h4>
 <table class="keep two">
-  <tr><td>Tracks and vias</td><td>310 tracks, 33 vias, every net routed</td></tr>
+  <tr><td>Tracks and vias</td><td>392 tracks, 51 vias, every net routed</td></tr>
   <tr><td>Design rule check</td><td><b>0 violations, 0 unconnected items</b></td></tr>
   <tr><td>Smallest feature</td><td>0.3 mm track with 0.2 mm clearance — a plain iron and ordinary solder are the whole tool list</td></tr>
   <tr><td>Checked against the netlist</td><td><code>check_pcb.py</code> compares the finished board with <code>netlist.json</code> pad by pad, <code>check_pins.py</code> checks every FPGA pin against Sipeed's labels and the firmware's constraints, and <code>make_fab.sh</code> reads every pad's net back out of the Gerbers</td></tr>
@@ -302,7 +327,9 @@ connectors.</p>
 
 <p>Under the microSD module there is <b>nothing but solder mask</b>: no
 tracks, no vias and no ground pour on the top copper, because the module lies
-flat with its own solder joints against the board.</p>
+flat with its own solder joints against the board. Nor is there any copper
+under the DevKitC's antenna, on either layer, so the board does not shade its
+WiFi.</p>
 
 <div class="pair">
   <figure>
@@ -318,10 +345,11 @@ flat with its own solder joints against the board.</p>
 
 <figure>
   <img src="img/board_map.svg" alt="">
-  <figcaption>What is where, with both modules seated. The keyboard's
+  <figcaption>What is where, with all three modules seated. The keyboard's
   micro-USB, HDMI and the joystick sockets are on the rear edge (the top here),
   with DISPLAY under the Nano's HDMI end; the headphone jack and the microSD
-  card are on the right.</figcaption>
+  card are on the right; the FujiNet DevKitC is across the front-left
+  corner.</figcaption>
 </figure>
 
 
@@ -368,23 +396,29 @@ ones still to come are bare pads. The rear edge is at the top.</p>
 
 <div class="asm">
   <div>
-    <h4>Step 1 — Resistors R10, R11, R12</h4>
+    <h4>Step 1 — Resistors R10–R15 and the diode D1</h4>
     <p>These lie <b>flat</b> on the board: bend both leads down 10.16 mm apart,
-    push the body down onto the board, solder and trim.</p>
-    <p>Any orientation is fine; a resistor has no polarity.</p>
+    push the body down onto the board, solder and trim. R13–R15 and D1 end up
+    under the DevKitC, so keep them flat: it sits 11 mm above them.</p>
+    <p>Any orientation is fine for a resistor. <b>D1 is not</b>: its band, the
+    cathode, goes to the <b>left</b>, in the square pad. Backwards, it keeps
+    the DevKitC from getting any power at all.</p>
   </div>
-  <figure><img src="img/asm_step1.svg" alt=""><figcaption>The three headphone-filter resistors, near the right-hand edge.</figcaption></figure>
+  <figure><img src="img/asm_step1.svg" alt=""><figcaption>The headphone filter's three resistors near the right-hand edge; FujiNet's diode and three resistors at the front left, where the DevKitC will cover them.</figcaption></figure>
 </div>
 
 <div class="asm">
   <div>
-    <h4>Step 2 — The DIP-16 socket for U3</h4>
+    <h4>Step 2 — The DIP-16 socket for U3, and JP1</h4>
     <p>Its notch matches the silkscreen. Tack one corner pin, check the socket
     is flat against the board, then solder the rest.</p>
+    <p>JP1, the three-pin header for FujiNet's speed jumper, goes in the same
+    way: short pins down, one pin tacked, check it stands square, then the
+    other two.</p>
     <p>What each of the chip's sixteen pins connects to is charted in
     <a class="xref" href="#s-bb2"></a>, under <i>The converter's sixteen pins</i>.</p>
   </div>
-  <figure><img src="img/asm_step2.svg" alt=""><figcaption>The socket's notch goes to the end marked on the board.</figcaption></figure>
+  <figure><img src="img/asm_step2.svg" alt=""><figcaption>The socket's notch goes to the end marked on the board. JP1 is east of the DevKitC's place.</figcaption></figure>
 </div>
 
 <div class="asm">
@@ -414,7 +448,7 @@ ones still to come are bare pads. The rear edge is at the top.</p>
 
 <div class="asm">
   <div>
-    <h4>Step 5 — The four 1×20 female headers</h4>
+    <h4>Step 5 — The module headers: four 1×20, two 1×19</h4>
     <p>These have to end up square to the board or the modules will not seat.
     The reliable way:</p>
     <ol>
@@ -424,8 +458,10 @@ ones still to come are bare pads. The rear edge is at the top.</p>
       <li>Stand back and check it is square.</li>
       <li>Solder the remaining pins, then lift the module off.</li>
     </ol>
+    <p>Do it three times: the Pico, the Nano, and the DevKitC on its two
+    1×19s.</p>
   </div>
-  <figure><img src="img/asm_step5.svg" alt=""><figcaption>Two headers for the Pico on the left, two for the Tang Nano beside it, both along the rear edge.</figcaption></figure>
+  <figure><img src="img/asm_step5.svg" alt=""><figcaption>Two headers for the Pico on the left, two for the Tang Nano beside it, both along the rear edge; the DevKitC's two along the front, over D1 and R13–R15.</figcaption></figure>
 </div>
 
 <div class="asm">
@@ -507,7 +543,7 @@ own: the machine reads it where a CoCo 3 reads its second buttons.</p>
     <p>Wire all eight, even <code>3V</code> and <code>CD</code>, which go
     nowhere on the board: they help hold the module down.</p>
   </div>
-  <figure><img src="img/asm_step9.svg" alt=""><figcaption>Every part fitted. Only the converter chip and the two modules are left to drop in.</figcaption></figure>
+  <figure><img src="img/asm_step9.svg" alt=""><figcaption>Every part fitted. Only the converter chip and the three modules are left to drop in.</figcaption></figure>
 </div>
 
 <h3 class="sec" id="s-checks">Checks before first power</h3>
@@ -518,19 +554,42 @@ own: the machine reads it where a CoCo 3 reads its second buttons.</p>
   <tr><td>5 V to ground</td><td><b>Open</b></td></tr>
   <tr><td>Each joystick socket's pad marked <code>2=GND</code> to board ground</td><td><b>Closed</b></td></tr>
   <tr><td>J5's <code>GND</code> pin to board ground</td><td><b>Closed</b></td></tr>
+  <tr><td>D1's band end (the DevKitC's 5 V) to ground</td><td><b>Open</b></td></tr>
 </table>
-<p>Then fit U3 into its socket — notch to the silkscreen — and drop the two
+<p>Then fit U3 into its socket — notch to the silkscreen — and drop the three
 modules onto their headers. <b>The Tang Nano goes HDMI to the rear edge</b>,
 over the DISPLAY button, with its USB-C toward the front. <b>The Pico goes
 with its micro-USB at the rear edge</b>, beside the Nano's HDMI. Fitted
-backwards, the Pico puts 5 V on GP0.</p>
+backwards, the Pico puts 5 V on GP0. <b>The DevKitC goes with its
+micro-USB at the left-hand edge</b> and its antenna toward the middle of the
+board, as the silkscreen's <code>&lt;- USB END</code> marking shows. Put the jumper
+on JP1: <b>COCO2</b> (pins 1–2) for the CoCo&nbsp;2 firmware, <b>COCO3</b>
+(pins 2–3) for the CoCo&nbsp;3. The DevKitC reads it only when it starts, so
+press its EN button after moving it.</p>
+
+<p>The DevKitC needs FujiNet's own firmware, flashed from a PC through its
+micro-USB with the board <b>unpowered</b>, before it does anything. That, and
+setting FujiNet up from the CoCo, is in the <b>FujiNet Build &amp; Wiring
+Guide</b>. The rest of the machine runs whether or not the DevKitC is
+fitted.</p>
 
 <h3 class="sec" id="s-power">Power, and the one thing not to do</h3>
 
 <p><b>The whole board runs from the Tang Nano's USB-C.</b> There is no separate
-inlet, no barrel jack and no diode to fit. The Pico is fed from the Nano across
-the board, the keyboard is fed from the Pico, and the microSD module has its
-own regulator on the same 5 V.</p>
+inlet and no barrel jack. The Pico is fed from the Nano across the board, the
+keyboard is fed from the Pico, the microSD module has its own regulator on the
+same 5 V, and so does the DevKitC, which needs <b>no USB cable of its own</b>.
+Use a supply of <b>2 A or more</b>: the ESP32's WiFi draws bursts of up to
+about half an amp on top of the rest. That figure has not been measured
+yet.</p>
+
+<p><b>D1 lets the DevKitC's micro-USB stay usable.</b> The board's 5 V
+reaches the DevKitC's 5V pin through D1, a Schottky diode, arriving about
+0.3 V down at 4.7 V, plenty for its 3.3 V regulator. If a PC is plugged into
+the DevKitC while the board is on, whichever 5 V is higher feeds the ESP32,
+and the PC's never reaches the rest of the board. The case has no opening for
+that micro-USB, so flashing the DevKitC means opening the case; do it with the
+board unpowered.</p>
 
 <h4>VBUS, not VSYS — and this is why the keyboard works at all</h4>
 <p>On a stock Pico, pin 40 (VBUS) is wired straight to the micro-USB socket's
@@ -558,18 +617,24 @@ the OTG cable. It is not a power input.</p>
   It takes a moment and makes the mistake impossible.</p>
 </div>
 
-<p>The two modules' 3.3 V rails are deliberately <b>not</b> tied together: that
-would be two regulators fighting. Everything else on the board runs from the
-Nano's 3.3 V.</p>
+<p>The modules' 3.3 V rails are deliberately <b>not</b> tied together: that
+would be regulators fighting. The DevKitC's 3.3 V feeds only its own speed
+jumper, and everything else on the board runs from the Nano's 3.3 V.</p>
 
 <h3 class="sec" id="s-case">The case</h3>
 
-<p>The case is in <b>two halves, top and bottom</b>, 105.8 × 105.8 × 32.1 mm closed, tight
-to the board, with a close-fitting window for every connector and two groups of
+<p>The case is in <b>two halves, top and bottom</b>, 121.0 × 105.8 × 32.1 mm closed, tight
+to the board on three sides, with a close-fitting window for every connector and two groups of
 vent slots in the top toward the back, one over each half, the slots running
-side to side. The two
+side to side. On the left it runs 15.2 mm (0.6 in) past the board: a
+<b>bay for the power socket</b>, where the female end of the USB-C extension is
+clamped between the halves, its socket in the back wall. The two
 halves screw together <b>from underneath</b>, as a real CoCo 2's do, so the top
 stays clean.</p>
+
+<p>The case is drawn for the <b>REV 7</b> board: same outline and holes as
+REV 6, except H3, which moved, and the case's post over it with it. For a
+REV 6 board, check that post against your board's H3 before printing.</p>
 
 <table class="keep two">
   <tr><td><code>hardware/coconano_case/coconano_case.stl</code></td><td>The bottom half, 10.6 mm tall (17.6 mm at the joystick sockets). Print it floor down</td></tr>
@@ -587,20 +652,28 @@ stays clean.</p>
 
 <table class="keep two">
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
-  <tr><td>Back</td><td>Pico micro-USB, the keyboard (10 × 4.8 mm), with the USB-C cable's 6 mm round hole under it · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
+  <tr><td>Back</td><td>USB-C power socket, the extension's female end (12.8 × 7.2 mm), in the bay · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
   <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
+  <tr><td>Left</td><td>— (no openings)</td></tr>
   <tr><td>Front</td><td>— (no openings)</td></tr>
 </table>
 
 <p><b>The split.</b> The halves meet 3 mm above the board all round. That
-line runs through the middle of the USB-C cable's slot, PHONES, the microSD
+line runs through the middle of the USB-C socket's window, PHONES, the microSD
 card's window and both buttons' holes. At each joystick socket it steps up
 to the socket's centre, 10 mm above the board: the bottom half rises there as
 a tab with the lower half of the ring cut in it, and the top half has a notch
-to match. The HDMI and keyboard windows sit wholly in the top half, because
-each is stacked over a lower opening (DISPLAY, the USB-C cable) whose split
-its column has to share. Neither socket reaches into the wall, so the top
-half comes down past them.</p>
+to match. The HDMI window sits wholly in the top half, because it is stacked
+over DISPLAY's hole, whose split its column has to share; the keyboard window
+is kept wholly in the top half too. Neither socket reaches into the wall, so
+the top half comes down past them.</p>
+
+<p><b>The power socket.</b> The extension's female end lies at the back of the
+bay with its centre on the split line, so the halves clamp it: a solid block
+under it in the bottom half and one over it in the top half, each with half
+the pocket and two small crush ribs that grip the housing, and a shoulder
+behind it, so pushing a plug in pushes the housing against plastic, not
+against the clamp's grip.</p>
 
 <p>Where a plug has to reach a socket through the wall — HDMI, the micro-USB
 and the joystick sockets — the wall is thinned from outside round the window to
@@ -617,15 +690,18 @@ bottom half, beside the ring: handle the empty bottom half by its floor.</p>
 
 <h4>Putting it together</h4>
 <ol>
-  <li>Fit U3 and both modules to the finished board, and plug the <b>90° USB-C
-      cable</b> into the Tang Nano, its cable leaving to the <b>left</b>,
-      toward the Pico.</li>
-  <li>Lead the cable down in front of the Pico, back underneath it between
-      its two header rows, and out toward the back.</li>
+  <li>Fit U3 and the three modules to the finished board, and plug the extension's
+      <b>right-angle end</b> into the Tang Nano, its cable leaving to the
+      <b>left</b>, toward the Pico.</li>
   <li>Lower the board into the bottom half, the joystick sockets and HDMI to
-      the back wall. The joystick rings, the headphone jack and the button
-      plungers settle into the lower halves of their windows. <b>Lay the USB-C
-      cable in its slot</b> in the back wall, under the keyboard socket.</li>
+      the back wall, the bay on your left. The joystick rings, the headphone
+      jack and the button plungers settle into the lower halves of their
+      windows.</li>
+  <li>Press the extension's <b>female end</b> into its pocket at the back of
+      the bay, socket to the back wall. Run the cable from the Nano to the
+      left, in front of the mounting hole beside the Pico (a post in the top
+      half comes down on it), down into the bay, and along the bay's floor to
+      the female end. Loop the spare cable in the bay, clear of the pocket.</li>
   <li>Put the top half on: its notches go over the joystick tabs, its wall
       goes down outside the lip on the bottom half's wall, and its five
       posts come down onto the board's mounting holes.</li>
@@ -648,7 +724,7 @@ bottom half, beside the ring: handle the empty bottom half by its floor.</p>
 <p><b>Before printing</b>, the case script checks its own fit: every part
 inside its window with clearance, every part that crosses a wall able to pass
 the split line as the halves go together, the screws biting into the posts, the posts clear of every part
-and of the USB-C plug and cable. It reads the board's geometry, so if the board
+and of the USB-C plug and cable, and the clamp for the extension's female end. It reads the board's geometry, so if the board
 changes, <code>python3 gen_coconano_case.py</code> in <code>hardware/coconano_case/</code>
 redraws the case to match.</p>
 

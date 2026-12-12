@@ -1,21 +1,29 @@
-# FujiNet on the current board, with an ESP32-DevKitC
+# FujiNet on the CoCo Nano, with an ESP32-DevKitC
 
-This is how to add a [FujiNet](https://fujinet.online/) to a CoCo Nano that is
-already built, on the REV 6 board, without a new PCB. An ESP32-DevKitC runs
-FujiNet's own CoCo firmware, unchanged, and talks to the machine through the
-CoCo's serial port, the bit-banger, the same way a FujiNet talks to a real
-CoCo. The Pico keeps doing the keyboard exactly as it does now.
+This is how to give a CoCo Nano a [FujiNet](https://fujinet.online/). An
+ESP32-DevKitC runs FujiNet's own CoCo firmware, unchanged, and talks to the
+machine through the CoCo's serial port, the bit-banger, the same way a FujiNet
+talks to a real CoCo. The Pico keeps doing the keyboard exactly as it does now.
+
+- **On the REV 7 board (2026-12-10)** the DevKitC plugs straight into the
+  board: two 1x19 female headers in the front-left corner, its wiring, its
+  power from the Nano's 5 V through D1 (**no USB cable of its own**), and the
+  speed jumper JP1 are all on the PCB. Fitting it is in the Build Manual; here
+  you need only the firmware (below) and the bench steps. Its micro-USB, for
+  flashing and the console, is inside the case: the case has no window for it,
+  so open the case, with the board unpowered.
+- **On a REV 6 board** the DevKitC is wired on by hand, with no new PCB, and
+  runs from its own USB supply: see *Wiring it to the board* below.
 
 What you get: DriveWire disks from TNFS servers on the network and from the
 FujiNet's own storage, FujiNet's network device, clock and printer, and WiFi,
 all set up from FujiNet's CONFIG program on the CoCo.
 
-> **Status.** This is a plan written from FujiNet's source and Coconano's own
-> netlist, not a report of a working build. Three things have not been tried
-> on the bench yet, and each is marked where it comes up: the FPGA build that
-> brings the serial lines out (written, but not yet built), the signal
-> polarity, and whether FujiDOS's serial timing holds on the FPGA's 6809 at
-> 57,600 and 115,200 baud.
+> **Status.** Bench-proved on 2026-12-10 on the CoCo 2 edition, with a
+> DevKitC wired by hand to a REV 6 board: FujiDOS boots from the FujiNet at
+> 57,600 baud, with the FPGA inverting both lines (see Polarity). Not yet
+> proved: the CoCo 3 edition at 115,200, and a built REV 7 board (ordered
+> 2026-12-11). The bench list at the end still applies to both.
 
 ## How it fits together
 
@@ -26,7 +34,7 @@ all set up from FujiNet's CONFIG program on the CoCo.
   FujiNet        IO33 (RX) ◄─── pad 38, pin 71 ──────│  PIA1 PA1  (bit-banger out)
                  GND       ──── pad 35, GND ─────────┘
                  SVP / SVN ──── resistors that set the speed (below)
-                 USB       ──── its own 5 V supply
+                 5V        ──── the Nano's 5 V through D1 (REV 7), or its own USB (REV 6)
 ```
 
 - **The CoCo side.** A real CoCo's FujiNet speaks DriveWire through the
@@ -36,8 +44,13 @@ all set up from FujiNet's CONFIG program on the CoCo.
   two bits out to header pins.
 - **The ESP32 side.** FujiNet's `fujinet-coco-devkitc` build is made for
   exactly this board, the ESP32-DevKitC-VE (WROVER-E, 8 MB flash, 8 MB PSRAM).
-  Its DriveWire port is a plain 3.3 V UART, not inverted: TX on IO21, RX on
-  IO33 (`include/pinmap/coco_devkitc.h` in the FujiNet firmware).
+  Order it by that exact code: Espressif's
+  [DevKitC V4 user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html)
+  lists the variants, and distributor links are in
+  [`NETLIST.md`](../hardware/coconano_pcb/NETLIST.md#where-to-buy-the-fujinet-parts-rev-7).
+  Its DriveWire port is a 3.3 V UART on the ESP32's UART 2, TX on IO21 and
+  RX on IO33 (`include/pinmap/coco_devkitc.h` in the FujiNet firmware), with
+  **both lines inverted**, low for mark: see Polarity, below.
 - **The speed.** FujiNet reads two input pins once at boot to decide the baud
   rate. Two resistors set them, one way for the CoCo 2 core and the other way
   for the CoCo 3 core. That is the next section.
@@ -232,6 +245,17 @@ build; at the time of writing that has not been checked.
 
 ## Wiring it to the board
 
+> **PCB REV 7 (2026-12-10) has all of this on the board.** The DevKitC plugs
+> into two 1x19 female headers in the south-west corner, its micro-USB toward
+> the left edge (the case has no window for it: open the case to reflash);
+> IO33 and IO21 are wired to pads 38 and 37, the DevKitC's
+> 5V comes from the Nano's 5V through a 1N5817 (so its own USB can still be
+> plugged in safely), and the speed resistors are R13-R15 with a jumper, JP1:
+> **COCO2** or **COCO3**. Nothing below needs doing on a REV 7 board; see
+> [`hardware/coconano_pcb/NETLIST.md`](../hardware/coconano_pcb/NETLIST.md#fujinet-the-esp32-devkitc-rev-7).
+> The rest of this section is for a REV 6 board with the DevKitC wired on.
+
+
 ### Where the pins are
 
 The DevKitC's TX and RX go to two Tang Nano pins that nothing on REV 6 uses:
@@ -286,15 +310,21 @@ after it, away from the USB-C end.
 Keep the three wires short, under about 20 cm, and twist the ground with the
 other two if you can.
 
-**Polarity.** On a real CoCo the PIA side of the bit-banger is ordinary
-logic, idle high, and the RS-232 drivers do the inverting. A 3.3 V UART is
-also idle high, which is why FujiNet's DevKitC build does not invert. So these
-wires should connect directly, with no inverter. *Not yet tested on the
-bench.*
+**Polarity.** The wires connect directly, with no inverter, because the FPGA
+does the inverting. FujiNet's DevKitC build runs DriveWire on the ESP32's
+UART 2 (`PIN_BUS_UART` is set to UART 1 only for the Centipede board), and on
+UART 2 `drivewire.cpp` inverts both lines, the sense a real CoCo's bit-banger
+has at its DIN socket: **low is mark, high is space**, and both lines idle
+low. Checked on the bench on 2026-12-10: sent the PIA's own levels (idle
+high), the ESP32 saw a permanent break and logged nothing at all at `DOS`.
 
 ### Power
 
-Power the DevKitC from **its own USB socket**: a phone charger, or the PC
+On REV 7 none of this applies: the board feeds the DevKitC's 5V pin from the
+Nano's 5 V through D1, so one supply of at least 2 A runs everything, and D1
+keeps a USB cable plugged into the DevKitC from back-feeding the board.
+
+On a REV 6 board, power the DevKitC from **its own USB socket**: a phone charger, or the PC
 while you watch the console. Connect only GND to the Coconano board, not 5V
 or 3V3. This keeps the ESP32's WiFi bursts, a few hundred milliamps at a time,
 off the Tang Nano's USB-C, which already feeds the FPGA, the Pico and the
@@ -329,11 +359,11 @@ make flash-fujinet     # keep it: write it to the Nano's flash
 What the edition changes, all in `src/coco2_top.v` (and `src/coco3_top.v`)
 under `FUJINET` and `NO_PRINTER`, which `src/edition_fujinet.v` defines:
 
-- **Out, pin 71:** PIA1 PA1 as it is written, idling high (mark) whenever PA1
+- **Out, pin 71:** PIA1 PA1, inverted, idling low (mark) whenever PA1
   is not set as an output:
-  `assign fuji_tx = pia1_pa_out[1] | ~pia1_pa_ddr[1];`
-- **In, pin 72:** into PIA1 PB0, in place of the virtual printer's BUSY,
-  through two flops, because the ESP32's signal comes from its own clock.
+  `assign fuji_tx = ~(pia1_pa_out[1] | ~pia1_pa_ddr[1]);`
+- **In, pin 72:** inverted into PIA1 PB0, in place of the virtual printer's
+  BUSY, through two flops, because the ESP32's signal comes from its own clock.
 - **No virtual printer.** It decodes every byte the CoCo sends on PA1, so
   DriveWire traffic would otherwise be filed on the card as print jobs in
   `/PRINTS`, and on the CoCo 3 the menu has no PRINTS page, as in the 6309
@@ -347,16 +377,17 @@ under `FUJINET` and `NO_PRINTER`, which `src/edition_fujinet.v` defines:
   IO_LOC  "fuji_tx" 71;
   IO_PORT "fuji_tx" IO_TYPE=LVCMOS33 DRIVE=8;
   IO_LOC  "fuji_rx" 72;
-  IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+  IO_PORT "fuji_rx" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
   ```
 
-  The pull-up holds PB0 at idle when the DevKitC is unplugged.
+  The pull-down holds PB0 at idle (mark) when the DevKitC is unplugged.
 
-Both lines are plain 3.3 V logic levels, high for mark, with no inversion.
-That is what the DevKitC build of FujiNet sends and expects, and it matches
-the levels Color BASIC itself writes to PA1. *It has not been checked against
-a running FujiNet.* If nothing comes through, polarity is the first suspect;
-see the bench checks below.
+Both pins are 3.3 V logic, **inverted**: low for mark, high for space. That
+is what the DevKitC build of FujiNet sends and expects on its UART 2. Inside
+the CoCo nothing changes: PA1 = 1 and PB0 = 1 are still mark, as Color BASIC
+and FujiDOS expect, so the inversion is only at the two pins. (A meter on
+pin 71 reads about 3.3 V after `POKE 65312,0` and about 0 V after
+`POKE 65312,2`.)
 
 ## FujiDOS
 
@@ -400,7 +431,7 @@ In this order, on the CoCo 2 core first:
 3. **Bytes arrive.** With the console open, type `DOS` on the CoCo and watch
    for DriveWire activity. If there is none, check the GND wire, then swap
    the TX and RX wires, then look at both lines on a scope or logic analyser:
-   each should idle high.
+   each should idle low (0 V): the lines are inverted, low for mark.
 4. **CONFIG appears.** That proves the bit timing in both directions.
 5. **A disk mounts from a TNFS server** and a program loads from it.
 6. **Typing still works** during disk traffic, with no stuck or lost keys.
