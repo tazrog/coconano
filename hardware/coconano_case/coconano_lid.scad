@@ -81,7 +81,7 @@ module lid() {
       }
       translate([-15.640, 88.700, 28.100]) cube([116.040, 1.600, 1.510]);
       translate([-15.640, 55.700, 28.100]) cube([116.040, 1.600, 1.510]);
-      translate([49.200, 56.500, 28.100]) cube([1.600, 33.000, 1.510]);
+      translate([41.580, 56.500, 28.100]) cube([1.600, 33.000, 1.510]);
       // the USB-C clamp, top half: the block over the female end
       union() { difference() { union() { translate([-15.190, 75.750, 10.600]) cube([14.890, 25.150, 19.010]); translate([-16.140, 75.750, 17.300]) cube([15.840, 25.150, 12.310]); } translate([-14.170, 80.750, 7.200]) cube([12.300, 23.150, 6.800]); translate([-8.020, 81.400, 10.600]) rotate([90, 0, 0]) cylinder(d = 7.600, h = 7.000); translate([-8.020, 102.300, 10.600]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [0.9111, 0.8500]) square([13.500, 8.000], center = true); } translate([-11.020, 99.400, 14.000]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); translate([-5.020, 99.400, 14.000]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); }
     }
@@ -95,22 +95,22 @@ module lid() {
     translate([95.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([95.500, 38.000, 6.600]) cylinder(d = 2.50, h = 14.000);
     // vents toward the rear: two groups of side-to-side slots, one over each half
-    hull() for (x = [5.900, 46.100]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 83.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 79.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 75.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 71.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 67.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 63.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [5.900, 46.100]) translate([x, 59.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 83.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 79.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 75.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 71.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 67.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 63.100, 28.600]) cylinder(d = 1.80, h = 4.500);
-    hull() for (x = [53.900, 94.100]) translate([x, 59.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 83.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 79.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 75.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 71.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 67.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 63.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [-9.340, 38.480]) translate([x, 59.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 83.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 79.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 75.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 71.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 67.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 63.100, 28.600]) cylinder(d = 1.80, h = 4.500);
+    hull() for (x = [46.280, 94.100]) translate([x, 59.100, 28.600]) cylinder(d = 1.80, h = 4.500);
   }
 }
 translate([0, 100.000, 32.100]) rotate([180, 0, 0]) lid();

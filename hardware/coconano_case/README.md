@@ -182,7 +182,11 @@ those horns.
 **Vents.** Two groups of slots in the top toward the rear, one over each
 half (`VENT_X`, with a 6 mm solid strip down the middle, `VENT_GAP`). The
 slots run side to side, 1.8 mm wide on a 4 mm pitch, eight to a group,
-covering the same 30 mm band (`VENT_Y`) the old front-to-back slots did. A
+covering the same 30 mm band (`VENT_Y`) the old front-to-back slots did.
+They run the whole width of the top, west bay included, 5.4 mm in from the
+inside of each side wall (`VENT_MARGIN`). Over the USB-C clamp at the bay's
+rear, the west group's three rearmost slots, and part of the fourth, stop 1 mm into the clamp. From
+outside they look the same as the rest. A
 rib under the top runs either side of the band and down the strip between
 the groups. The top carries no lettering.
 

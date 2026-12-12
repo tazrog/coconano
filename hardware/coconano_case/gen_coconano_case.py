@@ -297,8 +297,12 @@ TALLEST = 19.5                           # the DIN sockets, the tallest part on 
 # the vents: two groups, one over each half of the top, toward the rear; the
 # slots run side to side, stacked front to back over the band VENT_Y, and the
 # groups span VENT_X with VENT_GAP of solid top (and a rib under it) between
+# (2026-12-11: centred on the case, west bay included, VENT_MARGIN in from
+# the inside of each side wall, as they were before the bay)
 VENT_W, VENT_PITCH, VENT_Y = 1.8, 4.0, (12.0, 42.0)
-VENT_X, VENT_GAP = (5.0, 95.0), 6.0
+VENT_MARGIN, VENT_GAP = 5.4, 6.0
+VENT_X = (XLI + VENT_MARGIN, BW + CLR - VENT_MARGIN)
+VENT_MID = (VENT_X[0] + VENT_X[1]) / 2
 
 # --- checks -------------------------------------------------------------------
 fails = []
@@ -546,7 +550,7 @@ VENTS = []                               # slot rear edges, y from the board's r
 y = VENT_Y[0]
 while y + VENT_W <= VENT_Y[1] + 0.01:
     VENTS.append(y); y += VENT_PITCH
-VENT_GROUPS = ((VENT_X[0], BW / 2 - VENT_GAP / 2), (BW / 2 + VENT_GAP / 2, VENT_X[1]))
+VENT_GROUPS = ((VENT_X[0], VENT_MID - VENT_GAP / 2), (VENT_MID + VENT_GAP / 2, VENT_X[1]))
 for i, (hx, hy) in enumerate(HOLES):
     if VENT_Y[0] - PD[i] / 2 - 1 < hy < VENT_Y[1] + PD[i] / 2 + 1:
         fails.append('vents over the lid post at H%d' % (i + 1))
@@ -880,7 +884,7 @@ lid = body + ['module lid() {',
         XLI, BH - yb - RIB_T / 2, ZW - RIB_H, BW + CLR - XLI, RIB_T, RIB_H + 0.01)
     for yb in (VENT_Y[0] - 1.5, VENT_Y[1] + 1.5)] + [
     '      translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (
-        BW / 2 - RIB_T / 2, BH - VENT_Y[1] - 1.5, ZW - RIB_H, RIB_T, VENT_Y[1] - VENT_Y[0] + 3.0, RIB_H + 0.01)] + clamp_hi + [
+        VENT_MID - RIB_T / 2, BH - VENT_Y[1] - 1.5, ZW - RIB_H, RIB_T, VENT_Y[1] - VENT_Y[0] + 3.0, RIB_H + 0.01)] + clamp_hi + [
     '    }']
 lid += ['    // the grooves the snap ridges on the bottom half click into'] + [
     '    ' + wall_prism(wall, u0 - 0.5, u1 + 0.5, snap_profile(SNAP_CLR)) for wall, u0, u1 in SNAPS] + [
