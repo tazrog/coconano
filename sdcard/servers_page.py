@@ -1,0 +1,379 @@
+"""servers_page.py -- the window's Servers tab: the TNFS server that FujiNet
+reads disks from, and the CoCoAI server (AICHAT's bridge and Ollama), each on a card of its
+own with what it is doing and a Start and a Stop button (servers.py).
+
+Their status is read in a thread every few seconds while the window is open;
+starting and stopping run in a thread too, so a slow systemd or a password
+prompt never holds up the window.  Closing the window leaves them as they
+are.
+
+Uses the main window (nano_sdcard.Window): conf, log(), message(),
+save_conf().  Only imported by the window, after GTK is loaded.
+"""
+
+import os
+import re
+import subprocess
+import threading
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib  # noqa: E402
+
+import servers  # noqa: E402
+
+POLL_MS = 3000
+ICONS = {"TNFS server": "folder-remote-symbolic",
+         "CoCoAI server": "user-available-symbolic"}
+
+
+def _esc(t):
+    return GLib.markup_escape_text(str(t))
+
+
+class ServerCard(Gtk.Frame):
+    """One server: its name and a coloured state, what it serves, buttons."""
+
+    def __init__(self, page, server):
+        super().__init__()
+        self.page, self.server = page, server
+        self.get_style_context().add_class("nano-card")
+        self.working = False
+        self.status = None
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
+        self.add(box)
+
+        top = Gtk.Box(spacing=10)
+        icon = Gtk.Image.new_from_icon_name(ICONS.get(server.title, "network-server-symbolic"),
+                                            Gtk.IconSize.LARGE_TOOLBAR)
+        top.pack_start(icon, False, False, 0)
+        name = Gtk.Label(xalign=0)
+        name.set_markup(f"<span size='large' weight='bold'>{_esc(server.title)}</span>")
+        top.pack_start(name, False, False, 0)
+        self.pill = Gtk.Label(label="…")
+        self.pill.get_style_context().add_class("nano-pill")
+        self.pill.set_valign(Gtk.Align.CENTER)
+        top.pack_end(self.pill, False, False, 0)
+        box.pack_start(top, False, False, 0)
+
+        blurb = Gtk.Label(xalign=0, wrap=True, label=server.blurb)
+        blurb.get_style_context().add_class("dim-label")
+        box.pack_start(blurb, False, False, 0)
+
+        self.grid = Gtk.Grid(column_spacing=14, row_spacing=4)
+        box.pack_start(self.grid, False, False, 0)
+
+        row = Gtk.Box(spacing=6)
+        self.start_btn = Gtk.Button(label="Start")
+        self.start_btn.get_style_context().add_class("suggested-action")
+        self.start_btn.connect("clicked", lambda *_: self.act("start"))
+        row.pack_start(self.start_btn, False, False, 0)
+        self.stop_btn = Gtk.Button(label="Stop")
+        self.stop_btn.get_style_context().add_class("destructive-action")
+        self.stop_btn.connect("clicked", lambda *_: self.act("stop"))
+        row.pack_start(self.stop_btn, False, False, 0)
+        self.open_btn = Gtk.Button()
+        self.open_btn.connect("clicked", lambda *_: self.open_thing())
+        row.pack_start(self.open_btn, False, False, 0)
+        # the CoCoAI server's model: the ones Ollama has, and one to download
+        self.model = None
+        self.model_list = []
+        if isinstance(server, servers.CoCoAIServer):
+            row.pack_start(Gtk.Label(label="Model"), False, False, 6)
+            self.model = Gtk.ComboBoxText()
+            self.model.set_tooltip_text(
+                "The model the bridge asks, from those Ollama has. Chosen while it "
+                "runs, the bridge restarts on it at once. Small models answer "
+                "sooner, big ones know more. The last entry downloads another.")
+            self.model_handler = self.model.connect("changed", lambda *_: self.model_changed())
+            self.fill_models(server.models())
+            row.pack_start(self.model, False, False, 0)
+        self.boot = Gtk.CheckButton(label="Start when I log in")
+        self.boot.set_tooltip_text("Its systemd unit starts with your desktop session "
+                                   "(systemctl enable), or not (disable)")
+        self.boot_handler = self.boot.connect("toggled", lambda *_: self.act(
+            "enable" if self.boot.get_active() else "disable"))
+        row.pack_end(self.boot, False, False, 0)
+        box.pack_start(row, False, False, 0)
+
+        self.spinner = Gtk.Spinner()
+        row.pack_start(self.spinner, False, False, 0)
+
+    def show_status(self, st):
+        self.status = st
+        ctx = self.pill.get_style_context()
+        for c in ("ok", "off", "warn", "missing"):
+            ctx.remove_class("nano-pill-" + c)
+        ctx.add_class("nano-pill-" + {"running": "ok", "stopped": "off", "starting": "warn"}
+                      .get(st.state, "missing"))
+        self.pill.set_text(st.text)
+
+        for ch in self.grid.get_children():
+            self.grid.remove(ch)
+        for r, (k, v) in enumerate(st.extra):
+            kl = Gtk.Label(xalign=0, label=k)
+            kl.get_style_context().add_class("dim-label")
+            vl = Gtk.Label(xalign=0, label=v, selectable=True, wrap=True)
+            vl.set_hexpand(True)
+            self.grid.attach(kl, 0, r, 1, 1)
+            self.grid.attach(vl, 1, r, 1, 1)
+        if st.how == "unit":
+            how = Gtk.Label(xalign=0)
+            how.set_markup(f"<small>Run by systemd as {_esc(self.unit_name())}</small>")
+            how.get_style_context().add_class("dim-label")
+            self.grid.attach(how, 0, len(st.extra), 2, 1)
+        self.grid.show_all()
+
+        if isinstance(self.server, servers.TNFSServer):
+            self.open_btn.set_label("Open the folder")
+            self.open_btn.set_visible(bool(st.detail))
+        else:
+            self.open_btn.set_label("Open the CoCoAI folder")
+            self.open_btn.set_visible(st.state != "missing")
+
+        if self.model is not None and st.models is not None and not self.working:
+            self.fill_models(st.models)
+        self.boot.set_visible(st.how == "unit")
+        self.boot.handler_block(self.boot_handler)
+        self.boot.set_active(bool(st.enabled))
+        self.boot.handler_unblock(self.boot_handler)
+        self.update_buttons()
+
+    def unit_name(self):
+        s = servers.settings(self.page.win.conf)
+        return s["tnfs_unit"]
+
+    PULL = "__download__"
+
+    def fill_models(self, models):
+        """The dropdown: Ollama's models (the chosen one even if it has gone),
+        then "Download another model…"."""
+        have = list(models or [])
+        cur = self.server.s["ai_model"]
+        if cur not in have and cur + ":latest" not in have:
+            have.insert(0, cur)
+        if have == self.model_list:
+            return
+        self.model_list = have
+        self.model.handler_block(self.model_handler)
+        self.model.remove_all()
+        for m in have:
+            self.model.append(m, m)
+        self.model.append(self.PULL, "Download another model…")
+        self.model.set_active_id(cur if cur in have else cur + ":latest")
+        self.model.handler_unblock(self.model_handler)
+
+    def model_changed(self):
+        m = self.model.get_active_id()
+        if not m:
+            return
+        if m == self.PULL:
+            self.model.handler_block(self.model_handler)
+            self.model.set_active_id(self.server.s["ai_model"])
+            self.model.handler_unblock(self.model_handler)
+            self.download_model()
+            return
+        if m == self.server.s["ai_model"]:
+            return
+        self.page.win.conf.setdefault("servers", {})["ai_model"] = m
+        self.page.win.save_conf()
+        self.run_job("switch", lambda: self.server.switch_model(m),
+                     f"Switching the CoCoAI server to {m}")
+
+    def download_model(self):
+        """Ask which model, then `ollama pull` it, its progress in the log."""
+        d = Gtk.Dialog(title="Download a model", transient_for=self.page.win, modal=True)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Download", Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        box = d.get_content_area()
+        box.set_spacing(8)
+        box.set_property("margin", 12)
+        lab = Gtk.Label(xalign=0, wrap=True, max_width_chars=56)
+        lab.set_markup("Choose a model, or type any name from "
+                       "<b>ollama.com/library</b>. It downloads into Ollama once, "
+                       "then shows in the dropdown. Smaller models answer sooner on "
+                       "this computer; bigger ones know more.")
+        box.pack_start(lab, False, False, 0)
+        combo = Gtk.ComboBoxText.new_with_entry()
+        have = set(self.model_list)
+        for name, about in servers.SUGGESTED_MODELS:
+            if name not in have:
+                combo.append(name, f"{name}    ({about})")
+        combo.set_active(0)
+        combo.get_child().set_activates_default(True)
+        box.pack_start(combo, False, False, 0)
+        d.show_all()
+        r = d.run()
+        text = combo.get_active_id() or combo.get_child().get_text().split()[0:1]
+        d.destroy()
+        if r != Gtk.ResponseType.OK:
+            return
+        name = text if isinstance(text, str) else (text[0] if text else "")
+        if not name:
+            return
+        log = self.page.win.log
+        seen = {"pct": -10}
+
+        def progress(line):
+            # a line a percent, at most every 10 %, so the log stays readable
+            mm = re.search(r"(\d+)%", line)
+            if mm:
+                pct = int(mm.group(1))
+                if pct < seen["pct"] + 10 and pct != 100:
+                    return
+                seen["pct"] = pct
+            GLib.idle_add(log, f"Servers: {name}: {line}")
+        self.run_job("pull", lambda: self.server.pull(name, progress),
+                     f"Downloading the model {name} (it can take a while)")
+
+    def run_job(self, what, work, text):
+        """work() in a thread, the card busy meanwhile; its (rc, text) logged."""
+        if self.working:
+            return
+        self.working = True
+        self.update_buttons()
+        self.page.win.log(f"Servers: {text}…")
+
+        def run():
+            try:
+                rc, out = work()
+            except OSError as e:
+                rc, out = 1, str(e)
+            GLib.idle_add(done, rc, out)
+
+        def done(rc, out):
+            self.working = False
+            self.page.win.log(f"Servers: CoCoAI server: {out or ('done' if rc == 0 else 'it failed')}")
+            if rc != 0:
+                self.page.win.reveal_log()
+            self.page.poll_now()
+            return False
+        threading.Thread(target=run, daemon=True).start()
+
+    def update_buttons(self):
+        st = self.status
+        state = st.state if st else ""
+        self.start_btn.set_sensitive(not self.working and state == "stopped")
+        self.stop_btn.set_sensitive(not self.working and state in ("running", "starting"))
+        self.boot.set_sensitive(not self.working)
+        if self.model is not None:
+            self.model.set_sensitive(not self.working)
+        self.spinner.set_visible(self.working)
+        (self.spinner.start if self.working else self.spinner.stop)()
+
+    def act(self, what):
+        if self.working:
+            return
+        title = self.server.title
+        if what == "stop" and isinstance(self.server, servers.TNFSServer):
+            if self.page.win.message(
+                    Gtk.MessageType.QUESTION, "Stop the TNFS server?",
+                    "A FujiNet that has a disk mounted from it loses that disk until "
+                    "the server is started again.",
+                    Gtk.ButtonsType.OK_CANCEL) != Gtk.ResponseType.OK:
+                return
+        self.working = True
+        self.update_buttons()
+        verb = {"start": "Starting", "stop": "Stopping", "enable": "Setting to start at login:",
+                "disable": "No longer starting at login:"}[what]
+        self.page.win.log(f"Servers: {verb} {title}…")
+
+        def run():
+            try:
+                if what == "start":
+                    rc, out = self.server.start()
+                elif what == "stop":
+                    rc, out = self.server.stop()
+                else:
+                    rc, out = self.server.enable(what == "enable")
+            except OSError as e:
+                rc, out = 1, str(e)
+            GLib.idle_add(done, rc, out)
+
+        def done(rc, out):
+            self.working = False
+            if rc == 0:
+                self.page.win.log(f"Servers: {title}: done" + (f" ({out})" if out else ""))
+            else:
+                self.page.win.log(f"Servers: {title}: {out or 'it failed'}")
+                self.page.win.reveal_log()
+            self.page.poll_now()
+            return False
+        threading.Thread(target=run, daemon=True).start()
+
+    def open_thing(self):
+        st = self.status
+        if not st:
+            return
+        tnfs = isinstance(self.server, servers.TNFSServer)
+        target = st.detail if tnfs else os.path.expanduser(self.server.s["cocoai_dir"])
+        if not os.path.isdir(target):
+            self.page.win.message(Gtk.MessageType.INFO, f"{target} is not there")
+            return
+        try:
+            subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            self.page.win.log(f"Servers: could not open {target}: {e}")
+
+
+class ServersPage(Gtk.Box):
+    def __init__(self, win):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.win = win
+        intro = Gtk.Label(xalign=0, wrap=True)
+        intro.set_markup(
+            "Servers on <b>this computer</b>. They keep running when this program "
+            "is closed, and start and stop only from here (or systemd).")
+        intro.get_style_context().add_class("dim-label")
+        self.pack_start(intro, False, False, 0)
+        self.cards = [ServerCard(self, sv) for sv in servers.all_servers(win.conf)]
+        for c in self.cards:
+            self.pack_start(c, False, False, 0)
+        hint = Gtk.Label(xalign=0, wrap=True)
+        hint.set_markup(
+            "<small>In FujiNet's CONFIG, add this computer's address as a host "
+            "slot to reach the TNFS server's disks. The TNFS tab sends disks to "
+            "it and fetches them back.</small>")
+        hint.get_style_context().add_class("dim-label")
+        self.pack_start(hint, False, False, 0)
+        self.polling = False
+        self.closed = False
+        self.poll_now()
+        self.timer = GLib.timeout_add(POLL_MS, self.tick)
+
+    def tick(self):
+        if self.closed:
+            return False
+        if self.get_mapped():
+            self.poll_now()
+        return True
+
+    def poll_now(self):
+        if self.polling:
+            return
+        self.polling = True
+
+        def run():
+            out = []
+            for c in self.cards:
+                try:
+                    out.append(c.server.status())
+                except Exception as e:      # noqa: BLE001 -- shown, not raised
+                    out.append(servers.Status("missing", f"Unknown ({e})"))
+            GLib.idle_add(done, out)
+
+        def done(out):
+            self.polling = False
+            if not self.closed:
+                for c, st in zip(self.cards, out):
+                    c.show_status(st)
+            return False
+        threading.Thread(target=run, daemon=True).start()
+
+    def set_busy(self, busy):
+        pass
+
+    def closing(self):
+        self.closed = True

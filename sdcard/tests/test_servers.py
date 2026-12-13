@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""The Servers tab's servers (servers.py), against stand-ins only: a fake
+systemctl on PATH that keeps a unit's state in a file, a fake tnfsd and a
+fake ollama (a script whose `serve` answers /api/version on a free port).
+Nothing here starts, stops or asks systemd about a real server.
+
+    python3 tests/test_servers.py
+"""
+import json
+import os
+import socket
+import stat
+import sys
+import tempfile
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+fails = []
+
+
+def check(cond, what):
+    print(("  ok   " if cond else "  FAIL ") + what)
+    if not cond:
+        fails.append(what)
+
+
+tmp = tempfile.mkdtemp(prefix="test_servers_")
+bin_ = os.path.join(tmp, "bin")
+os.makedirs(bin_)
+os.environ["XDG_STATE_HOME"] = os.path.join(tmp, "state")
+os.environ["PATH"] = bin_ + os.pathsep + "/usr/bin:/bin"
+
+
+def script(name, text):
+    p = os.path.join(bin_, name)
+    with open(p, "w") as f:
+        f.write(text)
+    os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
+
+
+# systemctl [--user] VERB UNIT, the units in $UNITS (a folder): a unit is
+# there when UNITS/NAME exists, holding "active" or "inactive", and
+# UNITS/NAME.enabled says it starts at login.  Every call is logged.
+units = os.path.join(tmp, "units")
+os.makedirs(units)
+script("systemctl", f"""#!/bin/sh
+U={units}
+echo "$@" >> $U/calls
+[ "$1" = "--user" ] && shift && scope=user || scope=system
+verb=$1; shift
+if [ "$verb" = show ]; then unit=$1; else unit=$1; fi
+f=$U/$scope.$unit
+case $verb in
+  show)
+    if [ -f $f ]; then
+      echo LoadState=loaded
+      st=$(cat $f); echo ActiveState=$st
+      [ -f $f.enabled ] && echo UnitFileState=enabled || echo UnitFileState=disabled
+      echo "ExecStart={{ path=/x/tnfsd ; argv[]=/x/tnfsd {tmp}/served ; ignore_errors=no }}"
+      echo MainPID=0
+    else
+      echo LoadState=not-found; echo ActiveState=inactive
+    fi ;;
+  start) [ -f $f ] && echo active > $f || {{ echo "Unit $unit not found." >&2; exit 5; }} ;;
+  stop) [ -f $f ] && echo inactive > $f ;;
+  enable) touch $f.enabled ;;
+  disable) rm -f $f.enabled ;;
+esac
+""")
+script("pgrep", "#!/bin/sh\nexit 1\n")
+os.makedirs(os.path.join(tmp, "served"))
+open(os.path.join(tmp, "served", "LEDGER.DSK"), "wb").write(b"\0" * 10)
+
+import servers  # noqa: E402
+
+conf = {"servers": {"tnfs_folder": os.path.join(tmp, "served")}}
+
+# --- tnfsd, not installed and no unit ---------------------------------------
+t = servers.TNFSServer(servers.settings(conf))
+t.program = lambda: ""
+check(t.status().state == "missing", "no unit and no tnfsd: Not installed")
+
+# --- tnfsd as a user unit ----------------------------------------------------
+open(os.path.join(units, "user.tnfsd.service"), "w").write("inactive")
+t = servers.TNFSServer(servers.settings(conf))
+st = t.status()
+check(st.state == "stopped" and st.how == "unit" and st.enabled is False,
+      "a stopped user unit: Stopped, run by systemd, not at login")
+check(st.detail == os.path.join(tmp, "served"), "its folder is read from the unit's ExecStart")
+rc, _ = t.start()
+st = t.status()
+check(rc == 0 and st.state == "running", "Start starts the unit (systemctl --user start)")
+check(("Files", "1 in the folder") in st.extra, "and it counts the folder's files")
+check(any(k == "Address for CONFIG" for k, _ in st.extra), "and gives an address for CONFIG")
+t.enable(True)
+check(t.status().enabled is True, "Start when I log in: systemctl --user enable")
+t.enable(False)
+check(t.status().enabled is False, "and disable")
+rc, _ = t.stop()
+check(rc == 0 and t.status().state == "stopped", "Stop stops the unit")
+calls = open(os.path.join(units, "calls")).read().split("\n")
+check(all(c.startswith("--user") for c in calls if c),
+      "tnfsd's unit is only ever the user's own (--user)")
+os.remove(os.path.join(units, "user.tnfsd.service"))
+
+# --- tnfsd started here, with no unit ---------------------------------------
+script("tnfsd", "#!/usr/bin/env python3\nimport time\ntime.sleep(60)\n")
+t = servers.TNFSServer(servers.settings(conf))
+check(t.status().state == "stopped" and t.status().how == "child",
+      "no unit but a tnfsd: Stopped, to be started here")
+rc, out = t.start()
+pid = t.child.pid()
+check(rc == 0 and pid and t.status().state == "running", f"Start runs tnfsd FOLDER here ({out})")
+rc, _ = t.stop()
+time.sleep(0.2)
+check(rc == 0 and t.status().state == "stopped" and not servers._pid_alive(pid, "tnfsd"),
+      "Stop ends that process")
+check(t.stop()[0] == 1, "Stop with nothing started here says so")
+bad = servers.TNFSServer(servers.settings({"servers": {"tnfs_folder": "/no/such/folder"}}))
+check(bad.start()[0] == 1, "a folder that is not there is not served")
+
+# --- the CoCoAI server: AICHAT's bridge and Ollama ---------------------------
+def free():
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        return so.getsockname()[1]
+
+
+oport, bport = free(), free()
+ourl = f"http://127.0.0.1:{oport}"
+cocoai = os.path.join(tmp, "cocoai")
+aconf = {"servers": {"ollama_url": ourl, "cocoai_dir": cocoai, "ai_port": bport,
+                     "ai_model": "llama3.2:3b"}}
+a = servers.CoCoAIServer(servers.settings(aconf))
+a.ollama = lambda: ""
+check(a.status().state == "missing", "no ~/cocoai bridge: Not installed")
+
+# a fake bridge: answers / as aichat_bridge.py does, with its model
+os.makedirs(os.path.join(cocoai, "bridge"))
+with open(os.path.join(cocoai, "bridge", "aichat_bridge.py"), "w") as f:
+    f.write("""import argparse, http.server
+p = argparse.ArgumentParser(); p.add_argument("--port", type=int)
+p.add_argument("--model"); p.add_argument("--ollama"); a = p.parse_args()
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers()
+        self.wfile.write(("AICHAT bridge OK, model %s\\n" % a.model).encode())
+    def log_message(self, *x): pass
+http.server.HTTPServer(("127.0.0.1", a.port), H).serve_forever()
+""")
+# a fake `ollama serve`: answers /api/version and /api/tags
+script("ollama", f"""#!/usr/bin/env python3
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = {{"/api/version": {{"version": "0.9.9"}},
+                "/api/tags": {{"models": [{{"name": "llama3.1:8b"}}, {{"name": "llama3.2:3b"}}]}}}}.get(self.path)
+        self.send_response(200 if body else 404); self.end_headers()
+        self.wfile.write(json.dumps(body or {{}}).encode())
+    def log_message(self, *a): pass
+if sys.argv[1:2] == ["pull"]:
+    for pct in (0, 5, 50, 100):
+        sys.stdout.write("\\x1b[?25lpulling abc123... %d%% \\r" % pct); sys.stdout.flush()
+    sys.stdout.write("\\nsuccess\\n")
+    open({os.path.join(tmp, "pulled")!r}, "w").write(sys.argv[2])
+    sys.exit(0 if sys.argv[2] != "no-such-model" else 1)
+assert sys.argv[1:] == ["serve"]
+http.server.HTTPServer(("127.0.0.1", {oport}), H).serve_forever()
+""")
+a = servers.CoCoAIServer(servers.settings(aconf))
+st = a.status()
+check(st.state == "stopped", "bridge and Ollama installed, neither running: Stopped")
+check(any(k == "Address for AICHAT" and v.endswith(f":{bport}") for k, v in st.extra),
+      "the card gives AICHAT's address, this computer's on the bridge's port")
+rc, out = a.start()
+st = a.status()
+check(rc == 0 and st.state == "running", f"Start brings up Ollama, then the bridge ({out})")
+check(("Model", "llama3.2:3b") in st.extra, "the bridge runs the model in the settings")
+check(a.models() == ["llama3.1:8b", "llama3.2:3b"], "the models Ollama has are listed")
+check(("Ollama", "running, version 0.9.9") in st.extra, "and Ollama's version")
+rc, out = a.switch_model("llama3.1:8b")
+st = a.status()
+check(rc == 0 and st.state == "running" and ("Model", "llama3.1:8b") in st.extra,
+      f"choosing another model while it runs restarts the bridge on it ({out})")
+check(st.models == ["llama3.1:8b", "llama3.2:3b"] and st.ours, "the status carries the models")
+lines = []
+rc, out = a.pull("gemma2:2b", lines.append)
+check(rc == 0 and open(os.path.join(tmp, "pulled")).read() == "gemma2:2b",
+      f"Download another model: ollama pull NAME ({out})")
+check(lines and lines[-1] == "success" and any("50%" in l for l in lines)
+      and not any("\x1b" in l for l in lines), "its progress comes line by line, without escapes")
+check(a.pull("no-such-model")[0] != 0, "a model Ollama cannot find is a failure")
+bpid, opid = a.child.pid(), a.ollama_child.pid()
+rc, out = a.stop()
+time.sleep(0.3)
+check(a.switch_model("llama3.2:3b")[0] == 0 and a.s["ai_model"] == "llama3.2:3b",
+      "chosen while stopped, it is kept for the next Start")
+check(rc == 0 and a.status().state == "stopped" and not servers._pid_alive(bpid, "aichat")
+      and not servers._pid_alive(opid, "ollama"),
+      f"Stop ends the bridge, and Ollama, which it started ({out})")
+
+# Ollama already running (started elsewhere): Start leaves it, Stop leaves it
+import subprocess  # noqa: E402
+other = subprocess.Popen([os.path.join(bin_, "ollama"), "serve"])
+for _ in range(50):
+    if a.ollama_up():
+        break
+    time.sleep(0.1)
+rc, out = a.start()
+check(rc == 0 and "Ollama started" not in out and a.status().state == "running",
+      "an Ollama already running is used as it is")
+rc, out = a.stop()
+check(other.poll() is None and "left running" in out,
+      "and Stop leaves it running: only the bridge stops")
+other.terminate()
+other.wait()
+
+# a bridge started in a terminal (bridge/start.sh) is not this program's to stop
+term = subprocess.Popen(["python3", os.path.join(cocoai, "bridge", "aichat_bridge.py"),
+                         "--port", str(bport), "--model", "x"])
+for _ in range(50):
+    if a.bridge_up():
+        break
+    time.sleep(0.1)
+check(a.stop()[0] == 1, "a bridge started elsewhere: Stop says to stop it there")
+term.terminate()
+term.wait()
+
+import shutil  # noqa: E402
+shutil.rmtree(tmp, ignore_errors=True)
+print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
+sys.exit(1 if fails else 0)

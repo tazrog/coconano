@@ -132,24 +132,24 @@ menu and everything else are as on the standard firmware.  See
 docs/fujinet.md in the source for setting up the DevKitC.
 """
 
-NANOLINK_TEXT = """
-The NanoLink edition
---------------------
-For the REV 7 board with its ESP32-DevKitC flashed with the NanoLink bridge
-(esp32/nanolink in the source) instead of FujiNet.  The CoCo gets a Becker
-port at $FF41-$FF42, on a 1,000,000-baud UART on header pads 38 and 37
-(FPGA pins 71 and 72), and the bridge carries it over WiFi to a DriveWire
-server on a PC, such as pyDriveWire.  Boot HDB-DOS's Becker build (or
-NitrOS-9 with its Becker drivers) from CARTS.  The virtual printer stays.
-The menu and everything else are as on the standard firmware.  See
-docs/nanolink.md in the source.
+FUJIFAST_TEXT = """
+The FujiNet Fast edition
+------------------------
+For the REV 7 board with its ESP32-DevKitC running FujiNet built for the
+Becker port (esp32/fujinet-fast in the source).  The CoCo gets a Becker port
+at $FF41-$FF42, on a 1,000,000-baud UART on header pads 38 and 37 (FPGA
+pins 71 and 72), and FujiNet speaks DriveWire on it, much faster than on
+the bit-banger: boot FUJIDOSB2 (FujiDOS's Becker build for the CoCo 2) from
+CARTS and CONFIG to mount disks from TNFS servers.  The virtual printer
+stays.  The menu and everything else are as on the standard firmware.  See
+docs/fujinet.md in the source.
 """
 
 EDITIONS = {
     # edition: (bitstream, make target, zip prefix, title, text)
     "standard": ("coco2.fs", "", "", "", ""),
     "fujinet": ("coco2_fujinet.fs", " fujinet", "fujinet-", " FujiNet edition", FUJINET_TEXT),
-    "nanolink": ("coco2_nanolink.fs", " nanolink", "nanolink-", " NanoLink edition", NANOLINK_TEXT),
+    "fujifast": ("coco2_fujifast.fs", " fujifast", "fujifast-", " FujiNet Fast edition", FUJIFAST_TEXT),
 }
 
 
@@ -158,8 +158,8 @@ def main(argv=None):
     ap.add_argument("--out", default=os.path.join(ROOT, "release"),
                     help="folder for the zip (default: release/)")
     ap.add_argument("--edition", choices=tuple(EDITIONS), default="standard",
-                    help="fujinet or nanolink: that edition's bitstream, "
-                         "impl/pnr/coco2_fujinet.fs or coco2_nanolink.fs")
+                    help="fujinet or fujifast: that edition's bitstream, "
+                         "impl/pnr/coco2_fujinet.fs or coco2_fujifast.fs")
     a = ap.parse_args(argv)
     fs_name, target, prefix, ed_title, ed_text = EDITIONS[a.edition]
     FS = os.path.join(ROOT, "impl", "pnr", fs_name)

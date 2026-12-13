@@ -538,9 +538,40 @@ def gui():
                 setattr(s, field, bool(v) if isinstance(cur, bool) else v)
             return s
 
+    # The window's look, over the desktop theme's own colours (light or dark):
+    # the tabs down the left, cards with a soft edge, a server's state as a
+    # coloured pill, headings a little larger.
+    CSS = b"""
+    notebook.nano-tabs > header.left { background: alpha(@theme_fg_color, 0.03);
+        border-right: 1px solid alpha(@theme_fg_color, 0.10); }
+    notebook.nano-tabs > header.left > tabs > tab { padding: 7px 14px 7px 12px;
+        min-width: 120px; border: none; border-radius: 6px; margin: 1px 6px; }
+    notebook.nano-tabs > header.left > tabs > tab:checked {
+        background: alpha(@theme_selected_bg_color, 0.18); }
+    notebook.nano-tabs > header.left > tabs > tab:hover:not(:checked) {
+        background: alpha(@theme_fg_color, 0.06); }
+    notebook.nano-tabs > header.left > tabs > tab:checked label { font-weight: bold; }
+    frame.nano-card > border { border: 1px solid alpha(@theme_fg_color, 0.12);
+        border-radius: 8px; }
+    frame.nano-card { background: alpha(@theme_fg_color, 0.025); border-radius: 8px; }
+    label.nano-heading { font-size: 105%; }
+    label.nano-pill { border-radius: 999px; padding: 2px 12px; font-weight: bold; }
+    label.nano-pill-ok { background: #2ec27e; color: white; }
+    label.nano-pill-off { background: alpha(@theme_fg_color, 0.15); }
+    label.nano-pill-warn { background: #e5a50a; color: white; }
+    label.nano-pill-missing { background: #c01c28; color: white; }
+    """
+
+    def add_css():
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
     class Window(Gtk.ApplicationWindow):
         def __init__(self, app):
             super().__init__(application=app, title=APP_TITLE)
+            add_css()
             # 1000 x 900, or less on a smaller screen
             w, h = 1000, 900
             try:
@@ -595,15 +626,20 @@ def gui():
                             margin=12)
             self.add(outer)
 
-            # --- always in view: the machine and the card -----------------
+            # --- always in view: the machine and the card, on a card -------
             heads = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+            topcard = Gtk.Frame()
+            topcard.get_style_context().add_class("nano-card")
+            top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10)
+            topcard.add(top)
+            outer.pack_start(topcard, False, False, 0)
 
             def headed(text):
                 row = Gtk.Box(spacing=8)
                 lab = self.heading(text)
                 heads.add_widget(lab)
                 row.pack_start(lab, False, False, 0)
-                outer.pack_start(row, False, False, 0)
+                top.pack_start(row, False, False, 0)
                 return row
             row = headed("Machines")
             self.machine_label = Gtk.Label(xalign=0)
@@ -636,6 +672,9 @@ def gui():
             outer.pack_start(self.paned, True, True, 0)
             self.tabs = Gtk.Notebook()
             self.tabs.set_scrollable(True)
+            # the tabs as a list down the left, each an icon and a name
+            self.tabs.set_tab_pos(Gtk.PositionType.LEFT)
+            self.tabs.get_style_context().add_class("nano-tabs")
             self.paned.pack1(self.tabs, True, False)
 
             def page(title, tip=None):
@@ -648,7 +687,8 @@ def gui():
 
             # --- tab: what goes on the card ---------------------------------
             cardpage = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10)
-            self.tabs.append_page(cardpage, Gtk.Label(label="On the card"))
+            self.tabs.append_page(cardpage, self.tab_label(
+                "On the card", "What the next transfer puts on the card, and what is there"))
             head = Gtk.Box(spacing=6)
             head.pack_start(self.heading("What goes on the card"), False, False, 0)
             self.count_label = Gtk.Label(xalign=1)
@@ -910,14 +950,12 @@ def gui():
                 "TNFS", "The disks a FujiNet sees on a TNFS server: send yours there, "
                 "make its folders, sync both ways"))
 
-            # --- tab: DriveWire, the CoCo's disks over NanoLink ---------------------
-            import drivewire_page
-            self.drivewire_page = drivewire_page.DriveWirePage(self)
-            dw_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
-            dw_.pack_start(self.drivewire_page, True, True, 0)
-            self.tabs.append_page(dw_, self.tab_label(
-                "DriveWire", "The DriveWire server for the CoCo Nano's disks over NanoLink: "
-                "pyDriveWire, its drives, and the NanoLink bridge's WiFi"))
+            # --- tab: the servers on this computer: TNFS, CoCoAI -----------------
+            import servers_page
+            self.servers_page = servers_page.ServersPage(self)
+            page("Servers", "The TNFS server FujiNet reads disks from, and the CoCoAI "
+                 "server AICHAT talks to: see them and start or stop them").pack_start(
+                self.servers_page, False, False, 0)
 
             # --- tabs: the emulator, capturing from a real CoCo -----------------
             import ui_pages
@@ -966,7 +1004,7 @@ def gui():
             self.help_tab = self.tabs.append_page(self.help_page, self.tab_label(
                 "Help", "This program's help, and the whole Operator's Manual"))
             self.pages = (self.emu_page, self.capture_page, self.help_page, self.tnfs_page,
-                          self.drivewire_page)
+                          self.servers_page)
 
             # --- the log, under the tabs ----------------------------------------
             logbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -1071,11 +1109,33 @@ def gui():
                     "kind_tab": self.kind_tabs.get_current_page(),
                     "log": max(40, self.paned.get_allocated_height() - self.paned.get_position())}
 
+        TAB_ICONS = {"On the card": "media-flash-symbolic", "Folders": "folder-symbolic",
+                     "Options": "preferences-system-symbolic",
+                     "Sync": "emblem-synchronizing-symbolic",
+                     "TNFS": "folder-remote-symbolic", "Servers": "network-server-symbolic",
+                     "Emulator": "video-display-symbolic",
+                     "Capture": "audio-input-microphone-symbolic",
+                     "Board": "drive-harddisk-symbolic", "Help": "help-browser-symbolic"}
+
         def tab_label(self, title, tip=None):
-            lab = Gtk.Label(label=title)
+            """A tab in the list down the left: an icon and its name."""
+            box = Gtk.Box(spacing=8)
+            box.pack_start(Gtk.Image.new_from_icon_name(
+                self.TAB_ICONS.get(title, "folder-symbolic"), Gtk.IconSize.MENU), False, False, 0)
+            box.pack_start(Gtk.Label(label=title, xalign=0), True, True, 0)
+            box.set_name(title)
             if tip:
-                lab.set_tooltip_text(tip)
-            return lab
+                box.set_tooltip_text(tip)
+            box.show_all()
+            return box
+
+        def tab_named(self, name):
+            """The number of the tab called name (any case), or -1."""
+            for i in range(self.tabs.get_n_pages()):
+                lab = self.tabs.get_tab_label(self.tabs.get_nth_page(i))
+                if lab is not None and lab.get_name().lower() == name.lower():
+                    return i
+            return -1
 
         def show_help(self, sid):
             """The Help tab, at one of its pages."""
@@ -1093,6 +1153,7 @@ def gui():
         def heading(self, text):
             lab = Gtk.Label(xalign=0)
             lab.set_markup(f"<b>{GLib.markup_escape_text(text)}</b>")
+            lab.get_style_context().add_class("nano-heading")
             return lab
 
         def message(self, kind, text, secondary=None, buttons=Gtk.ButtonsType.OK):
@@ -2293,7 +2354,8 @@ def gui():
                 def move():
                     tab = os.environ.get("COCO2SD_SNAPSHOT_TAB")   # which tab it shows
                     if tab:
-                        win.tabs.set_current_page(int(tab))
+                        win.tabs.set_current_page(int(tab) if tab.isdigit()
+                                                  else win.tab_named(tab))
                     child = win.get_child()
                     win.remove(child)
                     off.add(child)

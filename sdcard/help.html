@@ -24,6 +24,8 @@ programs the board, runs the <b>emulator</b> on a simulated card, and
   <tr><td>Folders</td><td>The folders on this computer that go onto the card: cartridges, disks, tapes, and each CoCo's ROMs</td></tr>
   <tr><td>Options</td><td>How the card is written, each CoCo's settings file, and where printouts are saved</td></tr>
   <tr><td>Sync</td><td>What the last sync brought back from the card: disks the machine changed, tapes it recorded</td></tr>
+  <tr><td>TNFS</td><td>Your DISKS folder beside a TNFS server's folders: send disks to it, get them back, sync both ways (<a class="xref" href="#p-tnfs"></a>)</td></tr>
+  <tr><td>Servers</td><td>This computer's TNFS server and CoCoAI server (AICHAT's bridge and Ollama): see whether they run, Start and Stop them (<a class="xref" href="#p-servers"></a>)</td></tr>
   <tr><td>Emulator</td><td>The CoCo 2 or CoCo 3 in a window, on a simulated SD card made from the same folders (<a class="xref" href="#p-emu"></a>)</td></tr>
   <tr><td>Capture</td><td>Record a cartridge or a tape from a real CoCo and save it into your folders (<a class="xref" href="#p-cart"></a>, <a class="xref" href="#p-tape"></a>)</td></tr>
   <tr><td>Board</td><td>Flash the board's firmware — by default the latest release from GitHub, downloaded for you, or a firmware zip you choose — and the keyboard Pico; format a card</td></tr>
@@ -57,8 +59,9 @@ disks the FujiNet sees, and to move disks between the two.</p>
 
 <h4>The server</h4>
 <p>Type its name or address and its <b>Port</b> (16384 unless the server says
-otherwise), then <b>Connect</b>. Your own <code>tnfsd</code> on this computer is
-<code>127.0.0.1</code>. Most public servers are read only: sending, folders
+otherwise), then <b>Connect</b>. <b>This computer</b> fills in your own
+<code>tnfsd</code>, <code>127.0.0.1</code>, and connects; the <b>Servers</b> tab
+starts and stops it (<a class="xref" href="#p-servers"></a>). Most public servers are read only: sending, folders
 and deletes need a server of your own.</p>
 
 <h4>Sending and getting</h4>
@@ -102,37 +105,38 @@ is remembered), <code>coco tnfs --tnfs-push</code> for the way back, and
 <code>--tnfs-ls</code>, <code>--tnfs-mkdir</code>, <code>--tnfs-send</code>
 (<code>coco help</code>).</p>
 
-<h2 id="p-drivewire">DriveWire: disks over NanoLink</h2>
+<h2 id="p-servers">Servers: TNFS and CoCoAI</h2>
 
-<p class="lede">DriveWire is the CoCo's protocol for disks on another computer.
-The CoCo Nano reaches it over <b>NanoLink</b>: the NanoLink edition's Becker
-port and the board's ESP32 running the NanoLink bridge, over your WiFi. The
-<b>DriveWire</b> tab is the server on this PC. (TNFS, on its own tab, is
-FujiNet's file server: a different thing.)</p>
+<p class="lede">The <b>Servers</b> tab shows the servers on <b>this computer</b>,
+each on a card: a green <b>Running</b>, a grey <b>Stopped</b> or a red <b>Not
+installed</b>, what it serves, and <b>Start</b> and <b>Stop</b>. They keep
+running when the program is closed.</p>
 
-<h4>The server</h4>
-<p><b>Install pyDriveWire</b> once, then <b>Start server</b>. The line under it
-gives this PC's address and the port, 65504, for the bridge, and says whether
-the bridge is connected and how many bytes have gone each way. It stops when
-the program closes. A bridge that restarts (the Nano switched off and on) is
-taken back by itself.</p>
+<h4>The TNFS server</h4>
+<p><code>tnfsd</code>, the server FujiNet reads disks from. The card shows the
+folder it serves, how many files are in it, and this computer's address: put
+that address in a host slot in FujiNet's CONFIG. <b>Stop</b> asks first, since
+a FujiNet with a disk mounted from it loses that disk. When tnfsd is a systemd
+unit (<code>tnfsd.service</code>), <b>Start when I log in</b> starts it with
+your desktop. <b>Open the folder</b> shows its files.</p>
 
-<h4>The drives</h4>
-<p>Choose a disk on the left and a drive on the right, then <b>← Put in
-drive</b> (or double-click the disk); <b>Eject</b> empties one. While the
-server runs, the change is made at once. <b>New blank disk…</b> makes an empty
-Disk BASIC disk; <b>Save as default</b> keeps the drives for next time. Keep a
-disk in <b>drive 0</b>: every drive is reached through it, so with it empty
-the others do not answer either.</p>
-
-<h4>The NanoLink bridge</h4>
-<p><b>Find</b> looks for it; its state is read from its own page, and
-<b>Open its page</b> opens it. <b>Set the bridge's WiFi, server and
-transport</b> sends it new settings (<b>This PC</b> fills in the server). The
-WiFi password goes to the bridge only and is never saved here. On the
-CoCo&nbsp;2, put <b>HDB-DOS 1.4 BECKER COCO 2</b> in CARTS, pick it and hold
-reset; <code>DIR</code> then lists drive 0. The Operator's Manual has the whole
-setup, and what to do when it does not work.</p>
+<h4>The CoCoAI server</h4>
+<p>The PC end of <b>AICHAT</b>, the CoCo's AI chat over FujiNet (the
+<code>cocoai</code> project in your home folder): its bridge,
+<code>bridge/aichat_bridge.py</code> on port <b>8642</b>, and <b>Ollama</b>,
+which runs the model. <b>Start</b> starts Ollama if it is not already running,
+then the bridge; <b>Stop</b> stops the bridge, and Ollama too if Start started
+it. The card shows the <b>address for AICHAT</b> (this computer's, port 8642:
+give it with <code>/host</code> if AICHAT was built for another) and
+whether Ollama runs. The <b>Model</b> dropdown lists the models Ollama
+has; choose one while the server runs and the bridge restarts on it at once
+(stopped, it is used from the next Start). <code>llama3.1:8b</code> answers
+better, <code>llama3.2:3b</code> about twice as fast. Its last entry,
+<b>Download another model…</b>, offers others with their sizes (or type any
+name from ollama.com/library) and downloads it, its progress in the log;
+it is then in the dropdown. A bridge started from a
+terminal with <code>bridge/start.sh</code> shows as running, but is stopped
+there, with Ctrl-C.</p>
 
 <h2 id="p-emu">The emulator</h2>
 

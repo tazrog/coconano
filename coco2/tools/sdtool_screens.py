@@ -27,7 +27,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "..", "sdcard", "nano_sdcard.py")
 OUT = os.path.join(ROOT, "..", "docs", "img", "sdtool")
-TABS = ["card", "folders", "options", "sync", "board"]
+# picture name -> the tab it shows, by the tab's name (not its place)
+# (not Servers: it would show this computer's own address and folders)
+TABS = {"card": "On the card", "folders": "Folders", "options": "Options",
+        "sync": "Sync", "board": "Board"}
 
 
 def disk(path, files):
@@ -106,7 +109,7 @@ def main():
     home = tempfile.mkdtemp(prefix="sdtool_screens_")
     stage(home, romdir)
     os.makedirs(OUT, exist_ok=True)
-    for i, name in enumerate(TABS):
+    for name, tab in TABS.items():
         # broadwayd does not survive its client leaving, so one per picture
         bw = subprocess.Popen(["broadwayd", ":7"], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL)
@@ -114,7 +117,7 @@ def main():
         out = os.path.join(OUT, f"{name}.png")
         env = dict(os.environ, HOME=home, GTK_THEME="Adwaita:light",
                    GDK_BACKEND="broadway", BROADWAY_DISPLAY=":7",
-                   COCO2SD_SNAPSHOT=out, COCO2SD_SNAPSHOT_TAB=str(i),
+                   COCO2SD_SNAPSHOT=out, COCO2SD_SNAPSHOT_TAB=tab,
                    COCO2SD_SNAPSHOT_SIZE="1000x760", COCO2SD_SNAPSHOT_CARD="SD card")
         subprocess.run([sys.executable, APP], env=env, cwd=home, timeout=90,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

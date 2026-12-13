@@ -87,7 +87,12 @@ class TNFSPage(Gtk.Box):
         self.port.set_text(str(ts["port"] or tnfs.DEFAULT_PORT))
         self.port.set_tooltip_text(f"UDP port, {tnfs.DEFAULT_PORT} unless the server says")
         row.pack_start(self.port, False, False, 0)
+        self.local_btn = _button(
+            "This computer", "This computer's own TNFS server (the Servers tab starts "
+            "and stops it): 127.0.0.1, port 16384", self.use_local)
+        row.pack_start(self.local_btn, False, False, 0)
         self.connect_btn = _button("Connect", "List the server's folders", self.go_home)
+        self.connect_btn.get_style_context().add_class("suggested-action")
         row.pack_start(self.connect_btn, False, False, 0)
         for e in (self.host, self.port):
             e.connect("changed", lambda *_: self.save())
@@ -273,11 +278,18 @@ class TNFSPage(Gtk.Box):
     def set_busy(self, busy):
         self.update_sensitive()
 
+    def use_local(self):
+        """This computer's TNFS server, listed.  tnfsd listens on IPv4 alone,
+        so 127.0.0.1 rather than localhost."""
+        self.host.set_text("127.0.0.1")
+        self.port.set_text(str(tnfs.DEFAULT_PORT))
+        self.go_home()
+
     def update_sensitive(self):
         free = not self.win.busy and not self.working
         online = free and self.listed
         chosen = self.remote_chosen()
-        for w in (self.host, self.port, self.connect_btn, self.path, self.folder,
+        for w in (self.host, self.port, self.connect_btn, self.local_btn, self.path, self.folder,
                   self.pull_btn, self.push_btn):
             w.set_sensitive(free)
         self.send_btn.set_sensitive(online and bool(self.local_chosen_rows()))

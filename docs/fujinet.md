@@ -31,12 +31,11 @@ card (see [`sdcard/README.md`](../sdcard/README.md#disks-from-a-tnfs-server)).
 > proved: the CoCo 3 edition at 115,200, and a built REV 7 board (ordered
 > 2026-12-11). The bench list at the end still applies to both.
 
-> **NanoLink** is the other thing the same DevKitC can do, instead of
-> FujiNet: the NanoLink edition's Becker port over WiFi to a DriveWire server
-> on your PC (the SD card program's **DriveWire** tab), with its own bridge
-> firmware on the DevKitC in FujiNet's place, and no change to the board.
-> HDB-DOS's Becker build then reads your DISKS folder. No CONFIG, TNFS or
-> FujiNet devices while it runs. See [`nanolink.md`](nanolink.md).
+> **FujiNet Fast** runs the same FujiNet on a Becker port at 1,000,000 baud
+> instead of the bit-banger: a firmware edition of its own and a patched
+> FujiNet build, the same board. See [FujiNet Fast](#fujinet-fast) below.
+> (NanoLink, a bridge from that port to a DriveWire server on the PC, was
+> tried and is archived in [`archive/nanolink`](../archive/nanolink).)
 
 ## How it fits together
 
@@ -463,28 +462,27 @@ local `tnfsd` (host `127.0.0.1`). Not tried: the CoCo 3 at 115,200. Setting
 it up is in [`coco2/emu/README.md`](../coco2/emu/README.md#fujinet) and the
 Operator's Manual's FujiNet part.
 
-## FujiNet over NanoLink
+## FujiNet Fast
 
-FujiNet can also run on the NanoLink edition's **Becker port**, a hardware
-UART at **1,000,000 baud** (see [`nanolink.md`](nanolink.md)), instead of the
+FujiNet can also run on the FujiNet Fast edition's **Becker port**, a hardware
+UART at **1,000,000 baud** (`src/io/becker_uart.v`), instead of the
 bit-banger at 57,600. It is still FujiNet's own firmware, with CONFIG, TNFS,
 the network device, clock and printer, on the same DevKitC and the same two
 pins. Nothing on the board changes, and JP1 does nothing in this mode.
 
-| | Bit-banger (above) | Over NanoLink |
+| | Bit-banger (above) | FujiNet Fast |
 |---|---|---|
-| The Nano | the FujiNet edition (`make flash-fujinet`) | the NanoLink edition (`make flash-nanolink`) |
-| The DevKitC | FujiNet's `fujinet-coco-devkitc` | FujiNet patched for NanoLink: [`esp32/fujinet-nanolink`](../esp32/fujinet-nanolink) |
+| The Nano | the FujiNet edition (`make flash-fujinet`) | the FujiNet Fast edition (`make flash-fujifast`) |
+| The DevKitC | FujiNet's `fujinet-coco-devkitc` | FujiNet patched for the Becker port: [`esp32/fujinet-fast`](../esp32/fujinet-fast) |
 | The line | PIA1 PA1/PB0, the CPU timing each bit, 57,600 | the Becker port, `$FF41`-`$FF42`, 1,000,000, 8N1, a 256-byte FIFO |
 | The DOS | `FUJIDOS2.CCC` | `FUJIDOSB2.CCC`, FujiDOS's Becker build for the CoCo 2 |
 | The printer | off: PA1 carries DriveWire | on, as on the standard firmware |
 
-**The firmware.** [`esp32/fujinet-nanolink/build.sh`](../esp32/fujinet-nanolink/build.sh)
+**The firmware.** [`esp32/fujinet-fast/build.sh`](../esp32/fujinet-fast/build.sh)
 fetches FujiNet's source (12 December 2026, `ac4c676`, or `--latest`),
-applies `fujinet-nanolink.patch` and builds it. Nothing goes upstream. The
-patch adds a board, `fujinet-coco-nanolink`: the DevKitC's pin map (UART 2,
-IO33 in, IO21 out, both inverted, as the NanoLink bridge and
-`becker_uart.v` have them) at `FORCE_UART_BAUD=1000000`, the speed of
+applies `fujinet-fast.patch` and builds it. Nothing goes upstream. The
+patch adds a board, `fujinet-coco-nanofast`: the DevKitC's pin map (UART 2,
+IO33 in, IO21 out, both inverted, as `becker_uart.v` has them) at `FORCE_UART_BAUD=1000000`, the speed of
 FujiNet's own Becker cartridge build. It also leaves two pins REV 7 does not
 wire unarmed:
 
@@ -494,8 +492,8 @@ wire unarmed:
   float under an interrupt.
 
 **GPIO 14** is FujiNet's own fix (#2034): its DevKitC pin map gives the
-safe-reset button no pin. Flashing it and going back to the NanoLink bridge
-are in [`esp32/fujinet-nanolink/README.md`](../esp32/fujinet-nanolink/README.md).
+safe-reset button no pin. Flashing it, and going back to the bit-banger,
+are in [`esp32/fujinet-fast/README.md`](../esp32/fujinet-fast/README.md).
 
 **FujiDOS for the CoCo 2's Becker port.** FujiDOS's Becker ROM is built for
 the CoCo 3 only. `apps/fujidos/build.sh` also builds `FUJIDOSB2.CCC`
@@ -507,9 +505,9 @@ speed survives disk access. It needs none of the slow-downs.
 **How much faster**, in the emulator: the same FujiNet-PC, the same disk
 (CHOMP's, from a TNFS server on the same PC), FujiDOS on each path, timed in
 the CoCo's own seconds from the first DriveWire byte to the last
-(`coco2/emu/test_nanolink.py`):
+(the emulator's `--nanolink` Becker port, `coco2/emu/test_fujifast.py`):
 
-| | Bit-banger, 57,600 | NanoLink, 1,000,000 | |
+| | Bit-banger, 57,600 | FujiNet Fast, 1,000,000 | |
 |---|---|---|---|
 | `DIR` | 0.15 s | 0.03 s | 4.4× |
 | `RUN"CHOMP"` (loader and CHOMPD.DAT) | 23.7 s | 4.8 s | 4.9× |

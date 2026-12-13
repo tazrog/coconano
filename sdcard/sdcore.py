@@ -3235,7 +3235,7 @@ class Firmware:
     bitstream: str        # its name inside the zip
     platform: str = ""    # the machine it is: a PLATFORMS key, "" if unknown
     uf2: str = ""         # the Pico keyboard firmware inside it, if any
-    edition: str = ""     # "6309", "fujinet" or "nanolink" for those editions, else ""
+    edition: str = ""     # "6309", "fujinet" or "fujifast" for those editions, else ""
 
     def label(self):
         """What to call it: 'CoCo 3', or 'CoCo 3 6309 edition'."""
@@ -3325,14 +3325,18 @@ def _zip_version(name):
 # 3's 6309 edition (coco3/Makefile: make 6309) is the same machine with an
 # HD6309, flashed from the same profile.  The FujiNet editions (make fujinet,
 # both machines) put the bit-banger on the REV 7 board's ESP32-DevKitC, and
-# the NanoLink editions (make nanolink, both machines) a Becker port on a UART to
-# the same DevKitC running the NanoLink bridge.
+# the FujiNet Fast editions (make fujifast, both machines) a Becker port on a
+# 1,000,000-baud UART to the same DevKitC.  Their zips were once named
+# "nanolink", and those are still known as FujiNet Fast.
 EDITION_PREFIXES = {"coco2": {"coco2nano-fujinet-firmware-": "fujinet",
-                              "coco2nano-nanolink-firmware-": "nanolink"},
+                              "coco2nano-fujifast-firmware-": "fujifast",
+                              "coco2nano-nanolink-firmware-": "fujifast"},
                     "coco3": {"coco3nano-6309-firmware-": "6309",
                               "coco3nano-fujinet-firmware-": "fujinet",
-                              "coco3nano-nanolink-firmware-": "nanolink"}}
-EDITION_NAMES = {"6309": "6309", "fujinet": "FujiNet", "nanolink": "NanoLink"}
+                              "coco3nano-fujifast-firmware-": "fujifast",
+                              "coco3nano-nanolink-firmware-": "fujifast"}}
+EDITION_NAMES = {"6309": "6309", "fujinet": "FujiNet", "fujifast": "FujiNet Fast",
+                 "nanolink": "FujiNet Fast"}
 
 
 def zip_edition(name):

@@ -1,13 +1,13 @@
-diff --git a/build-platforms/platformio-fujinet-coco-nanolink.ini b/build-platforms/platformio-fujinet-coco-nanolink.ini
+diff --git a/build-platforms/platformio-fujinet-coco-nanofast.ini b/build-platforms/platformio-fujinet-coco-nanofast.ini
 new file mode 100644
 index 000000000..6889bc8f2
 --- /dev/null
-+++ b/build-platforms/platformio-fujinet-coco-nanolink.ini
++++ b/build-platforms/platformio-fujinet-coco-nanofast.ini
 @@ -0,0 +1,23 @@
 +[fujinet]
 +build_platform = BUILD_COCO
 +build_bus      = DRIVEWIRE
-+build_board    = fujinet-coco-nanolink
++build_board    = fujinet-coco-nanofast
 +
 +[env]
 +upload_port = /dev/ttyUSB0
@@ -15,17 +15,17 @@ index 000000000..6889bc8f2
 +monitor_port = /dev/ttyUSB0
 +monitor_speed = 460800
 +
-+; The CoCo Nano REV 7 board's DevKitC, on the FPGA's NanoLink Becker port:
++; The CoCo Nano REV 7 board's DevKitC, on the FPGA's FujiNet Fast Becker port:
 +; the DevKitC build's pins (UART 2, IO33 in, IO21 out, both inverted) at
 +; 1,000,000 baud, the Becker cartridge build's speed.
-+[env:fujinet-coco-nanolink]
++[env:fujinet-coco-nanofast]
 +platform = espressif32@${fujinet.esp32_platform_version}
 +platform_packages = ${fujinet.esp32_platform_packages}
 +board = fujinet-v1-8mb
 +build_type = debug
 +build_flags =
 +    ${env.build_flags}
-+    -D PINMAP_COCO_NANOLINK
++    -D PINMAP_COCO_NANOFAST
 +    -D FORCE_UART_BAUD=1000000
 diff --git a/include/pinmap/coco_devkitc.h b/include/pinmap/coco_devkitc.h
 index cac22d9c6..5f65b2a2b 100644
@@ -34,8 +34,8 @@ index cac22d9c6..5f65b2a2b 100644
 @@ -1,5 +1,19 @@
  /* FujiNet Hardware Pin Mapping */
  
-+#ifdef PINMAP_COCO_NANOLINK
-+// The CoCo Nano's REV 7 board, with the FPGA's NanoLink edition: the DevKitC
++#ifdef PINMAP_COCO_NANOFAST
++// The CoCo Nano's REV 7 board, with the FPGA's FujiNet Fast edition: the DevKitC
 +// in its headers, DriveWire on the FPGA's Becker port at 1,000,000 baud
 +// (FORCE_UART_BAUD) on the same two wires as the DevKitC build, IO33 in and
 +// IO21 out, inverted.  The board wires nothing else to the ESP32 but SVP and

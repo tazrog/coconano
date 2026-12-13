@@ -147,7 +147,7 @@ and power; what is different about it is in
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
   <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> twice cold</td></tr>
   <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
-  <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers — see the <b>FujiNet Build &amp; Wiring Guide</b>. Or the <b>NanoLink bridge</b>, with the NanoLink edition's Becker port: DriveWire disks from the PC over WiFi, served by the SD card program's DriveWire tab (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
+  <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers — see the <b>FujiNet Build &amp; Wiring Guide</b>. Or <b>FujiNet Fast</b>, the same FujiNet on the FujiNet Fast edition's Becker port at 1,000,000 baud (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
   <tr><td>Board</td><td>REV 7: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
   <tr><td>Case</td><td>Printed in two halves, top and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
@@ -190,9 +190,9 @@ Its own parts list is in <a class="xref" href="#s-bb"></a>.</i></p>
 </table>
 
 <h4>FujiNet</h4>
-<p>The DevKitC's supply, its speed jumper and the jumper's resistors. The
-NanoLink bridge uses the same DevKitC and the same parts; it does not need
-the jumper. D1 and
+<p>The DevKitC's supply, its speed jumper and the jumper's resistors. FujiNet
+Fast uses the same DevKitC and the same parts; it does not need the jumper.
+D1 and
 R13–R15 lie flat <b>under</b> the DevKitC, so they go on before its headers.</p>
 <table class="qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
@@ -754,10 +754,10 @@ all of them. Which one to load depends on what the DevKitC runs:</p>
   <tr><th>Edition</th><th>Build</th><th>Flash</th><th>Firmware zip</th><th>For</th></tr>
   <tr><td>Standard</td><td><code>make</code></td><td><code>make flash</code></td><td><code>coco2nano-firmware-…</code></td><td>No DevKitC, or one that is not used</td></tr>
   <tr><td>FujiNet</td><td><code>make fujinet</code></td><td><code>make flash-fujinet</code></td><td><code>coco2nano-fujinet-firmware-…</code></td><td>The DevKitC running FujiNet: the serial port goes to it</td></tr>
-  <tr><td>NanoLink</td><td><code>make nanolink</code></td><td><code>make flash-nanolink</code></td><td><code>coco2nano-nanolink-firmware-…</code></td><td>The DevKitC running the NanoLink bridge: a Becker port at <code>$FF41</code>–<code>$FF42</code>, a 1,000,000-baud UART on pins 71 and 72</td></tr>
+  <tr><td>FujiNet Fast</td><td><code>make fujifast</code></td><td><code>make flash-fujifast</code></td><td><code>coco2nano-fujifast-firmware-…</code></td><td>The DevKitC running FujiNet Fast: a Becker port at <code>$FF41</code>–<code>$FF42</code>, a 1,000,000-baud UART on pins 71 and 72</td></tr>
 </table>
 <p>(<code>coco3…</code> in <code>coco3/</code>.) <code>make sram-fujinet</code> and
-<code>make sram-nanolink</code> try one until power-off. The SD card program's
+<code>make sram-fujifast</code> try one until power-off. The SD card program's
 <b>Flash Nano…</b> offers each edition by name. The edition and the
 DevKitC's firmware must match: mismatched, nothing is damaged, but nothing
 useful gets through.</p>
@@ -823,30 +823,26 @@ the build that is there, without building.</p>
   rule that originally shipped never worked.</p>
 </div>
 
-<h3 class="sec" id="s-esp32">Programming the ESP32: FujiNet or the NanoLink bridge</h3>
-<p>The DevKitC runs one of two firmwares, with no change to the board:
-nothing is added, moved or cut for either, and JP1 is FujiNet's alone.</p>
+<h3 class="sec" id="s-esp32">Programming the ESP32: FujiNet or FujiNet Fast</h3>
+<p>The DevKitC runs FujiNet in one of two builds, with no change to the board:
+nothing is added, moved or cut for either, and JP1 is the bit-banger&#8217;s
+alone.</p>
 <table class="two">
   <tr><th>Firmware</th><th>What it gives</th></tr>
-  <tr><td><b>FujiNet</b></td><td>FujiNet itself: CONFIG, TNFS servers, its network device, clock and printer, over the CoCo's serial port. Built and flashed as the <b>FujiNet Build &amp; Wiring Guide</b> says (<code>./build.sh -cbuf</code>: the program and its file system). With the FujiNet edition</td></tr>
-  <tr><td><b>NanoLink bridge</b></td><td>A plain link: the NanoLink edition's Becker port to a DriveWire server on the PC over WiFi (or the DevKitC's USB port). HDB-DOS's Becker build then reads disks from the PC. No CONFIG, TNFS or FujiNet devices. With the NanoLink edition</td></tr>
+  <tr><td><b>FujiNet</b></td><td>FujiNet itself: CONFIG, TNFS servers, its network device, clock and printer, over the CoCo's serial port at 57,600 (CoCo&nbsp;2) or 115,200 (CoCo&nbsp;3). Built and flashed as the <b>FujiNet Build &amp; Wiring Guide</b> says (<code>./build.sh -cbuf</code>: the program and its file system). With the FujiNet edition and <code>FUJIDOS2.CCC</code></td></tr>
+  <tr><td><b>FujiNet Fast</b></td><td>The same FujiNet on a Becker port at 1,000,000 baud: FujiNet&#8217;s source with a small patch, in <code>esp32/fujinet-fast</code>. With the FujiNet Fast edition and <code>FUJIDOSB2.CCC</code> (FujiDOS&#8217;s Becker build for the CoCo&nbsp;2)</td></tr>
 </table>
 <p>Flash it with the board <b>unpowered</b> and the case open, the DevKitC's
-own USB to the PC. The NanoLink bridge is in <code>esp32/nanolink</code> and
-builds with PlatformIO, the same install that builds FujiNet:</p>
-<pre><code>cd esp32/nanolink
-pio run -t upload --upload-port /dev/ttyUSB0
-pio device monitor -p /dev/ttyUSB0      # its log, 115,200 baud</code></pre>
-<p>If an upload will not start, hold <b>BOOT</b>, press and release
-<b>EN</b>, then release BOOT. The bridge writes its own partition table and
-program; FujiNet's file system is left where it is, but the DevKitC is not a
-FujiNet again until FujiNet is flashed again, with both its uploads. Flash a
-bridge built on or after 12 December 2026: earlier ones could connect to the
-server and then pass nothing.</p>
-<p>The bridge's first setup (its own WiFi network, <b>NanoLink-XXXX</b>), the
-server on the PC and what to do when it does not work are in the
-Operator&#8217;s Manual&#8217;s NanoLink section, and in
-<code>docs/nanolink.md</code>.</p>
+own USB to the PC. FujiNet Fast builds with PlatformIO, the same install that
+builds FujiNet:</p>
+<pre><code>cd esp32/fujinet-fast
+./build.sh                              # FujiNet fetched, patched, built: build/out</code></pre>
+<p>then the four files in <code>build/out</code> go on with
+<code>esptool.py</code>, at the addresses its README gives. If an upload will
+not start, hold <b>BOOT</b>, press and release <b>EN</b>, then release BOOT.
+The edition, the DevKitC&#8217;s build and the DOS must match; the
+Operator&#8217;s Manual&#8217;s FujiNet Fast section has them side by side, and
+<code>docs/fujinet.md</code> the details.</p>
 
 <h3 class="sec" id="s-pico">Programming the keyboard bridge</h3>
 

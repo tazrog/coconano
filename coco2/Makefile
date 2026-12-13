@@ -14,7 +14,7 @@ GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(SYS
 
 .PHONY: all roms clean flash sram firmware report sim check monitor flash-monitor sram-monitor
 .PHONY: fujinet sram-fujinet flash-fujinet report-fujinet firmware-fujinet
-.PHONY: nanolink sram-nanolink flash-nanolink report-nanolink firmware-nanolink
+.PHONY: fujifast sram-fujifast flash-fujifast report-fujifast firmware-fujifast
 
 all: impl/pnr/coco2.fs
 
@@ -118,48 +118,48 @@ report-fujinet:
 	@python3 -c "s=open('impl/pnr/coco2_fujinet.rpt.txt').read();\
 	print(s[s.find('Resource Usage Summary'):][:1200])"
 
-# The NanoLink edition: the same machine with a Becker port at $FF41-$FF42
-# on a 1,000,000-baud UART on the same two pins (FPGA 71 and 72), for an
-# ESP32-DevKitC running the NanoLink bridge to a DriveWire server on a PC.
-# impl/pnr/coco2_nanolink.fs.  See ../docs/nanolink.md.  Made the way the
+# The FujiNet Fast edition: the same machine with a Becker port at
+# $FF41-$FF42 on a 1,000,000-baud UART on the same two pins (FPGA 71 and
+# 72), for an ESP32-DevKitC running FujiNet built for it (esp32/fujinet-fast).
+# impl/pnr/coco2_fujifast.fs.  See ../docs/fujinet.md.  Made the way the
 # FujiNet edition is, from build.tcl and coco2.cst, with
-# src/edition_nanolink.v (NANOLINK and FUJI_PINS) and the FujiNet edition's
+# src/edition_fujifast.v (BECKER and FUJI_PINS) and the FujiNet edition's
 # two pins (constraints/fujinet.cst).  The virtual printer stays.
-nanolink: impl/pnr/coco2_nanolink.fs
+fujifast: impl/pnr/coco2_fujifast.fs
 
-sram-nanolink: nanolink
-	FS=impl/pnr/coco2_nanolink.fs ./tools/flash.sh sram
+sram-fujifast: fujifast
+	FS=impl/pnr/coco2_fujifast.fs ./tools/flash.sh sram
 
-flash-nanolink: nanolink
-	FS=impl/pnr/coco2_nanolink.fs ./tools/flash.sh flash
+flash-fujifast: fujifast
+	FS=impl/pnr/coco2_fujifast.fs ./tools/flash.sh flash
 
-build/coco2_nanolink.cst: constraints/coco2.cst constraints/fujinet.cst
+build/coco2_fujifast.cst: constraints/coco2.cst constraints/fujinet.cst
 	@mkdir -p build
 	cat constraints/coco2.cst constraints/fujinet.cst > $@
 
-build_nanolink.tcl: build.tcl Makefile
-	sed -e 's|^add_file -type verilog \./src/edition\.v$$|add_file -type verilog ./src/edition.v\nadd_file -type verilog ./src/edition_nanolink.v|' \
-	    -e 's|^add_file -type cst \./constraints/coco2\.cst$$|add_file -type cst ./build/coco2_nanolink.cst|' \
-	    -e 's|^set_option -output_base_name coco2$$|set_option -output_base_name coco2_nanolink|' \
-	    -e '1s|$$| -- NANOLINK EDITION (made from build.tcl by the Makefile: do not edit)|' \
+build_fujifast.tcl: build.tcl Makefile
+	sed -e 's|^add_file -type verilog \./src/edition\.v$$|add_file -type verilog ./src/edition.v\nadd_file -type verilog ./src/edition_fujifast.v|' \
+	    -e 's|^add_file -type cst \./constraints/coco2\.cst$$|add_file -type cst ./build/coco2_fujifast.cst|' \
+	    -e 's|^set_option -output_base_name coco2$$|set_option -output_base_name coco2_fujifast|' \
+	    -e '1s|$$| -- FUJINET FAST EDITION (made from build.tcl by the Makefile: do not edit)|' \
 	    build.tcl > $@
-	grep -q edition_nanolink $@ && grep -q coco2_nanolink.cst $@ && grep -q 'base_name coco2_nanolink$$' $@
+	grep -q edition_fujifast $@ && grep -q coco2_fujifast.cst $@ && grep -q 'base_name coco2_fujifast$$' $@
 
-impl/pnr/coco2_nanolink.fs: $(RTL) src/edition_nanolink.v build_nanolink.tcl \
-                   build/coco2_nanolink.cst constraints/coco2.sdc \
+impl/pnr/coco2_fujifast.fs: $(RTL) src/edition_fujifast.v build_fujifast.tcl \
+                   build/coco2_fujifast.cst constraints/coco2.sdc \
                    src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex \
                    src/video/charrom_init.vh
 	cp src/mem/rom_basic.hex src/video/charrom.hex src/sd/menu_text.hex .
 	python3 tools/check_states.py
-	$(GW_ENV) $(GW_SH) build_nanolink.tcl
-	test impl/pnr/coco2_nanolink.fs -nt build_nanolink.tcl
-	python3 tools/make_firmware.py --edition nanolink
+	$(GW_ENV) $(GW_SH) build_fujifast.tcl
+	test impl/pnr/coco2_fujifast.fs -nt build_fujifast.tcl
+	python3 tools/make_firmware.py --edition fujifast
 
-firmware-nanolink: nanolink
-	python3 tools/make_firmware.py --edition nanolink
+firmware-fujifast: fujifast
+	python3 tools/make_firmware.py --edition fujifast
 
-report-nanolink:
-	@python3 -c "s=open('impl/pnr/coco2_nanolink.rpt.txt').read();\
+report-fujifast:
+	@python3 -c "s=open('impl/pnr/coco2_fujifast.rpt.txt').read();\
 	print(s[s.find('Resource Usage Summary'):][:1200])"
 
 src/video/charrom_init.vh: src/video/charrom.hex tools/gen_charrom_init.py

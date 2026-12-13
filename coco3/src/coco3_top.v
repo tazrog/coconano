@@ -86,9 +86,9 @@ module coco3_top (
 `ifdef FUJI_PINS
     // Two header pins to the REV 7 board's ESP32-DevKitC.  The FujiNet
     // edition (src/edition_fujinet.v) puts the bit-banger serial port on
-    // them, for FujiNet (docs/fujinet.md); the NanoLink edition
-    // (src/edition_nanolink.v) a Becker port's UART, for the NanoLink bridge
-    // (docs/nanolink.md).
+    // them, for FujiNet (docs/fujinet.md); the FujiNet Fast
+    // edition (src/edition_fujifast.v) a Becker port's UART, for FujiNet at
+    // 1,000,000 baud.
     output wire        fuji_tx,      // pin 71, pad 38: the CoCo's serial out
     input  wire        fuji_rx,      // pin 72, pad 37: the CoCo's serial in
 `endif
@@ -629,9 +629,9 @@ module coco3_top (
     // The CoCo 2 Nano's extended memory port (mem/xmem_port.v), above the
     // disk controller's registers; the FDC is not selected for it.
     wire sel_xmem   = sel_cts && (cpu_addr[4:2] == 3'b100);  // $FF50-$FF53
-`ifdef NANOLINK
-    // The NanoLink edition's Becker port, $FF41-$FF42 (docs/nanolink.md):
-    // DriveWire on a 1,000,000-baud UART to the ESP32's NanoLink bridge.
+`ifdef BECKER
+    // The FujiNet Fast edition's Becker port, $FF41-$FF42 (docs/fujinet.md):
+    // DriveWire on a 1,000,000-baud UART to FujiNet on the ESP32.
     // The disk controller decodes only $FF40 and $FF48-$FF4B, so it loses
     // nothing; the 32K cartridge bank latch below is kept off it.
     wire sel_becker = sel_cts && (cpu_addr[4:0] == 5'h01 || cpu_addr[4:0] == 5'h02);

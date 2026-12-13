@@ -2,7 +2,7 @@
 # build.sh -- FujiDOS with the CoCo 2 speed fix, for the CoCo Nano's FujiNet.
 #
 #   ./build.sh            -> build/FUJIDOS2.CCC (CoCo 2), build/FUJIDOS1.CCC (CoCo 1)
-#                            and build/FUJIDOSB.CCC (Becker port, for NanoLink)
+#                            and build/FUJIDOSB.CCC (Becker port, for FujiNet Fast)
 #   ./build.sh CARTS_DIR  -> the same, copied into that CARTS folder too
 #
 # FujiDOS (github.com/RichStephens/fujidos-coco) is HDB-DOS with FujiNet's
@@ -34,7 +34,7 @@ make -s fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco1.rom fujidos.rom
 cp fujidos-bitbanger-coco2.rom "$B/FUJIDOS2.CCC"
 cp fujidos-bitbanger-coco1.rom "$B/FUJIDOS1.CCC"
 cp fujidos.rom "$B/FUJIDOSB.CCC"          # Becker port: unchanged by the patch
-# The Becker port on a CoCo 2 (the NanoLink edition's, at $FF41-$FF42):
+# The Becker port on a CoCo 2 (the FujiNet Fast edition's, at $FF41-$FF42):
 # FujiDOS's Makefile builds its Becker ROM only for the CoCo 3 (Level=2).
 # Level=1 with BECKER takes only the patch's SEND change, that a command no
 # longer sets the CoCo 2 to normal speed for good, and the NANO banner; the

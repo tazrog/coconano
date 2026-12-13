@@ -58,7 +58,7 @@ COCO3Only/
 # made from build.tcl by the Makefile (make 6309, make fujinet)
 build_6309.tcl
 build_fujinet.tcl
-build_nanolink.tcl
+build_fujifast.tcl
 
 # the reference CPUs, built from an XRoar tree (sim/cpu/README.md)
 sim/cpu/ref6809

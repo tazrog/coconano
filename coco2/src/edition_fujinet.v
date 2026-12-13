@@ -7,7 +7,7 @@
 //               (header pad 38), FPGA pin 72 (pad 37) into PIA1 PB0
 //   NO_PRINTER  the virtual printer (/PRINTS): PA1 carries DriveWire here,
 //               which it would file on the card as print jobs
-//   FUJI_PINS   the two pins (the NanoLink edition has them too)
+//   FUJI_PINS   the two pins (the FujiNet Fast edition has them too)
 `define FUJINET
 `define FUJI_PINS
 `define NO_PRINTER

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// NanoLink: a Becker port on a hardware UART (the NanoLink edition only)
+// A Becker port on a hardware UART (the FujiNet Fast edition only)
 // ---------------------------------------------------------------------------
 // The CoCo sees the Becker port that XRoar, VCC and the CoCo3FPGA give
 // DriveWire, and that HDB-DOS's and NitrOS-9's Becker drivers poll:
@@ -10,8 +10,8 @@
 //          write: a byte for the line.
 //
 // Behind it is a UART on the two header pins the FujiNet edition uses for
-// the bit-banger (FPGA 71 out, 72 in), to an ESP32 running the NanoLink
-// bridge (esp32/nanolink), which carries the bytes to a DriveWire server.
+// the bit-banger (FPGA 71 out, 72 in), to the ESP32 running FujiNet
+// built for it (esp32/fujinet-fast), which speaks DriveWire on it.
 //
 // 1,000,000 baud, 8N1: 27 MHz / 27, an exact divisor (921,600 would be
 // 29.3 clocks a bit, 1.7% off at 29).  A byte is 10 us on the line.

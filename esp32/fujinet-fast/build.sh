@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh -- FujiNet for the CoCo Nano's NanoLink edition: FujiNet's own
+# build.sh -- FujiNet for the CoCo Nano's FujiNet Fast edition: FujiNet's own
 # firmware, built for the REV 7 board's ESP32-DevKitC on the FPGA's Becker
 # port at 1,000,000 baud instead of the bit-banger at 57,600 (README.md).
 #
@@ -8,13 +8,13 @@
 #   ./build.sh --latest   the same from FujiNet's newest source instead
 #
 # FujiNet's source is fetched into build/ and never committed here: this
-# folder holds only fujinet-nanolink.patch and this script.  Nothing is
+# folder holds only fujinet-fast.patch and this script.  Nothing is
 # flashed: README.md says how.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO=https://github.com/FujiNetWIFI/fujinet-firmware.git
 COMMIT=ac4c67662dea99575d94f516b60fa0bb54120547     # 12 December 2026, tested
-ENV=fujinet-coco-nanolink
+ENV=fujinet-coco-nanofast
 B="$HERE/build"
 SRC="$B/fujinet-firmware"
 OUT="$B/out"
@@ -31,9 +31,9 @@ fi
 cd "$SRC"
 git fetch -q origin
 git checkout -q -f "$COMMIT"
-rm -f build-platforms/platformio-$ENV.ini          # made by the patch
-git apply "$HERE/fujinet-nanolink.patch"
-echo "FujiNet $(git rev-parse --short HEAD), patched for NanoLink"
+rm -f build-platforms/platformio-fujinet-coco-nano*.ini   # made by the patch
+git apply "$HERE/fujinet-fast.patch"
+echo "FujiNet $(git rev-parse --short HEAD), patched for FujiNet Fast"
 
 rm -f platformio.local.ini                         # made again just below
 ./build.sh -s "$ENV" </dev/null >/dev/null        # writes platformio.local.ini

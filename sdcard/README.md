@@ -10,14 +10,13 @@ its own:
 - **Capture** — cartridges and tapes from a **real CoCo**, through a USB sound
   adapter: record, decode, and save as a `.CCC`, a `.CAS`, or a file added to
   a disk, each into the folder the card wants it in
-- **DriveWire** — the CoCo's disks from your DISKS folder over **NanoLink**
-  (the NanoLink edition and the ESP32 bridge): pyDriveWire, installed and run
-  for you, its drives filled from DISKS and swapped while it runs, and the
-  bridge's WiFi ([The DriveWire tab](#the-drivewire-tab-disks-over-nanolink))
+  ([Capture](#capture-cartridges-and-tapes-from-a-real-coco)).
 - **TNFS** — the disks a **FujiNet** sees: your DISKS folder beside a TNFS
   server's folders, to send disks there, make and tidy its folders, and sync
   both ways ([The TNFS tab](#the-tnfs-tab-a-servers-disks-for-the-fujinet))
-  ([Capture](#capture-cartridges-and-tapes-from-a-real-coco)).
+- **Servers** — this computer's **TNFS server** (tnfsd) and its **CoCoAI
+  server** (AICHAT's bridge and Ollama): whether each runs, and Start and
+  Stop ([The Servers tab](#the-servers-tab-tnfs-and-cocoai))
 - **Help** — the program's own pages (`help.html`), then the whole
   Operator's Manual, read from `docs/operator_manual.html`, with search.
 
@@ -131,10 +130,12 @@ in the folder chooser: it is not scanned or copied, and the preview says so
 first, until another folder is chosen on the **Folders** tab
 (`sdcore.folder_problem`).
 
-The window has the machine and the card at the top, always in view, and the
-rest in tabs: **On the card** (what the transfer will do), **Folders**,
-**Options** (with the machine's settings and the printouts),
-(CoCo 2), **Sync**, **TNFS**, and **Board** (flashing, and formatting a card). The log is under the tabs: drag
+The window has the machines and the card at the top, always in view, and the
+rest in a list of tabs down the left, each with its icon: **On the card**
+(what the transfer will do), **Folders**, **Options** (with the machines'
+settings and the printouts), **Sync**, **TNFS**, **Servers**, **Emulator**,
+**Capture**, **Board** (flashing, and formatting a card) and **Help**. It
+follows the desktop's light or dark theme. The log is under the tabs: drag
 the line between them to give either more room. The window remembers its
 size, the log's height and the tab it was on.
 
@@ -329,37 +330,42 @@ coco tnfs --tnfs-send ~/disks/game.dsk ~/disks/GAMES --tnfs-to /coco/mine
                                                            # differing ones skipped unless --tnfs-replace
 ```
 
-### The DriveWire tab: disks over NanoLink
+### The Servers tab: TNFS and CoCoAI
 
-DriveWire is the CoCo's disk protocol; **NanoLink** is how the CoCo Nano
-reaches it: the NanoLink edition's Becker port, and the board's ESP32 running
-the NanoLink bridge over WiFi ([`docs/nanolink.md`](../docs/nanolink.md)).
-The **DriveWire** tab is the PC end. (TNFS, on the TNFS tab, is FujiNet's
-file server: a different thing, with nothing shared.)
+Servers that run on **this computer**, each on a card of its own: what it is
+doing (a green **Running**, a grey **Stopped**, a red **Not installed**),
+what it serves, and **Start** and **Stop** (`servers.py`,
+`servers_page.py`). The state is read again every few seconds. Closing the
+program leaves both as they are.
 
-- **DriveWire server**: **Install pyDriveWire** once (git and python3; the
-  same install and commit as `esp32/nanolink/pc/nanolink-server.sh`), then
-  **Start server**. It runs as a child of the program, `--hdbdos`, and stops
-  with it. The line under it gives this PC's address and the port (65504) for
-  the bridge, and whether the bridge is connected, from where, and the bytes
-  each way.
-- **Drives**: DISKS on the left, the drive slots on the right (0-3; **Add a
-  drive** for more). **← Put in drive** (or double-click a disk), **Eject**,
-  **New blank disk…**. While it runs, a change reaches pyDriveWire at once
-  (`dw disk insert`/`eject` on its console). **Save as default** keeps the
-  drives (`"nanolink"` in the settings) for the next start. Keep a disk in
-  **drive 0**: `--hdbdos` reaches every drive through it, so with it empty
-  the others do not answer either (shown in red).
-- **The NanoLink bridge**: **Find**, its state read from its own page,
-  **Open its page**, and its WiFi, server and transport sent to its `/save`.
-  The WiFi password goes to the bridge only, never into the settings.
+- **TNFS server**: tnfsd, which FujiNet reads disks from. When it is the
+  systemd user unit `tnfsd.service` (as set up for `~/FUJISD`), Start and
+  Stop are `systemctl --user start`/`stop`, and **Start when I log in** is
+  `enable`/`disable`; the folder is read from the unit. With no unit,
+  Start runs `tnfsd FOLDER` itself (the folder is `"servers"` →
+  `"tnfs_folder"` in the settings, `~/FUJISD` unless set) and Stop ends that
+  process. Stop asks first: a FujiNet loses a disk it has mounted. The card
+  shows this computer's address, for a host slot in FujiNet's CONFIG, and
+  **Open the folder**. On the TNFS tab, **This computer** lists it
+  (`127.0.0.1`: tnfsd listens on IPv4 only).
+- **CoCoAI server**: the PC end of AICHAT, the CoCo's AI chat over FujiNet
+  (`~/cocoai`, `"servers"` → `"cocoai_dir"`): its bridge,
+  `bridge/aichat_bridge.py`, up when port 8642 answers `AICHAT bridge OK`,
+  and Ollama (`~/.local/ollama/bin/ollama`, or on PATH), up when
+  `http://127.0.0.1:11434/api/version` answers. Start starts Ollama if it is
+  not answering (its systemd unit if it has one, else `ollama serve` here),
+  then the bridge with the chosen **Model** (`"ai_model"`; `llama3.1:8b`
+  unless set); Stop ends the bridge, and Ollama if this program started it.
+  The Model dropdown lists Ollama's models, read again with the state;
+  chosen while running, the bridge restarts on it at once. Its last entry,
+  **Download another model…**, runs `ollama pull NAME` (a list of small and
+  large ones with their sizes, `servers.SUGGESTED_MODELS`, or any name),
+  its progress in the log. A bridge started from a terminal
+  (`bridge/start.sh`) shows as running and is stopped there. The card gives
+  the address for AICHAT, this computer's on port 8642.
 
-The bridge connects to a relay in the program, and pyDriveWire listens
-behind it on a private port. A bridge that restarts (the Nano switched off
-and on) opens a new connection without closing the old; the relay takes the
-new one and closes the old, so pyDriveWire starts afresh. Nothing to restart.
-Stop a `nanolink-server.sh` first: only one server can have the port. The
-emulator's `--nanolink` (localhost:65504) reaches the tab's server too.
+A server this program starts without systemd writes its log and process id
+to `~/.local/state/coconano/`, so a later run can still stop it.
 
 ### One card, two machines
 
@@ -695,7 +701,7 @@ python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync
 python3 tests/test_capture.py   # a cartridge as tape audio decoded and saved, disks, help, the emulator's card
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
-python3 tests/test_nanolink.py  # NanoLink's relay, the pyDriveWire console, the bridge's page
+python3 tests/test_servers.py   # the Servers tab's tnfsd and CoCoAI server, against a fake systemctl and stand-ins
 python3 test_tnfs.py            # the TNFS client against a small server of its own (reads and writes), the syncs' rules, send and get
 ```
 
@@ -763,7 +769,7 @@ missing; nothing else here depends on them.
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for both machines, firmware |
 | `tnfs.py`, `test_tnfs.py` | a TNFS client (UDP, standard library only; reads, writes, folders), the syncs with DISKS/TNFS both ways, and send/get with their checks |
 | `tnfs_page.py` | the window's TNFS tab: DISKS beside the server's folders |
-| `nanolink.py`, `drivewire_page.py` | NanoLink's PC end and the DriveWire tab: pyDriveWire as a child process behind a relay that takes the bridge's newest connection, its drives, and the bridge's page ([`docs/nanolink.md`](../docs/nanolink.md)) |
+| `servers.py`, `servers_page.py` | the Servers tab: tnfsd and the CoCoAI server (AICHAT's bridge and Ollama), their state, Start and Stop (systemd units, or processes of its own) |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |

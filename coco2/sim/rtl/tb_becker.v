@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// tb_becker.v -- the NanoLink edition's Becker port, becker_uart.v
+// tb_becker.v -- the FujiNet Fast edition's Becker port, becker_uart.v
 // ---------------------------------------------------------------------------
 // The CPU side is driven as the 6809 drives it (address and data held, the
 // access completing on an e_falling pulse); the line side by a model UART

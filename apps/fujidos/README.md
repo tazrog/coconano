@@ -94,8 +94,8 @@ out of the CoCo 1 and 2 builds and R0 now survives disk access too. The CoCo 3
 build is unchanged. The lower 8K had 72 bytes free, and the patch leaves about
 one.
 
-**The Becker port on a CoCo 2**, `FUJIDOSB2.CCC`, for FujiNet over NanoLink
-(`esp32/fujinet-nanolink`): FujiDOS's Makefile builds its Becker ROM
+**The Becker port on a CoCo 2**, `FUJIDOSB2.CCC`, for FujiNet Fast
+(`esp32/fujinet-fast`): FujiDOS's Makefile builds its Becker ROM
 (`fujidos.rom`, `FUJIDOSB.CCC` here) only for the CoCo 3, with `Level=2`.
 `build.sh` also builds it with `Level=1` and `BECKER`. The two differ only in
 the banner and in `SEND`, which on a CoCo 3 sets double speed and on a CoCo 1

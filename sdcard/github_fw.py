@@ -58,8 +58,8 @@ CHOICES = [("coco2", "", "CoCo 2"), ("coco3", "", "CoCo 3"),
            ("coco3", "6309", "CoCo 3, 6309 edition"),
            ("coco2", "fujinet", "CoCo 2, FujiNet edition"),
            ("coco3", "fujinet", "CoCo 3, FujiNet edition"),
-           ("coco2", "nanolink", "CoCo 2, NanoLink edition"),
-           ("coco3", "nanolink", "CoCo 3, NanoLink edition")]
+           ("coco2", "fujifast", "CoCo 2, FujiNet Fast edition"),
+           ("coco3", "fujifast", "CoCo 3, FujiNet Fast edition")]
 
 
 def _token():

@@ -152,17 +152,17 @@ docs/fujinet.md in the source for setting up the DevKitC.
 """
 
 
-NANOLINK_TEXT = """
-The NanoLink edition
---------------------
-For the REV 7 board with an ESP32-DevKitC running the NanoLink bridge
-(esp32/nanolink in the source), not FujiNet.  The CoCo has a Becker port at
-$FF41-$FF42 on a 1,000,000-baud UART on header pads 38 and 37 (FPGA pins
-71 and 72), and the bridge carries it over WiFi to a DriveWire server on a
-PC (pyDriveWire, or DriveWire 4): boot a Becker DriveWire DOS (HDB-DOS's
-Becker build) or NitrOS-9 with its Becker drivers from CARTS.  The
-bit-banger, the virtual printer, the menu and everything else are as on the
-standard firmware.  See docs/nanolink.md in the source.
+FUJIFAST_TEXT = """
+The FujiNet Fast edition
+------------------------
+For the REV 7 board with its ESP32-DevKitC running FujiNet built for the
+Becker port (esp32/fujinet-fast in the source).  The CoCo has a Becker port
+at $FF41-$FF42 on a 1,000,000-baud UART on header pads 38 and 37 (FPGA pins
+71 and 72), and FujiNet speaks DriveWire on it, much faster than on the
+bit-banger: boot FujiDOS's Becker build (FUJIDOSB) from CARTS and CONFIG to
+mount disks from TNFS servers.  The bit-banger, the virtual printer, the
+menu and everything else are as on the standard firmware.  See
+docs/fujinet.md in the source.
 """
 
 
@@ -170,8 +170,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", default=os.path.join(ROOT, "release"),
                     help="folder for the zip (default: release/)")
-    ap.add_argument("--edition", choices=("standard", "6309", "fujinet", "nanolink"), default="standard",
-                    help="6309, fujinet, nanolink: impl/pnr/coco3_<edition>.fs")
+    ap.add_argument("--edition", choices=("standard", "6309", "fujinet", "fujifast"), default="standard",
+                    help="6309, fujinet, fujifast: impl/pnr/coco3_<edition>.fs")
     a = ap.parse_args(argv)
     ed = a.edition != "standard"
     FS = os.path.join(ROOT, "impl", "pnr", f"coco3_{a.edition}.fs" if ed else "coco3.fs")
@@ -202,12 +202,12 @@ def main(argv=None):
     if ed:
         manifest["edition"] = a.edition
     ed_title = {"6309": " 6309 edition", "fujinet": " FujiNet edition",
-                "nanolink": " NanoLink edition"}.get(a.edition, "")
+                "fujifast": " FujiNet Fast edition"}.get(a.edition, "")
     title = f"CoCo 3 Nano{ed_title} firmware {version}"
     readme = README.format(version=version, rule="=" * len(title), built=when.strftime("%-d %B %Y %H:%M"),
                            device=manifest["device"], ed_title=ed_title,
                            ed_text={"6309": ED6309_TEXT, "fujinet": FUJINET_TEXT,
-                                     "nanolink": NANOLINK_TEXT}.get(a.edition, ""))
+                                     "fujifast": FUJIFAST_TEXT}.get(a.edition, ""))
 
     os.makedirs(a.out, exist_ok=True)
     out = os.path.join(a.out, f"coco3nano-{a.edition + '-' if ed else ''}firmware-{version}.zip")
