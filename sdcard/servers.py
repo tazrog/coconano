@@ -475,6 +475,79 @@ class CoCoAIServer:
         p.wait()
         return (0, f"{model} downloaded") if p.returncode == 0 else (p.returncode, last or "it failed")
 
+    # --- the AICHAT disk -----------------------------------------------------
+    def bridge_addresses(self):
+        """What the AICHAT disk can be built to call: this computer's
+        addresses on the bridge's port."""
+        return [f"{a}:{self.port}" for a in local_addresses()]
+
+    @staticmethod
+    def check_bridge(addr):
+        """"" (no bridge: Pollinations), or host:port that fits AICHAT's
+        40-character HOST_MAX -> None, else what is wrong with it."""
+        if addr == "":
+            return None
+        host, _, port = addr.rpartition(":")
+        if not host or not port.isdigit() or not 0 < int(port) < 65536:
+            return "the address must be host:port, as 192.168.1.20:8642"
+        if len(addr) > 40 or any(c in addr for c in " \"'\\$`"):
+            return "the address is too long, or has a space or quote in it"
+        return None
+
+    def build_disk(self, addr, dests, progress=None):
+        """Build cocoai's aichat.dsk with the bridge at addr (make
+        BRIDGE=addr), check the address is in the program, and copy the disk
+        into each folder in dests as AICHAT.DSK (one there that differs is
+        kept as AICHAT.DSK~).  -> (rc, text, [paths written])."""
+        why = self.check_bridge(addr)
+        if why:
+            return 1, why, []
+        top = os.path.expanduser(self.s["cocoai_dir"])
+        if not os.path.isfile(os.path.join(top, "Makefile")):
+            return 1, f"there is no cocoai project in {top}", []
+        env = dict(os.environ)
+        env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
+        try:
+            p = subprocess.Popen(["make", "BRIDGE=" + addr, "aichat.dsk"], cwd=top, env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 stdin=subprocess.DEVNULL, text=True)
+        except OSError as e:
+            return 1, f"make: {e}", []
+        tail = []
+        for line in p.stdout:
+            line = line.rstrip()
+            tail = (tail + [line])[-6:]
+            if progress and line:
+                progress(line)
+        if p.wait() != 0:
+            return 1, "the build failed: " + " / ".join(tail[-3:]), []
+        dsk, binf = os.path.join(top, "aichat.dsk"), os.path.join(top, "aichat.bin")
+        if not os.path.isfile(dsk):
+            return 1, "the build made no aichat.dsk", []
+        prog = open(binf, "rb").read() if os.path.isfile(binf) else b""
+        if addr and addr.encode() not in prog:
+            return 1, f"aichat.bin does not hold {addr}: the build did not take it", []
+        data = open(dsk, "rb").read()
+        written = []
+        for d in dests:
+            os.makedirs(d, exist_ok=True)
+            out = os.path.join(d, "AICHAT.DSK")
+            if os.path.isfile(out):
+                if open(out, "rb").read() == data:
+                    written.append(out)
+                    continue
+                os.replace(out, out + "~")
+            tmp = out + ".partial"
+            with open(tmp, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, out)
+            written.append(out)
+        to = addr or "Pollinations (no bridge)"
+        return 0, f"AICHAT.DSK built for {to}" + (
+            ": " + ", ".join(written) if written else f" (in {top})"), written
+
     def stop(self):
         said = []
         if self.child.pid():

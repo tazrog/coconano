@@ -99,6 +99,105 @@ class ServerCard(Gtk.Frame):
 
         self.spinner = Gtk.Spinner()
         row.pack_start(self.spinner, False, False, 0)
+        self.disk_widgets = []
+        if isinstance(server, servers.CoCoAIServer):
+            self.disk_section(box)
+
+    # --- the CoCoAI card's AICHAT disk -----------------------------------------
+    def disk_section(self, box):
+        """Build the CoCo's AICHAT disk with the bridge's address in it."""
+        sep = Gtk.Separator()
+        sep.set_margin_top(4)
+        box.pack_start(sep, False, False, 0)
+        head = Gtk.Label(xalign=0)
+        head.set_markup("<b>The AICHAT disk</b>")
+        box.pack_start(head, False, False, 0)
+        note = Gtk.Label(xalign=0, wrap=True)
+        note.set_markup(
+            "<small>AICHAT.DSK, the CoCo's side: built from the cocoai project "
+            "with the address it calls in it, then put where the CoCo finds it. "
+            "On the CoCo, <tt>RUN\"AUTOEXEC\"</tt> starts it; "
+            "<tt>/HOST ip:port</tt> changes the address until it quits.</small>")
+        note.get_style_context().add_class("dim-label")
+        box.pack_start(note, False, False, 0)
+        ds = servers.settings(self.page.win.conf)
+
+        grid = Gtk.Grid(column_spacing=10, row_spacing=6)
+        grid.attach(Gtk.Label(label="Bridge address", xalign=0), 0, 0, 1, 1)
+        self.addr = Gtk.ComboBoxText.new_with_entry()
+        self.addr.set_hexpand(True)
+        self.addr.set_tooltip_text(
+            "The bridge AICHAT calls, host:port: this computer on port 8642 when "
+            "the CoCoAI server above runs here, or another computer's. Clear it "
+            "for none: AICHAT then uses Pollinations over the internet, slow "
+            "and rate-limited, with no PC.")
+        for a in self.server.bridge_addresses():
+            self.addr.append(a, a)
+        self.addr.append("", "none: Pollinations, no PC")
+        saved = ds.get("aichat_bridge")
+        if saved is None:
+            self.addr.set_active(0)
+        elif not self.addr.set_active_id(saved):
+            self.addr.get_child().set_text(saved)
+        grid.attach(self.addr, 1, 0, 1, 1)
+        self.to_disks = Gtk.CheckButton(label="Put it in my DISKS folder (onto the SD card at the next transfer)")
+        self.to_disks.set_active(ds.get("aichat_to_disks", True))
+        grid.attach(self.to_disks, 0, 1, 2, 1)
+        self.to_tnfs = Gtk.CheckButton(label="Put it in the TNFS server's folder (for FujiNet's CONFIG)")
+        self.to_tnfs.set_active(ds.get("aichat_to_tnfs", True))
+        grid.attach(self.to_tnfs, 0, 2, 2, 1)
+        box.pack_start(grid, False, False, 0)
+
+        row = Gtk.Box(spacing=8)
+        self.build_btn = Gtk.Button(label="Build AICHAT.DSK")
+        self.build_btn.get_style_context().add_class("suggested-action")
+        self.build_btn.set_tooltip_text("make BRIDGE=address in the cocoai project, "
+                                        "then copy the disk; one that differs is kept as AICHAT.DSK~")
+        self.build_btn.connect("clicked", lambda *_: self.build_disk())
+        row.pack_start(self.build_btn, False, False, 0)
+        self.built = Gtk.Label(xalign=0, wrap=True)
+        self.built.get_style_context().add_class("dim-label")
+        row.pack_start(self.built, True, True, 0)
+        box.pack_start(row, False, False, 0)
+        self.disk_widgets = [self.addr, self.to_disks, self.to_tnfs, self.build_btn]
+
+    def disk_address(self):
+        a = self.addr.get_active_id()
+        if a is None:
+            a = self.addr.get_child().get_text().strip()
+        return a
+
+    def build_disk(self):
+        addr = self.disk_address()
+        why = self.server.check_bridge(addr)
+        if why:
+            self.page.win.message(Gtk.MessageType.WARNING, "That bridge address will not do", why)
+            return
+        dests = []
+        if self.to_disks.get_active():
+            try:
+                import sdcore
+                dests.append(sdcore.profile_sources(self.page.win.conf["profiles"]["coco2"],
+                                                    "coco2", need=("disk",))["disk"])
+            except (OSError, KeyError, ValueError) as e:
+                self.page.win.log(f"Servers: no DISKS folder for AICHAT.DSK: {e}")
+        if self.to_tnfs.get_active():
+            tn = self.page.cards[0].status
+            folder = tn.detail if tn and tn.detail else servers.settings(self.page.win.conf)["tnfs_folder"]
+            dests.append(folder)
+        conf = self.page.win.conf.setdefault("servers", {})
+        conf.update({"aichat_bridge": addr, "aichat_to_disks": self.to_disks.get_active(),
+                     "aichat_to_tnfs": self.to_tnfs.get_active()})
+        self.page.win.save_conf()
+        log = self.page.win.log
+        self.built.set_text("Building…")
+
+        def work():
+            rc, out, written = self.server.build_disk(
+                addr, dests, lambda l: GLib.idle_add(log, "Servers: make: " + l))
+            GLib.idle_add(self.built.set_text, out if rc == 0 else "Not built: " + out)
+            return rc, out
+        self.run_job("disk", work, "Building AICHAT.DSK for " + (addr or "Pollinations"))
 
     def show_status(self, st):
         self.status = st
@@ -259,6 +358,8 @@ class ServerCard(Gtk.Frame):
         self.boot.set_sensitive(not self.working)
         if self.model is not None:
             self.model.set_sensitive(not self.working)
+        for w in self.disk_widgets:
+            w.set_sensitive(not self.working)
         self.spinner.set_visible(self.working)
         (self.spinner.start if self.working else self.spinner.stop)()
 

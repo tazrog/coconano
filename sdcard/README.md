@@ -364,6 +364,16 @@ program leaves both as they are.
   (`bridge/start.sh`) shows as running and is stopped there. The card gives
   the address for AICHAT, this computer's on port 8642.
 
+  **The AICHAT disk**, under it, builds the CoCo's side: `make
+  BRIDGE=host:port aichat.dsk` in the cocoai project (`~/.local/bin` on the
+  PATH for cmoc and decb), with this computer's address on the bridge's
+  port, any typed in, or none (Pollinations). It checks the address is in
+  `aichat.bin`, then copies the disk as `AICHAT.DSK` into the DISKS folder
+  (the next transfer puts it on the card) and the TNFS server's folder,
+  each one a tick (`"aichat_bridge"`, `"aichat_to_disks"`,
+  `"aichat_to_tnfs"` in the settings); a copy there that differs is kept as
+  `AICHAT.DSK~` (`CoCoAIServer.build_disk`).
+
 A server this program starts without systemd writes its log and process id
 to `~/.local/state/coconano/`, so a later run can still stop it.
 

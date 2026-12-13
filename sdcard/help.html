@@ -138,6 +138,19 @@ it is then in the dropdown. A bridge started from a
 terminal with <code>bridge/start.sh</code> shows as running, but is stopped
 there, with Ctrl-C.</p>
 
+<h4>The AICHAT disk</h4>
+<p>Under the CoCoAI card, <b>The AICHAT disk</b> builds the CoCo's side,
+<code>AICHAT.DSK</code>, from the cocoai project with the <b>bridge address</b>
+in it: this computer's address on port 8642, chosen from the list, or any
+<i>host:port</i> typed in (another computer running the bridge). Choose
+<i>none</i> for a disk that uses Pollinations over the internet instead, with
+no PC. <b>Build AICHAT.DSK</b> runs the project's <code>make</code> and copies
+the disk into your <b>DISKS</b> folder, so the next transfer puts it on the
+SD card, and into the <b>TNFS server's folder</b>, so FujiNet's CONFIG can
+mount it; either can be unticked. A copy there that differs is kept as
+<code>AICHAT.DSK~</code>. On the CoCo, <code>RUN"AUTOEXEC"</code> starts it,
+and <code>/HOST ip:port</code> changes the address until it quits.</p>
+
 <h2 id="p-emu">The emulator</h2>
 
 <p class="lede">The <b>Emulator</b> tab runs the CoCo Nano emulator — the

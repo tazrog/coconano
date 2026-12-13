@@ -229,6 +229,40 @@ check(a.stop()[0] == 1, "a bridge started elsewhere: Stop says to stop it there"
 term.terminate()
 term.wait()
 
+# --- the AICHAT disk, from a stand-in cocoai project ------------------------
+with open(os.path.join(cocoai, "Makefile"), "w") as f:
+    f.write("BRIDGE ?= 1.1.1.1:8642\n"
+            "aichat.dsk: FORCE\n"
+            "\t@echo Bridge: $(BRIDGE)\n"
+            "\t@[ \"$(BRIDGE)\" != 6.6.6.6:1 ] || exit 2\n"
+            "\tprintf 'PROG %s' '$(BRIDGE)' > aichat.bin\n"
+            "\tprintf 'DISK %s' '$(BRIDGE)' > aichat.dsk\n"
+            "FORCE:\n")
+a = servers.CoCoAIServer(servers.settings(aconf))
+check(a.check_bridge("") is None and a.check_bridge("192.168.1.20:8642") is None,
+      "an address is host:port, or none (Pollinations)")
+check(a.check_bridge("192.168.1.20") and a.check_bridge("h:99999") and
+      a.check_bridge("x" * 40 + ":1") and a.check_bridge("a b:1"),
+      "no port, a bad port, too long for AICHAT, or a space: refused")
+d1, d2 = os.path.join(tmp, "DISKS"), os.path.join(tmp, "FUJISD")
+os.makedirs(d2)
+open(os.path.join(d2, "AICHAT.DSK"), "w").write("an older one")
+lines = []
+rc, out, written = a.build_disk("192.168.1.20:8642", [d1, d2], lines.append)
+check(rc == 0 and open(os.path.join(d1, "AICHAT.DSK")).read() == "DISK 192.168.1.20:8642",
+      f"make BRIDGE=address, and the disk into DISKS ({out})")
+check(open(os.path.join(d2, "AICHAT.DSK")).read() == "DISK 192.168.1.20:8642" and
+      open(os.path.join(d2, "AICHAT.DSK~")).read() == "an older one",
+      "and into the TNFS folder, the older one kept as AICHAT.DSK~")
+check("Bridge: 192.168.1.20:8642" in lines, "make's output comes line by line")
+rc, out, _ = a.build_disk("6.6.6.6:1", [d1])
+check(rc != 0 and open(os.path.join(d1, "AICHAT.DSK")).read() == "DISK 192.168.1.20:8642",
+      "a failed build copies nothing")
+check(a.build_disk("", [d1])[0] == 0 and open(os.path.join(d1, "AICHAT.DSK")).read() == "DISK ",
+      "no address: built for Pollinations")
+nocoai = servers.CoCoAIServer(servers.settings({"servers": {"cocoai_dir": os.path.join(tmp, "none")}}))
+check(nocoai.build_disk("1.2.3.4:5", [d1])[0] == 1, "no cocoai project: nothing built")
+
 import shutil  # noqa: E402
 shutil.rmtree(tmp, ignore_errors=True)
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
