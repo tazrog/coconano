@@ -113,16 +113,16 @@ next1:
 
     // 2. Shift and the key in the SAME report, released in the next: still ".
     rep_t same[] = { {0, SHIFT, {K_2}}, {3, 0, {0}} };
-    { mat_t m = run(same, 2, 20, 0); check(bit(m, 34) && bit(m, 55), "Shift and 2 in one report, 3 ms tap"); }
+    { mat_t m = run(same, 2, HOLD_MS - 5, 0); check(bit(m, 34) && bit(m, 55), "Shift and 2 in one report, 3 ms tap"); }
 
     // 3. Key before Shift, as a PC sees it: unshifted.
     rep_t late[] = { {0, 0, {K_2}}, {4, SHIFT, {K_2}}, {30, 0, {0}} };
-    { mat_t m = run(late, 3, 20, 0); check(bit(m, 34) && !bit(m, 55), "2 then Shift is a plain 2 while new"); }
+    { mat_t m = run(late, 3, HOLD_MS - 5, 0); check(bit(m, 34) && !bit(m, 55), "2 then Shift is a plain 2 while new"); }
 
     // 4. Shift held on into the next key: that key goes down shifted, as on a PC.
     //    Then a plain key right behind a shifted one waits its turn.
-    rep_t roll[] = { {0, SHIFT, {K_2}}, {15, SHIFT, {0}}, {20, 0, {0}}, {22, 0, {K_A}}, {60, 0, {0}} };
-    { mat_t m = run(roll, 5, 24, 0);
+    rep_t roll[] = { {0, SHIFT, {K_2}}, {8, SHIFT, {0}}, {10, 0, {0}}, {12, 0, {K_A}}, {60, 0, {0}} };
+    { mat_t m = run(roll, 5, 14, 0);
       check(!bit(m, 1), "a plain A waits while the shifted 2 is still new"); }
     { mat_t m = run(roll, 5, 10 + HOLD_MS + 1, 0);
       check(bit(m, 1) && !bit(m, 55), "then goes in without SHIFT"); }
@@ -145,7 +145,7 @@ next1:
           typing_tick(now);
           int b = bit(show(0, now), 1);
           if (!b && prev) ups++;
-          if (!b && ups == 1 && k == 4) gaps++;
+          if (!b && ups == 1) gaps++;      // from the first release to the second press
           prev = b;
       }
       check(ups == 2, "AA typed fast reaches the CoCo as two presses");

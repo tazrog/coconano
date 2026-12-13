@@ -89,7 +89,14 @@
 // Shift it was typed with; see "Typing" below for why and how these were
 // measured.  HOLD_MS is also the most a keystroke can wait behind another
 // that needs the opposite Shift.
-#define HOLD_MS     40
+// 2026-12-13: HOLD_MS 40 -> 20.  Dungeons of Daggorath, typed at speed,
+// dragged behind the fingers: a repeated key could not start again until the
+// last had its full 40 ms and GAP_MS up after it, and the strokes queued.  20
+// is still past Color BASIC's ~15 ms (key, then SHIFT) and past one 60 Hz
+// frame, for a game that reads the keyboard once a frame.  GAP_MS stays at
+// 20 for the same frame: a key up for less than one could be missed, and a
+// doubled letter would come out single.
+#define HOLD_MS     20
 #define GAP_MS      20           // the same key pressed again: up this long first
 #define MAX_STROKES 16
 
@@ -291,8 +298,8 @@ static int nat_pos(uint8_t usage) { return NAT1[usage] ? NAT1[usage] - 1 : -1; }
 //     that one has had its HOLD_MS, and one on the same CoCo key waits until
 //     the key has been up for GAP_MS, so a doubled letter is two presses.
 //
-// Nothing waits unless typing is fast enough to overlap, and then by 40 ms at
-// most.  Both layouts are worked out from the same strokes, [0] natural and
+// Nothing waits unless typing is fast enough to overlap, and then by HOLD_MS
+// (20 ms) at most.  Both layouts are worked out from the same strokes, [0] natural and
 // [1] modern, because both frames go out and the FPGA picks.
 // ---------------------------------------------------------------------------
 typedef struct {
@@ -938,10 +945,18 @@ static bool kbd_any(void) {
 // where a CoCo has them.  CLEAR held plus a key stands in for the F keys
 // a CoCo 2 keyboard does not have (see km_poll).
 //
-// On the CoCo Nano board those GPIOs are not connected: the columns read
-// high through their pull-ups and no key is ever seen, so one firmware still
-// serves both boards.
+// On the CoCo Nano board those GPIOs are not connected, and the scan is OFF
+// (KM_ENABLE 0, 2026-12-13).  A Pico reseated after flashing came back with
+// SHIFT stuck, numbers typing as symbols and ENTER lost, with the same
+// firmware that had worked, and a build without the scan cured it: one of
+// its pins read as a key held, most likely a column touching ground (GP6,
+// the first, sits beside one; it would hold 1, UP, DOWN and SHIFT).  No Nano
+// board has the matrix, so the scan can only ever see a fault.  Set KM_ENABLE to 1 for the archived Full CoCo
+// board; the code below is unchanged and its tests still run.
 // ---------------------------------------------------------------------------
+#ifndef KM_ENABLE
+#define KM_ENABLE    0
+#endif
 #define KM_SETTLE_US 10
 #define KM_DEBOUNCE  5             // scans (1 ms apart) a change must hold
 #define KM_CLEAR_MS  400           // CLEAR held alone this long goes to the CoCo
@@ -1221,7 +1236,7 @@ int main(void) {
     tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT);   // as a PC leaves it
     tuh_init(BOARD_TUH_RHPORT);
 
-    km_init();
+    if (KM_ENABLE) km_init();          // else its pins are left as they reset: inputs, untouched
     uint32_t next = board_millis(), pad_next = next, led_at = next, km_next = next;
     bool led = false;
     uint8_t sent[32] = {0};
@@ -1231,7 +1246,7 @@ int main(void) {
         kbd_boot_switch();
 
         uint32_t now = board_millis();
-        if (now != km_next) {               // the built-in keyboard, every 1 ms
+        if (KM_ENABLE && now != km_next) {  // the built-in keyboard, every 1 ms
             km_next = now;
             if (km_poll(now)) {
                 kbd_update(now);

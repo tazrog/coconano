@@ -33,9 +33,17 @@ GP6-GP12 and GP16-GP22 with pull-ups, a diode per switch. `keymatrix.h`
 (generated for the Full CoCo, a full-keyboard board design that is now
 archived and no longer part of this project) gives each switch the HID usage
 of the PC key that does its job, so the switches are merged into the same
-boot report as any USB keyboard and nothing else changes. On the CoCo Nano
-board those pins are unconnected and read as no keys, so this code is
-idle there. `run_tests.sh` tests it (`test_matrix.c`).
+boot report as any USB keyboard and nothing else changes. `run_tests.sh`
+tests it (`test_matrix.c`).
+
+**The scan is off** (`KM_ENABLE 0`, since 2026-12-13). The CoCo Nano boards
+leave those pins unconnected, so the scan can only ever see a fault. On
+2026-12-13 a Pico reseated after flashing came back with Shift stuck,
+numbers typing as symbols and Enter lost, with firmware that had worked
+before. A build without the scan cured it: one of the matrix pins was
+reading as a key held, most likely a column touching ground. Build with
+`-DKM_ENABLE=1` added to `coco_kbd`'s compile definitions only for the
+archived Full CoCo board.
 
 ## Why a bridge at all
 
@@ -57,12 +65,12 @@ So the bridge decides Shift once, when the key goes down, as a PC does:
 
 - Each key press is a **stroke** with the Shift state of the USB report the key
   first appeared in -- exactly what a PC would use.
-- Each stroke is shown to the CoCo for **at least 40 ms**, even a key only
+- Each stroke is shown to the CoCo for **at least 20 ms**, even a key only
   tapped, and SHIFT follows the stroke's own Shift while it is new. After that
   SHIFT follows the Shift key again, so a game that reads Shift held with an
   arrow still sees it.
 - A stroke that needs the opposite Shift waits until the one before has had its
-  40 ms; the same key pressed twice is let up for 20 ms in between, so a
+  20 ms; the same key pressed twice is let up for 20 ms in between, so a
   doubled letter is two presses. That is the only lag, and only when typing is
   fast enough to overlap.
 - A keyboard's ErrorRollOver report (too many keys at once) no longer reads as
