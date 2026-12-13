@@ -54,7 +54,7 @@ front-to-back slots covered.
   rear   USB-C power (the extension's female end, in the west bay),
          Pico micro-USB (the keyboard's OTG plug),
          Tang Nano HDMI over the DISPLAY button, JOY LEFT, JOY RIGHT
-  right  PHONES, microSD card (under a small hood on the top half, check 13)
+  right  PHONES, microSD card (a hood over its socket inside, on the top half, check 13)
   left   nothing (the DevKitC's micro-USB window is gone, 2026-12-11: not needed)
   front  nothing (the RESET button is gone, 2026-11-25: Pause and End on the
          keyboard reset the machine)
@@ -646,32 +646,38 @@ if LIP_TOP + 0.2 > ZW - 3.0:
 for i, sides, (x0, x1, y0, y1), w in WEBS:
     if min(x0 - XLI, BW + CLR - x1, y0 + CLR, BH + CLR - y1) < FIT - 1e-6:
         fails.append('overlap: the brace from %s meets the lip' % NAMES[i])
-# 13. THE microSD HOOD (2026-12-13).  A small hood on the outside of the right
-#     wall over the card's slot, on the top half, so a card pushed in by feel
-#     goes into the slot and not above it, or past its sides, into the dimple:
-#     a ROOF level with the slot's top edge, HOOD_D out from the wall, its
-#     top sloped at 45 degrees back into the wall (so it prints without
-#     support, top down), and a CHEEK down each side of the dimple, as far as
-#     the board's top.  Below the split the cheeks hang outside the bottom
-#     half's wall, HOOD_GAP clear of it, so the top half still comes straight
-#     down over it.
-HOOD_D, HOOD_ROOF, HOOD_CHEEK, HOOD_GAP = 4.0, 1.6, 1.6, 0.3
+# 13. THE microSD HOOD (2026-12-13).  Inside the right wall, on the top half:
+#     the card's socket (on the Adafruit 254 module, flat on the board) opens
+#     about 1 mm in from the wall's inside face, its top 1.15 mm under the
+#     window's top edge, so a card pushed in a little high could ride over
+#     the socket into the case.  A ROOF over the socket's mouth, HOOD_CLR
+#     above the socket and HOOD_IN in from the wall, closes that gap, and a
+#     LEAD-IN slopes from the window's top edge at the wall down to the roof
+#     at the socket's mouth, so a high card is steered down into it.  The
+#     roof's top slopes at 45 degrees up into the wall, so the top half still
+#     prints top down with no support.  Nothing changes outside the case.
+SD_MOUTH = at('J5')[0] + 29.87                  # the socket's mouth, board x (render.py's model)
+SD_TOP = 0.15 + 3.4                             # the socket's top over the board
+SD_W = 14.0                                     # the socket's width
+HOOD_CLR, HOOD_IN, HOOD_ROOF = 0.2, 5.0, 1.5
 HOOD_W = [k for k, w in enumerate(W) if w[6] == 'microSD card'][0]
-HOOD_C = [c for c in COL if HOOD_W in c[4]][0]           # the card's column: the dimple's width
-HOOD_Z0 = extent(W[HOOD_W])[3]                           # the slot's top edge, over the board
-HOOD_U = (HOOD_C[1] - HOOD_CHEEK, HOOD_C[2] + HOOD_CHEEK)
-if HOOD_C[3] != SPLIT:
-    fails.append('microSD hood: the card\'s slot no longer splits on the line')
-if HOOD_Z0 + HOOD_ROOF + HOOD_D > ZW - ZT - 2.0:
-    fails.append('microSD hood: too near the top')
-for c in COL:
-    if c[0] == 'right' and c is not HOOD_C and not (c[2] + 3.0 <= HOOD_U[0] or HOOD_U[1] + 3.0 <= c[1]):
-        fails.append('microSD hood: within 3 mm of the %s' % ' + '.join(W[k][6] for k in c[4]))
-for wall, u0, u1 in SNAPS:
-    if wall == 'right' and not (u1 + 1.0 <= HOOD_U[0] or HOOD_U[1] + 1.0 <= u0):
-        fails.append('microSD hood: over the right wall\'s snap catch')
-if HOOD_U[0] < -CLR + R_OUT or HOOD_U[1] > BH + CLR - R_OUT:
-    fails.append('microSD hood: runs into a corner')
+HOOD_C = [c for c in COL if HOOD_W in c[4]][0]           # the card's column
+HOOD_ZW = extent(W[HOOD_W])[3]                           # the window's top edge, over the board
+HOOD_Z0 = SD_TOP + HOOD_CLR                              # the roof's underside, over the board
+HOOD_E = -(BW + CLR - SD_MOUTH)                          # the socket's mouth, from the wall's inside face
+HOOD_U = (W[HOOD_W][2] - SD_W / 2, W[HOOD_W][2] + SD_W / 2)
+if HOOD_C[3] != SPLIT or HOOD_Z0 < SPLIT + 0.3:
+    fails.append('microSD hood: not wholly in the top half')
+if not (-2.0 < HOOD_E < -0.3):
+    fails.append('microSD hood: the socket\'s mouth is %.1f mm from the wall' % -HOOD_E)
+if HOOD_Z0 >= HOOD_ZW:
+    fails.append('microSD hood: the roof is not under the window\'s top edge')
+if not (HOOD_C[1] + 0.5 <= HOOD_U[0] and HOOD_U[1] <= HOOD_C[2] - 0.5):
+    fails.append('microSD hood: wider than the card\'s slot (the lip runs beside it)')
+for i, (hx, hy) in enumerate(HOLES):
+    if (BW + CLR - HOOD_IN - PD[i] / 2 - 0.5 < hx and
+            HOOD_U[0] - PD[i] / 2 - 0.5 < hy < HOOD_U[1] + PD[i] / 2 + 0.5):
+        fails.append('microSD hood: meets the %s post' % NAMES[i])
 
 if fails:
     print('CASE CHECK FAILED:'); [print('  ' + f) for f in fails]; sys.exit(1)
@@ -844,20 +850,14 @@ clamp_hi = ['      // the USB-C clamp, top half: the block over the female end',
             + bx(XLI + LIP_ROOM, CL_E, -CLR - 0.5, CL_Y1, ZS_, ZW + 0.01) + ' '
             + bx(XLI - 0.5, CL_E, -CLR - 0.5, CL_Y1, LIP_TOP + 0.3, ZW + 0.01)
             + ' } ' + ' '.join(fem_pocket()) + ' } ' + ' '.join(fem_ribs(True)) + ' }']
-# the microSD hood (check 13), in wall-local (e, z) profiles run along the
-# right wall: the roof across the dimple and both cheeks, filling the dimple
-# above the slot; each cheek fused 0.3 into the wall above the split and
-# HOOD_GAP clear of it below
+# the microSD hood (check 13): one wall-local (e, z) profile run along the
+# inside of the right wall over the socket's width, fused 0.3 into the wall
 HZ = ZT + HOOD_Z0
-HE = WALL + HOOD_D
-HTOP = HZ + HOOD_ROOF + HOOD_D
-hood = ['      // the microSD hood: a roof over the card\'s slot, and a cheek down each side',
+HTOP = HZ + HOOD_ROOF
+hood = ['      // the microSD hood, inside: a roof over the card socket\'s mouth and a lead-in down to it',
         '      ' + wall_prism('right', HOOD_U[0], HOOD_U[1], [
-            (KEEP, HZ), (HE, HZ), (HE, HZ + HOOD_ROOF), (WALL, HTOP), (KEEP, HTOP)])] + [
-        '      ' + wall_prism('right', u0, u1, [
-            (WALL + HOOD_GAP, ZT), (HE - 1.0, ZT), (HE, ZT + 1.0), (HE, HZ + HOOD_ROOF),
-            (WALL - 0.3, HTOP + 0.3), (WALL - 0.3, ZS), (WALL + HOOD_GAP, ZS)])
-        for u0, u1 in ((HOOD_U[0], HOOD_C[1]), (HOOD_C[2], HOOD_U[1]))]
+            (0.3, ZT + HOOD_ZW), (0.0, ZT + HOOD_ZW), (HOOD_E, HZ), (-HOOD_IN, HZ),
+            (-HOOD_IN, HTOP), (0.3, HTOP + HOOD_IN + 0.3)])]
 if UC - EXT_FEM_W / 2 - FEM_CLR < XLI + LIP_ROOM + 0.8:
     print('CASE CHECK FAILED:\n  USB-C clamp: the female end does not clear the west wall\'s lip'); sys.exit(1)
 
@@ -993,8 +993,8 @@ for name, d in PROUD.items():
 print('  top half posts: ' + ', '.join('%s %.1f mm' % (NAMES[i], d) for i, d in enumerate(PD)))
 print('  gussets: ' + (', '.join('%s %s %.1f mm' % (NAMES[i], side, L) for i, side, dx, dy, L in GUSSETS) or 'none'))
 print('  posts moulded into the walls: ' + (', '.join('%s %s %.1f mm' % (NAMES[i], '+'.join(sides), w) for i, sides, r_, w in WEBS) or 'none'))
-print('  microSD hood: roof %.1f mm out, level with the slot\'s top (%.1f mm over the board), cheeks %.1f mm apart down to the board\'s top'
-      % (HOOD_D, HOOD_Z0, HOOD_C[2] - HOOD_C[1]))
+print('  microSD hood, inside: roof %.1f mm over the socket (%.1f mm over the board), %.1f mm in from the wall, %.1f mm wide; lead-in from the window\'s top edge'
+      % (HOOD_CLR, HOOD_Z0, HOOD_IN, SD_W))
 print('  thinnest wall where a plug needs it thinned: %.1f mm; step corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
 print('  west bay %.1f mm; USB-C clamp %.1f x %.1f mm at its rear for a %.1f x %.1f x %.1f mm female end, centre %.1f mm up (on the split), east wall %.1f mm'
       % (XW, CL_E - XLI, CL_Y1 + CLR, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L, ZT + SPLIT, CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)))

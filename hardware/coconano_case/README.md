@@ -47,7 +47,7 @@ tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | rear | **DISPLAY** button, under the HDMI | 5.5 mm round | through it |
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
 | right | **PHONES** | 7.5 mm round | through it |
-| right | **microSD card**, in a finger dimple under a hood | 13 x 3.9 mm | through it |
+| right | **microSD card**, in a finger dimple, a hood over its socket inside | 13 x 3.9 mm | through it |
 
 **The split.** The halves meet in the middle of each port's window, so the
 board, with everything that pokes into or through a wall (the DIN rings, the
@@ -80,16 +80,16 @@ DINs) the wall is thinned from outside round the window to 1.2 mm, so the plug
 seats; at the microSD card it is thinned to 1.2 mm too, as a dimple for a
 finger.
 
-**The microSD hood** (2026-12-13). A small hood on the outside of the right
-wall, part of the top half, guides a card pushed in by feel into its slot
-rather than above it or off to one side in the dimple. Its roof sits level
-with the slot's top edge and stands 4 mm out from the wall. The roof's top
-slopes at 45 degrees back into the wall, so the top half still prints top
-down with no support. A 1.6 mm cheek runs down each side of the dimple to
-the board's top. Below the split the cheeks hang 0.3 mm clear of the bottom
-half's wall, so the top half still comes straight down over it. The roof
-fills the dimple above the slot; below the slot the dimple is unchanged, so
-a fingertip still reaches the card to push it home or to release it.
+**The microSD hood** (2026-12-13, inside). The card socket sits about 1 mm
+in from the right wall, and its top is about 1 mm under the window's top
+edge, so a card pushed in a little high could ride over the socket into the
+case. The top half carries a small hood inside the wall over the socket's
+mouth: a roof 0.2 mm above the socket, 5 mm in from the wall and 14 mm wide,
+and a lead-in that slopes from the window's top edge down to the roof, so a
+high card is steered down into the socket. The roof's top slopes at 45
+degrees up into the wall, so the top half still prints top down with no
+support. The hood is wholly above the split, and nothing changes outside the
+case: the dimple is as it was.
 
 **The button.** DISPLAY is a 6 x 6 mm right-angle tactile with a
 round plunger long enough to reach out through the wall, as on the REV 3
