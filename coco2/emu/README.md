@@ -181,6 +181,22 @@ What it remembers between runs -- the card, the last tape -- is
 in `~/.config/coconano-emu/state`. The Nano keeps the last two in `COCO2.CFG`
 by cluster number; the emulator leaves those bytes as they are.
 
+## NanoLink
+
+`--nanolink` (or `--nanolink=HOST:PORT`, `localhost:65504` unless given)
+gives the CoCo 2 the NanoLink edition's Becker port, `$FF41`-`$FF42`
+(`src/nanolink.c`, [`docs/nanolink.md`](../../docs/nanolink.md)), straight
+onto TCP to a DriveWire server: pyDriveWire with `--accept --port 65504
+--hdbdos`, which `./build_pydrivewire.sh` fetches into `build/`. As on the
+board, a byte from the server is the CoCo's only after its 10 us on the
+1,000,000-baud line, into a 256-byte FIFO; a byte with no room is lost and
+counted (`COCONANO_NANOLINK_TRACE=1` prints every byte). While a reply is
+awaited the CoCo's time is held to the wall clock. A HDB-DOS Becker ROM in
+CARTS, cold-started, then reads the server's disks. The SD card program's
+**DriveWire** tab serves `localhost:65504` too, so with its server started,
+`--nanolink` needs nothing else. The CoCo 3 has no Becker port here yet. It
+is not remembered and has no menu row.
+
 ## How close it is
 
 It runs the Nano's machine, from `basic/tools/cocomini.c` and the Nano's RTL:
@@ -245,6 +261,17 @@ CoCo 2, and on the CoCo 3 if `$COCO3_ROM` names Tandy's ROM), then against
 FujiNet-PC, if `$FUJINET_PC` names its `dist` folder (or it is built under
 `build/fujinet/`): CONFIG boots, mounts a disk from FujiNet-PC's SD folder,
 and from the TNFS server `$TNFS_HOST` if that is set, and DIR reads it.
+
+```bash
+./build_pydrivewire.sh
+COCO_ROMS=DIR NANOLINK_ROM=ROM [CHOMP_DSK=chomp.dsk] python3 test_nanolink.py
+```
+
+runs a Becker DriveWire ROM (HDB-DOS's Becker build, or FujiDOS's) over
+`--nanolink` against pyDriveWire: it signs on, DIR, RUN"CHOMP" if
+`$CHOMP_DSK` is given, `DSKI$` of all 630 sectors at normal and double
+speed, a `DSKO$` to drive 1 found in its disk file and read back, and no
+byte lost to the FIFO.
 
 A script is lines of `FIELD COMMAND ...`: `key NAME`, `keydown NAME`,
 `keyup NAME`, `text "..."` (`\r` for ENTER), `shot FILE.ppm`, `screen`,

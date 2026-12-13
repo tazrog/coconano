@@ -6,7 +6,7 @@ index 839d814..eb3b013 100644
            setdp     $ff
            leau      ,x
            ldx       #0
-+          IFEQ      Level-1
++          IFEQ      Level-1+BECKER
 +          lda       >VEXT+2             ; how long: XSLOW and HREAD set it
 +          ELSE
            lda       #FDLONG
@@ -18,7 +18,7 @@ index 839d814..eb3b013 100644
            setdp     $ff
            leau      ,x
            ldx       #0
-+          IFEQ      Level-1
++          IFEQ      Level-1+BECKER
 +          lda       >VEXT+2             ; how long: XSLOW and HREAD set it
 +          ELSE
            lda       #FDLONG
@@ -55,7 +55,7 @@ index 6da9779..c0d65dc 100644
  
  * Entry: A = DW opcode
  EXECMD         pshs      cc                  save CC
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +* The serial port has no buffer, and FujiNet answers at once: an interrupt
 +* handler run between a command and DWRead would make it miss the answer's
 +* start, and a timeout is a disk error, with no retry. (XFDWR's speed
@@ -69,7 +69,7 @@ index 6da9779..c0d65dc 100644
                 bsr       DWWrite
                 ldy       #$0001
                 leax      ,s
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               jsr       >XSLOW              The write can wait on TNFS
 +               ELSE
                 lbsr      DWRead
@@ -83,7 +83,7 @@ index 6da9779..c0d65dc 100644
                 sta       <DCSTAT
 -OKEX           puls      cc,pc
 +OKEX           equ       *
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               jsr       >XFDRS              The program's speed back, if it is waiting
 +               ENDC
 +               puls      cc,pc
@@ -91,7 +91,7 @@ index 6da9779..c0d65dc 100644
  
  * Get 256 bytes of sector data
  HREAD          bsr       SEND
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +* FujiNet may be fetching the sector over TNFS, and on WiFi a lost packet
 +* is sent again after 2 seconds (TNFS_TIMEOUT). DWRead gives up after about
 +* 1.4, which made that a disk error. So the first byte gets FDWAIT times
@@ -105,7 +105,7 @@ index 6da9779..c0d65dc 100644
                 bsr       DWRead
 +               ENDC
                 bcs       BADEX               branch if framing error
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               bne       HRSEND              branch if timeout: send it again
 +               ELSE
                 bne       BADEX               branch if timeout
@@ -117,7 +117,7 @@ index 6da9779..c0d65dc 100644
                 lda       #RRBLK
                 sta       VCMD
                 bra       HREAD               and try getting sector again
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +HRSEND         dec       RETRY
 +               beq       BADEX
 +               bra       HREAD
@@ -153,7 +153,7 @@ index 6da9779..c0d65dc 100644
  * FDXOUT sets the speed back. XSPD makes FDXIN look again.
 -FDXOUT         pshs      cc,d
 +FDXOUT         equ       *
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               IFEQ      BECKER
 +               jsr       >XFDRS              The program's speed back, if it is waiting
 +               ENDC
@@ -168,7 +168,7 @@ index 6da9779..c0d65dc 100644
  
 -XINIT          lda       #1
 +XINIT
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               IFEQ      BECKER
 +               ldx       #VEXT+2             No speed to put back (XFDWR)
 +               stx       <VEXT
@@ -194,7 +194,7 @@ index 6da9779..c0d65dc 100644
  XSLOW          equ       DWRead
                 ENDC
  
-+               IFEQ      Level-1
++               IFEQ      Level-1+BECKER
 +               IFEQ      BECKER
 +* Double speed on a CoCo 1 or 2. The bit-banger's bits are timed with CPU
 +* loops, so a program that has set double speed (POKE 65497,0 for R1, or

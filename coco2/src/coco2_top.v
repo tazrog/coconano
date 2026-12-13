@@ -93,11 +93,13 @@ module coco2_top (
     input  wire        joy_btn2_right_n, // pin 30, JK1 pin 6
     input  wire        joy_btn2_left_n,  // pin 41, JK2 pin 6
 
-`ifdef FUJINET
-    // The bit-banger serial port on two header pins, for an ESP32 running
-    // FujiNet (docs/fujinet.md).  FujiNet edition only (src/edition_fujinet.v).
-    output wire        fuji_tx,      // pin 71, pad 38: PIA1 PA1, the CoCo's serial out
-    input  wire        fuji_rx,      // pin 72, pad 37: PIA1 PB0, the CoCo's serial in
+`ifdef FUJI_PINS
+    // Two header pins to the REV 7 board's ESP32-DevKitC.  The FujiNet
+    // edition puts the bit-banger on them, for FujiNet (docs/fujinet.md);
+    // the NanoLink edition a UART behind a Becker port, for the NanoLink
+    // bridge (docs/nanolink.md).  Only those editions (src/edition_*.v).
+    output wire        fuji_tx,      // pin 71, pad 38: the CoCo's serial out
+    input  wire        fuji_rx,      // pin 72, pad 37: the CoCo's serial in
 `endif
     output wire        audio_pwm,       // 1-bit sound, for a speaker
     output wire [5:0]  led,          // active low
@@ -1059,9 +1061,28 @@ module coco2_top (
 
     wire       sel_xmem = sel_cts && (cpu_addr[4:2] == 3'b100);  // $FF50-$FF53
 
+`ifdef NANOLINK
+    // NanoLink (docs/nanolink.md): a Becker port at $FF41-$FF42, on a UART
+    // to the ESP32 bridge on pins 71 and 72 (io/becker_uart.v).  The disk
+    // controller decodes only $FF40 and $FF48-$FF4B, so the two addresses
+    // are free, as they are on a real CoCo with a disk cartridge (they
+    // mirror $FF40 there; nothing writes them).
+    wire       sel_becker = sel_cts && (cpu_addr[4:0] == 5'h01 || cpu_addr[4:0] == 5'h02);
+    wire [7:0] becker_dout;
+    becker_uart becker (
+        .clk(pclk), .rst_n(coco_rst_n),
+        .sel(sel_becker), .a1(cpu_addr[1]), .rnw(cpu_rnw),
+        .din(cpu_dout), .e_falling(e_falling), .dout(becker_dout),
+        .rx_pin(fuji_rx), .tx_pin(fuji_tx)
+    );
+`else
+    wire       sel_becker = 1'b0;
+    wire [7:0] becker_dout = 8'hFF;
+`endif
+
     fdc1793 fdc (
         .clk(pclk), .rst_n(coco_rst_n),
-        .cs(sel_cts && !sel_xmem), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
+        .cs(sel_cts && !sel_xmem && !sel_becker), .addr(cpu_addr[4:0]), .rnw(cpu_rnw),
         .din(cpu_dout), .dout(fdc_dout), .e_falling(e_falling),
         .sec_req(fdc_sec_req), .sec_track(fdc_sec_track),
         .sec_sector(fdc_sec_sector), .sec_drive(fdc_sec_drive),
@@ -1387,6 +1408,7 @@ module coco2_top (
         else if (sel_pia0)   cpu_din = pia0_dout;
         else if (sel_pia1)   cpu_din = pia1_dout;
         else if (sel_xmem)   cpu_din = xmem_dout;
+        else if (sel_becker) cpu_din = becker_dout;
         else if (sel_cts)    cpu_din = fdc_dout;
         // The cartridge has its own store (coco_ram64k's ninth bits), as the
         // ROM on a real cartridge is its own chip: in map type 1 this window

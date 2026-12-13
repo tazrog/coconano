@@ -13,6 +13,7 @@ add_file -type verilog ./src/gime/gime_regs.v
 add_file -type verilog ./src/io/pia6821.v
 add_file -type verilog ./src/io/kbd_bridge.v
 add_file -type verilog ./src/io/fdc1793.v
+add_file -type verilog ./src/io/becker_uart.v
 add_file -type verilog ./src/io/coco_joystick.v
 add_file -type verilog ./src/io/joystick_adc.v
 add_file -type verilog ./src/io/tape_record.v

@@ -13,6 +13,7 @@ GW_ENV  = env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen $(if $(GW_
 .PHONY: all roms clean flash sram firmware report sim check fit fit-6309 \
         6309 flash-6309 sram-6309 firmware-6309 report-6309
 .PHONY: fujinet sram-fujinet flash-fujinet report-fujinet firmware-fujinet
+.PHONY: nanolink sram-nanolink flash-nanolink report-nanolink firmware-nanolink
 
 all: impl/pnr/coco3.fs
 
@@ -138,6 +139,46 @@ firmware-fujinet: fujinet
 
 report-fujinet:
 	@python3 -c "s=open('impl/pnr/coco3_fujinet.rpt.txt').read();\
+	print(s[s.find('Resource Usage Summary'):][:1200])"
+
+# The NanoLink edition: a Becker port at $FF41-$FF42 on a 1,000,000-baud
+# UART on the same two pins, for an ESP32-DevKitC running the NanoLink bridge
+# (DriveWire over WiFi to a PC).  The bit-banger and the printer stay.
+# impl/pnr/coco3_nanolink.fs.  See ../docs/nanolink.md.  Made as the FujiNet
+# edition is, from build.tcl and coco3.cst + fujinet.cst (the same pins).
+nanolink: impl/pnr/coco3_nanolink.fs
+
+sram-nanolink: nanolink
+	FS=impl/pnr/coco3_nanolink.fs ./tools/flash.sh sram
+
+flash-nanolink: nanolink
+	FS=impl/pnr/coco3_nanolink.fs ./tools/flash.sh flash
+
+build/coco3_nanolink.cst: constraints/coco3.cst constraints/fujinet.cst
+	@mkdir -p build
+	cat constraints/coco3.cst constraints/fujinet.cst > $@
+
+build_nanolink.tcl: build.tcl Makefile
+	sed -e 's|^add_file -type verilog \./src/edition\.v$$|add_file -type verilog ./src/edition.v\nadd_file -type verilog ./src/edition_nanolink.v|' \
+	    -e 's|^add_file -type cst \./constraints/coco3\.cst$$|add_file -type cst ./build/coco3_nanolink.cst|' \
+	    -e 's|^set_option -output_base_name coco3$$|set_option -output_base_name coco3_nanolink|' \
+	    -e '1s|$$| -- NANOLINK EDITION (made from build.tcl by the Makefile: do not edit)|' \
+	    build.tcl > $@
+	grep -q edition_nanolink $@ && grep -q coco3_nanolink.cst $@ && grep -q 'base_name coco3_nanolink$$' $@
+
+impl/pnr/coco3_nanolink.fs: $(RTL) src/edition_nanolink.v build_nanolink.tcl \
+                   build/coco3_nanolink.cst constraints/coco3.sdc \
+                   charrom.hex palette.hex
+	python3 tools/check_states.py
+	$(GW_ENV) $(GW_SH) build_nanolink.tcl
+	test impl/pnr/coco3_nanolink.fs -nt build_nanolink.tcl
+	python3 tools/make_firmware.py --edition nanolink
+
+firmware-nanolink: nanolink
+	python3 tools/make_firmware.py --edition nanolink
+
+report-nanolink:
+	@python3 -c "s=open('impl/pnr/coco3_nanolink.rpt.txt').read();\
 	print(s[s.find('Resource Usage Summary'):][:1200])"
 
 # There is no ROM in the bitstream.  The CoCo 3's BASIC is Microsoft's and

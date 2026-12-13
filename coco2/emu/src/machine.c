@@ -530,6 +530,7 @@ static uint8_t rd(uint16_t a) {
 	if (a >= 0xff00) {
 		if (a < 0xff20) return pia_read(&pia0, a & 3);
 		if (a < 0xff40) return pia_read(&pia1, a & 3);
+		if (nl_on && (a == 0xff41 || a == 0xff42)) return nl_read(a, hcyc);   /* NanoLink */
 		if (a >= 0xff48 && a <= 0xff4b) {
 			if (a == 0xff48) return fd_status_read();
 			if (a == 0xff49) return fd_track;
@@ -557,6 +558,7 @@ static void wr(uint16_t a, uint8_t v) {
 		if (a < 0xff20) pia_write(&pia0, a & 3, v);
 		else if (a < 0xff40) pia_write(&pia1, a & 3, v);
 		else if (a == 0xff40) dskreg = v;
+		else if (a == 0xff42 && nl_on) nl_write(v, hcyc);
 		else if (a == 0xff48) fd_command(v);
 		else if (a == 0xff49) fd_track = v;
 		else if (a == 0xff4a) fd_sector = v;
@@ -843,6 +845,7 @@ void m_run_field(void) {
 		cpu->run(cpu);
 	}
 	fuji_field(hcyc);
+	nl_field(hcyc);
 	if (machine != M_COCO3) render();          /* (the CoCo 3 draws each line as it ends) */
 }
 

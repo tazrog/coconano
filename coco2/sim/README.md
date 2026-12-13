@@ -65,6 +65,7 @@ model instead when the IDE is installed.
 | `tb_vdg.v` | `video_timing`, `mc6847` and the character ROM drawing a line, text or artifact colour, normal or PC MONITOR pillarbox (`+narrow=1`) | `tools/vdg_narrow_sim.py` |
 | `tb_hdmi_de.v` | `hdmi_tx` in PC MONITOR mode: the active line must be one run of 640 starting at 40 | by hand |
 | `tb_hdmi_audio.v` | `hdmi_tx`'s data islands, decoded by a software HDMI sink | `tools/hdmi_audio_check.py` |
+| `tb_becker.v` | the NanoLink edition's Becker port, `becker_uart.v`: frames at 1,000,000 baud, a loopback, both FIFOs full, a line 3% off speed, a glitch, reset | by hand |
 | `tb_xmem.v` | the extended-memory port, the SDRAM controller and `sdram_device.v`: runs, address changes, the 1 MB wrap, every bank, refresh | `tools/xmem_examples_check.py` |
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC, on the home page | by hand |
@@ -87,6 +88,12 @@ vvp -n /tmp/m.vvp
 
 ```bash
 iverilog -o /tmp/x.vvp sim/rtl/tb_xmem.v sim/rtl/sdram_device.v src/mem/xmem.v src/mem/sdram.v && vvp /tmp/x.vvp
+```
+
+`tb_becker.v`, in under a second:
+
+```bash
+iverilog -g2012 -o /tmp/b.vvp sim/rtl/tb_becker.v src/io/becker_uart.v && vvp -n /tmp/b.vvp
 ```
 
 `tb_dskcon.v` needs its own stub as the BASIC image, so run it in a scratch

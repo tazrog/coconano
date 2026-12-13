@@ -94,6 +94,19 @@ out of the CoCo 1 and 2 builds and R0 now survives disk access too. The CoCo 3
 build is unchanged. The lower 8K had 72 bytes free, and the patch leaves about
 one.
 
+**The Becker port on a CoCo 2**, `FUJIDOSB2.CCC`, for FujiNet over NanoLink
+(`esp32/fujinet-nanolink`): FujiDOS's Makefile builds its Becker ROM
+(`fujidos.rom`, `FUJIDOSB.CCC` here) only for the CoCo 3, with `Level=2`.
+`build.sh` also builds it with `Level=1` and `BECKER`. The two differ only in
+the banner and in `SEND`, which on a CoCo 3 sets double speed and on a CoCo 1
+or 2 wrote `$FFD6`, so a program's double speed was undone by its first disk
+access. The patch's `SEND` change applies here too, so double speed survives.
+The rest of the patch is for the bit-banger only: the conditions in its added
+code are `IFEQ Level-1+BECKER`, true for the Level 1 serial builds alone (they
+come out byte for byte as before), since the Becker port has a FIFO, needs no
+slow-down and waits on nothing. It signs on as
+`FUJI-DOS 1.2 BECKER COCO 2 NANO`.
+
 Tested in the CoCo Nano emulator (`coco2/emu`, the FujiNet edition), which
 delivers FujiNet's bytes when they arrive rather than when the CoCo looks, with
 a 500 µs turnaround. Timing a BASIC loop shows the speed after `DIR`: normal
@@ -107,7 +120,7 @@ board, and the CoCo 1 build.
 as `apps/finance` does:
 
 ```bash
-./build.sh                                    # build/FUJIDOS2.CCC and FUJIDOS1.CCC
+./build.sh                                    # build/FUJIDOS2.CCC, FUJIDOS1.CCC, FUJIDOSB.CCC, FUJIDOSB2.CCC
 ./build.sh "$HOME/CoCo Nano profiles/CARTS"   # ... and FUJIDOS2.CCC into CARTS
 ```
 
@@ -117,7 +130,7 @@ runs FujiDOS's own Makefile. Put `FUJIDOS2.CCC` in your CARTS folder in place
 of the release's ROM. (The Emulator tab's **Get FujiDOS** downloads the
 unpatched release, so build this one afterwards.) The SD card program copies it to the card, and the
 emulator's simulated card gets it too. Then pick it in CARTS and hold the reset
-button, as for any FujiDOS. The banner is unchanged: `FUJI-DOS 1.2 DW3 COCO 2`.
+button, as for any FujiDOS. The banner reads `FUJI-DOS 1.2 DW3 COCO 2 NANO`.
 
 **Not in this repository:** the built ROM. It holds Tandy's and Microsoft's
 Disk Extended BASIC, and FujiDOS has no licence file, so it is built on your

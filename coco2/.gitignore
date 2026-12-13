@@ -67,3 +67,4 @@ ref/
 
 # made from build.tcl by the Makefile (make fujinet)
 build_fujinet.tcl
+build_nanolink.tcl

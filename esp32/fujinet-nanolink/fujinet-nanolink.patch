@@ -1,0 +1,80 @@
+diff --git a/build-platforms/platformio-fujinet-coco-nanolink.ini b/build-platforms/platformio-fujinet-coco-nanolink.ini
+new file mode 100644
+index 000000000..6889bc8f2
+--- /dev/null
++++ b/build-platforms/platformio-fujinet-coco-nanolink.ini
+@@ -0,0 +1,23 @@
++[fujinet]
++build_platform = BUILD_COCO
++build_bus      = DRIVEWIRE
++build_board    = fujinet-coco-nanolink
++
++[env]
++upload_port = /dev/ttyUSB0
++upload_speed = 460800
++monitor_port = /dev/ttyUSB0
++monitor_speed = 460800
++
++; The CoCo Nano REV 7 board's DevKitC, on the FPGA's NanoLink Becker port:
++; the DevKitC build's pins (UART 2, IO33 in, IO21 out, both inverted) at
++; 1,000,000 baud, the Becker cartridge build's speed.
++[env:fujinet-coco-nanolink]
++platform = espressif32@${fujinet.esp32_platform_version}
++platform_packages = ${fujinet.esp32_platform_packages}
++board = fujinet-v1-8mb
++build_type = debug
++build_flags =
++    ${env.build_flags}
++    -D PINMAP_COCO_NANOLINK
++    -D FORCE_UART_BAUD=1000000
+diff --git a/include/pinmap/coco_devkitc.h b/include/pinmap/coco_devkitc.h
+index cac22d9c6..5f65b2a2b 100644
+--- a/include/pinmap/coco_devkitc.h
++++ b/include/pinmap/coco_devkitc.h
+@@ -1,5 +1,19 @@
+ /* FujiNet Hardware Pin Mapping */
+ 
++#ifdef PINMAP_COCO_NANOLINK
++// The CoCo Nano's REV 7 board, with the FPGA's NanoLink edition: the DevKitC
++// in its headers, DriveWire on the FPGA's Becker port at 1,000,000 baud
++// (FORCE_UART_BAUD) on the same two wires as the DevKitC build, IO33 in and
++// IO21 out, inverted.  The board wires nothing else to the ESP32 but SVP and
++// SVN (its speed jumper, not needed at a forced baud): no SD card detect on
++// IO15, which left floating reads as a card pulled out and reboots, and no
++// cassette motor on IO34, whose input would float too.
++#define PINMAP_COCO_DEVKITC
++#define PIN_CARD_DETECT         GPIO_NUM_NC
++#define PIN_CARD_DETECT_FIX     GPIO_NUM_NC
++#define NO_CASSETTE_MOTOR
++#endif
++
+ #ifdef PINMAP_COCO_CENTIPEDE
+ // Centipede board shares bitbanger pinout
+ #define PINMAP_COCO_DEVKITC
+diff --git a/lib/bus/drivewire/drivewire.cpp b/lib/bus/drivewire/drivewire.cpp
+index 1bda72c69..132feac1e 100644
+--- a/lib/bus/drivewire/drivewire.cpp
++++ b/lib/bus/drivewire/drivewire.cpp
+@@ -773,7 +773,7 @@ void systemBus::service()
+ #ifdef ESP_PLATFORM
+ void systemBus::configureGPIO()
+ {
+-#ifdef PIN_CASS_MOTOR
++#if defined(PIN_CASS_MOTOR) && !defined(NO_CASSETTE_MOTOR)
+     // Setup interrupt for cassette motor pin
+     gpio_config_t io_conf = {
+         .pin_bit_mask = (1ULL << PIN_CASS_MOTOR), // bit mask of the pins that you want to set
+diff --git a/lib/hardware/fnSystem.cpp b/lib/hardware/fnSystem.cpp
+index 02624d467..9c69e1019 100755
+--- a/lib/hardware/fnSystem.cpp
++++ b/lib/hardware/fnSystem.cpp
+@@ -1255,7 +1255,8 @@ void SystemManager::check_hardware_ver()
+     */
+     _hardware_version = 1;
+     safe_reset_gpio = PIN_BUTTON_C;
+-    setup_card_detect((gpio_num_t)PIN_CARD_DETECT); // enable SD card detect
++    if (PIN_CARD_DETECT != GPIO_NUM_NC)
++        setup_card_detect((gpio_num_t)PIN_CARD_DETECT); // enable SD card detect
+ #endif /* BUILD_COCO */
+ 
+ #else

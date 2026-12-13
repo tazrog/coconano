@@ -910,6 +910,15 @@ def gui():
                 "TNFS", "The disks a FujiNet sees on a TNFS server: send yours there, "
                 "make its folders, sync both ways"))
 
+            # --- tab: DriveWire, the CoCo's disks over NanoLink ---------------------
+            import drivewire_page
+            self.drivewire_page = drivewire_page.DriveWirePage(self)
+            dw_ = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=10)
+            dw_.pack_start(self.drivewire_page, True, True, 0)
+            self.tabs.append_page(dw_, self.tab_label(
+                "DriveWire", "The DriveWire server for the CoCo Nano's disks over NanoLink: "
+                "pyDriveWire, its drives, and the NanoLink bridge's WiFi"))
+
             # --- tabs: the emulator, capturing from a real CoCo -----------------
             import ui_pages
             self.emu_page = ui_pages.EmulatorPage(self)
@@ -956,7 +965,8 @@ def gui():
             self.help_page = ui_pages.HelpPage(self)
             self.help_tab = self.tabs.append_page(self.help_page, self.tab_label(
                 "Help", "This program's help, and the whole Operator's Manual"))
-            self.pages = (self.emu_page, self.capture_page, self.help_page, self.tnfs_page)
+            self.pages = (self.emu_page, self.capture_page, self.help_page, self.tnfs_page,
+                          self.drivewire_page)
 
             # --- the log, under the tabs ----------------------------------------
             logbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)

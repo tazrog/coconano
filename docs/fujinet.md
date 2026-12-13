@@ -31,6 +31,13 @@ card (see [`sdcard/README.md`](../sdcard/README.md#disks-from-a-tnfs-server)).
 > proved: the CoCo 3 edition at 115,200, and a built REV 7 board (ordered
 > 2026-12-11). The bench list at the end still applies to both.
 
+> **NanoLink** is the other thing the same DevKitC can do, instead of
+> FujiNet: the NanoLink edition's Becker port over WiFi to a DriveWire server
+> on your PC (the SD card program's **DriveWire** tab), with its own bridge
+> firmware on the DevKitC in FujiNet's place, and no change to the board.
+> HDB-DOS's Becker build then reads your DISKS folder. No CONFIG, TNFS or
+> FujiNet devices while it runs. See [`nanolink.md`](nanolink.md).
+
 ## How it fits together
 
 ```
@@ -455,6 +462,65 @@ FujiNet-PC, and CONFIG mounts disks from FujiNet-PC's storage and from a
 local `tnfsd` (host `127.0.0.1`). Not tried: the CoCo 3 at 115,200. Setting
 it up is in [`coco2/emu/README.md`](../coco2/emu/README.md#fujinet) and the
 Operator's Manual's FujiNet part.
+
+## FujiNet over NanoLink
+
+FujiNet can also run on the NanoLink edition's **Becker port**, a hardware
+UART at **1,000,000 baud** (see [`nanolink.md`](nanolink.md)), instead of the
+bit-banger at 57,600. It is still FujiNet's own firmware, with CONFIG, TNFS,
+the network device, clock and printer, on the same DevKitC and the same two
+pins. Nothing on the board changes, and JP1 does nothing in this mode.
+
+| | Bit-banger (above) | Over NanoLink |
+|---|---|---|
+| The Nano | the FujiNet edition (`make flash-fujinet`) | the NanoLink edition (`make flash-nanolink`) |
+| The DevKitC | FujiNet's `fujinet-coco-devkitc` | FujiNet patched for NanoLink: [`esp32/fujinet-nanolink`](../esp32/fujinet-nanolink) |
+| The line | PIA1 PA1/PB0, the CPU timing each bit, 57,600 | the Becker port, `$FF41`-`$FF42`, 1,000,000, 8N1, a 256-byte FIFO |
+| The DOS | `FUJIDOS2.CCC` | `FUJIDOSB2.CCC`, FujiDOS's Becker build for the CoCo 2 |
+| The printer | off: PA1 carries DriveWire | on, as on the standard firmware |
+
+**The firmware.** [`esp32/fujinet-nanolink/build.sh`](../esp32/fujinet-nanolink/build.sh)
+fetches FujiNet's source (12 December 2026, `ac4c676`, or `--latest`),
+applies `fujinet-nanolink.patch` and builds it. Nothing goes upstream. The
+patch adds a board, `fujinet-coco-nanolink`: the DevKitC's pin map (UART 2,
+IO33 in, IO21 out, both inverted, as the NanoLink bridge and
+`becker_uart.v` have them) at `FORCE_UART_BAUD=1000000`, the speed of
+FujiNet's own Becker cartridge build. It also leaves two pins REV 7 does not
+wire unarmed:
+
+- **GPIO 15**, SD card detect. Floating, it read as a card pulled out, and
+  FujiNet rebooted (above).
+- **GPIO 34**, the cassette motor. It has no pulls of its own, so it would
+  float under an interrupt.
+
+**GPIO 14** is FujiNet's own fix (#2034): its DevKitC pin map gives the
+safe-reset button no pin. Flashing it and going back to the NanoLink bridge
+are in [`esp32/fujinet-nanolink/README.md`](../esp32/fujinet-nanolink/README.md).
+
+**FujiDOS for the CoCo 2's Becker port.** FujiDOS's Becker ROM is built for
+the CoCo 3 only. `apps/fujidos/build.sh` also builds `FUJIDOSB2.CCC`
+(`Level=1`, `BECKER`), which signs on as `FUJI-DOS 1.2 BECKER COCO 2 NANO`.
+It takes the speed patch's one change that is not about the bit-banger's
+timing: a disk command no longer sets the CoCo to normal speed, so double
+speed survives disk access. It needs none of the slow-downs.
+
+**How much faster**, in the emulator: the same FujiNet-PC, the same disk
+(CHOMP's, from a TNFS server on the same PC), FujiDOS on each path, timed in
+the CoCo's own seconds from the first DriveWire byte to the last
+(`coco2/emu/test_nanolink.py`):
+
+| | Bit-banger, 57,600 | NanoLink, 1,000,000 | |
+|---|---|---|---|
+| `DIR` | 0.15 s | 0.03 s | 4.4× |
+| `RUN"CHOMP"` (loader and CHOMPD.DAT) | 23.7 s | 4.8 s | 4.9× |
+| `DSKI$` of all 630 sectors, normal speed | 40.6 s | 16.7 s | 2.4× |
+| the same at double speed | 37.1 s | 10.1 s | 3.7× |
+
+At 57,600 a sector takes about 45 ms on the line alone. At 1,000,000 it
+takes 2.6 ms, and the rest is BASIC and the server: the sweep is `DSKI$`
+in a BASIC loop, so it gains most at double speed. On the board, FujiNet on
+the ESP32 and TNFS over WiFi add their own time to both. These figures are
+the emulator's, not yet the board's.
 
 ## What has to be proved on the bench
 

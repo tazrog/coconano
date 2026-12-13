@@ -65,7 +65,8 @@ five is programs and Color BASIC. <b>Part six is a beginner's guide to the
 extended memory</b>, the megabyte a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
 about it. <b>Part eight is FujiNet</b>: network disks from TNFS servers, its
-CONFIG menu, and FujiNet in the emulator. Part nine is for when something is
+CONFIG menu, FujiNet in the emulator, and NanoLink, the same DevKitC as a
+plain DriveWire link to a PC. Part nine is for when something is
 wrong.</p>
 
 <div class="toc">
@@ -235,6 +236,7 @@ to arrange the card by hand.</p>
 <table class="keep two">
   <tr><td><b>Fill the card</b></td><td>Copies your files on, sorted into the right folders under names the machine can show, with your subfolders kept as menu folders — <a class="xref" href="#s-sd-card"></a> to <a class="xref" href="#s-sd-options"></a></td></tr>
   <tr><td><b>Bring back what the machine saved</b></td><td>A game saved to a disk, a disk made with NEW BLANK DISK, a tape recorded with <code>CSAVE</code>, and every printout — back into your folders on the PC, before anything is written to the card — <a class="xref" href="#s-sd-sync"></a></td></tr>
+  <tr><td><b>Disks over NanoLink</b></td><td>Runs the DriveWire server the CoCo Nano reaches over NanoLink, with your disks in its drives, swapped while it runs, and sets the NanoLink bridge&#8217;s WiFi — <a class="xref" href="#s-sd-drivewire"></a></td></tr>
   <tr><td><b>Disks for the FujiNet</b></td><td>Sends your disks to a TNFS server, the FujiNet's file server, makes and tidies its folders, and syncs its disks with your DISKS folder both ways — <a class="xref" href="#s-sd-tnfs"></a></td></tr>
   <tr><td><b>Program the board</b></td><td>Flashes a firmware zip onto the FPGA and the keyboard firmware onto the Pico, and formats cards — <a class="xref" href="#s-sd-board"></a></td></tr>
 </table>
@@ -281,7 +283,7 @@ program. <code>./nano_sdcard.py</code> runs it without installing.</p>
   <tr><td><b>Machines</b></td><td>One screen for both machines: no machine to choose. The line says which machines the card holds — by their settings files and ROM folders, <code>/ROMS/COCO2</code>, <code>/ROMS/COCO3</code> — and <b>Transfer all to card</b> copies both machines' files from the <b>Folders</b> tab</td></tr>
   <tr><td><b>SD card</b></td><td>Insert the card and pick it from the list; press the refresh button if it does not appear. <b>Folder…</b> uses any folder instead — a card you mounted yourself, or a staging folder to copy onto a card later. <b>Eject</b> unmounts the card so it can come out safely</td></tr>
   <tr><td>The line under the card</td><td>What the program found: <code>FAT32, mounted at …</code> and how many of the machine&#8217;s printouts are waiting in its print folder (<code>/PRINTS</code> for the CoCo&nbsp;2, <code>/PRINTS3</code> for the CoCo&nbsp;3) — or, in red, what is wrong: no filesystem, exFAT instead of FAT32, or a card that could not be mounted</td></tr>
-  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b>, <b>TNFS</b> and <b>Board</b>, each below</td></tr>
+  <tr><td>The tabs</td><td><b>On the card</b>, <b>Folders</b>, <b>Options</b>, <b>Sync</b>, <b>TNFS</b>, <b>DriveWire</b> and <b>Board</b>, each below</td></tr>
   <tr><td>The log</td><td>Under the tabs: everything the program did, file by file. Drag the line between the tabs and the log to give either more room</td></tr>
   <tr><td><b>Transfer all to card</b></td><td>Does it, for every machine: syncs the card first, shows every deletion and asks, then writes</td></tr>
 </table>
@@ -479,6 +481,34 @@ it is <code>coco tnfs --tnfs-host <i>server</i> --tnfs-path /coco</code>, and
 <code>coco tnfs --tnfs-push</code> for the way back; <code>--tnfs-ls</code>,
 <code>--tnfs-mkdir</code> and <code>--tnfs-send</code> list, make folders and
 send (<code>coco help</code>).</p>
+
+<h3 class="sec" id="s-sd-drivewire">DriveWire: the CoCo&#8217;s disks over NanoLink</h3>
+<p><b>DriveWire</b> is the CoCo&#8217;s protocol for disks on another computer.
+The CoCo Nano reaches it over <b>NanoLink</b>: the NanoLink edition&#8217;s
+Becker port and the board&#8217;s ESP32 running the NanoLink bridge, over your
+WiFi (<a class="xref" href="#s-nanolink"></a>). The <b>DriveWire</b> tab is the
+PC end: a DriveWire server, pyDriveWire, serving the disks in your DISKS
+folder. It is not the TNFS tab: TNFS is FujiNet&#8217;s file server, and the
+two share nothing.</p>
+<table class="two">
+  <tr><th>Part</th><th>What it is for</th></tr>
+  <tr><td><b>DriveWire server</b></td><td><b>Install pyDriveWire</b> once (it needs <code>git</code> and <code>python3</code>). <b>Start server</b> runs it with the drives below; the line under it says what to give the bridge — this PC&#8217;s address and the <b>Port</b>, 65504 — whether the bridge is connected, from where, and how many bytes have gone each way. It stops when the program closes</td></tr>
+  <tr><td><b>Drives</b></td><td>Your DISKS folder on the left, HDB-DOS&#8217;s drives on the right, 0 to 3 (<b>Add a drive</b> for more). Choose a disk and a drive and press <b>← Put in drive</b> (or double-click the disk); <b>Eject</b> empties a drive. While the server runs, each change reaches it at once: swap disks without stopping anything. <b>New blank disk…</b> makes an empty Disk BASIC disk in DISKS. <b>Save as default</b> keeps the drives for the next start</td></tr>
+  <tr><td><b>The NanoLink bridge</b></td><td><b>Find</b> looks for it on this PC&#8217;s network; its page then shows here — its WiFi, its address, whether it has the server, and its byte counts. <b>Open its page</b> opens it in the browser. Under <b>Set the bridge&#8217;s WiFi, server and transport</b>, <b>This PC</b> fills in the server, and <b>Save to the bridge and restart it</b> sends them. The WiFi password goes to the bridge only, never into the program&#8217;s settings; left blank, the bridge keeps its own</td></tr>
+</table>
+<p><b>Drive&nbsp;0 first.</b> pyDriveWire runs with <code>--hdbdos</code>, which
+HDB-DOS&#8217;s drive numbers need, and it then finds every drive through
+drive&nbsp;0&#8217;s: with drive&nbsp;0 empty, <code>DRIVE 1</code> to
+<code>DRIVE 3</code> do not answer either. The tab says so in red.
+HDB-DOS&#8217;s <code>DRIVE 1</code> is the tab&#8217;s drive&nbsp;1. Writes go
+straight into the disk files in DISKS: keep copies of disks you care about.</p>
+<p><b>When the bridge restarts</b> — the Nano switched off and on, EN pressed,
+its WiFi lost — it connects again by itself, and the tab takes the new
+connection and drops the old one. Nothing has to be restarted. Only one
+server can have the port: stop a <code>nanolink-server.sh</code> started from a
+terminal first, or the tab says the port is in use. Anything on your network
+that reaches the port can read and write the disks, so keep it to a home
+network.</p>
 
 <h3 class="sec" id="s-sd-board">Board: programming it, and formatting cards</h3>
 
@@ -2447,6 +2477,84 @@ want of Tandy's CoCo&nbsp;3 ROM on the test machine. The CoCo&nbsp;3's line
 is the same code at twice the speed.</p>
 
 <!-- ============================ PART NINE ============================ -->
+<h3 class="sec" id="s-nanolink">NanoLink: DriveWire over WiFi, without FujiNet</h3>
+<p><b>NanoLink</b> is another use for the same DevKitC, instead of FujiNet: a
+plain wireless link to a <b>DriveWire server on your PC</b> — the SD card
+program&#8217;s <b>DriveWire</b> tab — which serves the disk images in your DISKS
+folder. The CoCo sees a <b>Becker port</b> at
+<code>$FF41</code>&ndash;<code>$FF42</code>, the one emulators and the CoCo3FPGA
+give DriveWire, so <b>HDB-DOS</b>'s Becker build and <b>NitrOS-9</b>'s Becker
+drivers work as they are. Nothing on the board changes: the same two pins, no
+jumper or wire. All of it is in <code>docs/nanolink.md</code>.</p>
+<table class="keep two">
+  <tr><td><b>The firmware</b></td><td>The <b>NanoLink edition</b> of each machine (<code>make nanolink</code>, then <code>make flash-nanolink</code>; its zips are <code>coco2nano-nanolink-firmware-…</code> and <code>coco3nano-…</code>). The bit-banger and the virtual printer stay</td></tr>
+  <tr><td><b>The DevKitC</b></td><td>Flashed with the NanoLink bridge (<code>esp32/nanolink</code>, <code>pio run -t upload</code>) in FujiNet&#8217;s place, with the board <b>unpowered</b> and the case open</td></tr>
+  <tr><td><b>Its setup</b></td><td>With no WiFi saved it opens its own network, <b>NanoLink-XXXX</b> (password <code>nanolink</code>): join it and open <code>http://192.168.4.1</code>. Give it your WiFi and the PC&#8217;s address; it then joins, connects to the server, and connects again by itself</td></tr>
+  <tr><td><b>The PC</b></td><td>The SD card program&#8217;s <b>DriveWire</b> tab (<a class="xref" href="#s-sd-drivewire"></a>): it installs pyDriveWire, runs it with your disks from DISKS in its drives, and sets the bridge up. From a terminal, <code>esp32/nanolink/pc/nanolink-server.sh GAMES.DSK …</code> does the server alone</td></tr>
+  <tr><td><b>The DOS</b></td><td>A Becker DriveWire DOS in CARTS: <b>HDB-DOS 1.4 BECKER COCO 2</b> for the CoCo&nbsp;2, <b>FujiDOS&#8217;s Becker build</b> for the CoCo&nbsp;3. Not supplied: they carry Tandy&#8217;s and Microsoft&#8217;s code</td></tr>
+  <tr><td><b>In the emulator</b></td><td><code>coconano-emu --coco2 --nanolink</code> (or <code>--nanolink=HOST:PORT</code>): the CoCo&nbsp;2&#8217;s Becker port to pyDriveWire, paced as on the board</td></tr>
+</table>
+<div class="box">
+  <span class="h">The trade-off</span>
+  <p>While the DevKitC runs the NanoLink bridge it is <b>not a FujiNet</b>:
+  no TNFS, no CONFIG, no FujiNet network device, clock or printer. To go
+  back, flash FujiNet to the DevKitC again (both uploads, <code>./build.sh -cbuf</code>),
+  load the FujiNet edition, and put FujiDOS back in CARTS. The edition and
+  the DevKitC&#8217;s firmware must match; mismatched, nothing gets through.</p>
+  <p>Working on the board with the CoCo&nbsp;2: HDB-DOS 1.4&#8217;s Becker build
+  lists a disk and runs CHOMP over the bridge (12 December 2026). The
+  CoCo&nbsp;3, NitrOS-9 and the USB transport are still to be tried.</p>
+</div>
+
+<h3 class="sec" id="s-nanolink-setup">Setting NanoLink up</h3>
+<p>In this order, the first time; after that, only steps 3 and 6.</p>
+<ol>
+  <li><b>Load the NanoLink edition.</b> In the SD card program, <b>Flash
+  Nano…</b> offers it as the NanoLink edition (<a class="xref"
+  href="#s-sd-board"></a>).</li>
+  <li><b>Flash the bridge</b> to the DevKitC, with the board unpowered and the
+  case open: <code>cd esp32/nanolink</code>, then <code>pio run -t upload
+  --upload-port /dev/ttyUSB0</code>. If the upload will not start, hold
+  <b>BOOT</b>, press and release <b>EN</b>, then release BOOT.</li>
+  <li><b>Start the server</b> on the <b>DriveWire</b> tab: <b>Install
+  pyDriveWire</b> once, put a disk in <b>drive&nbsp;0</b>, and <b>Start
+  server</b>. Note the address and port under it.</li>
+  <li><b>Tell the bridge</b> your WiFi and that address. The first time, join
+  its own network, <b>NanoLink-XXXX</b> (password <code>nanolink</code>), and
+  open <code>http://192.168.4.1</code>; give your WiFi network and password,
+  the server (the PC&#8217;s address), port 65504 and <b>WiFi</b>, and save. Once
+  it is on your WiFi, the DriveWire tab&#8217;s <b>Find</b> and <b>Set the
+  bridge&#8217;s WiFi, server and transport</b> do the same. Its page should then
+  say <b>Server: connected</b>.</li>
+  <li><b>Put the DOS in CARTS</b>: <b>HDB-DOS 1.4 BECKER COCO 2</b> for the
+  CoCo&nbsp;2, FujiDOS&#8217;s Becker build for the CoCo&nbsp;3, and transfer it to
+  the card.</li>
+  <li><b>Start it.</b> Pick the DOS in <b>CARTS</b>, then <b>hold the reset
+  button</b> for a cold start, so Disk BASIC finds it. Its banner names it,
+  <code>DIR</code> lists drive&nbsp;0, and <code>RUN"CHOMP"</code> runs a
+  program from it.</li>
+</ol>
+
+<h3 class="sec" id="s-nanolink-trouble">When NanoLink does not work</h3>
+<p>Look at the <b>bridge&#8217;s page</b> first (the DriveWire tab&#8217;s <b>Find</b>
+and <b>Open its page</b> get there). It says whether it has the server, and
+counts the bytes each way; those say which end is wrong.</p>
+<table class="two">
+  <tr><th>What you see</th><th>What to do</th></tr>
+  <tr><td>The page does not open</td><td>The bridge is not on your WiFi. Join its own network, <b>NanoLink-XXXX</b>, and set the WiFi again (a wrong password brings that network up after 30 seconds)</td></tr>
+  <tr><td><b>Server: not connected</b>, or <b>connecting</b></td><td>It cannot reach the server. Is the DriveWire tab&#8217;s server running, on the address and port the page shows? A firewall on the PC must let TCP 65504 in</td></tr>
+  <tr><td><b>Server: connected</b>, but <b>0 to the server</b> after a <code>DIR</code></td><td>Nothing comes from the Nano: the firmware is not the NanoLink edition, the DOS is not a Becker build, or the DevKitC is not seated in its headers (on a hand-wired board, a loose wire on pin 71 or 72)</td></tr>
+  <tr><td>Bytes to the server, <b>none from it</b></td><td>No disk in drive&nbsp;0, which every drive goes through; or the two ends do not match — the DevKitC still runs FujiNet, or the Nano runs the FujiNet edition. Both must be NanoLink</td></tr>
+  <tr><td>Both count, but <code>DIR</code> gives an error</td><td>The drive asked for is empty, or the disk is not a Disk BASIC disk: look at the DriveWire tab&#8217;s drives</td></tr>
+</table>
+<p><b>The USB transport as a wire test.</b> To tell the wiring from the WiFi,
+set the bridge to <b>USB</b> on its page, plug the DevKitC&#8217;s USB into the PC
+(case open) and run <code>esp32/nanolink/pc/nanolink-server.sh --usb
+/dev/ttyUSB0 DISK.DSK</code>. If <code>DIR</code> works that way, the Nano, its
+edition, the DevKitC and its pins are right, and the trouble is the WiFi or
+the server&#8217;s address. Set it back to WiFi on its page afterwards; its page
+stays on your WiFi.</p>
+
 <h2 class="part" data-hue="red" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
 
 <h4>The diagnostics disk</h4>
@@ -2535,6 +2643,9 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Picking a cartridge gives a warm reset, and Disk BASIC looks for a DOS only on a cold start. Hold the reset button — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the patched FujiDOS that <code>apps/fujidos/build.sh</code> builds, which keeps the program's speed and does each transfer at normal speed. Put its <code>FUJIDOS2.CCC</code> in CARTS in place of the release's. Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
+  <tr><td><b>NanoLink: <code>DIR</code> hangs or gives <code>?IO ERROR</code></b></td><td>The bridge&#8217;s page says which end: <b>Server: connected</b> with 0 bytes to the server is the Nano or the DevKitC&#8217;s seating; no bytes back is an empty drive&nbsp;0 or a FujiNet firmware at one end — <a class="xref" href="#s-nanolink-trouble"></a></td></tr>
+  <tr><td><b>NanoLink stopped after the Nano was switched off and on</b></td><td>With the DriveWire tab&#8217;s server it comes back by itself within seconds. With <code>nanolink-server.sh</code> from a terminal, restart it: pyDriveWire on its own keeps waiting on the bridge&#8217;s old connection — <a class="xref" href="#s-sd-drivewire"></a></td></tr>
+  <tr><td><b>DriveWire tab: &#8220;port 65504 is in use&#8221;</b></td><td>Another DriveWire server is running, often <code>nanolink-server.sh</code> in a terminal: stop it (Ctrl-C), then <b>Start server</b> again</td></tr>
   <tr><td><b>Emulator: SETTINGS › FUJINET says <code>NO SERVER</code></b></td><td>FujiNet-PC is not running, or is on another port or machine: give <code>--fujinet=HOST:PORT</code> — <a class="xref" href="#s-fuji-emu"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>

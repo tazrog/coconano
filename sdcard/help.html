@@ -102,6 +102,38 @@ is remembered), <code>coco tnfs --tnfs-push</code> for the way back, and
 <code>--tnfs-ls</code>, <code>--tnfs-mkdir</code>, <code>--tnfs-send</code>
 (<code>coco help</code>).</p>
 
+<h2 id="p-drivewire">DriveWire: disks over NanoLink</h2>
+
+<p class="lede">DriveWire is the CoCo's protocol for disks on another computer.
+The CoCo Nano reaches it over <b>NanoLink</b>: the NanoLink edition's Becker
+port and the board's ESP32 running the NanoLink bridge, over your WiFi. The
+<b>DriveWire</b> tab is the server on this PC. (TNFS, on its own tab, is
+FujiNet's file server: a different thing.)</p>
+
+<h4>The server</h4>
+<p><b>Install pyDriveWire</b> once, then <b>Start server</b>. The line under it
+gives this PC's address and the port, 65504, for the bridge, and says whether
+the bridge is connected and how many bytes have gone each way. It stops when
+the program closes. A bridge that restarts (the Nano switched off and on) is
+taken back by itself.</p>
+
+<h4>The drives</h4>
+<p>Choose a disk on the left and a drive on the right, then <b>← Put in
+drive</b> (or double-click the disk); <b>Eject</b> empties one. While the
+server runs, the change is made at once. <b>New blank disk…</b> makes an empty
+Disk BASIC disk; <b>Save as default</b> keeps the drives for next time. Keep a
+disk in <b>drive 0</b>: every drive is reached through it, so with it empty
+the others do not answer either.</p>
+
+<h4>The NanoLink bridge</h4>
+<p><b>Find</b> looks for it; its state is read from its own page, and
+<b>Open its page</b> opens it. <b>Set the bridge's WiFi, server and
+transport</b> sends it new settings (<b>This PC</b> fills in the server). The
+WiFi password goes to the bridge only and is never saved here. On the
+CoCo&nbsp;2, put <b>HDB-DOS 1.4 BECKER COCO 2</b> in CARTS, pick it and hold
+reset; <code>DIR</code> then lists drive 0. The Operator's Manual has the whole
+setup, and what to do when it does not work.</p>
+
 <h2 id="p-emu">The emulator</h2>
 
 <p class="lede">The <b>Emulator</b> tab runs the CoCo Nano emulator — the

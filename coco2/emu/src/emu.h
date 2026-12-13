@@ -104,6 +104,18 @@ const char *fuji_status(void);            /* OFF, CONNECTED, NO SERVER ... */
 int  fuji_set_host(const char *hostport);  /* HOST, HOST:PORT or [V6]:PORT; 0 if bad */
 extern int state_fujinet;                 /* FujiNet on when last used */
 
+/* ---- nanolink.c: the NanoLink edition's Becker port ------------------------ */
+extern int  nl_on;                        /* $FF41-$FF42 to a DriveWire server, TCP */
+extern char nl_host[256];
+extern int  nl_port;                      /* 65504 */
+extern unsigned nl_lost;                  /* bytes the 256-byte FIFO had no room for */
+void nl_enable(int on);
+int  nl_set_host(const char *hostport);   /* HOST, HOST:PORT or [V6]:PORT; 0 if bad */
+uint8_t nl_read(uint16_t a, unsigned long long hc);   /* $FF41 or $FF42 */
+void nl_write(uint8_t v, unsigned long long hc);      /* $FF42 */
+void nl_field(unsigned long long hc);
+const char *nl_status(void);
+
 /* ---- card.c ------------------------------------------------------------- */
 enum { CAT_CARTS, CAT_DISKS, CAT_TAPES, CAT_ROMS, CAT_CUSTOM, NCAT };
 struct entry {

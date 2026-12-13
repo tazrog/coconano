@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # build.sh -- FujiDOS with the CoCo 2 speed fix, for the CoCo Nano's FujiNet.
 #
-#   ./build.sh            -> build/FUJIDOS2.CCC (CoCo 2) and build/FUJIDOS1.CCC (CoCo 1)
+#   ./build.sh            -> build/FUJIDOS2.CCC (CoCo 2), build/FUJIDOS1.CCC (CoCo 1)
+#                            and build/FUJIDOSB.CCC (Becker port, for NanoLink)
 #   ./build.sh CARTS_DIR  -> the same, copied into that CARTS folder too
 #
 # FujiDOS (github.com/RichStephens/fujidos-coco) is HDB-DOS with FujiNet's
@@ -29,11 +30,21 @@ cd "$B/fujidos-coco"
 git fetch -q origin 2>/dev/null || true
 git checkout -q -f "$COMMIT"
 git apply "$HERE/coco2-speed.patch"
-make -s fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco1.rom
+make -s fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco1.rom fujidos.rom
 cp fujidos-bitbanger-coco2.rom "$B/FUJIDOS2.CCC"
 cp fujidos-bitbanger-coco1.rom "$B/FUJIDOS1.CCC"
+cp fujidos.rom "$B/FUJIDOSB.CCC"          # Becker port: unchanged by the patch
+# The Becker port on a CoCo 2 (the NanoLink edition's, at $FF41-$FF42):
+# FujiDOS's Makefile builds its Becker ROM only for the CoCo 3 (Level=2).
+# Level=1 with BECKER takes only the patch's SEND change, that a command no
+# longer sets the CoCo 2 to normal speed for good, and the NANO banner; the
+# bit-banger's slow-down, waits and resends are for the serial port only.
+lwasm -r --pragma=condundefzero,nodollarlocal,noindex0tonone ecb_equates.asm fujidos.asm \
+	-o"$B/FUJIDOSB2.CCC" -DDW -DLevel=1 -DBECKER
+test "$(stat -c %s "$B/FUJIDOSB2.CCC")" -eq 16384
 git checkout -q -f "$COMMIT"        # the clone back as it was
-echo "built $B/FUJIDOS2.CCC (CoCo 2, 57,600) and $B/FUJIDOS1.CCC (CoCo 1, 38,400)"
+echo "built $B/FUJIDOS2.CCC (CoCo 2, 57,600) $B/FUJIDOS1.CCC (CoCo 1, 38,400)," \
+     "$B/FUJIDOSB.CCC (Becker, CoCo 3) and $B/FUJIDOSB2.CCC (Becker, CoCo 2)"
 if [ $# -ge 1 ]; then
 	cp "$B/FUJIDOS2.CCC" "$1/FUJIDOS2.CCC"
 	echo "copied FUJIDOS2.CCC into $1"

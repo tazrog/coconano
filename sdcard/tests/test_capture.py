@@ -130,10 +130,13 @@ rel = github_fw.Release("v20261130.11b", "x", "2026-12-03", [
     github_fw.Asset(n, 1, "", "") for n in (
         "coco2nano-firmware-20261130.11b.zip", "coco3nano-6309-firmware-20261130.09b.zip",
         "coco3nano-firmware-20261130.10b.zip", "COCO3.ROM", "LEDGER.DSK")], "gh")
-check([github_fw.pick(rel, k, e).name for k, e, _ in github_fw.CHOICES] ==
+check([z.name for z in (github_fw.pick(rel, k, e) for k, e, _ in github_fw.CHOICES) if z] ==
       ["coco2nano-firmware-20261130.11b.zip", "coco3nano-firmware-20261130.10b.zip",
        "coco3nano-6309-firmware-20261130.09b.zip"],
       "a release's zip is picked for each machine and edition, nothing else")
+check(github_fw.pick(rel, "coco2", "nanolink") is None and sdcore.zip_edition(
+      "coco2nano-nanolink-firmware-20261212.01b.zip") == "nanolink",
+      "an edition the release has no zip for gets none; NanoLink's zips are known")
 
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
 sys.exit(1 if fails else 0)
