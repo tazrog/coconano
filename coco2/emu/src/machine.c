@@ -21,7 +21,7 @@
  *   printer   as printer_rx.v: writes to $FF20 counted after a BUSY poll,
  *             each job filed as /PRINTS/PRINTnn.TXT; with FujiNet on, none
  *             (the FujiNet edition): PA1 and PB0 are its serial line (fujinet.c)
- *   memory    64K, and the Nano's 1 MB extended memory at $FF50-$FF53
+ *   memory    64K, and the Nano's 8 MB extended memory at $FF50-$FF53
  *
  * Time is counted in half cycles, so a cycle at double speed is one of them
  * and the picture keeps its timing, as the Nano's does: a line is 57 cycles
@@ -91,7 +91,7 @@ static int ca2_hi(struct pia *p, int port) { return (p->cr[port] & 0x38) == 0x38
 /* ---- the extended memory ---------------------------------------------------- */
 static uint8_t *xram;
 static uint32_t xaddr;
-#define XMASK 0xfffff
+#define XMASK 0x7fffff                     /* 8 MB, as the CoCo 2 core has */
 
 /* ===========================================================================
  * The tape

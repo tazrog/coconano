@@ -43,7 +43,7 @@
     guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261212.03b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261213.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -62,7 +62,7 @@ the on-screen menu, every page and every row of it, with the screens as the
 machine draws them.</b> Part four is everything the machine does — the keyboard,
 cartridges, disks, tapes, the printer, joysticks, sound and displays — and part
 five is programs and Color BASIC. <b>Part six is a beginner's guide to the
-extended memory</b>, the megabyte a CoCo 2 never had, from BASIC and from
+extended memory</b>, the 8 MB a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
 about it. <b>Part eight is FujiNet</b>: network disks from TNFS servers, its
 CONFIG menu, FujiNet in the emulator, and FujiNet Fast, the same FujiNet on a
@@ -140,8 +140,8 @@ once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 <table class="keep three">
   <caption>The two machines</caption>
   <tr><th>Machine</th><th>What it is</th><th>On the card</th></tr>
-  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code>, shared with the CoCo&nbsp;3; its own <code>/ROMS/COCO2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
-  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROMS/COCO3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and 8&nbsp;MB of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code>, shared with the CoCo&nbsp;3; its own <code>/ROMS/COCO2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu as the CoCo&nbsp;2, with 4&nbsp;MB of extended memory. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROMS/COCO3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
 </table>
 
 <p><b>To change machine</b>, flash its firmware from the SD card program's
@@ -1734,8 +1734,8 @@ disk (<a class="xref" href="#s-diskcmd"></a>).</p>
 <!-- ============================ PART SIX ============================ -->
 <h2 class="part" data-hue="green" data-part="Part six · Extended memory" id="s-xmem">The extended memory, for beginners</h2>
 
-<p class="lede">The CoCo Nano has <b>a whole megabyte of memory that a CoCo 2
-never had</b>, waiting beside the ordinary 64 KB. This part shows you how to use
+<p class="lede">The CoCo Nano has <b>8 MB of memory that a CoCo 2 never
+had</b>, waiting beside the ordinary 64 KB. This part shows you how to use
 it, step by step, from BASIC first and then from assembly language. You do not
 need to have used <code>PEEK</code> or <code>POKE</code> before. Every program in
 this part was run in the project's emulator, with the extended memory and
@@ -1745,15 +1745,17 @@ without it, before it was printed here.</p>
 
 <p>A CoCo 2's 6809 processor can only see <b>64 KB</b> of memory at once,
 numbered 0 to 65535, and BASIC, the screen and your program all have to fit in
-it. The CoCo Nano's FPGA module carries far more memory than that. The firmware
-sets aside <b>1 MB of it, 1,048,576 bytes</b>, sixteen times as much as the
-whole CoCo, as <b>extended memory</b>.</p>
+it. The CoCo Nano's FPGA module carries far more memory than that: an 8 MB
+memory chip. On the CoCo&nbsp;2 the firmware gives <b>all 8 MB of it, 8,388,608
+bytes</b>, 128 times as much as the whole CoCo, to the <b>extended memory</b>.
+The CoCo&nbsp;3 keeps its own 2&nbsp;MB in the same chip, and its extended
+memory is <b>4 MB</b>.</p>
 
 <p>The 6809 cannot see the extended memory directly. You cannot run a program
 from it, and you cannot <code>PEEK</code> an address in it the way you can in
 the 64 KB. You reach it through a <b>hatch</b>, four special addresses near the
 top of the CoCo's memory. Think of the extended memory as a warehouse next door
-with a million numbered shelves, each holding one byte (a number from 0 to
+with eight million numbered shelves, each holding one byte (a number from 0 to
 255). At the hatch you say which shelf you want, and then you hand a byte in or
 take a byte out. The clerk then moves on to the next shelf by himself, ready
 for the next one.</p>
@@ -1778,17 +1780,22 @@ too, as <code>&amp;HFF50</code>.</p>
 
 <table class="keep">
   <tr><th>Decimal</th><th>Hex</th><th>Name in this manual</th><th>What it does</th></tr>
-  <tr><td><code>65360</code></td><td><code>$FF50</code></td><td>HIGH</td><td>The top part of the shelf number, 0 to 15</td></tr>
+  <tr><td><code>65360</code></td><td><code>$FF50</code></td><td>HIGH</td><td>The top part of the shelf number, 0 to 127 (0 to 63 on the CoCo&nbsp;3)</td></tr>
   <tr><td><code>65361</code></td><td><code>$FF51</code></td><td>MIDDLE</td><td>The middle part, 0 to 255</td></tr>
   <tr><td><code>65362</code></td><td><code>$FF52</code></td><td>LOW</td><td>The bottom part, 0 to 255. <b>Writing it goes and gets the byte on that shelf</b></td></tr>
   <tr><td><code>65363</code></td><td><code>$FF53</code></td><td>DATA</td><td>The byte itself. <code>POKE</code> it to put a byte on the shelf; <code>PEEK</code> it to take a copy of the byte there. <b>Either way the hatch then moves on to the next shelf</b></td></tr>
 </table>
 
-<p>A shelf number, an <b>address</b>, runs from 0 to 1,048,575. It is too big for
-one byte, so it is split into three: HIGH × 65536 + MIDDLE × 256 + LOW. For
+<p>A shelf number, an <b>address</b>, runs from 0 to 8,388,607 (4,194,303 on
+the CoCo&nbsp;3). It is too big for one byte, so it is split into three: HIGH × 65536 + MIDDLE × 256 + LOW. For
 shelf 0, all three are 0. For shelf 300, HIGH is 0, MIDDLE is 1 and LOW is 44,
 because 1 × 256 + 44 = 300. Lesson 4 gives you a subroutine that does this sum
 for you.</p>
+
+<p><b>How much is there?</b> HIGH keeps only the bits there are. So
+<code>POKE 65360,255:PRINT PEEK(65360)</code> prints <b>127</b> for 8&nbsp;MB,
+<b>63</b> for the CoCo&nbsp;3's 4&nbsp;MB, and <b>15</b> on firmware from
+before 13 December 2026, which had 1&nbsp;MB.</p>
 
 <p>So every use of the extended memory goes the same way:</p>
 <ol>
@@ -1849,7 +1856,7 @@ order.</b></p>
 <h4>Lesson 4 · Any address: a subroutine</h4>
 <!--XBAS:anyaddr-->
 <p>Prints <code>AT 123456 IS 7</code>. Lines 1000 to 1050 are the subroutine
-the rest of the lessons use: put an address from 0 to 1,048,575 in
+the rest of the lessons use: put an address from 0 to 8,388,607 in
 <code>A</code> and <code>GOSUB 1000</code>, and the hatch points there. It
 works out the three parts with <code>INT</code>: 123456 is 1 × 65536 +
 226 × 256 + 64, so H is 1, M is 226 and L is 64. Keep these lines; type them
@@ -1894,8 +1901,8 @@ the hatch straight at it and puts it back together:</p>
 <pre class="coco">WHICH NUMBER (0-499)? 123
 NUMBER 123 IS 3075</pre>
 <p>This is an <b>array in the extended memory</b>, like <code>DIM V(499)</code>
-but taking none of the CoCo's own memory. With 1,048,576 shelves there is room
-for 524,288 numbers like this.</p>
+but taking none of the CoCo's own memory. With 8,388,608 shelves there is room
+for 4,194,304 numbers like this (half that on the CoCo&nbsp;3).</p>
 
 <div class="box tip">
   <span class="h">Make BASIC faster</span>
@@ -1949,7 +1956,8 @@ instructions.</p>
   <tr><td><code>THE LAST ONE IS 35988001</code>, and <code>FREE MEMORY: 22671</code>. The array's 6000 numbers, 30,000 bytes, went to the extended memory, and the CoCo's own memory is still free for the program, its strings and its other variables</td><td><code>?OM ERROR IN 10</code>. Out of memory: 6000 numbers need 30,000 bytes, more than a 32 KB CoCo has left once BASIC and its graphics pages have their share</td></tr>
 </table>
 <p>Filling 6000 numbers takes about a minute at normal speed. Each array can
-be up to 64 KB, about 13,000 numbers, and together they can fill the megabyte.
+be up to 64 KB, about 13,000 numbers, and together they can fill the first
+megabyte, which is where NANO BASIC keeps them.
 String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
 
 <div class="box warn">
@@ -1957,8 +1965,8 @@ String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
   <p>NANO BASIC fills the extended memory with arrays from address 0 upwards,
   and starts again from 0 at every <code>RUN</code>, <code>CLEAR</code> and
   <code>NEW</code>. The lessons above use the bottom of the memory, so in NANO
-  BASIC, keep your own <code>POKE</code>d data <b>at the top</b>: add 917504
-  to every address, so that it uses the top 128 KB.</p>
+  BASIC, keep your own <code>POKE</code>d data <b>above the first
+  megabyte</b>: add 1048576 to every address (HIGH 16 or more).</p>
 </div>
 
 <h3 class="sec" id="s-xmem-asm">From assembly language</h3>
@@ -2007,7 +2015,7 @@ somewhere else on a real CoCo.</p>
 <!--XASM:detect-->
 
 <p><b>Pointing the hatch.</b> <code>XMSET</code> takes the address in two
-registers: A holds the top part (HIGH, 0 to 15) and X the other 16 bits. The
+registers: A holds the top part (HIGH, 0 to 127; 0 to 63 on the CoCo&nbsp;3) and X the other 16 bits. The
 6809's <code>stx</code> stores X's two bytes one after the other, high byte
 first, so a single instruction writes MIDDLE and then LOW, and LOW is
 last, as it must be.</p>
@@ -2075,8 +2083,9 @@ EXEC</pre>
       cartridge and HARD RESET. It loses them when the power goes off,
       and at power-up it holds whatever the memory chip happens to, so clear
       what you use before you rely on it.</li>
-  <li><b>The address wraps round.</b> After the last shelf, 1,048,575
-      (<code>$FFFFF</code>), the hatch moves on to shelf 0.</li>
+  <li><b>The address wraps round.</b> After the last shelf, 8,388,607
+      (<code>$7FFFFF</code>; on the CoCo&nbsp;3 4,194,303, <code>$3FFFFF</code>),
+      the hatch moves on to shelf 0.</li>
 </ul>
 
 <h4>For assembly language</h4>
@@ -2100,14 +2109,15 @@ EXEC</pre>
 <h4>Who else uses it</h4>
 <ul>
   <li><b>Microsoft's Color, Extended and Disk Extended BASIC</b> never touch
-      it. The whole megabyte is your program's.</li>
+      it. All of it is your program's.</li>
   <li><b>COCO2 NANO BASIC</b> puts number arrays in it from address 0 upwards;
       the next free byte is at <code>$D0</code>–<code>$D2</code> in the direct
       page. Every <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
       <code>CLOAD</code> or <code>PCLEAR</code>, and every program line typed
-      in, starts it again from 0. Keep your own data at the top of the
-      megabyte. NANO BASIC's XGFX game library does: its 8 KB screen slots run
-      down from <code>$FE000</code>.</li>
+      in, starts it again from 0. Its arrays stay in the first megabyte, so
+      keep your own data above it, from <code>$100000</code>. NANO BASIC's
+      XGFX game library keeps its 8 KB screen slots at the top of the first
+      megabyte, down from <code>$FE000</code>.</li>
   <li><b>A game that uses it</b> may have left its own data there. If your
       program needs a clean start, it should clear what it uses.</li>
 </ul>
@@ -2115,8 +2125,8 @@ EXEC</pre>
 <div class="box tip">
   <span class="h">Trying a program on a PC first</span>
   <p>The project's emulator, <code>basic/tools/cocomini</code>, has the
-  extended memory with <code>-X</code>, and <code>-Y file</code> writes the whole
-  megabyte to a file when it stops, so you can see what your program left
+  extended memory's first megabyte with <code>-X</code>, and <code>-Y file</code>
+  writes it to a file when it stops, so you can see what your program left
   there. It answers at once, with no memory timing; the timing above is the
   real board's.</p>
 </div>
@@ -2209,7 +2219,7 @@ test the GIME's registers to decide, and take their CoCo&nbsp;3 side here.</p>
 <h3 class="sec" id="s-c3-mem">Memory</h3>
 <p>BASIC is the 128K BASIC it always was; OS-9 Level&nbsp;II and programs that
 drive the MMU use the rest of the 512K or 2&nbsp;MB. Beside that is the
-<b>CoCo&nbsp;2's megabyte of extended memory</b>, through the same four
+<b>extended memory, 4&nbsp;MB of it</b>, through the same four
 addresses at <code>$FF50-$FF53</code> (<a class="xref" href="#s-xmem"></a>),
 so the Nano programs — the Nano games, the diagnostics disk — run
 on the CoCo&nbsp;3 unchanged, from their <code>.DSK</code> images under the
@@ -2464,7 +2474,7 @@ program uses: copy it to the card's <code>DISKS</code>, mount it and type
 menu with <b>X</b>:</p>
 <table class="keep two">
   <tr><td><b>1 · Joysticks</b></td><td>Both ports live: a dot that follows each stick, each axis's reading and the lowest and highest it has reached, each fire button's state and its presses (the joystick test disk's program)</td></tr>
-  <tr><td><b>2 · Extended memory</b></td><td>All 1 MB written and read back twice, each byte its address's three bytes XORed together and then the same flipped, so every data bit is tried both ways and an address line stuck or shorted shows; then 4096 addresses picked at random, each set afresh. About a minute, with a row of progress blocks for each pass, green or red. <b>S</b> runs it with one wrong byte put in on purpose, at <code>$5A5A5</code>, and says whether the test found it</td></tr>
+  <tr><td><b>2 · Extended memory</b></td><td>The first 1 MB written and read back twice, each byte its address's three bytes XORed together and then the same flipped, so every data bit is tried both ways and an address line stuck or shorted shows; then 4096 addresses picked at random, each set afresh. About a minute, with a row of progress blocks for each pass, green or red. <b>S</b> runs it with one wrong byte put in on purpose, at <code>$5A5A5</code>, and says whether the test found it</td></tr>
   <tr><td><b>3 · Graphics</b></td><td>Eight screens, each named first: the character set, normal and inverse; SG4's eight colours and sixteen shapes; PMODE 0 to 4, with <b>SPACE</b> for the other colour set; and in PMODE 4's white set, two stripes in the two artifact colours</td></tr>
   <tr><td><b>4 · Sound</b></td><td>A scale on <code>PLAY</code>, <code>SOUND</code> low to high, a 440 Hz tone on the 6-bit DAC at four levels, each twice the one before, and the same tone on the single-bit sound</td></tr>
 </table>

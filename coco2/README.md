@@ -68,7 +68,7 @@ it, how to use it, and how it is put together.
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
 | Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
 | Printer | virtual: `LLIST` and `PRINT #-2` are filed on the card as text |
-| Extended memory | 1 MB of the board's SDRAM through a port at `$FF50-$FF53` |
+| Extended memory | 8 MB, all of the board's SDRAM, through a port at `$FF50-$FF53` |
 | Menu | drawn into the HDMI picture: folders for carts, disks, tapes, settings and printouts |
 | Settings | saved to `/COCO2.CFG` on the card, with the disks in the drives and the tape on the deck |
 
@@ -588,9 +588,9 @@ cycles. The boot turbo forces R1 from power-up until BASIC is up. (SETTINGS >
 SPEED POKE, which forced them from the menu, was removed on 2026-11-30; a
 program can still poke them.)
 
-**Extended memory**: 1 MB of the Nano's SDRAM is reached through a port at
-`$FF50-$FF53` -- three address bytes, high first, then a data byte, the
-address stepping on after each data access. NANO BASIC keeps its number arrays
+**Extended memory**: all 8 MB of the Nano's SDRAM is reached through a port at
+`$FF50-$FF53` -- three address bytes, high first (`$FF50` holds bits 22-16),
+then a data byte, the address stepping on after each data access. NANO BASIC keeps its number arrays
 there, and the games use it for pictures, sound and levels.
 
 ### Settings

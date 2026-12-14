@@ -42,7 +42,7 @@ it, how to use it, and how it is put together.
 | Video | the GIME's own text and graphics modes, and its COCO mode: every VDG mode, with the lower case of a real GIME, artifact colour and RGB or composite colours. **There is no MC6847** and no VDG setting: the GIME draws everything |
 | MC6821 PIA x2 | full register model, including the port A / port B read-back asymmetry |
 | RAM | **512K, or 2 MB** (SETTINGS > MEMORY), in the board's SDRAM |
-| Extended memory | the CoCo 2 Nano's **1 MB through a port at `$FF50-$FF53`**, so the Nano programs run here too |
+| Extended memory | **4 MB through a port at `$FF50-$FF53`**, as on the CoCo 2 Nano, so the Nano programs run here too |
 | ROM | **not in the bitstream**: the 32 KB ROM is loaded from `/ROMS` at every power-up |
 | HDMI | 720x480p59.94 or 720x576p50 with 48 kHz audio; or plain DVI 640x480 for a computer monitor |
 | Analogue audio | a 1-bit sigma-delta output on pin 86 for a headphone jack |
@@ -531,12 +531,12 @@ read back all eight bits. Blocks `$00-$FF` are then all different memory.
 ### Extended memory
 
 Beside the CoCo 3's own memory there is the CoCo 2 Nano's **extended
-memory**: 1 MB more of the SDRAM, reached through a port at `$FF50-$FF53`
+memory**: 4 MB more of the SDRAM, its upper half, reached through a port at `$FF50-$FF53`
 rather than through the MMU, exactly as on the CoCo 2 Nano:
 
 | Address | |
 |---|---|
-| `$FF50` | address bits 19-16 (bits 7-4 read 0) |
+| `$FF50` | address bits 21-16 (bits 7-6 read 0) |
 | `$FF51` | address bits 15-8 |
 | `$FF52` | address bits 7-0; writing it fetches the byte there |
 | `$FF53` | the byte at the address: a read gives it, a write stores one; either way the address then steps on by one |
@@ -557,7 +557,7 @@ Each one finds the port the way it does on a CoCo 2 Nano -- the address steps
 on when `$FF53` is read, which nothing on a real CoCo does -- so a program
 that says it needs a CoCo Nano finds one here.
 
-- The 1 MB is apart from the 512K or 2 MB of RAM: the MMU, the GIME's video and
+- The 4 MB is apart from the 512K or 2 MB of RAM: the MMU, the GIME's video and
   OS-9 never see it, and the MEMORY setting does not change it.
 - It is not cleared at reset or power-up, as RAM is not.
 - `$FF50-$FF5F` is cartridge I/O, so a hardware cartridge decoding `$FF50`

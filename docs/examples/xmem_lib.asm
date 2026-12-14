@@ -1,12 +1,12 @@
 ; xmem_lib.asm -- the CoCo2 Nano's extended memory from 6809 assembly language
 ;
-; 1 MB of the Tang Nano 20K's SDRAM, outside the 6809's 64K, reached through
+; 8 MB of the Tang Nano 20K's SDRAM (4 MB on the CoCo 3), outside the 6809's 64K, reached through
 ; four registers.  The routines below are the ones printed in the manual
 ; ("Extended memory"); tools/xmem_examples_check.py assembles and runs them.
 ; Each ";; LISTING name" ... ";; END" block is what the manual prints.
 
 ;; LISTING regs
-XMHI    equ     $FF50           ; address bits 19-16 (read back in bits 3-0)
+XMHI    equ     $FF50           ; address bits 22-16 (21-16 on the CoCo 3)
 XMMID   equ     $FF51           ; address bits 15-8
 XMLO    equ     $FF52           ; address bits 7-0: writing it fetches the byte
 XMDATA  equ     $FF53           ; the byte at the address; reading or writing
