@@ -766,9 +766,10 @@ static void render(void) {
 		}
 		if (ag && gm == 7 && css && art) {     /* artifact colour: the five-pixel window */
 			static const int yt[5] = {0, 64, 128, 191, 255};
+			/* past either end of the line is the border, buff in the white set: luma, a 1 */
 			for (int x = 0; x < 256; x++) {
-				int d2 = x >= 2 ? bits[x - 2] : 0, d1 = x >= 1 ? bits[x - 1] : 0, on = bits[x];
-				int p1 = x < 255 ? bits[x + 1] : 0, p2 = x < 254 ? bits[x + 2] : 0;
+				int d2 = x >= 2 ? bits[x - 2] : 1, d1 = x >= 1 ? bits[x - 1] : 1, on = bits[x];
+				int p1 = x < 255 ? bits[x + 1] : 1, p2 = x < 254 ? bits[x + 2] : 1;
 				int l = yt[d1 + 2 * on + p1], t = (d2 + 2 * on + p2) - (2 * d1 + 2 * p1);
 				int flip = (x & 1) ^ (art == 1);
 				int aa = flip ? -t : t;
