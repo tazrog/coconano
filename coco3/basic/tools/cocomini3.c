@@ -260,6 +260,49 @@ static uint32_t xaddr;
 #define DSK_SIZE (35 * 18 * 256)
 static uint8_t *dsk[4]; static const char *dsk_path[4]; static int ndsk, dsk_dirty[4];
 static uint8_t dskreg, fd_cmd, fd_track, fd_sector, fd_data, fd_status;
+
+/* -B: a FujiNet Fast edition's Becker port at $FF41-$FF42 with a DriveWire
+   server behind it, serving up to four disk images as DriveWire drives 0-3
+   (Super CoCo Nano BASIC's drives 4-7).  $FF41 reads 2 while a byte waits
+   and 0 otherwise, as becker_uart.v does; without -B it reads $FF, as the
+   standard edition's does.  READEX ($D2) and WRITE ($57) are answered,
+   with DriveWire's 16-bit sum checksums; any other opcode is dropped.
+   Faults: COCOMINI_DWFAIL=n makes the n-th READEX's checksum
+   reply E_CRC once, to exercise the retry. */
+static uint8_t *dw[4]; static const char *dw_path[4]; static int ndw, dw_dirty[4];
+static uint8_t dwq[2048]; static int dwq_h, dwq_t;           /* to the CoCo */
+static uint8_t dwc[270]; static int dwc_n;                    /* from it */
+static int dw_reads, dw_fail_at;
+static void dw_put(uint8_t v) { dwq[dwq_h] = v; dwq_h = (dwq_h + 1) & 2047; }
+static unsigned dw_sum(const uint8_t *s) { unsigned c = 0; for (int i = 0; i < 256; i++) c += s[i]; return c & 0xffff; }
+static uint8_t *dw_sec(int d, unsigned lsn) { return (d < 4 && dw[d] && lsn < 630) ? dw[d] + lsn * 256 : NULL; }
+static void dw_write(uint8_t v) {
+	dwc[dwc_n++] = v;
+	uint8_t op = dwc[0];
+	if (op == 0xD2) {                                         /* READEX */
+		if (dwc_n == 5) {
+			uint8_t *s = dw_sec(dwc[1], (dwc[2] << 16) | (dwc[3] << 8) | dwc[4]);
+			for (int i = 0; i < 256; i++) dw_put(s ? s[i] : 0);
+		} else if (dwc_n == 7) {
+			uint8_t *s = dw_sec(dwc[1], (dwc[2] << 16) | (dwc[3] << 8) | dwc[4]);
+			unsigned ck = (dwc[5] << 8) | dwc[6];
+			dw_reads++;
+			if (!s) dw_put(0xF6);                              /* E_NOTRDY */
+			else if (dw_reads == dw_fail_at || ck != dw_sum(s)) dw_put(0xF3);   /* E_CRC */
+			else dw_put(0);
+			dwc_n = 0;
+		}
+	} else if (op == 0x57) {                                  /* WRITE */
+		if (dwc_n == 5 + 256 + 2) {
+			uint8_t *s = dw_sec(dwc[1], (dwc[2] << 16) | (dwc[3] << 8) | dwc[4]);
+			unsigned ck = (dwc[261] << 8) | dwc[262];
+			if (!s) dw_put(0xF6);
+			else if (ck != dw_sum(dwc + 5)) dw_put(0xF3);
+			else { memcpy(s, dwc + 5, 256); dw_dirty[dwc[1]] = 1; dw_put(0); }
+			dwc_n = 0;
+		}
+	} else dwc_n = 0;
+}
 static int fd_type2, fd_busy, fd_drq, fd_intrq, fd_reading, fd_writing, fd_fmt, fd_idx;
 static int fd_rnf, fd_wp, fd_intrq_at, fd_nmi_cnt;
 static uint8_t fd_buf[256];
@@ -335,6 +378,11 @@ static uint8_t rd(uint16_t a) {
 			if (a < 0xff20) return pia_read(&pia0, a & 3, 1);
 			return pia_read(&pia1, a & 3, 0);
 		}
+		if (ndw && a == 0xff41) return dwq_t != dwq_h ? 0x02 : 0x00;
+		if (ndw && a == 0xff42) {
+			if (dwq_t == dwq_h) return 0;
+			uint8_t v = dwq[dwq_t]; dwq_t = (dwq_t + 1) & 2047; return v;
+		}
 		if (ndsk && a >= 0xff40 && a <= 0xff4b) {
 			if (a == 0xff48) return fd_status_read();
 			if (a == 0xff49) return fd_track;
@@ -374,6 +422,7 @@ static void wr(uint16_t a, uint8_t v) {
 			if (a < 0xff20) pia_write(&pia0, a & 3, v);
 			else pia_write(&pia1, a & 3, v);
 		}
+		else if (ndw && a == 0xff42) dw_write(v);
 		else if (ndsk && a == 0xff40) dskreg = v;
 		else if (ndsk && a == 0xff48) fd_command(v);
 		else if (ndsk && a == 0xff49) fd_track = v;
@@ -898,7 +947,7 @@ int main(int argc, char **argv) {
 	const char *cartf = NULL, *recf = NULL, *xfile = NULL, *ofile = NULL, *yfile = NULL;
 	const char *charromf = NULL, *audiocmd = NULL;
 	if (getenv("COCOMINI_GAP")) sscanf(getenv("COCOMINI_GAP"), "%x,%u", &gap_pc, &gap_max);
-	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:G:A:ux:o:Y:M:g:y:")) != -1) {
+	while ((opt = getopt(argc, argv, "t:k:K:c:d:sSb:w:HT:PW:R:n:LVFC:EXp:q:Q:D:B:G:A:ux:o:Y:M:g:y:")) != -1) {
 		switch (opt) {
 		case 'G': live = 1; charromf = optarg; break;
 		case 'A': audiocmd = optarg; break;
@@ -924,6 +973,14 @@ int main(int argc, char **argv) {
 		case 'M': ramkb = atoi(optarg); break;
 		case 'g': charromf = optarg; break;
 		case 'y': if (ndump < 16) { dphys[ndump] = 1; dumps[ndump++] = optarg; } break;
+		case 'B': if (ndw < 4) {
+				FILE *df = fopen(optarg, "rb");
+				dw[ndw] = calloc(DSK_SIZE, 1);
+				if (df) { if (fread(dw[ndw], 1, DSK_SIZE, df) == 0) {} fclose(df); }
+				else memset(dw[ndw], 0xFF, DSK_SIZE);
+				dw_path[ndw++] = optarg;
+				if (getenv("COCOMINI_DWFAIL")) dw_fail_at = atoi(getenv("COCOMINI_DWFAIL"));
+			} break;
 		case 'D': if (ndsk < 4) {
 				FILE *df = fopen(optarg, "rb");
 				dsk[ndsk] = calloc(DSK_SIZE, 1);
@@ -1046,6 +1103,10 @@ int main(int argc, char **argv) {
 	for (int d = 0; d < ndsk; d++) if (dsk_dirty[d]) {
 		FILE *df = fopen(dsk_path[d], "wb");
 		if (df) { fwrite(dsk[d], 1, DSK_SIZE, df); fclose(df); }
+	}
+	for (int d = 0; d < ndw; d++) if (dw_dirty[d]) {
+		FILE *df = fopen(dw_path[d], "wb");
+		if (df) { fwrite(dw[d], 1, DSK_SIZE, df); fclose(df); }
 	}
 	if (prof) {
 		FILE *pf = fopen(proff, "w");

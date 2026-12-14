@@ -110,6 +110,7 @@ DOSEND  equ     *
         include "gfx4.asm"
         include "misc3.asm"
         include "font8.asm"
+        include "dw.asm"
 SUPEND  equ     *
         ifndef  NOCHK
         ifgt    SUPEND-$FE00

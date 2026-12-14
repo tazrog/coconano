@@ -234,6 +234,9 @@ XDSKCN  pshs    d,x
 d_xdk1    clr     DCSTA
         tsta
         bne     d_xdk9
+        ldb     DCDRV                   ; a FujiNet drive has no head
+        cmpb    #4
+        bhs     d_xdk9
         ldb     DCDRV                   ; restore: the head to track 0
         andb    #3
         ldx     #d_drvbit
@@ -250,7 +253,12 @@ d_xdk9    puls    d,x,pc
 
 ; DSKIO: the transfer, four tries, the status in DCSTA; registers kept
 DSKIO   pshs    d,x
-        lda     #4
+        ldb     DCDRV                   ; 4-7: the FujiNet's (dw.asm)
+        cmpb    #4
+        blo     d_dkfd
+        lbsr    DWIO
+        puls    d,x,pc
+d_dkfd    lda     #4
         sta     DTRY
 d_dk0     ldb     DCDRV
         andb    #3
@@ -468,7 +476,7 @@ d_dn6     cmpb    #2                      ; ":" and one digit
         bne     d_dnbad
         lda     1,u
         suba    #'0'
-        cmpa    #3
+        cmpa    #7
         bhi     d_dnbad
         sta     DNAMDV
 d_dn9     lda     DNAMBF
@@ -1234,7 +1242,7 @@ DIR     jsr     GETCCH
         tst     VALTYP
         bne     d_dis                     ; a pattern
         jsr     BYTA0                   ; a drive
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         tfr     b,a
         bra     d_di01
@@ -1420,7 +1428,7 @@ d_fn2     dec     ,s
 
 ; DRIVE n: the drive used when a name gives none
 DRIVE   jsr     GETBYT
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         stb     DEFDRV
         rts
@@ -1870,10 +1878,13 @@ d_ul9     rts
 ; DSKINI drive: an empty FAT and directory (the Nano's disk images are
 ; already formatted; this is what makes one empty)
 DSKINI  jsr     GETBYT
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         stb     DCDRV
+        cmpb    #4                      ; a FujiNet's disk has no tracks to
+        bhs     d_dki1                  ; format: an empty FAT and directory
         lbsr    DFMT                    ; every track formatted
+d_dki1
         ldx     #DBUF0                  ; the FAT and directory: all $FF
         lda     #$FF
 d_dsi1    sta     ,x+
@@ -1996,7 +2007,7 @@ d_fmr1    sta     ,x+
 ; FREE(drive): the free granules
 FREE    jsr     FNARG
         jsr     INTA0
-        cmpd    #3
+        cmpd    #7
         lbhi    FCERR
         stb     DCDRV
         jsr     DGETFAT
