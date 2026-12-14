@@ -273,9 +273,10 @@ itself, running the demonstration ledger.</p>
 <p><b>The same ledger on both.</b> The two editions read and write the same files
 (<a href="#s-files">section 6.3</a>), so one disk can go between a CoCo&nbsp;2 Nano and a
 CoCo&nbsp;3 and you carry on where you left off. The CoCo&nbsp;3 edition keeps the entries in
-the CoCo&nbsp;3&#8217;s own 512K, which holds <b>17,408 entries</b> (all years together)
-where the Nano holds 60,000; a ledger bigger than that loads on the Nano only, and the
-CoCo&nbsp;3 says <code>A ledger file could not be read in full.</code></p>
+the extended memory, as on the CoCo&nbsp;2, when it runs on a CoCo&nbsp;3 Nano: up to
+<b>65,535 entries</b>. On a real CoCo&nbsp;3 it keeps them in the CoCo&nbsp;3&#8217;s own 512K,
+which holds <b>17,408 entries</b> (all years together); a ledger bigger than that does not
+load there, and it says <code>A ledger file could not be read in full.</code></p>
 <p><b>A real CoCo&nbsp;3</b> runs it with real floppy drives: the program waits for a
 drive&#8217;s motor to come up to speed and keeps track of each drive&#8217;s head itself,
 with the CPU at 1.79&nbsp;MHz, the speed a real drive needs. Its
@@ -937,13 +938,26 @@ menu puts it there while the ledger keeps running:</p>
 <p>Keep two backup disks and use them in turn, so that there is always one good copy even
 if a backup is interrupted.</p>
 
+<h4>Backing up to a FujiNet</h4>
+<p>With the <b>FujiNet Fast</b> firmware, the backup can go to a disk on a FujiNet
+instead: its four DriveWire drives are <b>#0</b> to <b>#3</b>. Mount a disk in one of
+FujiNet&#8217;s slots first, from CONFIG or FujiNet&#8217;s web page, and mount it
+<b>with write access</b> (<kbd>W</kbd> in CONFIG). Then on the backup screen press
+<kbd>#</kbd> (<kbd>SHIFT</kbd>&nbsp;<kbd>3</kbd>) and the slot&#8217;s digit, <kbd>#</kbd>
+<kbd>1</kbd> for drive #1, or go on with <kbd>&rarr;</kbd> past drive 3. The screen shows
+<code>&lt;#1&gt;</code> and what that disk holds, and Backup and Restore work just as with
+drive 1. A slot with nothing in it says <code>Nothing answers in this drive.</code> after
+a few seconds. The ledger itself is always read from and saved to drives 0&ndash;3; only a
+backup goes to a FujiNet. Without FujiNet Fast, <kbd>#</kbd> does nothing.</p>
+
 <h4>Backing up</h4>
 <div class="rows">
   <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_empty.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_empty.png" alt=""></span></div><figcaption><span class="fn">Fig 50</span>B on the summary: drive 1 holds an empty disk.</figcaption></figure>
   <figure class="screen both"><div class="ed"><span data-m="CoCo 2"><img src="img/backup_q.png" alt=""></span><span data-m="CoCo 3"><img src="img/coco3_backup_q.png" alt=""></span></div><figcaption><span class="fn">Fig 51</span>B on this screen asks before writing.</figcaption></figure>
 </div>
 <p>The screen shows one drive at a time and what its disk holds. <kbd>&larr;</kbd>
-<kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive. It starts on
+<kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive; with FujiNet
+Fast, <kbd>#</kbd> and a digit choose a FujiNet drive (below). It starts on
 the first drive that has a backup on it, or on drive 1. Press <kbd>B</kbd> to back up to
 it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a moment, then
 <code>Backed up.</code></p>
@@ -1016,15 +1030,15 @@ copy the SD card&#8217;s <code>.DSK</code> files to a PC now and then too.</p></
   <tr><td><code>Every disk is full: nothing more fits.</code></td><td>Every drive is full. Put a disk with free space in another drive (1 to 3) and save again.</td></tr>
   <tr><td><code>The disk's directory is full.</code></td><td>The disk&#8217;s list of files is full. Use another disk in another drive.</td></tr>
   <tr><td><code>The disk is write protected.</code></td><td>Uncover the write-protect notch (or turn off write protection on the disk image) and save again.</td></tr>
-  <tr><td><code>Too many to sort, so by date.</code></td><td>More than 26,000 entries in the list. Search for fewer first.</td></tr>
-  <tr><td><code>The ledger is full (60,000 entries).</code></td><td>No more entries fit in memory. Start a new ledger for later years on a new disk.</td></tr>
+  <tr><td><code>Too many to sort, so by date.</code></td><td>Only on Nano firmware from before 13 December 2026 (1&nbsp;MB of extended memory) or a real CoCo&nbsp;3: more than 26,000 entries in the list (17,408 on a CoCo&nbsp;3). Search for fewer first, or update the firmware.</td></tr>
+  <tr><td><code>The ledger is full: no room for more entries.</code></td><td>65,535 entries (60,000 on older firmware, 17,408 on a real CoCo&nbsp;3): no more fit. Start a new ledger for later years on a new disk.</td></tr>
   <tr><td><code>There is no room for another payee (2,048).</code></td><td>Delete payees that are no longer used, or join duplicates (<a href="#s-payees">4.4</a>).</td></tr>
 </table>
 
 <h3 class="sec" id="s-limits"><span class="no">6.5</span>Limits</h3>
 <table class="two keep">
   <tr><th>Item</th><th>Limit</th></tr>
-  <tr><td>Entries</td><td>60,000 (all kept in the extended memory); 17,408 on a CoCo&nbsp;3</td></tr>
+  <tr><td>Entries</td><td>65,535, all years together, all kept in the extended memory (what four full disks hold); 17,408 on a real CoCo&nbsp;3, 60,000 on Nano firmware from before 13 December 2026</td></tr>
   <tr><td>One entry&#8217;s amount</td><td>0.01 to 167,772.15, either way (a <code>-</code> in front for a refund)</td></tr>
   <tr><td>Payees</td><td>2,048, names up to 19 letters (18 shown in the lists)</td></tr>
   <tr><td>Categories</td><td>64, names up to 11 letters</td></tr>

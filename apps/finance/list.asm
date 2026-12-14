@@ -12,7 +12,6 @@
 
 LR_TOP  equ     2               ; the list's first row
 LR_N    equ     18              ; rows of it
-MAXSORT equ     26000           ; (two buffers of 128K, 5 bytes an item)
 
 ; register: L -- everything
 register jsr    flclear
@@ -327,7 +326,7 @@ dosort  pshs    d,x,y,u
         ldd     nres
         cmpd    #2
         blo     dso9
-        cmpd    #MAXSORT
+        cmpd    maxsort
         bls     dso1
         ldx     #s_toomany
         jsr     status
@@ -460,7 +459,7 @@ rsi0    clr     ,x+
         rts
 
 ; rsput: the item rs_key, rs_idx put in buffer A and counted
-rsput   lda     #XB_SRTA        ; item i at $B0000 + 5i (rs_at, 5 on each time)
+rsput   lda     xbsrta          ; item i at buffer A + 5i (rs_at, 5 on each time)
         adda    rs_at
         XS0A       
         ldd     rs_at+1
@@ -517,9 +516,9 @@ mul5    pshs    d
 m5      puls    d,pc
 
 ; rspasses: one dealing pass for each key byte, the last byte first
-rspasses lda    #XB_SRTA
+rspasses lda    xbsrta
         sta     rs_from
-        lda     #XB_SRTB
+        lda     xbsrtb
         sta     rs_to
         lda     #2              ; the byte of the item: 2, 1, 0
         sta     rs_byte

@@ -1,6 +1,8 @@
 ; ===========================================================================
-; xmem3.asm -- the CoCo 3 edition's extended memory: the Nano's port, done
-; with the GIME's MMU on a real CoCo 3 with 512K.
+; xmem3.asm -- the CoCo 3 edition's extended memory: on a CoCo 3 Nano the
+; Nano's port itself (xmtest finds it and makes the routines below jump to
+; the port's own); on a real CoCo 3 with 512K, the port done with the
+; GIME's MMU.
 ;
 ; The program keeps using the port's 20-bit addresses (defs.asm's banks),
 ; so everything above this is the same as on the Nano.  Here an address is
@@ -9,7 +11,7 @@
 ; maps that block into the window ($2000-$3FFF) and steps on, to the next
 ; block at the end of one.
 ;
-; What 512K has room for (MAXREC 17408):
+; What 512K has room for (MAXREC3 17408):
 ;   transactions $00000-$21FFF   17 blocks   physical $00-$10
 ;   the list     $80000-$887FF    5          $11-$15
 ;   payees       $A0000-$AFFFF    8          $16-$1D
@@ -40,10 +42,109 @@ XMAP    fcb     $00,$01,$02,$03,$04,$05,$06,$07         ; 0-7    transactions
         fcb     $39,$3C,$3D,XSCRB,XSCRB,XSCRB,XSCRB,XSCRB       ; 112-119
         fcb     XSCRB,XSCRB,XSCRB,XSCRB,XSCRB,XSCRB,XSCRB,XSCRB ; 120-127 scratch
 
-; xmtest: carry clear if there is 512K.  On a 128K CoCo 3 the blocks below
+; xmtest: carry clear if there is room.  On a CoCo 3 Nano, the Nano's port
+; when it has 2 MB or more (xport); otherwise 512K.
+xmtest  jsr     xprobe
+        bcs     xmt0
+        lda     #$FF            ; the port: how big?
+        sta     XM0
+        lda     XM0
+        clr     XM0
+        cmpa    #$1F
+        blo     xmt0            ; (1 MB: the firmware from before; the MMU then)
+        jsr     xmsize          ; the sort buffers above the first megabyte
+        lda     #1
+        sta     xport
+        jsr     xpatch
+        andcc   #$FE
+        rts
+xmt0    lda     #XB_SRA1        ; the 512K: the banks of old, 17,408 entries
+        sta     xbsrta
+        lda     #XB_SRB1
+        sta     xbsrtb
+        ldd     #MAXREC3
+        std     maxrec
+        std     maxsort
+        jmp     xm512
+
+; xprobe: carry clear if the Nano's port answers, found by reading alone
+; (on a real CoCo 3 $FF50-$FF53 may be a disk controller's, so nothing is
+; written there): its low address byte steps on with each read of $FF53.
+xprobe  pshs    a
+        lda     XM2
+        sta     xa2
+        lda     XMD
+        inc     xa2
+        lda     XM2
+        cmpa    xa2
+        bne     xpr9
+        lda     XMD
+        inc     xa2
+        lda     XM2
+        cmpa    xa2
+        bne     xpr9
+        andcc   #$FE
+        puls    a,pc
+xpr9    orcc    #1
+        puls    a,pc
+
+; xpatch: the routines below made the port's, each its first bytes a JMP
+xpatch  pshs    d,x,u
+        ldu     #xptab
+xpa1    ldx     ,u++
+        beq     xpa9
+        lda     #$7E            ; JMP
+        sta     ,x
+        ldd     ,u++
+        std     1,x
+        bra     xpa1
+xpa9    puls    d,x,u,pc
+xptab   fdb     xrda,pxrda,xrdb,pxrdb,xwra,pxwra,xwrb,pxwrb
+        fdb     xfix,pxfix,xrdn,pxrdn,xwrn,pxwrn,xget3,pxget3
+        fdb     0
+
+; the port's own: as the MMU's routines, registers and flags the same
+pxrda   lda     XMD
+        rts
+pxrdb   ldb     XMD
+        rts
+pxwra   sta     XMD
+        rts
+pxwrb   stb     XMD
+        rts
+pxfix   pshs    cc,a
+        lda     xa0
+        sta     XM0
+        lda     xa1
+        sta     XM1
+        lda     xa2
+        sta     XM2             ; (last: it fetches)
+        puls    cc,a,pc
+pxrdn   pshs    d,y
+pxr1    lda     XMD
+        sta     ,x+
+        leay    -1,y
+        bne     pxr1
+        puls    d,y,pc
+pxwrn   pshs    d,y
+pxw1    lda     ,x+
+        sta     XMD
+        leay    -1,y
+        bne     pxw1
+        puls    d,y,pc
+pxget3  pshs    a
+        lda     XM0
+        sta     ,x
+        lda     XM1
+        sta     1,x
+        lda     XM2
+        sta     2,x
+        puls    a,pc
+
+; xm512: carry clear if there is 512K.  On a 128K CoCo 3 the blocks below
 ; $30 are the same memory as those from $30: a byte written to block $00
 ; shows in block $30, the program's own $8000 (put back at once).
-xmtest  pshs    a
+xm512   pshs    a
         clr     MMUW            ; block $00 in the window
         lda     $8000           ; (block $30)
         coma

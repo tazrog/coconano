@@ -1,7 +1,7 @@
 # NANO LEDGER
 
 Income and spending for the CoCo Nano: every transaction kept in the
-board's 1 MB of extended memory, a 51-column screen drawn on the
+board's extended memory (up to 65,535 of them), a 51-column screen drawn on the
 256×192 graphics mode, charts of where the money goes and a forecast of
 where it is going, and the ledger kept on disk one file a year.
 
@@ -148,6 +148,14 @@ for good. The backup is made by `saveall` itself in a backup mode (every
 file, to that drive only), and a restore by the loader pointed at the
 backup's drive (`backup.asm`).
 
+With the **FujiNet Fast** firmware the backup can also go to a FujiNet:
+**#** and a digit on the backup screen (or the arrows, on past drive 3)
+choose DriveWire drive **#0-#3**, the FujiNet's four slots, reached through
+the Becker port at `$FF41-$FF42` (`dwio.asm`). Mount a disk there with
+write access in FujiNet's CONFIG or web page first. A backup there is the
+same files as on a disk in drive 1, and restores the same way. The ledger
+itself stays on drives 0-3.
+
 ### Printing
 
 **P** prints. On a report it prints the report as the screen shows it, as
@@ -184,10 +192,11 @@ for the CoCo 3's own hardware:
   report, and a budget bar green, yellow from 90% and orange past it. The
   colours are the RGB palette, as a CoCo 3 RGB monitor (CM-8) and the Nano
   show them; on a composite TV they come out differently.
-- **The memory** is the CoCo 3's 512K through its MMU, in place of the
-  Nano's port: up to **17,408 transactions** (the Nano takes 60,000; a
-  35-track disk holds about 19,000), the same 2,048 payees and 64
-  categories. A 128K CoCo 3 is told it needs 512K.
+- **The memory**: on a CoCo 3 Nano, the Nano's port (4 MB), the same as
+  on the CoCo 2 Nano: up to **65,535 transactions**. On a real CoCo 3, its
+  512K through the MMU: up to **17,408** (a 35-track disk holds about
+  19,000). The same 2,048 payees and 64 categories either way. A 128K
+  CoCo 3 without the port is told it needs 512K.
 - **The disk drives** can be real ones: it waits for the motor to come up
   to speed, keeps track of each drive's head for itself (one controller,
   up to four drives), lets the head settle after it moves, precompensates
@@ -196,8 +205,8 @@ for the CoCo 3's own hardware:
   1.79 MHz, which a real drive needs for the bytes polled one at a time.
 
 A ledger made on either machine reads on the other, with one limit: one
-of more than 17,408 transactions (all years together) is too big for the
-CoCo 3 edition, which says a file could not be read in full. Quitting
+of more than 17,408 transactions (all years together) is too big for a
+real CoCo 3, which says a file could not be read in full. Quitting
 puts the MMU back and starts BASIC afresh, as on the Nano.
 
 ![Spending by category on a CoCo 3](screens/categories_report3.png)
@@ -242,8 +251,12 @@ fails. A single `.DSK` can be given instead of a folder.
 
 ## The data
 
-Up to 60,000 transactions (17,408 on a CoCo 3), 2,048 payees and 64
-categories. A transaction
+Up to 65,535 transactions (17,408 on a real CoCo 3; 60,000 on Nano
+firmware from before 13 December 2026, which had 1 MB of extended memory),
+2,048 payees and 64 categories. Lists of any length are sorted: the sort's
+two buffers, 512K each, sit above the first megabyte (with 1 MB they are
+128K each, and a list of more than 26,000 is shown by date). The payees
+stay at 2,048 because their file must fit on one disk with room to spare. A transaction
 is 8 bytes (the date, the category with a bit for a refund, the amount in
 cents up to 167,772.15, the payee). In the extended memory they are one array in date order, so a
 month or a year is a binary search and one pass along it, and every figure
@@ -263,8 +276,8 @@ this year rewrites `FIN2026.DAT` and nothing else. Files may be on any of
 drives 0 to 3, and are found wherever they are. A new year goes on the
 drive the categories are on, and a year that no longer fits its disk moves
 to another drive with room (and leaves the first). A year is about 12 KB
-for 1,500 transactions, so a disk holds about ten years, and four drives
-hold far more than the 60,000 the memory takes.
+for 1,500 transactions, so a disk holds about ten years, and four full
+drives hold just about the 65,535 the program takes.
 
 A file is written into granules that are free on the disk, then the FAT,
 then the directory entry. If writing fails part way, the old copy is still
@@ -287,7 +300,9 @@ BASIC keeps its own copy of each FAT, and must not use one from before.
 The CoCo 3 edition is the same source assembled with `COCO3` defined
 (`build.py` does both). The port's reads and writes are macros (`XRDA`,
 `XWRA`... in `defs.asm`) that are the port on the Nano and calls into
-`xmem3.asm` on the CoCo 3, which keeps the port's 20-bit addresses and maps
+`xmem3.asm` on the CoCo 3: on a CoCo 3 Nano the port itself (`xmtest`
+finds it by reading alone, and makes those routines jump to the port's
+own), on a real CoCo 3 a copy of the port that keeps its 20-bit addresses and maps
 each 8K block through a window at `$2000-$3FFF`; `video3.asm` is the
 screen; the colours are set where something is coloured (`SETGC`, `SETTF`,
 `SETCAT`, nothing on the Nano). The program runs from `$4000` to `$FDFF`:

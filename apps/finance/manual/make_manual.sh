@@ -23,6 +23,6 @@ if command -v chromium >/dev/null; then
 elif command -v google-chrome-stable >/dev/null; then
     google-chrome-stable "${args[@]}" 2>/dev/null
 else
-    flatpak run --filesystem="$APP/../.." com.google.Chrome "${args[@]}" 2>/dev/null
+    flatpak run --filesystem="$(dirname "$(cd "$APP/../.." && pwd)")" com.google.Chrome "${args[@]}" 2>/dev/null
 fi
 echo "built $OUT -- $(pdfinfo "$OUT" | awk '/^Pages/{print $2}') pages"

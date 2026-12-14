@@ -19,10 +19,14 @@
 ; the old copy as it was.
 ; ===========================================================================
 
-; secio: sector dk_sec of track dk_trk of drive dk_drv, to or from X:
+; secio: sector dk_sec of track dk_trk of drive dk_drv (4-7: a FujiNet's
+; DriveWire drives #0-#3, for a backup), to or from X:
 ; A 2 read, 3 write.  Carry set on a failure (dk_st the controller's status).
 secio   pshs    d,x,y
         sta     dk_op
+        ldb     dk_drv          ; drives 4-7: DriveWire's #0-#3 (dwio.asm)
+        cmpb    #4
+        lbhs    dwsec
         lda     #3
         sta     dk_try
 sio0    pshs    cc
@@ -1015,7 +1019,8 @@ la6     lda     la_y
         bne     la8
         ldd     FHDR+4          ; the count, checked against the length
         addd    nrec
-        cmpd    #MAXREC
+        bcs     la8
+        cmpd    maxrec
         bhi     la8
         ldd     FHDR+4
         ldx     #ycnt3

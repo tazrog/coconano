@@ -1477,6 +1477,7 @@ highend
         org     $C000           ; (past $BFF0-$BFFF: the vectors in all-RAM)
  endc
         include "backup.asm"
+        include "dwio.asm"
         include "payrep.asm"
 progend                         ; (the variables straight after it)
         include "vars.asm"
