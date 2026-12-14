@@ -42,7 +42,7 @@
     tested stages</b> before you order a board at all. How to use the finished machine is in the companion
     <b>Operator's Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261115.04b &nbsp;·&nbsp; board REV 7 2026-12-10 &nbsp;·&nbsp; manual 11 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261212.03b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -121,8 +121,7 @@ ROM at all.</p>
       directory, so a blank file becomes a usable blank disk, but a used disk
       keeps its old sector contents.</li>
   <li><b><code>CSAVE</code> cannot name its own tape.</b> It records into a
-      pre-made scratch tape and stays there; rename it from the menu or on a
-      PC.</li>
+      pre-made scratch tape and stays there; rename it on a PC.</li>
 </ul>
 
 <h3 class="sec" id="s-spec">Specifications</h3>
@@ -304,8 +303,7 @@ with its micro-USB at the left-hand edge and its antenna toward the middle of
 the board, where neither the ground pour nor any track runs under it. Its
 diode and the speed jumper's resistors lie flat underneath it, as DISPLAY does
 under the Nano; JP1, the speed jumper, is just east of it, where a finger
-reaches it. The mounting hole that was in this corner on REV 6, H3, moved east
-of the module.</p>
+reaches it. The mounting hole H3 is just east of the module.</p>
 
 <p><b>The Tang Nano's USB-C faces the front</b>, because HDMI is at its other
 end and only one end can be on the rear edge. The right-angle end of a short
@@ -634,9 +632,9 @@ clamped between the halves, its socket in the back wall. The two
 halves screw together <b>from underneath</b>, as a real CoCo 2's do, so the top
 stays clean.</p>
 
-<p>The case is drawn for the <b>REV 7</b> board: same outline and holes as
-REV 6, except H3, which moved, and the case's post over it with it. For a
-REV 6 board, check that post against your board's H3 before printing.</p>
+<p>The case is drawn for the <b>REV 7</b> board. A REV 6 board has the same
+outline and holes except H3, the front-left mounting hole: check the case's
+post over it against your board before printing.</p>
 
 <table class="keep two">
   <tr><td><code>hardware/coconano_case/coconano_case.stl</code></td><td>The bottom half, 10.6 mm tall (17.6 mm at the joystick sockets). Print it floor down</td></tr>
@@ -655,10 +653,19 @@ REV 6 board, check that post against your board's H3 before printing.</p>
 <table class="keep two">
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
   <tr><td>Back</td><td>USB-C power socket, the extension's female end (12.8 × 7.2 mm), in the bay · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
-  <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
+  <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm), with a hood over its socket inside</td></tr>
   <tr><td>Left</td><td>— (no openings)</td></tr>
   <tr><td>Front</td><td>— (no openings)</td></tr>
 </table>
+
+<p><b>The microSD hood.</b> The card socket sits about 1 mm in from the right
+wall, its top about 1 mm under the window's top edge, so a card pushed in a
+little high could ride over the socket and drop into the case. The top half
+carries a small hood inside the wall, over the socket's mouth: a roof 0.2 mm
+above the socket, 5 mm deep and 14 mm wide, with a lead-in that slopes from
+the window's top edge down to it, so a high card is steered into the socket.
+Its top slopes at 45° into the wall, so the top half still prints top down
+with no supports, and it is wholly above the split.</p>
 
 <p><b>The split.</b> The halves meet 3 mm above the board all round. That
 line runs through the middle of the USB-C socket's window, PHONES, the microSD
@@ -819,8 +826,8 @@ the build that is there, without building.</p>
   node is not writable by your user. Both are released by:</p>
   <pre><code>sudo ./tools/unbind-ftdi.sh</code></pre>
   <p>That lasts until the board is unplugged. The permanent fix is the udev rule
-  in <code>tools/99-gowin-fpga.rules</code>; the project README explains why the
-  rule that originally shipped never worked.</p>
+  in <code>tools/99-gowin-fpga.rules</code>; the project README says how to
+  install it.</p>
 </div>
 
 <h3 class="sec" id="s-esp32">Programming the ESP32: FujiNet or FujiNet Fast</h3>
@@ -861,16 +868,6 @@ there instead.</p>
 through the OTG cable. In the case, the Pico and its BOOTSEL button are under
 the top half: take out the five screws underneath and lift the top half off first.</p>
 
-<div class="box">
-  <span class="h">Reflash the bridge if the extra keys do nothing</span>
-  <p>Volume (<kbd>F9</kbd>–<kbd>F11</kbd>) and the menu shortcuts
-  (<kbd>F1</kbd>–<kbd>F4</kbd>, <kbd>Super</kbd>, <kbd>Tab</kbd>) travel in
-  a frame type older bridge firmware never sends, <kbd>F6</kbd>, the tape
-  rewind, only from bridge firmware of 2026-10-11 on, and <kbd>F8</kbd>, to the
-  end of the tape, <kbd>Page Up</kbd>/<kbd>Page Down</kbd> and the PC MODERN
-  <kbd>[</kbd> <kbd>]</kbd> from 2026-10-12 on. The keyboard keeps working
-  either way — the keys simply do nothing until the Pico is reflashed.</p>
-</div>
 
 <div class="box tip">
   <span class="h">Next: the microSD card</span>
