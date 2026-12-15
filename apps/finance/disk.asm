@@ -24,7 +24,7 @@
 ; A 2 read, 3 write.  Carry set on a failure (dk_st the controller's status).
 secio   pshs    d,x,y
         sta     dk_op
-        ldb     dk_drv          ; drives 4-7: DriveWire's #0-#3 (dwio.asm)
+        ldb     dk_drv          ; drives 4-7: FujiNet's #0-#3 (dwio.asm)
         cmpb    #4
         lbhs    dwsec
         lda     #3
@@ -757,9 +757,27 @@ s_fcat  fcc     "FINCAT  DAT"
 s_fpay  fcc     "FINPAY  DAT"
 s_fbak  fcc     "FINBAK  DAT"
 
-; scanall: which drives answer, and where every file of the ledger is
+; scanall: which drives answer, and where every file of the ledger is.
+; Drives 0-3, then, with the FujiNet Fast edition's Becker port, FujiNet's
+; DriveWire drives #0-#3 (4-7): a ledger kept on a FujiNet disk is found
+; there, read from there and saved back there.  The machine's own drives
+; come first: a file on both is taken from the machine's.  If FujiNet does
+; not answer at all (none plugged in), the rest of its drives are not
+; asked, so the look costs one wait, not four.
 scanall pshs    d,x,y,u
-        ldx     #ydrv
+        clr     dwdead
+        ldx     #drvok          ; (all eight: unasked is "not there")
+        ldb     #16
+sa0b    clr     ,x+
+        decb
+        bne     sa0b
+        lda     #4
+        sta     ndrv
+        jsr     dwhere
+        bne     sa0c
+        lda     #8
+        sta     ndrv
+sa0c    ldx     #ydrv
         lda     #$FF
 sa0     sta     ,x+
         cmpx    #ydrv+128
@@ -789,7 +807,7 @@ sa1     ldx     #drvok
         jsr     scandir
 sa8     inc     dk_drv
         lda     dk_drv
-        cmpa    #4
+        cmpa    ndrv
         blo     sa1
         jsr     motoff
         puls    d,x,y,u,pc
@@ -943,7 +961,7 @@ la0     ldx     #drvok
         tst     a,x
         beq     la1
 la0b    inca
-        cmpa    #4
+        cmpa    ndrv
         blo     la0
         clra
 la1     sta     datadrv
@@ -1295,7 +1313,7 @@ wa2     lda     wa_d
         bcc     wa5
 wa3     inc     wa_d
         lda     wa_d
-        cmpa    #4
+        cmpa    ndrv
         blo     wa2
         bra     wa9
 wa5     lda     [6,s]           ; written elsewhere: the old copy goes

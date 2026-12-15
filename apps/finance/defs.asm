@@ -94,6 +94,7 @@ XB_REC  equ     $00
 XB_LIST equ     $08
 XB_PAY  equ     $0A
 XB_SCR  equ     $0F
+HISAVE  equ     $8000           ; (CoCo 2) $E000-$FEFF kept in XB_SCR from here
 XB_SRTA equ     $10             ; the sort buffers, with 2 MB or more
 XB_SRTB equ     $18
 XB_SRA1 equ     $0B             ;   with 1 MB (and a real CoCo 3's 512K)

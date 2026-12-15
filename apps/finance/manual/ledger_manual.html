@@ -943,12 +943,24 @@ if a backup is interrupted.</p>
 instead: its four DriveWire drives are <b>#0</b> to <b>#3</b>. Mount a disk in one of
 FujiNet&#8217;s slots first, from CONFIG or FujiNet&#8217;s web page, and mount it
 <b>with write access</b> (<kbd>W</kbd> in CONFIG). Then on the backup screen press
-<kbd>#</kbd> (<kbd>SHIFT</kbd>&nbsp;<kbd>3</kbd>) and the slot&#8217;s digit, <kbd>#</kbd>
-<kbd>1</kbd> for drive #1, or go on with <kbd>&rarr;</kbd> past drive 3. The screen shows
-<code>&lt;#1&gt;</code> and what that disk holds, and Backup and Restore work just as with
+<kbd>&uarr;</kbd>: the drive shown becomes one of the FujiNet&#8217;s, <code>&lt;#0&gt;</code>
+to <code>&lt;#3&gt;</code>, the same number as the drive it was on. <kbd>&larr;</kbd> <kbd>&rarr;</kbd> go round the four, or press the
+drive&#8217;s number, <kbd>0</kbd> to <kbd>3</kbd>; <kbd>&darr;</kbd> goes back to the
+machine&#8217;s drives 0&ndash;3. The screen shows the drive, such as
+<code>&lt;#1&gt;</code>, and what that disk holds, and Backup and Restore work just as with
 drive 1. A slot with nothing in it says <code>Nothing answers in this drive.</code> after
-a few seconds. The ledger itself is always read from and saved to drives 0&ndash;3; only a
-backup goes to a FujiNet. Without FujiNet Fast, <kbd>#</kbd> does nothing.</p>
+a few seconds. Choose the drive the backup disk is in, not the one the
+ledger was loaded from: a disk that holds the ledger&#8217;s own files is never written
+over by a backup. Without FujiNet Fast, <kbd>&uarr;</kbd> does nothing.</p>
+
+<h4>Keeping the ledger on a FujiNet</h4>
+<p>With <b>FujiNet Fast</b>, the ledger itself can live on a FujiNet disk: the ledger&#8217;s
+own disk, the program and its files together, mounted <b>with write access</b> in one of
+FujiNet&#8217;s slots. When the program starts it looks for its files in drives 0&ndash;3 and
+then in FujiNet&#8217;s drives #0&ndash;#3, reads them from wherever they are, and saves each one
+back to the same drive. If the same file is in both places, the one in drives
+0&ndash;3 is used, so keep the ledger in one place only. If no FujiNet answers at all,
+the program waits a few seconds once, and carries on with drives 0&ndash;3.</p>
 
 <h4>Backing up</h4>
 <div class="rows">
@@ -957,7 +969,7 @@ backup goes to a FujiNet. Without FujiNet Fast, <kbd>#</kbd> does nothing.</p>
 </div>
 <p>The screen shows one drive at a time and what its disk holds. <kbd>&larr;</kbd>
 <kbd>&rarr;</kbd> (or <kbd>0</kbd>&ndash;<kbd>3</kbd>) choose the drive; with FujiNet
-Fast, <kbd>#</kbd> and a digit choose a FujiNet drive (below). It starts on
+Fast, <kbd>&uarr;</kbd> goes over to the FujiNet&#8217;s drives and <kbd>&darr;</kbd> back (below). It starts on
 the first drive that has a backup on it, or on drive 1. Press <kbd>B</kbd> to back up to
 it, and <kbd>Y</kbd> to the question. <code>Backing up...</code> shows for a moment, then
 <code>Backed up.</code></p>

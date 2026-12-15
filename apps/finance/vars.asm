@@ -124,7 +124,7 @@ paydirty rmb    1
 loaderr rmb     1
 ydirty  rmb     128
 ydrv    rmb     128
-drvok   rmb     8               ; (4-7: DriveWire's #0-#3, for a backup)
+drvok   rmb     8               ; (4-7: FujiNet's #0-#3; drvbak follows it: scanall clears both)
 drvbak  rmb     8               ; the drive holds a backup (FINBAK.DAT)
 byr     rmb     128             ; the years whose files a backup drive has
 bkmode  rmb     1               ; saveall is making a backup, to bkdrv
@@ -137,6 +137,9 @@ lvdate  rmb     2
 catdrv  rmb     1
 paydrv  rmb     1
 datadrv rmb     1
+hisaved rmb     1               ; (CoCo 2) $E000-$FEFF is kept in XB_SCR
+ndrv    rmb     1               ; drives looked through: 4, or 8 with FujiNet's
+dwdead  rmb     1               ; FujiNet did not answer at all: not asked again
 REC     rmb     RECLEN
 PAYB    rmb     PAYLEN
 PNAME   rmb     NAMELEN+2

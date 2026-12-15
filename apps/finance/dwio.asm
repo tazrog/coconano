@@ -1,6 +1,6 @@
 ; ===========================================================================
-; dwio.asm -- drives 4-7: a FujiNet's DriveWire drives #0-#3, for a backup
-; and a restore (backup.asm), through the FujiNet Fast edition's Becker port.
+; dwio.asm -- drives 4-7: a FujiNet's DriveWire drives #0-#3, for a backup and a restore (backup.asm),
+; through the FujiNet Fast edition's Becker port.
 ;
 ;   $FF41  read: bit 1 set while a byte is waiting; every other bit 0
 ;   $FF42  read: the next byte; write: a byte for the FujiNet
@@ -29,6 +29,8 @@ dwhere  lda     BECKST                  ; a Becker port reads 0 or 2
 ; sector dk_sec of track dk_trk, to or from the buffer at 2,s.  Carry set
 ; on a failure, dk_st then $80 not ready, $40 write protected, $10 failed.
 dwsec   jsr     dwhere
+        bne     dws_nr
+        tst     dwdead          ; no FujiNet answered this look: none now
         bne     dws_nr
         lda     #4
         sta     dk_try
@@ -114,6 +116,8 @@ dwg2    lda     BECKST
         bne     dwg2
         decb
         bne     dwg1
+        lda     #1              ; nothing: FujiNet is not there
+        sta     dwdead
         orcc    #1
         puls    b,y,pc
 dwg3    lda     BECKDA

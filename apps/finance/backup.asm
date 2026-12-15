@@ -10,8 +10,9 @@
 ; one that failed part way -- can never be mixed into the ledger.
 ;
 ; Drives 0-3 are the machine's own; with the FujiNet Fast edition's Becker
-; port, 4-7 are a FujiNet's DriveWire drives #0-#3 (dwio.asm), chosen with
-; # and a digit, or by going on past drive 3 with the arrows.
+; port, 4-7 are a FujiNet's drives #0-#3 -- DriveWire's drives 0-3
+; (dwio.asm).  UP goes over to them, DOWN back; LEFT and RIGHT go round
+; the four, and a digit 0-3 picks one of the kind shown.
 ;
 ; A restore reads a backup with the loader itself (ldbody) and then marks
 ; every file changed, so S writes it back where the ledger lives, and the
@@ -29,7 +30,7 @@ bk0     ldx     #drvbak
         tst     a,x
         bne     bk0b
         inca
-        cmpa    #4
+        cmpa    #8
         blo     bk0
         bra     bkd
 bk0b    sta     bkdrv
@@ -43,24 +44,36 @@ bk1     jsr     getkey
         beq     bkl
         cmpa    #K_RIGHT
         beq     bkr
+        cmpa    #K_UP
+        beq     bkup
         cmpa    #'#'
-        beq     bkh
-        cmpa    #'0'
+        beq     bkup
+        cmpa    #K_DOWN
+        beq     bkdn
+        cmpa    #'0'            ; a digit, 0-3: that drive of the kind shown
         blo     bk2
         cmpa    #'3'
         bhi     bk2
         suba    #'0'
+        ldb     bkdrv
+        andb    #4
+        pshs    b
+        ora     ,s+
         sta     bkdrv
         bra     bkd
-bkh     jsr     dwhere          ; #: a DriveWire drive, by the next digit
+bkup    ldb     bkdrv           ; UP: the FujiNet's drives #0-#3
+        cmpb    #4
+        bhs     bk1
+        jsr     dwhere
         bne     bk1
-        jsr     getkey
-        cmpa    #'0'
+        addb    #4
+        stb     bkdrv
+        bra     bkd
+bkdn    ldb     bkdrv           ; DOWN: back to the machine's drives 0-3
+        cmpb    #4
         blo     bk1
-        cmpa    #'3'
-        bhi     bk1
-        suba    #'0'-4
-        sta     bkdrv
+        subb    #4
+        stb     bkdrv
         bra     bkd
 bk2     jsr     upcase
         cmpa    #'B'
@@ -69,19 +82,16 @@ bk2     jsr     upcase
         lbeq    bkrest
         bra     bk1
 bk9     rts
-bkl     lda     bkdrv
+bkl     lda     bkdrv           ; LEFT / RIGHT: round the four of its kind
         deca
         bra     bkar1
 bkr     lda     bkdrv
         inca
-bkar1   ldb     #3              ; 0-3, or 0-7 with DriveWire
-        pshs    a
-        jsr     dwhere
-        puls    a
-        bne     bkar2
-        ldb     #7
-bkar2   pshs    b
-        anda    ,s+
+bkar1   ldb     bkdrv
+        andb    #4
+        anda    #3
+        pshs    b
+        ora     ,s+
         sta     bkdrv
         bra     bkd
 
@@ -115,7 +125,7 @@ bkdraw  lda     #T_BAK
         lda     #'#'
         jsr     putc
         lda     bkdrv
-        suba    #4
+        suba    #4              ; #0-#3
 bkd1    adda    #'0'
         jsr     putc
         lda     #'>'
@@ -465,7 +475,7 @@ s_bkto  fcc     " to "
         fcb     0
 s_bkfree fcc    "No backup on this disk yet."
         fcb     0
-s_bkdw  fcc     "# then 0-3: a FujiNet's DriveWire drive #0-#3."
+s_bkdw  fcc     "UP: the FujiNet's drives #0-#3. DOWN: 0-3."
         fcb     0
 s_bkfoot fcc    "{<} {>} drive {B}ack up {R}estore {BREAK} back"
         fcb     0

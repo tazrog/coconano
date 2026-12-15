@@ -149,12 +149,25 @@ file, to that drive only), and a restore by the loader pointed at the
 backup's drive (`backup.asm`).
 
 With the **FujiNet Fast** firmware the backup can also go to a FujiNet:
-**#** and a digit on the backup screen (or the arrows, on past drive 3)
-choose DriveWire drive **#0-#3**, the FujiNet's four slots, reached through
-the Becker port at `$FF41-$FF42` (`dwio.asm`). Mount a disk there with
+**UP** on the backup screen goes over to the FujiNet's drives **#0-#3**
+(DriveWire's drives 0-3), and **DOWN** goes back to the machine's drives
+0-3. LEFT and RIGHT go round the four, and a digit 0-3 picks one of the
+kind shown. Choose the slot the backup disk is in, not the one the ledger
+was loaded from: a disk with the ledger's own files on it is never
+written over by a backup. They are reached
+through the Becker port at `$FF41-$FF42` (`dwio.asm`). Mount a disk there with
 write access in FujiNet's CONFIG or web page first. A backup there is the
-same files as on a disk in drive 1, and restores the same way. The ledger
-itself stays on drives 0-3.
+same files as on a disk in drive 1, and restores the same way.
+
+The ledger itself can live on a FujiNet disk too. With the Becker port,
+the program looks through FujiNet's drives #0-#3 after drives 0-3 for its
+files (`scanall`), reads them from wherever they are, and saves each back
+to the drive it came from; new files go to the drive with FINCAT. So
+`ledger.dsk` mounted with write access in a FujiNet slot, the program and
+the ledger on one disk, works as it does in drive 0. A file on both is
+taken from drives 0-3, which are looked at first. If FujiNet does not
+answer at all, the rest of its drives are not asked, so a missing FujiNet
+costs one wait of a few seconds.
 
 ### Printing
 
@@ -296,6 +309,11 @@ ROMs, then `LEDGER.BIN` at `$2A00`. (`LEDGERH.BIN` is everything from `$8000`: u
 from `$C000` past the vectors' 16 bytes, with the variables straight after
 it.) Quitting starts BASIC afresh: Disk
 BASIC keeps its own copy of each FAT, and must not use one from before.
+The variables run past `$E000`, where the board keeps the top half of a
+16 KB cartridge such as FujiDOS in RAM, so at the start the ledger copies
+`$E000-$FEFF` to its extended memory (`hisave`, bank `XB_SCR` from `$8000`)
+and puts it back when you quit (`hirest`): the cartridge is whole again
+when BASIC starts.
 
 The CoCo 3 edition is the same source assembled with `COCO3` defined
 (`build.py` does both). The port's reads and writes are macros (`XRDA`,

@@ -745,9 +745,10 @@ def t_huge():
 
 
 def t_dwbackup():
-    """B with the FujiNet Fast edition's Becker port: # 1 picks DriveWire
-    drive #1, a backup is made there and brought back; without the port, #
-    does nothing"""
+    """B with the FujiNet Fast edition's Becker port: UP goes over to the
+    FujiNet's drives #0-#3 (DriveWire's 0-3), 1 picks #1, a backup is made
+    there and brought back; DOWN goes back; without the port, UP does
+    nothing"""
     d0 = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'dw0.dsk')
     w0, w1 = os.path.join(TMP, 'dww0.dsk'), os.path.join(TMP, 'dww1.dsk')
     open(w0, 'wb').write(dsk.blank())
@@ -756,24 +757,33 @@ def t_dwbackup():
     h = H.Ledger(d0)
     start(h)
     h.type('B', 300)
-    h.type('#1', 200)
-    check('<#' not in h.row(5) and 'DriveWire' not in h.text(), 'no Becker port: no DriveWire drives')
+    h.type(UP, 200)
+    check('<#' not in h.row(5) and 'FujiNet' not in h.text(), 'no Becker port: UP does nothing')
     h.close()
     h = H.Ledger(d0, dw=(w0, w1))
     start(h)
     check(word(h, 'nrec') == n0, 'with the port: the ledger from drive 0 as ever')
     h.type('B', 300)
-    check('DriveWire drive' in h.row(11), 'the screen says how to choose a DriveWire drive')
-    h.type('#1', 300)
-    check('<#1>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), '#1: DriveWire drive 1, empty')
+    check("UP: the FujiNet's drives #0-#3" in h.row(11), 'the screen says how to choose a FujiNet drive')
+    h.type(UP, 300)
+    check('<#1>' in h.row(5), 'UP from drive 1: the FujiNet\'s #1')
+    h.type(DOWN, 300)
+    check('<1>' in h.row(5), 'DOWN: back to drive 1')
+    h.type(UP, 300)
+    h.type('0', 300)
+    check('<#0>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), '0 among the FujiNet\'s: #0, empty')
+    h.type('1', 300)
+    check('<#1>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), '1: #1 (DriveWire drive 1), empty')
     h.type('B', 100)
     h.type('Y', 30)
     check(h.wait_for('Backed up.', 6000, step=20), 'backed up to #1')
     h.type(' ', 200)
     check('A backup made 11/09/2026:' in h.row(7) and '%d entries' % n0 in h.row(8), '#1 now says what its backup is')
-    h.type('3', 200)                        # the arrows: past drive 3 to #0
+    h.type('3', 200)                        # the arrows: round #0-#3
     h.type(RIGHT, 300)
-    check('<#0>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), 'the arrows go on past drive 3 to #0')
+    check('<#0>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), 'RIGHT from #3: round to #0')
+    h.type(LEFT, 300)
+    check('<#3>' in h.row(5), 'LEFT from #0: round to #3')
     h.close()
     a, b = open(d0, 'rb').read(), open(w1, 'rb').read()
     names = {(n, e) for n, e, t, sz in dsk.files(b)}
@@ -791,11 +801,71 @@ def t_dwbackup():
     quiet(h)
     check(word(h, 'nrec') == n0 + 1, 'an entry added')
     h.type('B', 300)
-    h.type('#1', 300)
+    h.type(UP, 300)
+    h.type('1', 300)
     h.type('R', 100)
     h.type('Y', 30)
     check(h.wait_for('Restored.', 6000, step=20) and word(h, 'nrec') == n0,
           'restored from #1: %d entries' % n0)
+    h.close()
+
+
+def t_dwledger():
+    """a ledger kept on a FujiNet disk (DriveWire #0) and none in drives
+    0-3: found, loaded, and saved back there"""
+    d0 = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'dwl0.dsk')   # the program only
+    w0 = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'dwlw0.dsk')    # the ledger, on FujiNet
+    n0 = sum(len(v) for v in B.demo_ledger()[2].values())
+    n26 = len(B.demo_ledger()[2][2026])
+    h = H.Ledger(d0, dw=(w0,))
+    start(h)
+    check(word(h, 'nrec') == n0 and h.mem(S['loaderr'], 1) == b'\0', 'the ledger loaded from FujiNet #0: %d entries' % n0)
+    h.type('A', 60)
+    h.type(UP, 30)
+    h.type(CLEAR + '1/5/26' + ENTER, 60)
+    h.type('bulk' + ENTER, 100)
+    h.type('9.99' + ENTER, 300)
+    h.type(BREAK, 100)
+    quiet(h)
+    check(word(h, 'nrec') == n0 + 1, 'an entry added')
+    check(save(h, 6000), 'saved')
+    h.close()
+    b = open(w0, 'rb').read()
+    hdr = dsk.read(b, 'FIN2026', 'DAT')[:16]
+    check(int.from_bytes(hdr[4:6], 'big') == n26 + 1, 'FIN2026 on FujiNet #0 now has %d entries' % (n26 + 1))
+    names = {n for n, e, t, sz in dsk.files(open(d0, 'rb').read())}
+    check(not any(n.startswith('FIN') for n in names), 'nothing of the ledger written to drive 0')
+    h = H.Ledger(d0, dw=(w0,))
+    start(h)
+    check(word(h, 'nrec') == n0 + 1, 'opened again: %d entries, from FujiNet' % (n0 + 1))
+    h.close()
+    h = H.Ledger(d0)                        # no Becker port: drives 0-3 only, as ever
+    start(h)
+    check(word(h, 'nrec') == 0, 'without the port: FujiNet\'s disks not looked at')
+    h.close()
+
+
+def t_quit():
+    """Q: back to BASIC.  On the CoCo 2, the RAM at $E000-$FEFF -- where the
+    board keeps the top half of a 16 KB cartridge such as FujiDOS, and
+    under the ledger's variables -- is as it was"""
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'quit.dsk')
+    h = H.Ledger(d)
+    pat = bytes((i * 7 + (i >> 8)) & 0xFF for i in range(0x1F00))
+    if not H.COCO3:
+        for a in range(0, 0x1F00, 64):
+            h.send('w %x ' % (0xE000 + a) + ' '.join('%x' % v for v in pat[a:a + 64]))
+            h.step(1)                           # (a frame reads at most 16K of commands)
+    start(h)
+    h.type('Q', 200)
+    if 'Save the changes first?' in h.row(22):     # (the date asked for at the start)
+        h.type('N', 200)
+    check('Leave' in h.row(22), 'Q asks first')
+    h.type('Y', 50)
+    check(h.wait_for('OK', 3000, step=20), 'back at BASIC\'s OK')
+    if not H.COCO3:
+        got = b''.join(h.mem(0xE000 + a, 0x400) for a in range(0, 0x1F00, 0x400))[:0x1F00]
+        check(got == pat, 'the RAM at $E000-$FEFF as it was (a 16 KB cartridge\'s top half)')
     h.close()
 
 
@@ -1250,7 +1320,7 @@ def t_print():
     h.close()
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_payees, t_negative, t_backup, t_dwbackup, t_sorts, t_big, t_huge, t_print]
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_payees, t_negative, t_backup, t_dwbackup, t_dwledger, t_quit, t_sorts, t_big, t_huge, t_print]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None
