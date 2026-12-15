@@ -7,6 +7,32 @@ south-west corner (its micro-USB window, added then, was dropped on
 2026-12-11), and the lid post over H3 moves with the hole, to (61.5, 95.5),
 east of the DevKitC. Everything below is otherwise as it was for REV 6.
 
+**2026-12-14:**
+- **A snug, oval USB-C pocket.** The extension's female end was 0.5 mm loose
+  all round in a 12 x 6.5 mm rectangle, and it pulled out when a plug was
+  pulled. The pocket is now cut to the owner's measured housing: a flat oval
+  (a stadium, ends fully rounded), 11.2 x 5.6 mm and 16 mm long, with a
+  flat grooved collar behind it, 7.6 x 3.8 mm, in a channel cut to it, so
+  the body's back stands against a step on all four sides. It is 0.1 mm clear, and its crush ribs
+  bite 0.25 mm. The window through the rear wall is the same oval, with a
+  0.6 mm lead-in at its mouth.
+- **No screws through H1, H2 (the centre) or H3** (mid-way along the
+  south edge). The floor is flat under them, with no countersinks; a plain
+  standoff inside still holds the board up at each, and the top half has no
+  post over them (so H2's gusseted centre post is gone).
+- **A screw along the west wall instead (W)**, level with H1: a 7.6 mm
+  pillar in the west bay standing against the west wall and braced into it,
+  like SW, holding the halves together. It leaves 8.3 mm between itself and
+  the board's edge for the cable to run north up the bay. Four screws now:
+  H4, H5, W and SW.
+- **A snap clip at the board's north-west corner**, in the west bay just
+  south of the USB-C clamp (`CLIP_*`). A 1 mm arm, 6 mm wide, stands 0.25 mm
+  off the board's west edge. Its hook reaches 0.5 mm over the board's top,
+  0.1 mm above it, and slopes back above that, so the board pushes it aside
+  going in and it snaps over the edge. The arm's root is sunk into a slot in
+  the floor (0.6 mm of floor left under it) for 7.1 mm of free length, so it
+  bends about 2.2% going past. To lift the board out, ease the arm west.
+
 **The west bay** (2026-12-11). The case runs **0.6 in (15.2 mm) further
 west** than the board, 121.0 x 105.8 x 32.1 mm closed, for the USB-C power
 port: a **90° USB-C extension, 0.66 ft** (right-angle male to straight
@@ -18,9 +44,9 @@ lies at the bay's rear with its port **flush in the rear wall**, in line with
 the other connectors. The female end is **clamped between the halves**: its
 centre is on the split, so the bottom half has a solid block under it (5.2 mm
 of plastic to the floor) and the top half a block over it, each with half the
-pocket (0.15 mm clear round a 12 x 6.5 x 22 mm housing), two crush ribs biting
-0.15 mm into the housing, walls beside it 1.6 mm on the east and, in the top half, 1.0 mm on the west (clear of the bottom half's lip; the bottom half's is solid to the wall), and a 5 mm
-shoulder behind it, with a round channel for the strain relief, so a plug
+pocket (0.1 mm clear round an oval 11.2 x 5.6 x 16 mm housing), two crush ribs biting
+0.25 mm into the housing, walls beside it 2.0 mm on the east and, in the top half, 1.0 mm on the west (clear of the bottom half's lip; the bottom half's is solid to the wall), and a 6.6 mm
+shoulder behind it, with a channel for the flat 7.6 x 3.8 mm collar, so a plug
 pushed in pushes the housing against the shoulder. **Measure your extension's
 female end** (`EXT_FEM_*` in the script) before printing. The slack (about
 10 cm) loops in the bay between the clamp and the SW post.
@@ -42,7 +68,7 @@ tallest parts (the DIN sockets, 19.5 mm; the Nano's HDMI, 18.6).
 | Wall | Window | Size | Split |
 |---|---|---|---|
 | rear | Pico micro-USB (the keyboard's OTG plug) | 10 x 4.8 mm | whole in the top half |
-| rear | **USB-C power**, the extension's female end, in the west bay | 12.8 x 7.2 mm | through it (the housing is clamped) |
+| rear | **USB-C power**, the extension's female end, in the west bay | 11.4 x 5.8 mm oval | through it (the housing is clamped) |
 | rear | Tang Nano **HDMI** | 17 x 8 mm | whole in the top half |
 | rear | **DISPLAY** button, under the HDMI | 5.5 mm round | through it |
 | rear | **JOY LEFT**, **JOY RIGHT** | 15.6 mm round | steps up to their centres |
@@ -108,16 +134,17 @@ end into its pocket at the bay's rear, port to the rear wall, before the top
 half goes on. `../coconano_pcb/renders/case_*.png` show the route.
 
 **Assembly.** The halves screw together from **underneath**, as a real
-CoCo 2's do, so the top stays clean. Drop the board into the bottom half, press
+CoCo 2's do, so the top stays clean. Drop the board into the bottom half (the
+clip at its north-west corner snaps over its edge), press
 the USB-C extension's female end into its pocket and lay the cable, and put the top half on (its notches go over the
-joystick tab, its wall goes down outside the bottom half's lip, and its five
-posts come down, four onto the board's mounting holes and one into the bay's
-south-west corner). Turn the case over and drive
-five **M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
+joystick tab, its wall goes down outside the bottom half's lip, and its four
+posts come down, two onto the board's mounting holes and two into the bay,
+one against its west wall and one in its south-west corner). Turn the case over and drive
+four **M3 x 16 countersunk (flat-head, 90°) screws** (self-tapping, or machine
 screws cutting their own thread) up through the floor and 8.6 mm into a
-2.5 mm pilot in a top-half post. Four (H2-H5) go through a standoff and the
-board, so they also clamp the board between standoff and post; the fifth
-(SW) goes up a pillar in the bay and only holds the halves together. The heads sit in 90° countersinks, 6.8 mm across and 0.2 mm below the
+2.5 mm pilot in a top-half post. Two (H4, H5) go through a standoff and the
+board, so they also clamp the board between standoff and post; the other two
+(W and SW) go up pillars in the bay and only hold the halves together. The heads sit in 90° countersinks, 6.8 mm across and 0.2 mm below the
 underside, in bosses under the floor, so the case stands flat. Print both
 parts as they come, flat side down: PETG or PLA, 0.2 mm layers, no supports.
 
@@ -164,20 +191,23 @@ straight off. No supports: the ridge and the groove are 45° overhangs at most.
   west and front walls, holds that side instead (the DevKitC fills the
   board's own south-west corner, so the board has no hole there). Its screw
   goes up an 8.5 mm pillar from the floor to the board's top, then into the
-  post. H1 keeps a plain standoff under the board, with no screw or post.
+  post. H1 kept a plain standoff under the board, with no screw or post,
+  and since 2026-12-14 so do H2 and H3; W, against the west wall level with
+  H1, has the screw on that side.
 - **The top half's posts are as thick as their neighbours allow**, up to 8.5 mm
-  (H2, H3 and SW 8.5, H4 and H5 7.5; they were all 7), for more plastic
+  (SW 8.5, W 7.6, H4 and H5 7.5; they were all 7), for more plastic
   round each screw's pilot, and still flared into the top.
 - **The four outer posts are moulded into the walls** (2026-11-29; they were
   tied to them by 2 mm webs). Each has a brace as wide as the post running
   from it to its wall, the full height under the top: SW to the left wall
   and the front, filling the corner,
   H5 to the right, H4 to the right wall and the front, filling the corner,
-  and H3 (in its REV 7 place, east of the DevKitC) to the front. Below the top of the bottom half's lip the brace stops 0.25 mm short
+  and H3 (in its REV 7 place, east of the DevKitC) to the front, until H3's
+  post went on 2026-12-14. Below the top of the bottom half's lip the brace stops 0.25 mm short
   of the wall, so the lip still rises past it; above, it runs 1 mm into the
-  wall itself. SW and H3 are 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
+  wall itself. SW is 8.5 mm wide; H4 and H5 are narrowed to 6.9 mm to
   stay 0.3 mm clear of the microSD module, as every brace is of every part.
-- **The centre post (H2) is gusseted.** It has no wall near enough for a web,
+- **A post with no wall near enough for a web is gusseted** (the centre post over H2 was, until H2's screw went on 2026-12-14; none is now). The centre post had no wall near enough for a web,
   and a print snapped it where it meets the top. It now flares deeper and
   wider (6 mm down, 15 mm across, `LONE_FLARE_*`), and four tapered gussets,
   2 mm thick, run out from it under the top (`GUS_*`): 12 mm deep at the post,

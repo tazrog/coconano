@@ -7,7 +7,7 @@ module body() {
     translate([-15.640, -0.400, 2.000]) cube([116.040, 100.800, 27.600]);
     // the windows
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([6.600, 18.600]) square([10.000, 4.800]); }  // Pico micro-USB (keyboard OTG plug)
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([-14.420, 7.000]) square([12.800, 7.200]); }  // USB-C power (extension female end)
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } }  // USB-C power (extension female end)
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([27.500, 19.200]) square([17.000, 8.000]); }  // Tang Nano HDMI
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([36.000, 11.100]) circle(r = 2.750); }  // DISPLAY button
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([61.000, 17.600]) circle(r = 7.800); }  // JOY LEFT (DIN)
@@ -51,7 +51,9 @@ intersection() { body(); lower0(); }
 multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.500],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(12.000) polygon([[1.100, 13.100], [1.600, 13.600], [1.600, 14.000], [1.100, 14.500]]);
 multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.500],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(12.000) polygon([[1.100, 13.100], [1.600, 13.600], [1.600, 14.000], [1.100, 14.500]]);
 // the USB-C clamp, bottom half: the block under the female end
-union() { difference() { translate([-16.140, 75.750, 1.990]) cube([15.840, 25.150, 8.610]); translate([-14.170, 80.750, 7.200]) cube([12.300, 23.150, 6.800]); translate([-8.020, 81.400, 10.600]) rotate([90, 0, 0]) cylinder(d = 7.600, h = 7.000); translate([-8.020, 102.300, 10.600]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [0.9111, 0.8500]) square([13.500, 8.000], center = true); } translate([-11.020, 99.400, 7.200]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); translate([-5.020, 99.400, 7.200]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); }
+union() { difference() { translate([-16.140, 80.200, 1.990]) cube([15.840, 20.700, 8.610]); translate([0, 103.900, 0]) rotate([90, 0, 0]) linear_extrude(17.100) hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } translate([0, 86.900, 0]) rotate([90, 0, 0]) linear_extrude(7.700) hull() { translate([-9.920, 10.600]) circle(r = 2.000); translate([-6.120, 10.600]) circle(r = 2.000); } hull() { translate([0, 102.910, 0]) rotate([90, 0, 0]) linear_extrude(0.010) hull() { translate([-10.820, 10.600]) circle(r = 3.500); translate([-5.220, 10.600]) circle(r = 3.500); } translate([0, 102.300, 0]) rotate([90, 0, 0]) linear_extrude(0.010) hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } } } translate([-10.220, 99.400, 7.700]) rotate([90, 0, 0]) cylinder(d = 0.700, h = 11.000, $fn = 16); translate([-5.820, 99.400, 7.700]) rotate([90, 0, 0]) cylinder(d = 0.700, h = 11.000, $fn = 16); }
+// the snap clip at the board's north-west corner (check 14)
+translate([0, 79.200, 0]) rotate([90, 0, 0]) linear_extrude(6.000) polygon([[-1.250, 0.600], [-0.250, 0.600], [-0.250, 7.700], [0.500, 7.700], [0.500, 8.000], [-0.250, 9.200], [-1.250, 9.200]]);
 // a fillet along the inside of every wall at the floor, under the board
 intersection() {
   translate([-15.640, -0.400, 1.990]) cube([116.040, 100.800, 2.010]);
@@ -63,44 +65,42 @@ intersection() {
     }
   }
 }
-// standoffs under the board's mounting holes H2-H5 and a pillar up to
-// the board's top for the SW post in the bay, each on a boss in the
+// standoffs under the board's mounting holes H4, H5 and pillars up to
+// the board's top for the W and SW posts in the bay, each on a boss in the
 // floor, the screw's clearance through it and its head sunk from below
 difference() {
   union() {
-    translate([51.000, 41.500, 1.990]) cylinder(d = 6.50, h = 4.010);
-    translate([61.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 38.000, 1.990]) cylinder(d = 6.50, h = 4.010);
+    translate([-12.140, 42.500, 1.990]) cylinder(d = 7.60, h = 5.610);
     translate([-10.640, 4.600, 1.990]) cylinder(d = 8.50, h = 5.610);
-    // H1: a plain standoff, solid, no screw
+    // H1, H2 and H3: plain standoffs, solid, no screw
     translate([4.500, 42.500, 1.990]) cylinder(d = 6.50, h = 4.010);
-    translate([51.000, 41.500, 0]) cylinder(d = 9.00, h = 3.500);
-    translate([61.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
+    translate([51.000, 41.500, 1.990]) cylinder(d = 6.50, h = 4.010);
+    translate([61.500, 4.500, 1.990]) cylinder(d = 6.50, h = 4.010);
     translate([95.500, 4.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([95.500, 38.000, 0]) cylinder(d = 9.00, h = 3.500);
+    translate([-12.140, 42.500, 0]) cylinder(d = 9.00, h = 3.500);
     translate([-10.640, 4.600, 0]) cylinder(d = 9.00, h = 3.500);
-    translate([51.000, 41.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
-    translate([61.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 4.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([95.500, 38.000, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
+    translate([-12.140, 42.500, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
     translate([-10.640, 4.600, 3.490]) cylinder(d1 = 9.00, d2 = 6.50, h = 1.5);
   }
 }
 }
-translate([51.000, 41.500, -1]) cylinder(d = 3.40, h = 8.000);
-translate([61.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 4.500, -1]) cylinder(d = 3.40, h = 8.000);
 translate([95.500, 38.000, -1]) cylinder(d = 3.40, h = 8.000);
+translate([-12.140, 42.500, -1]) cylinder(d = 3.40, h = 9.600);
 translate([-10.640, 4.600, -1]) cylinder(d = 3.40, h = 9.600);
-translate([51.000, 41.500, -1]) cylinder(d = 6.80, h = 1.200);
-translate([61.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 4.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([95.500, 38.000, -1]) cylinder(d = 6.80, h = 1.200);
+translate([-12.140, 42.500, -1]) cylinder(d = 6.80, h = 1.200);
 translate([-10.640, 4.600, -1]) cylinder(d = 6.80, h = 1.200);
-translate([51.000, 41.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
-translate([61.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 4.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([95.500, 38.000, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
+translate([-12.140, 42.500, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
 translate([-10.640, 4.600, 0.190]) cylinder(d1 = 6.80, d2 = 3.40, h = 1.710);
+// its slot in the floor, round the arm's root
+difference() { translate([-2.050, 72.400, 0.600]) cube([2.400, 7.600, 3.000]); translate([0, 79.200, 0]) rotate([90, 0, 0]) linear_extrude(6.000) polygon([[-1.250, 0.600], [-0.250, 0.600], [-0.250, 7.700], [0.500, 7.700], [0.500, 8.000], [-0.250, 9.200], [-1.250, 9.200]]); }
 }

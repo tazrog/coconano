@@ -8,7 +8,7 @@ module body() {
     translate([-15.640, -0.400, 2.000]) cube([116.040, 100.800, 27.600]);
     // the windows
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([6.600, 18.600]) square([10.000, 4.800]); }  // Pico micro-USB (keyboard OTG plug)
-    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([-14.420, 7.000]) square([12.800, 7.200]); }  // USB-C power (extension female end)
+    multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } }  // USB-C power (extension female end)
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([27.500, 19.200]) square([17.000, 8.000]); }  // Tang Nano HDMI
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([36.000, 11.100]) circle(r = 2.750); }  // DISPLAY button
     multmatrix([[1,0,0,0],[0,0,1,99.900],[0,1,0,0],[0,0,0,1]]) translate([0, 0, 0.000]) linear_extrude(4.000) { translate([61.000, 17.600]) circle(r = 7.800); }  // JOY LEFT (DIN)
@@ -48,29 +48,23 @@ module lid() {
     union() {
       difference() { body(); lower1(); }
       // posts down onto the board over its mounting holes, flared into the top
-      translate([51.000, 41.500, 7.600]) cylinder(d = 8.50, h = 22.010);
-      translate([61.500, 4.500, 7.600]) cylinder(d = 8.50, h = 22.010);
       translate([95.500, 4.500, 7.600]) cylinder(d = 7.50, h = 22.010);
       translate([95.500, 38.000, 7.600]) cylinder(d = 7.50, h = 22.010);
+      translate([-12.140, 42.500, 7.600]) cylinder(d = 7.60, h = 22.010);
       translate([-10.640, 4.600, 7.600]) cylinder(d = 8.50, h = 22.010);
-      translate([51.000, 41.500, 23.600]) cylinder(d1 = 8.50, d2 = 15.00, h = 6.010);
-      translate([61.500, 4.500, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       translate([95.500, 4.500, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
       translate([95.500, 38.000, 25.600]) cylinder(d1 = 7.50, d2 = 12.00, h = 4.010);
+      translate([-12.140, 42.500, 25.600]) cylinder(d1 = 7.60, d2 = 12.00, h = 4.010);
       translate([-10.640, 4.600, 25.600]) cylinder(d1 = 8.50, d2 = 12.00, h = 4.010);
       // gussets from the lone post(s) out under the top, tapering
-      hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([41.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
-      hull() { translate([50.950, 40.500, 17.600]) cube([0.100, 2.000, 12.010]); translate([63.950, 40.500, 28.100]) cube([0.100, 2.000, 1.510]); }
-      hull() { translate([50.000, 41.450, 17.600]) cube([2.000, 0.100, 12.010]); translate([50.000, 56.450, 28.100]) cube([2.000, 0.100, 1.510]); }
-      hull() { translate([50.000, 41.450, 17.600]) cube([2.000, 0.100, 12.010]); translate([50.000, 29.950, 28.100]) cube([2.000, 0.100, 1.510]); }
       // the posts near a wall moulded into it: a brace as wide as the post,
       // FIT clear of the wall beside the lip, run into the wall above it
-      hull() { translate([61.500, 4.500, 8.100]) cylinder(d = 8.50, h = 9.100); translate([57.250, -0.150, 8.100]) cube([8.500, 8.900, 9.100]); }
-      hull() { translate([61.500, 4.500, 17.200]) cylinder(d = 8.50, h = 12.410); translate([57.250, -1.400, 17.200]) cube([8.500, 10.150, 12.410]); }
       hull() { translate([95.500, 4.500, 8.100]) cylinder(d = 6.90, h = 9.100); translate([92.050, -0.150, 8.100]) cube([8.100, 8.100, 9.100]); }
       hull() { translate([95.500, 4.500, 17.200]) cylinder(d = 6.90, h = 12.410); translate([92.050, -1.400, 17.200]) cube([9.350, 9.350, 12.410]); }
       hull() { translate([95.500, 38.000, 8.100]) cylinder(d = 6.90, h = 9.100); translate([92.050, 34.550, 8.100]) cube([8.100, 6.900, 9.100]); }
       hull() { translate([95.500, 38.000, 17.200]) cylinder(d = 6.90, h = 12.410); translate([92.050, 34.550, 17.200]) cube([9.350, 6.900, 12.410]); }
+      hull() { translate([-12.140, 42.500, 8.100]) cylinder(d = 6.90, h = 9.100); translate([-15.390, 39.050, 8.100]) cube([6.700, 6.900, 9.100]); }
+      hull() { translate([-12.140, 42.500, 17.200]) cylinder(d = 6.90, h = 12.410); translate([-16.640, 39.050, 17.200]) cube([7.950, 6.900, 12.410]); }
       hull() { translate([-10.640, 4.600, 8.100]) cylinder(d = 8.50, h = 9.100); translate([-15.390, -0.150, 8.100]) cube([9.000, 9.000, 9.100]); }
       hull() { translate([-10.640, 4.600, 17.200]) cylinder(d = 8.50, h = 12.410); translate([-16.640, -1.400, 17.200]) cube([10.250, 10.250, 12.410]); }
       // ribs under the top: round the inside of the walls, either side
@@ -83,7 +77,7 @@ module lid() {
       translate([-15.640, 55.700, 28.100]) cube([116.040, 1.600, 1.510]);
       translate([41.580, 56.500, 28.100]) cube([1.600, 33.000, 1.510]);
       // the USB-C clamp, top half: the block over the female end
-      union() { difference() { union() { translate([-15.190, 75.750, 10.600]) cube([14.890, 25.150, 19.010]); translate([-16.140, 75.750, 17.300]) cube([15.840, 25.150, 12.310]); } translate([-14.170, 80.750, 7.200]) cube([12.300, 23.150, 6.800]); translate([-8.020, 81.400, 10.600]) rotate([90, 0, 0]) cylinder(d = 7.600, h = 7.000); translate([-8.020, 102.300, 10.600]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [0.9111, 0.8500]) square([13.500, 8.000], center = true); } translate([-11.020, 99.400, 14.000]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); translate([-5.020, 99.400, 14.000]) rotate([90, 0, 0]) cylinder(d = 0.600, h = 17.000, $fn = 16); }
+      union() { difference() { union() { translate([-15.190, 80.200, 10.600]) cube([14.890, 20.700, 19.010]); translate([-16.140, 80.200, 17.300]) cube([15.840, 20.700, 12.310]); } translate([0, 103.900, 0]) rotate([90, 0, 0]) linear_extrude(17.100) hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } translate([0, 86.900, 0]) rotate([90, 0, 0]) linear_extrude(7.700) hull() { translate([-9.920, 10.600]) circle(r = 2.000); translate([-6.120, 10.600]) circle(r = 2.000); } hull() { translate([0, 102.910, 0]) rotate([90, 0, 0]) linear_extrude(0.010) hull() { translate([-10.820, 10.600]) circle(r = 3.500); translate([-5.220, 10.600]) circle(r = 3.500); } translate([0, 102.300, 0]) rotate([90, 0, 0]) linear_extrude(0.010) hull() { translate([-10.820, 10.600]) circle(r = 2.900); translate([-5.220, 10.600]) circle(r = 2.900); } } } translate([-10.220, 99.400, 13.500]) rotate([90, 0, 0]) cylinder(d = 0.700, h = 11.000, $fn = 16); translate([-5.820, 99.400, 13.500]) rotate([90, 0, 0]) cylinder(d = 0.700, h = 11.000, $fn = 16); }
       // the microSD hood, inside: a roof over the card socket's mouth and a lead-in down to it
       multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,73.210],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(14.000) polygon([[0.300, 12.300], [0.000, 12.300], [-1.055, 11.350], [-5.000, 11.350], [-5.000, 12.850], [0.300, 18.150]]);
     }
@@ -91,10 +85,9 @@ module lid() {
     multmatrix([[0,1,0,100.400],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.000],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(13.000) polygon([[1.000, 12.900], [1.700, 13.500], [1.700, 14.100], [1.000, 14.700]]);
     multmatrix([[0,-1,0,-15.640],[-1,0,0,100.000],[0,0,1,0],[0,0,0,1]]) multmatrix([[0,0,1,1.000],[1,0,0,0],[0,1,0,0],[0,0,0,1]]) linear_extrude(13.000) polygon([[1.000, 12.900], [1.700, 13.500], [1.700, 14.100], [1.000, 14.700]]);
     // a pilot up each post for the screw from below; the top stays whole
-    translate([51.000, 41.500, 6.600]) cylinder(d = 2.50, h = 14.000);
-    translate([61.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([95.500, 4.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([95.500, 38.000, 6.600]) cylinder(d = 2.50, h = 14.000);
+    translate([-12.140, 42.500, 6.600]) cylinder(d = 2.50, h = 14.000);
     translate([-10.640, 4.600, 6.600]) cylinder(d = 2.50, h = 14.000);
     // vents toward the rear: two groups of side-to-side slots, one over each half
     hull() for (x = [-9.340, 38.480]) translate([x, 87.100, 28.600]) cylinder(d = 1.80, h = 4.500);

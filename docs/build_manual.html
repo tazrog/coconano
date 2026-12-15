@@ -148,7 +148,7 @@ and power; what is different about it is in
   <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
   <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers — see the <b>FujiNet Build &amp; Wiring Guide</b>. Or <b>FujiNet Fast</b>, the same FujiNet on the FujiNet Fast edition's Becker port at 1,000,000 baud (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
   <tr><td>Board</td><td>REV 7: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
-  <tr><td>Case</td><td>Printed in two halves, top and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
+  <tr><td>Case</td><td>Printed in two halves, top and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), a stepped join, four M3 × 16 countersunk screws from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
 </table>
 
@@ -222,7 +222,7 @@ footprints were drawn around.</p>
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/coconano_case/coconano_case.stl</code> and <code>coconano_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
   <tr><td>5</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
-  <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end is clamped between the halves in the case's left-hand bay, its socket in the back wall. The case is cut for a female end about 12 × 6.5 × 22 mm — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
+  <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end is clamped between the halves in the case's left-hand bay, its socket in the back wall. The case is cut for a flat-oval female end 11.2 × 5.6 mm and 16 mm long, with a flat 7.6 × 3.8 mm collar behind it — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
 </table>
 
 <h4>Optional</h4>
@@ -313,7 +313,7 @@ extension's female end is clamped with its socket in the case's rear wall,
 in line with the other connectors. The board keeps 12 mm in front of the Nano's USB-C clear for the plug, and says so on the
 silkscreen.</p>
 
-<p>Five plated M3 holes, all on ground, hold the board in its case. The back of
+<p>Five plated M3 holes, all on ground: two (H4, H5) take the case's screws, and the board rests on plain standoffs at the other three. The back of
 the board carries the name, <code>PCB REV 7 2026-12-10</code>, and a map of the
 connectors.</p>
 
@@ -384,7 +384,7 @@ copper, HASL finish, any solder mask colour.</p>
   <li><b>A multimeter with a continuity buzzer.</b> Not optional — see <a class="xref" href="#s-before"></a></li>
   <li>Desoldering braid, for the mistake you will make on the DIN sockets</li>
   <li>Calipers, for the one measurement in <a class="xref" href="#s-before"></a></li>
-  <li>A Phillips or hex driver for the case's five M3 screws</li>
+  <li>A Phillips or hex driver for the case's four M3 screws</li>
 </ul>
 
 <h3 class="sec" id="s-assembly">Assembly, step by step</h3>
@@ -652,7 +652,7 @@ post over it against your board before printing.</p>
 
 <table class="keep two">
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
-  <tr><td>Back</td><td>USB-C power socket, the extension's female end (12.8 × 7.2 mm), in the bay · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
+  <tr><td>Back</td><td>USB-C power socket, the extension's female end (an 11.4 × 5.8 mm oval), in the bay · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
   <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm), with a hood over its socket inside</td></tr>
   <tr><td>Left</td><td>— (no openings)</td></tr>
   <tr><td>Front</td><td>— (no openings)</td></tr>
@@ -682,7 +682,17 @@ bay with its centre on the split line, so the halves clamp it: a solid block
 under it in the bottom half and one over it in the top half, each with half
 the pocket and two small crush ribs that grip the housing, and a shoulder
 behind it, so pushing a plug in pushes the housing against plastic, not
-against the clamp's grip.</p>
+against the clamp's grip. The pocket is a flat oval cut to the housing,
+0.1 mm clear, so pulling a plug out leaves the socket where it is.</p>
+
+<p><b>The board's north-west corner.</b> A snap clip stands in the bay beside
+the board's left edge, just in front of the power socket's clamp. Lowering the
+board pushes it aside, and it snaps over the board's edge to hold that corner
+down. To lift the board out, ease the clip to the left. The mounting holes
+mid-way along the left edge (H1), in the middle (H2) and mid-way along the
+front edge (H3) have no screws: the board rests on plain standoffs there, and
+the case's floor is flat under them. A screw goes up a post against the
+bay's left wall instead, level with H1.</p>
 
 <p>Where a plug has to reach a socket through the wall — HDMI, the micro-USB
 and the joystick sockets — the wall is thinned from outside round the window to
@@ -705,18 +715,18 @@ bottom half, beside the ring: handle the empty bottom half by its floor.</p>
   <li>Lower the board into the bottom half, the joystick sockets and HDMI to
       the back wall, the bay on your left. The joystick rings, the headphone
       jack and the button plungers settle into the lower halves of their
-      windows.</li>
+      windows, and the clip at the board's back-left corner snaps over its edge.</li>
   <li>Press the extension's <b>female end</b> into its pocket at the back of
       the bay, socket to the back wall. Run the cable from the Nano to the
-      left, in front of the mounting hole beside the Pico (a post in the top
-      half comes down on it), down into the bay, and along the bay's floor to
-      the female end. Loop the spare cable in the bay, clear of the pocket.</li>
+      left, in front of the mounting hole beside the Pico, down into the bay,
+      and along the bay's floor to the female end, between the screw post on
+      the bay's left wall and the board's edge. Loop the spare cable in the bay, clear of the pocket.</li>
   <li>Put the top half on: its notches go over the joystick tabs, its wall
-      goes down outside the lip on the bottom half's wall, and its five
-      posts come down onto the board's mounting holes.</li>
-  <li>Turn the case over and drive the five <b>M3 × 16 countersunk screws</b> up through
-      the floor. Each goes through a standoff and the board and into a post in
-      the top half, so each one holds the halves together and clamps the board. Snug them up
+      goes down outside the lip on the bottom half's wall, and its four
+      posts come down, two onto the board's mounting holes and two into the bay.</li>
+  <li>Turn the case over and drive the four <b>M3 × 16 countersunk screws</b> up through
+      the floor, each into a post in the top half. The two on the right go through a standoff
+      and the board too, so they also clamp the board. Snug them up
       and stop: their heads sit flush in countersinks, so the case stands flat.</li>
 </ol>
 

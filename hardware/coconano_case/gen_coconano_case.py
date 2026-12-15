@@ -37,15 +37,19 @@ so the top half comes down past them.
 The two halves screw together from UNDERNEATH, as a real CoCo 2's do, so the
 top is left clean for its vents.  Their join is stepped (check 12 below): a
 lip on the bottom half's wall rises inside the top half's wall, so no gap
-shows through it.  The top half carries five posts: four over the board's
-mounting holes H2-H5, and one in the south-west corner of the west bay (SW),
-off the board.  Five M3 x 16 countersunk screws go up through the bottom
+shows through it.  The top half carries four posts: two over the board's
+mounting holes H4 and H5, and two in the west bay, off the board: W against
+the west wall, level with H1, and SW in its south-west corner.  Four M3 x 16 countersunk screws go up through the bottom
 half's floor (flat heads in countersinks) and thread into 2.5 mm pilots in
-the top half's posts.  H2-H5 each pass a standoff and the board, so they
-clamp the board between a standoff and a post; SW passes a pillar as tall as
-standoff and board together, and only holds the halves.  H1, mid-way along
-the west edge, has a plain standoff under it and no screw or post
-(2026-12-11): the SW post holds that side of the case instead.
+the top half's posts.  H4 and H5 each pass a standoff and the board, so they
+clamp the board between a standoff and a post; W and SW each pass a pillar as tall as
+standoff and board together, and only hold the halves.  H1, mid-way along
+the west edge, lost its screw and post on 2026-12-11 to SW; since
+2026-12-14 W, beside it against the west wall, has one, and H1, H2 in the
+middle and H3 mid-way along the south edge are plain standoffs, no screw or
+post, the floor flat under them.  A snap clip in the west bay,
+just south of the USB-C clamp, hooks over the board's west edge near its
+north-west corner and holds that corner down (check 14).
 
 The top has two groups of vent slots toward the rear, one over each half of
 the case, the slots running side to side, over the same band the old
@@ -143,7 +147,8 @@ Y0, Y1 = -CLR - WALL, BH + CLR + WALL
 #   wall   'rear' (y = 0), 'front' (y = BH), 'right' (x = BW), 'left' (x = 0)
 #   u      position along the wall in board mm (x for rear / front, y for right)
 #   z      height of the window's centre above the board's top
-#   shape  'rect': a x b, width x height;  'circle': radius a
+#   shape  'rect': a x b, width x height;  'circle': radius a;
+#          'stadium': a x b, its ends half-rounds of radius b / 2
 #   relief extra size of the outside thinning round it (0: none)
 #   keep   the wall left there by the thinning
 # The part's own cross-section in the wall is in PARTS: (window, u0, u1, z0, z1),
@@ -169,18 +174,26 @@ NOSTEP = {i}                             # windows with nothing in the wall: the
 # half's block under it, the top half's over it, a shoulder behind it for the
 # strain relief (so a plug pushed in pushes the housing against it) and crush
 # ribs in both halves of the pocket to grip it.  MEASURE YOURS: the pocket is
-# cut to these.
-EXT_FEM_W, EXT_FEM_H, EXT_FEM_L = 12.0, 6.5, 22.0   # the female end's metal housing
-EXT_SR_D = 7.0                           # its strain relief, behind the housing
+# cut to these.  (2026-12-14: measured on the owner's extension, a flat oval
+# -- a stadium, its ends full half-rounds -- 0.44 x 0.22 in, the body 0.63 in
+# long and 0.89 in with the grooved collar behind it, the collar flat,
+# 0.30 x 0.15 in; the pocket was a 12 x 6.5 rectangle, 0.5 mm loose all round, and the
+# housing pulled out with the plug.  Now an oval pocket 0.1 mm clear, crush
+# ribs biting 0.25 mm, and a snug channel for the collar.)
+EXT_FEM_W, EXT_FEM_H, EXT_FEM_L = 11.2, 5.6, 16.0   # the female end's body: a stadium, W x H, L long
+EXT_SR_W, EXT_SR_H, EXT_SR_L = 7.6, 3.8, 6.6   # its grooved collar, behind the body: flat, 0.30 x 0.15 in; length
 EXT_FACE = 0.0                           # its face, back from the wall's outside
 EXT_RA_W, EXT_RA_L, EXT_RA_Z = 11.0, 7.6, (11.4, 17.1)  # the right-angle male end, past the Nano's edge, and its height
 CABLE_D = 5.0                            # the extension's cable, thickest
 UC = (XLI + -CLR) / 2                    # the female end's centre line: the middle of the bay
-FEM_CLR, FEM_RIB = 0.15, 0.3             # pocket clearance round the housing; crush ribs (0.15 into it)
-CL_SHOULDER = 5.0                        # the clamp behind the housing, the strain relief's channel through it
+FEM_CLR, FEM_RIB = 0.1, 0.35             # pocket clearance round the housing; crush ribs (0.25 into it)
+CL_SHOULDER = EXT_SR_L                   # the clamp behind the housing, the collar's channel through it
 CL_E = -0.3                              # the clamp's east face: 0.3 clear of the board's edge
 CL_Y1 = -CLR - WALL + EXT_FACE + EXT_FEM_L + FEM_CLR + CL_SHOULDER   # the clamp's south end
-i = window('rear', 'rect', UC, SPLIT, EXT_FEM_W + 0.8, EXT_FEM_H + 0.7, 'USB-C power (extension female end)', 0, 0)
+# the window through the wall is the pocket itself, so the wall grips the
+# housing's face as the clamp grips the rest (so no 0.3 mm round it: CLAMPED)
+i = window('rear', 'stadium', UC, SPLIT, EXT_FEM_W + 2 * FEM_CLR, EXT_FEM_H + 2 * FEM_CLR, 'USB-C power (extension female end)', 0, 0)
+CLAMPED = {i}
 PARTS.append((i, UC - EXT_FEM_W / 2, UC + EXT_FEM_W / 2, SPLIT - EXT_FEM_H / 2, SPLIT + EXT_FEM_H / 2))
 CORNER_OK = {i}                          # backed by the clamp, solid to the corner: no sliver
 # Tang Nano HDMI, 15 x 6 mm at 12.6-18.6 mm up
@@ -277,15 +290,25 @@ while k + 1 < len(COL):
         k += 1
 STEPS = [c for c in COL if c[3] != SPLIT]
 
-# the screws: H2-H5 through the board, and SW in the west bay's south-west
+# the screws: H4 and H5 through the board, W and SW in the west bay's south-west
 # corner, off the board (2026-12-11, in place of H1: the DevKitC fills the
 # board's own south-west corner).  SW_IN from the inside of the west and
 # front walls, so its post is moulded into both, as H4's is.
 SW_IN = 5.0
-NAMES = ['H2', 'H3', 'H4', 'H5', 'SW']
-HOLES = [at(n) for n in NAMES[:4]] + [(XLI + SW_IN, BH + CLR - SW_IN)]
-BAY = {4}                                # posts off the board: a pillar up to the board's top, not a standoff
-SUPPORTS = [at('H1')]                    # plain standoffs, no screw and no post over them
+# (2026-12-14: no screw at H3, mid-way along the south edge: the floor is
+# flat under it, and a plain standoff, as at H1, still holds the board up)
+# (2026-12-14: H1, H2 and H3 have no screws, only plain standoffs inside
+# and a flat floor under them; a screw goes up W instead, a post in the
+# west bay against the west wall, level with H1, W_IN from the wall's
+# inside -- the post's own radius, so it stands against the wall and leaves
+# the cable as much of the bay as it can, east of it, on its way north)
+W_IN = 3.5                               # (POST_D / 2: POST_D is set below)
+NAMES = ['H4', 'H5', 'W', 'SW']
+HOLES = [at(n) for n in NAMES[:2]] + [(XLI + W_IN, at('H1')[1]), (XLI + SW_IN, BH + CLR - SW_IN)]
+WI, SWI = 2, 3                           # W's and SW's indices
+BAY = {WI, SWI}                          # posts off the board: a pillar up to the board's top, not a standoff
+SUPPORT_NAMES = ['H1', 'H2', 'H3']
+SUPPORTS = [at(n) for n in SUPPORT_NAMES]  # plain standoffs, no screw and no post over them
 SO_D, PILOT = 6.5, 2.5                   # standoff, and an M3 self-tapping pilot
 POST_D, CLEAR_D, HEAD_D = 7.0, 3.4, 6.8  # lid posts (at least), the screw's clearance, the countersink's mouth
 POST_MAX = 8.5                           # a post grows to this where its neighbours leave room
@@ -327,6 +350,8 @@ for k, u0, u1, z0, z1 in PARTS:
         if r > w[4] - 0.3: fails.append('%s: part %.1f mm round, window %.1f' % (w[6], r, w[4]))
     else:
         a0, a1, b0, b1 = extent(w)
+        if k in CLAMPED:
+            a0, a1, b0, b1 = a0 - 0.3, a1 + 0.3, b0 - 0.3, b1 + 0.3
         if u0 < a0 + 0.3 or u1 > a1 - 0.3 or z0 < b0 + 0.3 or z1 > b1 - 0.3:
             fails.append('%s: part (%.1f..%.1f, %.1f..%.1f) not inside its window' % (w[6], u0, u1, z0, z1))
 # 2. so the board drops into the bottom half and the top half comes down over
@@ -338,6 +363,9 @@ def chord(w, h):                 # half-width of window w at height h over the b
     wall, shape, u, z, a, b = w[:6]
     if shape == 'circle':
         return (a * a - (h - z) ** 2) ** 0.5 if abs(h - z) < a else 0.0
+    if shape == 'stadium':
+        r = b / 2
+        return a / 2 - r + (r * r - (h - z) ** 2) ** 0.5 if abs(h - z) < r else 0.0
     return a / 2 if abs(h - z) <= b / 2 else 0.0
 def part_hw(w, part, h):         # half-width of the part at height h (0 outside it)
     k, u0, u1, z0, z1 = part
@@ -402,7 +430,7 @@ for c in STEPS:
 if SPLIT < 1.0:
     fails.append('the split runs too near the board')
 # 5. standoffs clear of every pad under the board
-for name, (hx, hy) in list(zip(NAMES, HOLES)) + [('H1', h) for h in SUPPORTS]:
+for name, (hx, hy) in list(zip(NAMES, HOLES)) + list(zip(SUPPORT_NAMES, SUPPORTS)):
     for ref, f in FP.items():
         if ref == name or ref in ('U1', 'U2', 'U4'):
             continue                     # modules stand 8.5 mm up: the standoff is under the board anyway
@@ -413,8 +441,8 @@ for name, (hx, hy) in list(zip(NAMES, HOLES)) + [('H1', h) for h in SUPPORTS]:
 # 6. the lid's posts come down onto the board: clear of every part's courtyard,
 #    and of the extension's right-angle male end in the Nano's USB-C (from
 #    27.9 mm south of the Nano's centre) and its cable (not footprints): west
-#    from the plug in a corridor between H1 and the DevKitC (H1 has no post
-#    now, but the corridor is kept to the same width), then north up the west
+#    from the plug in a corridor between H1 and the DevKitC (south of H1's
+#    post), then north up the west
 #    bay, on its floor, to the
 #    female end's clamp
 ncx, ncy = at('U1')
@@ -423,10 +451,12 @@ H1X, H1Y = at('H1')
 CORR_Y0, CORR_Y1 = H1Y + POST_MAX / 2 + 0.3, box('U4')[2]     # the corridor, south of H1, north of the DevKitC
 EXTRA = {'USB-C plug': (ncx - EXT_RA_W / 2, ncx + EXT_RA_W / 2, PLUG_Y, PLUG_Y + EXT_RA_L),
          'USB-C cable': (XLI, ncx, CORR_Y0, CORR_Y1),
-         'USB-C clamp': (XLI, CL_E, -CLR, CL_Y1)}
+         'USB-C clamp': (XLI, CL_E, -CLR, CL_Y1),
+         # its run north up the bay, east of the W post: as wide as the collar and a little more
+         'USB-C cable, bay': (XLI + 2 * W_IN + 0.3, XLI + 2 * W_IN + 0.3 + EXT_SR_W + 0.6, CL_Y1, CORR_Y1)}
 if CORR_Y1 - CORR_Y0 < CABLE_D + 1.0:
     fails.append('USB-C cable: only %.1f mm between H1 and the DevKitC' % (CORR_Y1 - CORR_Y0))
-if HOLES[4][1] - POST_MAX / 2 < CORR_Y1:
+if HOLES[SWI][1] - POST_MAX / 2 < CORR_Y1:
     fails.append('USB-C cable: the SW post is in its way into the bay')
 if (CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)) < KEEP:
     fails.append('USB-C clamp: its east wall is under %.1f mm' % KEEP)
@@ -569,7 +599,7 @@ for i, (hx, hy) in enumerate(HOLES):
         fails.append('vents over the lid post at %s' % NAMES[i])
 # 11. (the USB-C cradle under the Pico is gone, 2026-12-11: the clamp in the
 #     west bay, checked in 6, holds the extension's female end now)
-if EXT_SR_D + 0.6 > EXT_FEM_W - 2.0:
+if EXT_SR_W + 2 * FEM_CLR > EXT_FEM_W - 2.0:
     fails.append('USB-C clamp: the shoulder behind the female end is under 1 mm')
 
 # 12. THE OVERLAP.  The inner LIP_T of the bottom half's wall carries on up
@@ -693,10 +723,16 @@ WMAP = {
     'right': '[[0,0,1,%.3f],[-1,0,0,%.3f],[0,1,0,0],[0,0,0,1]]' % (BW + CLR - 0.5, BH),
     'left':  '[[0,0,-1,%.3f],[-1,0,0,%.3f],[0,1,0,0],[0,0,0,1]]' % (XLI + 0.5, BH),
 }
+def stadium2d(u, z, a, b):
+    r = b / 2
+    return 'hull() { translate([%.3f, %.3f]) circle(r = %.3f); translate([%.3f, %.3f]) circle(r = %.3f); }' % (
+        u - a / 2 + r, z, r, u + a / 2 - r, z, r)
 def shape2d(w, grow=0.0):
     wall, shape, u, z, a, b = w[:6]
     if shape == 'circle':
         return 'translate([%.3f, %.3f]) circle(r = %.3f);' % (u, ZT + z, a + grow)
+    if shape == 'stadium':
+        return stadium2d(u, ZT + z, a + 2 * grow, b + 2 * grow)
     return 'translate([%.3f, %.3f]) square([%.3f, %.3f]);' % (
         u - a / 2 - grow, ZT + z - b / 2 - grow, a + 2 * grow, b + 2 * grow)
 def in_wall(wall, body2d, w0, w1):
@@ -823,20 +859,26 @@ def bx(x0, x1, y0, y1, z0, z1):
 ZS_ = ZT + SPLIT
 FEM_Y1 = -CLR - WALL + EXT_FACE + EXT_FEM_L       # the housing's back
 PH = EXT_FEM_H / 2 + FEM_CLR                      # the pocket's half height
+def stadium_y(w, h, y0, y1):
+    # a stadium w x h (ends half-rounds) centred on UC, ZS_, from board y0 to y1
+    return ('translate([0, %.3f, 0]) rotate([90, 0, 0]) linear_extrude(%.3f) %s' % (
+        BH - y0, y1 - y0, stadium2d(UC, ZS_, w, h)))
 def fem_pocket():
     hw = EXT_FEM_W / 2 + FEM_CLR
-    return [bx(UC - hw, UC + hw, -CLR - WALL - 1.0, FEM_Y1 + FEM_CLR, ZS_ - PH, ZS_ + PH),
-            # the strain relief's channel through the shoulder, round
-            'translate([%.3f, %.3f, %.3f]) rotate([90, 0, 0]) cylinder(d = %.3f, h = %.3f);' % (
-                UC, BH - FEM_Y1 + 0.5, ZS_, EXT_SR_D + 0.6, CL_SHOULDER + 2.0),
+    return [stadium_y(2 * hw, 2 * PH, -CLR - WALL - 1.0, FEM_Y1 + FEM_CLR),
+            # the collar's channel through the shoulder, cut to the flat
+            # collar, out through the clamp's south end: the body's back
+            # stands against the step on all four sides
+            stadium_y(EXT_SR_W + 2 * FEM_CLR, EXT_SR_H + 2 * FEM_CLR, FEM_Y1, CL_Y1 + 1.0),
             # a lead-in round the pocket's mouth at the outside of the wall
-            'translate([%.3f, %.3f, %.3f]) rotate([-90, 0, 0]) linear_extrude(0.61, scale = [%.4f, %.4f]) square([%.3f, %.3f], center = true);' % (
-                UC, BH + CLR + WALL - 0.6, ZS_, (2 * hw) / (2 * hw + 1.2), (2 * PH) / (2 * PH + 1.2), 2 * hw + 1.2, 2 * PH + 1.2)]
+            'hull() { %s %s }' % (stadium_y(2 * hw + 1.2, 2 * PH + 1.2, -CLR - WALL - 0.01, -CLR - WALL),
+                                  stadium_y(2 * hw, 2 * PH, -CLR - WALL + 0.6, -CLR - WALL + 0.61))]
 def fem_ribs(top):
     # crush ribs along the pocket's floor (bottom half) or roof (top half)
     z = ZS_ + PH if top else ZS_ - PH
     return ['translate([%.3f, %.3f, %.3f]) rotate([90, 0, 0]) cylinder(d = %.3f, h = %.3f, $fn = 16);' % (
-        UC + dx, BH + CLR - 1.0, z, 2 * FEM_RIB, FEM_Y1 - (-CLR) - 2.5) for dx in (-EXT_FEM_W / 4, EXT_FEM_W / 4)]
+        UC + dx, BH + CLR - 1.0, z, 2 * FEM_RIB, FEM_Y1 - (-CLR) - 2.5) for dx in (-RIB_DX, RIB_DX)]
+RIB_DX = (EXT_FEM_W - EXT_FEM_H) / 2 - 0.6        # the ribs on the oval's flat floor and roof, in from its ends
 # the bottom block: floor to the split, fused into the west and rear walls
 clamp_lo = ['// the USB-C clamp, bottom half: the block under the female end',
             'union() { difference() { ' + bx(XLI - 0.5, CL_E, -CLR - 0.5, CL_Y1, FLOOR - 0.01, ZS_)
@@ -861,6 +903,45 @@ hood = ['      // the microSD hood, inside: a roof over the card socket\'s mouth
 if UC - EXT_FEM_W / 2 - FEM_CLR < XLI + LIP_ROOM + 0.8:
     print('CASE CHECK FAILED:\n  USB-C clamp: the female end does not clear the west wall\'s lip'); sys.exit(1)
 
+# 14. THE SNAP CLIP (2026-12-14): the board's north-west corner held down.
+#     A cantilever arm stands in the west bay beside the board's west edge,
+#     just south of the USB-C clamp; a hook at its top reaches CLIP_HOOK over
+#     the board's top, its underside CLIP_UP over it, and slopes back above,
+#     so the board pushes the arm aside going in and it snaps over the edge.
+#     The arm's root is sunk into the floor (a slot round it, CLIP_SKIN of
+#     floor left under it) for length: the bend is spread along it.
+CLIP_T, CLIP_W = 1.0, 6.0                # the arm: thick (across, x), wide (along the edge, y)
+CLIP_GAP, CLIP_HOOK, CLIP_UP = 0.25, 0.5, 0.1   # off the board's edge; the hook over the board; over its top
+CLIP_RAMP, CLIP_SKIN = 1.2, 0.6          # the hook's slope above, its height; the floor under the root
+CLIP_Y0 = CL_Y1 + 1.0                    # south of the clamp
+CLIP_Y1 = CLIP_Y0 + CLIP_W
+CX1 = -CLIP_GAP; CX0 = CX1 - CLIP_T
+CZ0, CZH = CLIP_SKIN, ZT + CLIP_UP
+CLIP_L = CZH - CZ0                       # the arm's free length, root to hook
+CLIP_DEF = CLIP_GAP + CLIP_HOOK          # how far it bends as the board goes past
+CLIP_STRAIN = 1.5 * CLIP_T * CLIP_DEF / CLIP_L ** 2
+if CLIP_STRAIN > 0.025:
+    fails.append('snap clip: %.1f%% strain bending past the board' % (100 * CLIP_STRAIN))
+for f in FP.values():
+    for q in f['pads']:
+        x, y = q['at'][0] - OFF, q['at'][1] - OFF
+        if x - max(q['w'], q['h']) / 2 < CLIP_HOOK + 0.5 and CLIP_Y0 - 1 < y < CLIP_Y1 + 1:
+            fails.append('snap clip: its hook over pad %s of %s' % (q['num'], f['ref']))
+if CX0 - 1.0 < UC + EXT_SR_W / 2 + 1.0:
+    fails.append('snap clip: no room to bend beside the cable')
+if fails:
+    print('CASE CHECK FAILED:\n  ' + '\n  '.join(fails)); sys.exit(1)
+def clip_xz(pts, y0, y1):
+    # an (x, z) profile run from board y0 to y1
+    return 'translate([0, %.3f, 0]) rotate([90, 0, 0]) linear_extrude(%.3f) polygon([%s]);' % (
+        BH - y0, y1 - y0, ', '.join('[%.3f, %.3f]' % p for p in pts))
+clip_arm = clip_xz([(CX0, CZ0), (CX1, CZ0), (CX1, CZH), (CLIP_HOOK, CZH), (CLIP_HOOK, CZH + 0.3),
+                    (CX1, CZH + 0.3 + CLIP_RAMP), (CX0, CZH + 0.3 + CLIP_RAMP)], CLIP_Y0, CLIP_Y1)
+clip_lo = ['// the snap clip at the board\'s north-west corner (check 14)', clip_arm]
+clip_cut = ['// its slot in the floor, round the arm\'s root',
+            'difference() { translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]); %s }' % (
+                CX0 - 0.8, BH - CLIP_Y1 - 0.8, CZ0, CX1 + 0.6 - (CX0 - 0.8), CLIP_W + 1.6, FLOOR + 1.0, clip_arm)]
+
 tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_case.py; edit that, not this',
         '$fn = 64;'] + body + [
         '// everything, less the screws\' holes: clearance right through the floor,',
@@ -869,7 +950,7 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_c
         'union() {',
         'intersection() { body(); lower0(); }',
         '// the snap catches: a ridge on the lip near each rear corner'] + [
-        wall_prism(wall, u0, u1, snap_profile(0.0)) for wall, u0, u1 in SNAPS] + clamp_lo + [
+        wall_prism(wall, u0, u1, snap_profile(0.0)) for wall, u0, u1 in SNAPS] + clamp_lo + clip_lo + [
     '// a fillet along the inside of every wall at the floor, under the board',
     'intersection() {',
     '  translate([%.3f, %.3f, %.3f]) cube([%.3f, %.3f, %.3f]);' % (XLI, -CLR, FLOOR - 0.01, BW + CLR - XLI, BH + 2 * CLR, BEAD + 0.01),
@@ -881,15 +962,15 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_c
     '    }',
     '  }',
     '}',
-    '// standoffs under the board\'s mounting holes H2-H5 and a pillar up to',
-    '// the board\'s top for the SW post in the bay, each on a boss in the',
+    '// standoffs under the board\'s mounting holes H4, H5 and pillars up to',
+    '// the board\'s top for the W and SW posts in the bay, each on a boss in the',
     '// floor, the screw\'s clearance through it and its head sunk from below',
     'difference() {',
     '  union() {'] + [
     '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
         hx, BH - hy, FLOOR - 0.01, PD[i] if i in BAY else SO_D, (ZT if i in BAY else ZB) - FLOOR + 0.01)
     for i, (hx, hy) in enumerate(HOLES)] + [
-    '    // H1: a plain standoff, solid, no screw',
+    '    // H1, H2 and H3: plain standoffs, solid, no screw',
     ] + [
     '    translate([%.3f, %.3f, %.3f]) cylinder(d = %.2f, h = %.3f);' % (
         hx, BH - hy, FLOOR - 0.01, SO_D, STAND + 0.01) for hx, hy in SUPPORTS] + [
@@ -904,7 +985,7 @@ tray = ['// CoCo Nano REV 6 case, the bottom half -- generated by gen_coconano_c
     'translate([%.3f, %.3f, -1]) cylinder(d = %.2f, h = %.3f);' % (hx, BH - hy, HEAD_D, SINK + 1)
     for hx, hy in HOLES] + [
     'translate([%.3f, %.3f, %.3f]) cylinder(d1 = %.2f, d2 = %.2f, h = %.3f);' % (hx, BH - hy, SINK - 0.01, HEAD_D, CLEAR_D, CSK_DEPTH + 0.01)
-    for hx, hy in HOLES] + [
+    for hx, hy in HOLES] + clip_cut + [
     '}']
 
 # the top half, in place
@@ -975,7 +1056,7 @@ if HAVE_SCAD:
                         os.path.join(HERE, name + '.scad')], check=True)
     os.remove(os.path.join(HERE, 'coconano_lid_assembled.scad'))
 json.dump({'floor': FLOOR, 'board_underside': ZB, 'board_top': ZT, 'split': ZT + SPLIT, 'wall_top': ZW,
-           'lid_top': ZW + LID, 'screws': 'M3 x %g, five, up through the floor into the top half\'s posts' % SCREW},
+           'lid_top': ZW + LID, 'screws': 'M3 x %g, four, up through the floor into the top half\'s posts' % SCREW},
           open(os.path.join(HERE, 'coconano_case.json'), 'w'), indent=1)
 print('case %.1f x %.1f x %.1f mm (bottom half %.1f + top half %.1f), board top %.1f mm up, %.1f mm over it to the top'
       % (X1 - X0, Y1 - Y0, ZW + LID, ZT + SPLIT, ZW + LID - ZT - SPLIT, ZT, HEAD))
@@ -986,7 +1067,7 @@ for w in W:
     s_ = [c for c in COL if W.index(w) in c[4]][0][3]
     print('  %-5s %-36s %5.1f x %4.1f mm, %4.1f-%4.1f mm over the board, split at %4.1f%s' % (
         w[0], w[6], a1 - a0, b1 - b0, b0, b1, s_, '' if b0 < s_ < b1 else ' (whole in the %s half)' % ('top' if s_ <= b0 else 'bottom')))
-print('  screws: five M3 x %g from below, %.1f mm into the top half\'s posts; %d vent slots in each of two groups'
+print('  screws: four M3 x %g from below, %.1f mm into the top half\'s posts; %d vent slots in each of two groups'
       % (SCREW, SINK + SCREW - ZT, len(VENTS)))
 for name, d in PROUD.items():
     print('  %s: %.1f mm round hole, %.1f mm up; the body in a %.1f mm pocket in the wall' % (name, BTN_HOLE, BTN_Z, d))
@@ -998,8 +1079,10 @@ print('  microSD hood, inside: roof %.1f mm over the socket (%.1f mm over the bo
 print('  thinnest wall where a plug needs it thinned: %.1f mm; step corners rounded %.1f mm' % (min(w[8] for w in W if w[7]), SLOT_R))
 print('  west bay %.1f mm; USB-C clamp %.1f x %.1f mm at its rear for a %.1f x %.1f x %.1f mm female end, centre %.1f mm up (on the split), east wall %.1f mm'
       % (XW, CL_E - XLI, CL_Y1 + CLR, EXT_FEM_W, EXT_FEM_H, EXT_FEM_L, ZT + SPLIT, CL_E - (UC + EXT_FEM_W / 2 + FEM_CLR)))
-print('  USB-C cable: %.1f mm corridor between H1 and the DevKitC; SW post at %.1f, %.1f (board coordinates), H1 a plain standoff'
-      % (CORR_Y1 - CORR_Y0, HOLES[4][0], HOLES[4][1]))
+print('  snap clip: %.1f mm arm %.1f mm wide at board y %.1f-%.1f, hook %.1f mm over the board\'s west edge; %.1f mm free, %.1f%% strain going past'
+      % (CLIP_T, CLIP_W, CLIP_Y0, CLIP_Y1, CLIP_HOOK, CLIP_L, 100 * CLIP_STRAIN))
+print('  USB-C cable: %.1f mm corridor between H1 and the DevKitC; SW post at %.1f, %.1f (board coordinates), H1-H3 plain standoffs'
+      % (CORR_Y1 - CORR_Y0, HOLES[SWI][0], HOLES[SWI][1]))
 if HAVE_SCAD:
     print('wrote coconano_case.scad/.stl, coconano_lid.scad/.stl, coconano_lid_assembled.stl')
 else:
