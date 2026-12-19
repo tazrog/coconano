@@ -15,7 +15,7 @@ git history.
 | File | Part | Print |
 |---|---|---|
 | `coconano_lid.stl` | **Top**: the top, the front, west and east walls, all the way down to the table. The PHONES and microSD windows, the microSD hood inside, one post down on to the board at H2 | as written, upside down |
-| `coconano_back.stl` | **Back panel**: the whole rear face, rounded corners included. Every rear window, and the USB-C tunnel on its inside | as written, standing on its bottom edge (a brim helps) |
+| `coconano_back.stl` | **Back panel**: the whole rear face, rounded corners included. Every rear window, and the USB-C tunnel on its inside | as written, flat on its outside face |
 | `coconano_case.stl` | **Bottom**: a 2 mm plate, the standoffs, and the fork behind the USB-C end | flat |
 
 `coconano_lid_assembled.stl` and `coconano_case_assembled.stl` (the bottom
@@ -38,9 +38,9 @@ only round the back panel and under the plate:
   walls and of the top. A fin on its inside at each end, 1 mm thick and 9 mm
   long (`FIN_*`), runs along the wall's inside face, and a 0.35 mm vertical
   ridge near its tip clicks into a groove in the wall, closed top and
-  bottom, so the panel can neither pull off nor lift (0.8% strain, bending
-  along the layers as it prints). Each fin's underside slopes at 45 degrees,
-  so it prints standing with no support; the west fin is over the tunnel,
+  bottom, so the panel can neither pull off nor lift (0.8% strain; the
+  panel prints flat, so the fins stand up from it and bend across their
+  layers, kept under 1.2%). The west fin is over the tunnel,
   the east one over the board's edge, clear of JOY RIGHT.
 - **Bottom locks the back panel.** A rib along the plate's rear edge, 1 mm
   thick and 0.8 mm tall (`RIB_LOCK_*`), sits in a groove under the panel:
@@ -97,9 +97,9 @@ rear. The DevKitC's micro-USB has no window: it isn't needed.
 **The windows**, left to right from the front:
 - back panel: USB-C power (the lip, in the bay), Pico micro-USB (10 x 4.8),
   Tang Nano HDMI (17 x 8), DISPLAY's 5.5 mm hole under it, JOY LEFT and JOY
-  RIGHT (15.6 mm round). Round HDMI, the micro-USB and the DIN sockets the
-  panel is thinned from outside to 1.2 mm so the plugs seat; DISPLAY's body
-  sits in a pocket in the panel's inside face.
+  RIGHT (15.6 mm round). The panel is flush round all of them, its full
+  2.5 mm (2026-12-18: no outside thinning, at the owner's word); DISPLAY's
+  body sits in a pocket in the panel's inside face.
 - east wall: PHONES (7.5 mm round), the microSD card (13 x 3.9, thinned
   round it).
 - west and front: none.
