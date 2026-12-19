@@ -8,7 +8,7 @@ models (models3d/) for every footprint on the board, saves a render-only copy of
 (coconano_pcb_3d.kicad_pcb, not for the fab) and ray-traces it with kicad-cli
 into renders/.  The 90 degree USB-C plug and its cable are drawn in too, so
 the picture shows the space they need, and the cable's route into the
-case's west bay, to the extension's female end clamped at its rear.  If ../coconano_case/coconano_case.stl exists, the board is also
+case's west bay, to the extension's female end in the back panel's tunnel.  If ../coconano_case/coconano_case_assembled.stl exists, the board is also
 rendered in it (coconano_pcb_case_3d.kicad_pcb, case_*.png).
 
     python3 render.py manual
@@ -111,16 +111,20 @@ def models():
     CY, CZ = 31.7, 14.25
     CY2 = 38.5                                             # board y 66: between H1 and the DevKitC
     XB = -8.02 - 36.0                                      # the bay's centre line
-    ZF, ZS = 2.0 - 7.6 + 2.0, 3.0                          # on the bay floor; the split
-    FY0, FY1 = -2.9 - 27.55, 19.1 - 27.55                  # the female end's face and back
+    # (2026-12-18) the female end in the back panel's tunnel, its face on the
+    # lip 0.8 mm in from the outside; its collar through the bottom's fork
+    ZF, ZS = 2.0 - 7.6 + 2.0, 8.5 - 7.6                    # on the bay floor; the end's centre
+    FY0, FB = -2.1 - 27.55, 13.9 - 27.55                   # the female end's face and back
+    FC = FB + 6.6                                          # its collar's end
     m.cyl((CY, CZ), 'x', 2.0, -22.0, -5.5, BLACK, 16)
     m.cyl((-22.0, CZ), 'y', 2.0, CY, CY2, BLACK, 16)
     m.cyl((CY2, CZ), 'x', 2.0, XB, -22.0, BLACK, 16)
     m.cyl((XB, CY2), 'z', 2.0, ZF, CZ, BLACK, 16)
-    m.cyl((XB, ZF), 'y', 2.0, FY1 + 5.0, CY2, BLACK, 16)
-    m.cyl((XB, FY1 + 5.0), 'z', 2.0, ZF, ZS, BLACK, 16)
-    m.cyl((XB, ZS), 'y', 3.5, FY1, FY1 + 5.0, BLACK, 20)  # its strain relief
-    m.box(XB - 6.0, XB + 6.0, FY0, FY1, ZS - 3.25, ZS + 3.25, DGREY)   # the female end
+    m.cyl((XB, ZF), 'y', 2.0, FC + 2.0, CY2, BLACK, 16)
+    m.cyl((XB, FC + 2.0), 'z', 2.0, ZF, ZS, BLACK, 16)
+    m.cyl((XB, ZS), 'y', 2.0, FC, FC + 2.0, BLACK, 16)
+    m.box(XB - 3.8, XB + 3.8, FB, FC, ZS - 1.9, ZS + 1.9, BLACK)       # its collar
+    m.box(XB - 5.6, XB + 5.6, FY0, FB, ZS - 2.8, ZS + 2.8, DGREY)      # the female end
     m.box(XB - 4.2, XB + 4.2, FY0 - 0.01, FY0 + 6.0, ZS - 1.3, ZS + 1.3, BLACK)   # its socket
     out['Sipeed_TangNano20K'] = m.write('Sipeed_TangNano20K')
     m = Model()                                            # Lumberg 0105 06 DIN
@@ -194,7 +198,7 @@ def stl_tris(path):
             if len(cur) == 3: tris.append(cur); cur = []
     return tris
 
-def case_model(name='coconano_case', lift=0.0, col=(0.80, 0.80, 0.77)):
+def case_model(name='coconano_case_assembled', lift=0.0, col=(0.80, 0.80, 0.77)):
     """../coconano_case/<name>.stl as one model on a footprint at the board's
     origin, raised by lift mm.  Case coords: Y = board height - y, Z up from
     the case's underside; footprint coords: y south, z up from the board's
@@ -289,7 +293,7 @@ def manual(icon=False):
     paths = models()
     case = case_model()
     if not case:
-        sys.exit('needs ../coconano_case/coconano_case.stl: run gen_coconano_case.py first')
+        sys.exit('needs ../coconano_case/coconano_case_assembled.stl: run gen_coconano_case.py first')
     boards = {}
     looks = (('board', None), ('cover', (0.0, 0.22)), ('closed', (0.0, 1.0)),
              ('exploded', (38.0, 1.0)))

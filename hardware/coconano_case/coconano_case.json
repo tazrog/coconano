@@ -2,8 +2,11 @@
  "floor": 2.0,
  "board_underside": 6.0,
  "board_top": 7.6,
- "split": 10.6,
  "wall_top": 29.6,
  "lid_top": 32.1,
- "screws": "M3 x 16, four, up through the floor into the top half's posts"
+ "usb_c_centre": 8.5,
+ "usb_c_face_y": -2.0999999999999996,
+ "bay_centre_x": -8.02,
+ "parts": "top, back panel, bottom; snapped together",
+ "screws": "one M3 x 16 countersunk, up through the bottom at H2 into the top's post"
 }
