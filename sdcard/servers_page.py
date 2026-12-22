@@ -1,6 +1,9 @@
 """servers_page.py -- the window's Servers tab: the TNFS server that FujiNet
 reads disks from, and the CoCoAI server (AICHAT's bridge and Ollama), each on a card of its
-own with what it is doing and a Start and a Stop button (servers.py).
+own with what it is doing and a Start and a Stop button (servers.py), and
+Install… (Update… once it is there), which builds and installs it: tnfsd from
+FujiNet's sources, and the CoCoAI server from the cocoai folder chosen, with
+Ollama and the model, the whole local AI.
 
 Their status is read in a thread every few seconds while the window is open;
 starting and stopping run in a thread too, so a slow systemd or a password
@@ -73,6 +76,9 @@ class ServerCard(Gtk.Frame):
         self.stop_btn.get_style_context().add_class("destructive-action")
         self.stop_btn.connect("clicked", lambda *_: self.act("stop"))
         row.pack_start(self.stop_btn, False, False, 0)
+        self.install_btn = Gtk.Button(label="Install…")
+        self.install_btn.connect("clicked", lambda *_: self.install())
+        row.pack_start(self.install_btn, False, False, 0)
         self.open_btn = Gtk.Button()
         self.open_btn.connect("clicked", lambda *_: self.open_thing())
         row.pack_start(self.open_btn, False, False, 0)
@@ -231,6 +237,15 @@ class ServerCard(Gtk.Frame):
             self.open_btn.set_label("Open the CoCoAI folder")
             self.open_btn.set_visible(st.state != "missing")
 
+        self.install_btn.set_label("Install…" if self.needs_install(st) else "Update…")
+        self.install_btn.set_tooltip_text(
+            ("Get tnfsd's sources from FujiNet (github.com/FujiNetWIFI/spectranet), "
+             "build it, put it in ~/.local/bin with a systemd user unit for the "
+             "folder it serves, and start it. Update… rebuilds it from the latest.")
+            if isinstance(self.server, servers.TNFSServer) else
+            ("Install the whole local AI: the cocoai project from a folder you "
+             "choose into ~/cocoai, Ollama from ollama.com into ~/.local/ollama, "
+             "and a model, then start it. Nothing needs sudo."))
         if self.model is not None and st.models is not None and not self.working:
             self.fill_models(st.models)
         self.boot.set_visible(st.how == "unit")
@@ -238,6 +253,162 @@ class ServerCard(Gtk.Frame):
         self.boot.set_active(bool(st.enabled))
         self.boot.handler_unblock(self.boot_handler)
         self.update_buttons()
+
+    # --- Install… -------------------------------------------------------------
+    def needs_install(self, st):
+        if st.state == "missing":
+            return True
+        return (isinstance(self.server, servers.CoCoAIServer)
+                and not self.server.ollama() and not self.server.unit())
+
+    def _dialog(self, title, text, ok):
+        d = Gtk.Dialog(title=title, transient_for=self.page.win, modal=True)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, ok, Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        box = d.get_content_area()
+        box.set_spacing(8)
+        box.set_property("margin", 12)
+        lab = Gtk.Label(xalign=0, wrap=True, max_width_chars=64)
+        lab.set_markup(text)
+        box.pack_start(lab, False, False, 0)
+        return d, box
+
+    @staticmethod
+    def _folder_button(title, folder):
+        b = Gtk.FileChooserButton(title=title, action=Gtk.FileChooserAction.SELECT_FOLDER)
+        if folder and os.path.isdir(folder):
+            b.set_filename(folder)
+        return b
+
+    def install(self):
+        if self.working:
+            return
+        if isinstance(self.server, servers.TNFSServer):
+            self.install_tnfs()
+        else:
+            self.install_cocoai()
+
+    def install_tnfs(self):
+        s = self.server.s
+        d, box = self._dialog(
+            "Install the TNFS server",
+            "This gets tnfsd's sources from FujiNet "
+            "(<b>github.com/FujiNetWIFI/spectranet</b>), builds them with "
+            "<tt>make</tt>, puts <tt>tnfsd</tt> in <tt>~/.local/bin</tt>, writes the "
+            "systemd user unit <tt>tnfsd.service</tt> for the folder below (unless "
+            "you have one), and starts it. It needs <tt>git</tt>, <tt>make</tt> and "
+            "<tt>gcc</tt>; nothing needs sudo.", "Install")
+        row = Gtk.Box(spacing=8)
+        row.pack_start(Gtk.Label(label="Folder it serves"), False, False, 0)
+        # an entry, not a folder button: the folder may not be there yet (it is made)
+        entry = Gtk.Entry(text=os.path.expanduser(s["tnfs_folder"]), hexpand=True)
+        entry.set_activates_default(True)
+        row.pack_start(entry, True, True, 0)
+        choose = Gtk.Button(label="Choose…")
+
+        def choose_folder(*_):
+            fc = Gtk.FileChooserDialog(title="The folder the TNFS server serves",
+                                       transient_for=d, action=Gtk.FileChooserAction.SELECT_FOLDER)
+            fc.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
+            cur = entry.get_text().strip()
+            if os.path.isdir(cur):
+                fc.set_filename(cur)
+            elif os.path.isdir(os.path.dirname(cur)):
+                fc.set_current_folder(os.path.dirname(cur))
+            if fc.run() == Gtk.ResponseType.OK and fc.get_filename():
+                entry.set_text(fc.get_filename())
+            fc.destroy()
+        choose.connect("clicked", choose_folder)
+        row.pack_start(choose, False, False, 0)
+        box.pack_start(row, False, False, 0)
+        d.show_all()
+        r = d.run()
+        chosen = os.path.abspath(os.path.expanduser(entry.get_text().strip() or s["tnfs_folder"]))
+        d.destroy()
+        if r != Gtk.ResponseType.OK:
+            return
+        if os.path.realpath(chosen) in (os.path.realpath(os.path.expanduser("~")), "/"):
+            self.page.win.message(Gtk.MessageType.WARNING, "Not that folder",
+                                  "Serving your whole home folder (or /) to the network "
+                                  "is not what you want: choose a folder for the disks.")
+            return
+        self.page.win.conf.setdefault("servers", {})["tnfs_folder"] = chosen
+        self.page.win.save_conf()
+        log = self.page.win.log
+        self.run_job("install", lambda: self.server.install(
+            chosen, lambda l: GLib.idle_add(log, "Servers: tnfsd: " + l)),
+            f"Installing the TNFS server, serving {chosen}")
+
+    def install_cocoai(self):
+        sv = self.server
+        s = sv.s
+        have = bool(sv.bridge())
+        d, box = self._dialog(
+            "Install the CoCoAI server",
+            "The whole local AI, on this computer: the <b>cocoai</b> project (AICHAT's "
+            "bridge and the CoCo's program) copied from the folder below into "
+            f"<tt>{_esc(s['cocoai_dir'])}</tt>, <b>Ollama</b> downloaded from "
+            "ollama.com into <tt>~/.local/ollama</tt> if there is none, and the "
+            "<b>model</b> it runs, then the server started. Ollama and a model take "
+            "a few GB and a while to download. Nothing needs sudo.", "Install")
+        grid = Gtk.Grid(column_spacing=10, row_spacing=8)
+        copy = Gtk.CheckButton(label="Copy cocoai from this folder")
+        copy.set_active(not have)
+        copy.set_sensitive(have)
+        if have:
+            copy.set_tooltip_text("Off: keep the cocoai already installed. On: copy it "
+                                  "again; the one there is kept as cocoai.old-DATE")
+        grid.attach(copy, 0, 0, 2, 1)
+        grid.attach(Gtk.Label(label="cocoai folder", xalign=0), 0, 1, 1, 1)
+        start = self.page.win.conf.get("servers", {}).get("cocoai_src") or os.path.expanduser("~")
+        pick = self._folder_button("The cocoai project's folder", start)
+        pick.set_hexpand(True)
+        grid.attach(pick, 1, 1, 1, 1)
+        copy.connect("toggled", lambda *_: pick.set_sensitive(copy.get_active()))
+        pick.set_sensitive(copy.get_active())
+        grid.attach(Gtk.Label(label="Model", xalign=0), 0, 2, 1, 1)
+        combo = Gtk.ComboBoxText.new_with_entry()
+        names = [m for m in (sv.models() if sv.ollama_up() else [])]
+        cur = s["ai_model"]
+        combo.append(cur, cur + ("" if cur in names else "    (downloads)"))
+        for m in names:
+            if m != cur:
+                combo.append(m, m)
+        for name, about in servers.SUGGESTED_MODELS:
+            if name != cur and name not in names:
+                combo.append(name, f"{name}    ({about})")
+        combo.set_active(0)
+        grid.attach(combo, 1, 2, 1, 1)
+        box.pack_start(grid, False, False, 0)
+        warn = Gtk.Label(xalign=0, wrap=True)
+        warn.get_style_context().add_class("dim-label")
+        box.pack_start(warn, False, False, 0)
+
+        def check(*_):
+            f = pick.get_filename()
+            bad = copy.get_active() and not (f and sv.is_cocoai(f))
+            warn.set_markup("<small>That folder has no bridge/aichat_bridge.py: "
+                            "choose the cocoai project's own folder.</small>" if bad else "")
+            d.set_response_sensitive(Gtk.ResponseType.OK, not bad)
+        pick.connect("selection-changed", check)
+        copy.connect("toggled", check)
+        d.show_all()
+        check()
+        r = d.run()
+        src = pick.get_filename() if copy.get_active() else None
+        model = combo.get_active_id() or (combo.get_child().get_text().split() or [""])[0]
+        d.destroy()
+        if r != Gtk.ResponseType.OK or not model:
+            return
+        conf = self.page.win.conf.setdefault("servers", {})
+        conf["ai_model"] = model
+        if src:
+            conf["cocoai_src"] = src
+        self.page.win.save_conf()
+        log = self.page.win.log
+        self.run_job("install", lambda: sv.install(
+            src, model, lambda l: GLib.idle_add(log, "Servers: CoCoAI: " + l)),
+            "Installing the CoCoAI server (cocoai, Ollama and " + model + ")")
 
     def unit_name(self):
         s = servers.settings(self.page.win.conf)
@@ -343,7 +514,7 @@ class ServerCard(Gtk.Frame):
 
         def done(rc, out):
             self.working = False
-            self.page.win.log(f"Servers: CoCoAI server: {out or ('done' if rc == 0 else 'it failed')}")
+            self.page.win.log(f"Servers: {self.server.title}: {out or ('done' if rc == 0 else 'it failed')}")
             if rc != 0:
                 self.page.win.reveal_log()
             self.page.poll_now()
@@ -356,6 +527,7 @@ class ServerCard(Gtk.Frame):
         self.start_btn.set_sensitive(not self.working and state == "stopped")
         self.stop_btn.set_sensitive(not self.working and state in ("running", "starting"))
         self.boot.set_sensitive(not self.working)
+        self.install_btn.set_sensitive(not self.working and st is not None)
         if self.model is not None:
             self.model.set_sensitive(not self.working)
         for w in self.disk_widgets:

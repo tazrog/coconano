@@ -12,7 +12,7 @@ run() {        # run NAME ROM CART DISK[,DISK1] SECS KEYS EXPECTED...
   local n=$1 rom=$2 cart=$3 dsk=$4 secs=$5 keys=$6; shift 6
   local d ds=(); for d in ${dsk//,/ }; do ds+=(-D "$d"); done
   local copt=(); [ -n "$cart" ] && copt=(-c "$cart")
-  local out; out=$(timeout 300 tools/cocomini3 -K 3 "${copt[@]}" "${ds[@]}" -t "$secs" -k "$keys" "$rom" 2>/dev/null)
+  local out; out=$(timeout 300 tools/cocomini3 -K 3 "${copt[@]}" "${ds[@]}" "${XOPT[@]}" -t "$secs" -k "$keys" "$rom" 2>/dev/null)
   for e in "$@"; do
     if ! grep -qF -- "$e" <<<"$out"; then
       fail=$((fail+1)); echo "FAIL $n: no \"$e\""; echo "$out" | grep -v '^|  *|$' | sed 's/^/    /'; return
@@ -20,7 +20,7 @@ run() {        # run NAME ROM CART DISK[,DISK1] SECS KEYS EXPECTED...
   done
   pass=$((pass+1)); echo "PASS $n"
 }
-NB=build/scnbasic.rom; ND=""; D=$t/a.dsk
+NB=build/scnbasic.rom; ND=""; D=$t/a.dsk; XOPT=()
 REF=../roms/coco3.rom; DECB=../roms/Disk21.bin
 W='\w\w\w'
 WI=$(printf '\\w%.0s' $(seq 1 25))     # after DSKINI: a real format takes a while
@@ -61,6 +61,26 @@ run random $NB "$ND" $R 150 "DSKINI0\r$WI"'10 OPEN "R",#1,"RND",20:FIELD #1,10 A
     '| 0  1 ' '| 3  4 ' 'HELLO      3.5  4' '<         X>' '?IE ERROR IN 70'
 run disk-io $NB "$ND" $R 90 '5 CLEAR 1000\r10 DSKI$ 0,17,3,A$,B$:PRINT LEFT$(A$,3);LEN(A$);LEN(B$)\r20 DSKO$ 0,1,1,"ABC","D":DSKI$ 0,1,1,C$,D$:PRINT LEFT$(C$,4)="ABC"+CHR$(0);ASC(D$)\rCLS:RUN\r' \
     'RND 128  128' '-1  68'
+# Drives 4-7: a FujiNet's slots over DriveWire on the FujiNet Fast edition's
+# Becker port (-B, cocomini3's DriveWire server; F is its slot 0).  The SD
+# card's drive 0 is S.
+F=$t/f.dsk; S=$t/s.dsk
+XOPT=(-B $F)
+run fn-dskini $NB "$ND" $S 40 "DSKINI0\r$WI"'DSKINI 4\r'"$W"'PRINT FREE(4)\r' '| 68 '
+run fn-save $NB "$ND" $S 60 '10 PRINT "FROM FUJINET"\rSAVE "PROG:4"\r'"$W"'DIR 4\r' 'PROG     BAS  0 B 1' '67 GRANULES FREE'
+run fn-load $NB "$ND" $S 60 'LOAD "PROG:4"\r'"$W"'LIST\r' '10 PRINT "FROM FUJINET"'
+run fn-copy $NB "$ND" $S 90 'COPY "PROG:4" TO "PROG:0"\r'"$W"'RUN "PROG:0"\r'"$W"'DIR 0\r' 'FROM FUJINET' 'PROG     BAS  0 B 1'
+run fn-drive $NB "$ND" $S 60 'DRIVE 4\rRUN "PROG"\r'"$W" 'FROM FUJINET'
+run fn-dski $NB "$ND" $S 90 '5 CLEAR 1000\r10 DSKO$ 4,1,1,"ABC","D":DSKI$ 4,1,1,C$,D$:PRINT LEFT$(C$,3);ASC(D$)\rCLS:RUN\r' 'ABC 68'
+# a boot track whose program puts a "*" at the top left of the screen
+run fn-dos $NB "$ND" $S 90 '5 CLEAR 1000\r10 A$="OS"+CHR$(134)+CHR$(42)+CHR$(183)+CHR$(4)+CHR$(0)+CHR$(32)+CHR$(254)\r20 DSKO$ 4,34,1,A$,""\rCLS:RUN\r'"$W"'CLS:DOS 4\r'"$W" '|*'
+XOPT=(-B $F)
+COCOMINI_DWFAIL=2 run fn-retry $NB "$ND" $S 60 'RUN "PROG:4"\r'"$W" 'FROM FUJINET'
+run fn-empty $NB "$ND" $S 60 'DIR 5\r'"$W" '?IO ERROR'
+run fn-range $NB "$ND" $S 30 'DIR 8\r' '?FC ERROR'
+XOPT=()
+run fn-none $NB "$ND" $S 30 'DIR 4\r' '?IO ERROR'
+
 if [ -f $REF ] && [ -f $DECB ]; then
   run decb-dir $REF $DECB $D 60 'DIR\r' 'TEXT     BAS  0 A 1' 'NAMES    DAT  1 A 3' 'STAR     BIN  2 B 1'
   run decb-load $REF $DECB $D 120 'LOAD "TEXT"\r'"$W"'LIST\r' '20 FOR I=1 TO 3:PRINT I:NEXT'

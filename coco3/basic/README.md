@@ -51,6 +51,19 @@ disks are interchangeable with Tandy's. Lines crunch the way Microsoft's do:
 
 Beyond Tandy's:
 
+- **FujiNet as drives 4-7.** On the FujiNet Fast edition of the CoCo 3
+  Nano's firmware, a FujiNet's four slots are drives 4 to 7, beside the SD
+  card's 0 to 3: `DIR 4`, `LOAD "GAME:5"`, `DRIVE 4`, `COPY "PROG:4" TO
+  "PROG:0"`, `DSKI$ 4,...`, `BACKUP 4 TO 0`, and `DOS 4` boots the first
+  slot's disk. It is DriveWire's sector read and write on the edition's
+  Becker port ($FF41-$FF42, 1,000,000 baud), with its checksum, four tries
+  and a five-second wait for an answer (`src/dw.asm`). On any other edition
+  drives 4-7 are `?IO ERROR` at once: there is no Becker port to talk to,
+  and nothing is sent. `DSKINI 4` writes an empty directory without a
+  format, since a FujiNet's disk has no tracks to format. FujiDOS's
+  network commands are not here, and FujiNet's CONFIG program is untested
+  with this BASIC: mount disks from FujiNet's web page.
+
 - **Big arrays.** A number array too big for the 64K goes out into the RAM
   past it: three `DIM A(12000)` arrays fit at once, with `MEM` unchanged.
   Each array can be up to 64 KB (about 13,000 numbers). On a CoCo 3 with

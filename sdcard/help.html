@@ -119,6 +119,14 @@ that address in a host slot in FujiNet's CONFIG. <b>Stop</b> asks first, since
 a FujiNet with a disk mounted from it loses that disk. When tnfsd is a systemd
 unit (<code>tnfsd.service</code>), <b>Start when I log in</b> starts it with
 your desktop. <b>Open the folder</b> shows its files.</p>
+<p><b>Install…</b>, on a card that says <b>Not installed</b>, sets it up:
+it gets tnfsd's sources from FujiNet (github.com/FujiNetWIFI/spectranet),
+builds them, puts <code>tnfsd</code> in <code>~/.local/bin</code>, makes the
+folder it serves (<code>~/FUJISD</code> unless you choose another), writes
+the systemd user unit <code>tnfsd.service</code> for it (unless you have one)
+and starts it. It needs <code>git</code>, <code>make</code> and
+<code>gcc</code>, and no sudo. Once it is installed the button is
+<b>Update…</b>, which rebuilds it from the latest sources.</p>
 
 <h4>The CoCoAI server</h4>
 <p>The PC end of <b>AICHAT</b>, the CoCo's AI chat over FujiNet (the
@@ -137,6 +145,18 @@ name from ollama.com/library) and downloads it, its progress in the log;
 it is then in the dropdown. A bridge started from a
 terminal with <code>bridge/start.sh</code> shows as running, but is stopped
 there, with Ctrl-C.</p>
+<p><b>Install…</b> sets up the whole local AI. Choose the <b>cocoai</b>
+project's folder (the one with <code>bridge/aichat_bridge.py</code>) and a
+model. It copies cocoai into <code>~/cocoai</code>; one already there is kept
+as <code>~/cocoai.old-DATE</code>. If the bridge lists Python packages
+(<code>requirements.txt</code>), they go in <code>~/cocoai/.venv</code>. If
+there is no Ollama, it is downloaded from ollama.com into
+<code>~/.local/ollama</code>. Then the model is downloaded and the server is
+started, with every step shown in the log. Ollama and a model take a few GB.
+If there is no <code>cmoc</code> (the 6809 C compiler AICHAT.DSK is built
+with), it builds CMOC into <code>~/.local/bin</code> as well. Nothing needs
+sudo. Run again as <b>Update…</b>, it can copy cocoai again or
+keep the copy you have, and switch to another model.</p>
 
 <h4>The AICHAT disk</h4>
 <p>Under the CoCoAI card, <b>The AICHAT disk</b> builds the CoCo's side,

@@ -43,7 +43,7 @@
     guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>CoCo&nbsp;2 20261115.04b &nbsp;·&nbsp; CoCo&nbsp;3 20261116.03b &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 11 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261213.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -62,7 +62,7 @@ the on-screen menu, every page and every row of it, with the screens as the
 machine draws them.</b> Part four is everything the machine does — the keyboard,
 cartridges, disks, tapes, the printer, joysticks, sound and displays — and part
 five is programs and Color BASIC. <b>Part six is a beginner's guide to the
-extended memory</b>, the megabyte a CoCo 2 never had, from BASIC and from
+extended memory</b>, the 8 MB a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
 about it. <b>Part eight is FujiNet</b>: network disks from TNFS servers, its
 CONFIG menu, FujiNet in the emulator, and FujiNet Fast, the same FujiNet on a
@@ -140,8 +140,8 @@ once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 <table class="keep three">
   <caption>The two machines</caption>
   <tr><th>Machine</th><th>What it is</th><th>On the card</th></tr>
-  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and a megabyte of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code>, shared with the CoCo&nbsp;3; its own <code>/ROMS/COCO2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
-  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu and extended memory as the CoCo&nbsp;2. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROMS/COCO3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td>A Tandy Color Computer&nbsp;2 with 64K, the MC6847's screens, the on-screen menu, a virtual printer and 8&nbsp;MB of extended memory. Parts one to six</td><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code>, shared with the CoCo&nbsp;3; its own <code>/ROMS/COCO2</code> and <code>COCO2.CFG</code>; Color BASIC from your own ROMs</td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td>A Tandy Color Computer&nbsp;3: the GIME, 512K or 2&nbsp;MB, 32&nbsp;KB cartridges, two-button joysticks — and the same menu as the CoCo&nbsp;2, with 4&nbsp;MB of extended memory. <a class="xref" href="#s-coco3"></a></td><td>The same shared folders; its own <code>/ROMS/COCO3</code>, holding the 32&nbsp;KB CoCo&nbsp;3 ROM as <code>COCO3.ROM</code>, and <code>COCO3.CFG</code></td></tr>
 </table>
 
 <p><b>To change machine</b>, flash its firmware from the SD card program's
@@ -197,10 +197,7 @@ every power-up and rebuilds itself, so it comes up the same way every time.</p>
 cartridge is: put it in <code>/CARTS</code> as a <code>.CCC</code> and pick it
 from CARTS. It is there until the next power cycle or the <b>ROM</b> row.
 Keeping it out of <code>/ROMS/COCO2</code> is what stops it being mistaken for part
-of the machine. (Firmware before 20261130 also listed <code>/CUSTOM</code> on a
-ROM SETS / CUSTOM ROMS page, and could switch the whole machine to a folder of
-it. That page is gone, to make room in the chip; <code>/CUSTOM</code> is no
-longer read, and a ROM set saved by an older build is ignored.)</p>
+of the machine.</p>
 
 <h4>Names and the catalogue</h4>
 <p>The FPGA reads FAT32 <i>short</i> names, so
@@ -214,7 +211,7 @@ one</b> — so folders are how you carry more than 128 files.</p>
   <p>Treat the microSD card the way you would a cartridge in a real CoCo 2:
   <b>switch off first</b>, then take it out or put it in. The machine writes to
   the card on its own — a disk <code>SAVE</code>, a <code>CSAVE</code>, a
-  settings change, a printout, NEW BLANK DISK, a rename — and a card pulled in
+  settings change, a printout, NEW BLANK DISK — and a card pulled in
   the middle of one of those can lose that file or damage the card's
   directory, so that a PC has to repair it.</p>
   <p>It also does no good. The card is read once, at power-up; a card pulled
@@ -339,7 +336,7 @@ transfer takes a little longer.</p>
   <tr><td><b>Tapes</b></td><td><code>.cas</code> <code>.wav</code></td><td><code>/TAPES</code>. A WAV that is not 8-bit mono at a rate the machine plays is converted on the way</td></tr>
   <tr><td><b>CoCo 2 ROMs</b></td><td><code>.rom</code></td><td><code>/ROMS/COCO2</code>: the CoCo&nbsp;2 itself (below)</td></tr>
   <tr><td><b>CoCo 3 ROMs</b></td><td><code>.rom</code></td><td><code>/ROMS/COCO3</code>: the CoCo&nbsp;3 itself, its 32&nbsp;KB <code>coco3.rom</code> as <code>COCO3.ROM</code></td></tr>
-  <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CARTS</code>, as cartridges: every ROM that is not part of the machine. There is no default folder for it any more: a ROM that is not part of the machine can go in the machine's ROM folder and still ends up in <code>/CARTS</code>. (Before firmware 20261130 these went to <code>/CUSTOM</code>, which the machine no longer reads)</td></tr>
+  <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CARTS</code>, as cartridges: every ROM that is not part of the machine. One put in the machine's ROM folder still ends up in <code>/CARTS</code></td></tr>
 </table>
 
 <p><b>Each folder supplies only its own kind,</b> and its subfolders are
@@ -532,7 +529,7 @@ programming port — unplug the board and plug it back in.</p>
 board runs, so it only needs flashing when that firmware is updated. Unplug the
 board's power and the keyboard. Hold the Pico's <b>BOOTSEL</b> button while
 plugging the Pico into the PC. The button is inside the case, so take the
-top half off first: turn the case over and take out the five screws. Press the button
+case open first: turn it over, take out the one screw, ease the bottom off, slide the back panel off, and lift the board out of the top. Press the button
 here first: the program waits up to two minutes for the Pico to appear as a
 drive, copies the firmware on, and the Pico restarts by itself.</p>
 
@@ -560,21 +557,7 @@ flashing its firmware alone — the card stays in.</p>
 synced first, with the usual question before anything is removed. A machine
 whose folders are empty or not set is left off the card. It never takes another
 machine's files off. <b>Remove files not in your folders</b> on a
-CoCo keeps whatever the other CoCo's profile puts in the shared folders.
-There is no auto start any more: a card's <code>/AUTO</code> folder from
-before is not read by any machine, and nothing here touches it — delete it
-when you like. The same goes for a <code>/TANG09</code> folder and
-<code>TANG09.CFG</code>, left by the Tang09 machine that this board used to
-run: nothing reads them and the program leaves them alone.</p>
-<p><b>A card from before</b> still works. Until 2026-12-11 each CoCo's ROMs
-were in <code>/ROM2</code> or <code>/ROM3</code> at the top of the card, and
-before that loose in <code>/ROMS</code>. A CoCo with firmware from 2026-12-11 on
-looks in <code>/ROMS/COCO2</code> or <code>/ROMS/COCO3</code> first, then in
-its old <code>/ROM2</code> or <code>/ROM3</code>, then at ROMs loose in
-<code>/ROMS</code>. The next transfer writes the new folders. The old
-<code>/ROM2</code> and <code>/ROM3</code> are left where they are, unused once
-the new folders are there. Delete them when you like, but keep them while the
-board still runs firmware from before 2026-12-11, which reads only them.</p>
+CoCo keeps whatever the other CoCo's profile puts in the shared folders.</p>
 
 <h3 class="sec" id="s-sd-examples">Worked examples</h3>
 
@@ -825,9 +808,8 @@ files. They act on <b>one drive at a time — the one the DRIVE row shows.</b></
 <kbd>&rarr;</kbd> puts it in the first empty drive (drive 0 if every drive is
 full). Pressed again it moves the disk on to the next drive — out of drive 0
 and into drive 1, then 2, then 3, and from 3 round to 0 — and the stars after
-its name follow it. <kbd>&larr;</kbd> takes it out of its drive. (There is no
-EJECT DISK row any more: <kbd>&larr;</kbd> on a disk, or on the DRIVE row, is
-how a drive is emptied.) The help line at the bottom of DISKS says so:
+its name follow it. <kbd>&larr;</kbd> takes it out of its drive; on the
+DRIVE row it empties that drive. The help line at the bottom of DISKS says so:
 <code>RIGHT MOUNT/NEXT DRIVE  LEFT EJECT</code>.</p>
 
 <div class="pair">
@@ -873,8 +855,8 @@ RUN"ADVENTUR"</pre>
   <li>The new <code>NEWnn</code> is in the list. Put the bar on it and press
       <kbd>Enter</kbd> to put it in drive 0.</li>
   <li>In BASIC, <code>SAVE"MYPROG"</code> writes your program onto it, on the
-      card. Give the disk a name you will recognise on the PC
-      (<a class="xref" href="#s-menu-rename"></a>).</li>
+      card. Give the disk a name you will recognise on the PC: rename it there,
+      in 8.3 capitals.</li>
 </ol>
 
 <h4>Example: copy files between two disks</h4>
@@ -1006,7 +988,7 @@ off and on instead, and the old setting comes back.</p>
 
 <table class="three">
   <tr><th>Setting</th><th>Values</th><th>What it does</th></tr>
-  <tr><td><b>ARTIFACT COLOR</b></td><td>OFF / PHASE A / PHASE B</td><td>A CoCo's 256×192 graphics mode shows black and white on a monitor, but on a color television each pair of dots comes out as a false color — orange and blue, or blue and orange, depending on the phase. Most games were drawn for it. If a game's colors look swapped, change the phase; OFF shows the real black-and-white dots. Real CoCo owners pressed reset until the colors came up right</td></tr>
+  <tr><td><b>ARTIFACT COLOR</b></td><td>OFF / PHASE A / PHASE B</td><td>A CoCo's 256×192 graphics mode shows black and white on a monitor, but on a color television each pair of dots comes out as a false color — orange and blue, or blue and orange, depending on the phase. Most games were drawn for it. If a game's colors look swapped, change the phase; OFF shows the real black-and-white dots. Real CoCo owners pressed reset until the colors came up right. On a buff-and-black PMODE&nbsp;4 screen (<code>SCREEN 1,1</code>, as FujiNet's loading screen is) the phases also tint the edges of shapes orange or blue; OFF gives clean buff and black</td></tr>
   <tr><td><b>ASPECT RATIO</b></td><td>4:3 / 16:9</td><td>On an HDMI television, tells the set the picture's shape, and the set scales it. On a PC monitor the row reads <code>4:3 ON MONITOR</code> and the machine shapes the picture itself (<a class="xref" href="#s-monitor"></a>)</td></tr>
   <tr><td><b>VDG CHIP</b></td><td>MC6847 / MC6847T1</td><td>Which video chip. The T1 is the one in a late CoCo 2 (the "2B"): the same until a program turns lowercase on with <code>POKE 65314,16</code>, and then BASIC's shifted letters show as true lowercase</td></tr>
   <tr><td><b>VIDEO STANDARD</b></td><td>480P NTSC 60HZ / 576P PAL 50HZ</td><td>The picture the machine sends: 720×480 at 60 Hz, or 720×576 at 50 Hz. PAL also runs the machine at PAL timing, so BASIC's <code>TIMER</code> and anything timed by the 50 Hz interrupt run as on a European CoCo. Keep NTSC for a PC monitor</td></tr>
@@ -1062,16 +1044,6 @@ and press <kbd>Enter</kbd>:</p>
 into the next is broken there. A job printed while you are reading one blanks
 the screen: press <kbd>&uarr;</kbd> to read it again.</p>
 
-<h3 class="sec" id="s-menu-rename">Renaming a file</h3>
-
-<p>The menu has no rename, on the CoCo&nbsp;2 or the CoCo&nbsp;3: the room it
-took went to keeping the disks and the tape across HARD RESET and a power cycle.
-Rename files on the PC, with the card in it, or on a disk with BASIC's
-<code>RENAME</code> (<a class="xref" href="#s-diskcmd"></a>). Keep to 8.3
-names in capitals. A <code>BLANKn</code>, <code>CSAVE</code> or
-<code>TAPEnn</code> tape renamed to anything else becomes an ordinary tape, no
-longer one to record on.</p>
-
 <h3 class="sec" id="s-menu-msgs">Messages</h3>
 
 <p>The message line says what has just happened, and clears itself after a few
@@ -1107,8 +1079,8 @@ off and on: the machine finds it, starts, and the menu gets out of the way.</p>
 
 <p>Two buttons stand out of the case for a fingertip: <b>RESET</b> on the front
 and <b>DISPLAY</b> on the back, under the HDMI socket. The Tang Nano module
-has two more, <b>S1</b> and <b>S2</b>, which can be reached only with the top half
-off; the keyboard does everything they do.</p>
+has two more, <b>S1</b> and <b>S2</b>, which can be reached only with the case
+open; the keyboard does everything they do.</p>
 
 <table class="three">
   <tr><th>Button</th><th>Tapped</th><th>Held</th></tr>
@@ -1143,8 +1115,7 @@ adapter. It is the only keyboard.</p>
 is <code>@</code>. <kbd>[</kbd> and <kbd>]</kbd> type [ and ] as printed (on the
 CoCo they are <b>SHIFT &darr;</b> and <b>SHIFT &rarr;</b>). <kbd>Tab</kbd> is the
 right arrow, the CoCo's own tab: in BASIC's line editor it moves the cursor on a
-space. (There used to be a second, positional layout, COCO NATURAL, in
-SETTINGS. It was removed on 2026-11-15.)</p>
+space.</p>
 
 <h4>Every hotkey</h4>
 <p>None of these is a CoCo key, so none takes anything from the machine. Unless
@@ -1171,14 +1142,10 @@ the key switches and needs to see a key, and then Shift, for some milliseconds
 before it decides, so a quick <kbd>Shift</kbd> let go just after the key could
 reach it as the plain key. The bridge works the way a PC does: each key press takes
 the Shift it had at the moment it went down, and is shown to the CoCo for at
-least 40 ms with that Shift. If the next key needs the opposite Shift it waits
-out the rest of those 40 ms, and a doubled letter is let up for 20 ms between
+least 20 ms with that Shift. If the next key needs the opposite Shift it waits
+out the rest of those 20 ms, and a doubled letter is let up for 20 ms between
 its two presses. That is the only delay, and it only happens when keys
 overlap.</p>
-<div class="box"><span class="h">Flash the Pico</span>
-  <p>This is in the Pico's firmware, so it needs the new
-  <code>coco_kbd.uf2</code> flashed onto the Pico (<a class="xref" href="#s-pico"></a>). The FPGA does not change for it.</p>
-</div>
 
 <h3 class="sec" id="s-carts">Cartridges</h3>
 
@@ -1232,9 +1199,8 @@ takes the tape off the deck; pick it again in TAPES to play it.</p>
   and then call the disk ROM to read the next part of itself. On a real CoCo
   that works because the ROM is a separate chip. Here the disk ROM has its own
   store too, so the game's data and the disk ROM do not touch.
-  <b>Caladuril</b> (<code>CALADURI.DSK</code>) is the game that showed this
-  up, with a garbled screen on firmware before 20260929; <b>F-16</b> and
-  <b>Mythology</b> load their second parts the same way.</p>
+  <b>Caladuril</b> (<code>CALADURI.DSK</code>), <b>F-16</b> and
+  <b>Mythology</b> load their second parts this way.</p>
   <p>The one case left is a <b>16 KB</b> cartridge image: its top 8 KB, at
   <code>$E000</code>, is still kept in RAM, so a 64K program that writes
   there changes it. Disk ROMs are 8 KB and are not affected.</p>
@@ -1243,9 +1209,8 @@ takes the tape off the deck; pick it again in TAPES to play it.</p>
 <h4>NitrOS-9</h4>
 <p>NitrOS-9 Level 1 boots from a floppy image the same way as on a CoCo 2:
 mount the disk in drive 0 and type <code>DOS</code> at Disk BASIC's
-<code>OK</code>. It needs firmware 20260929.03b or later, because NitrOS-9's
-floppy drivers wait on the CPU's HALT line for each sector, which the
-firmware only drives from that build on.</p>
+<code>OK</code>. NitrOS-9's floppy drivers wait on the CPU's HALT line for
+each sector, and the firmware drives it as the real disk controller does.</p>
 <p>Use an image built for a <b>floppy</b>, 35 tracks, single-sided. The one
 called <code>NOSSDC.dsk</code> is built for the CoCo SDC cartridge: it shows
 the NitrOS-9 title and stops, because it talks to SDC hardware this machine
@@ -1769,8 +1734,8 @@ disk (<a class="xref" href="#s-diskcmd"></a>).</p>
 <!-- ============================ PART SIX ============================ -->
 <h2 class="part" data-hue="green" data-part="Part six · Extended memory" id="s-xmem">The extended memory, for beginners</h2>
 
-<p class="lede">The CoCo Nano has <b>a whole megabyte of memory that a CoCo 2
-never had</b>, waiting beside the ordinary 64 KB. This part shows you how to use
+<p class="lede">The CoCo Nano has <b>8 MB of memory that a CoCo 2 never
+had</b>, waiting beside the ordinary 64 KB. This part shows you how to use
 it, step by step, from BASIC first and then from assembly language. You do not
 need to have used <code>PEEK</code> or <code>POKE</code> before. Every program in
 this part was run in the project's emulator, with the extended memory and
@@ -1780,15 +1745,17 @@ without it, before it was printed here.</p>
 
 <p>A CoCo 2's 6809 processor can only see <b>64 KB</b> of memory at once,
 numbered 0 to 65535, and BASIC, the screen and your program all have to fit in
-it. The CoCo Nano's FPGA module carries far more memory than that. The firmware
-sets aside <b>1 MB of it, 1,048,576 bytes</b>, sixteen times as much as the
-whole CoCo, as <b>extended memory</b>.</p>
+it. The CoCo Nano's FPGA module carries far more memory than that: an 8 MB
+memory chip. On the CoCo&nbsp;2 the firmware gives <b>all 8 MB of it, 8,388,608
+bytes</b>, 128 times as much as the whole CoCo, to the <b>extended memory</b>.
+The CoCo&nbsp;3 keeps its own 2&nbsp;MB in the same chip, and its extended
+memory is <b>4 MB</b>.</p>
 
 <p>The 6809 cannot see the extended memory directly. You cannot run a program
 from it, and you cannot <code>PEEK</code> an address in it the way you can in
 the 64 KB. You reach it through a <b>hatch</b>, four special addresses near the
 top of the CoCo's memory. Think of the extended memory as a warehouse next door
-with a million numbered shelves, each holding one byte (a number from 0 to
+with eight million numbered shelves, each holding one byte (a number from 0 to
 255). At the hatch you say which shelf you want, and then you hand a byte in or
 take a byte out. The clerk then moves on to the next shelf by himself, ready
 for the next one.</p>
@@ -1813,17 +1780,22 @@ too, as <code>&amp;HFF50</code>.</p>
 
 <table class="keep">
   <tr><th>Decimal</th><th>Hex</th><th>Name in this manual</th><th>What it does</th></tr>
-  <tr><td><code>65360</code></td><td><code>$FF50</code></td><td>HIGH</td><td>The top part of the shelf number, 0 to 15</td></tr>
+  <tr><td><code>65360</code></td><td><code>$FF50</code></td><td>HIGH</td><td>The top part of the shelf number, 0 to 127 (0 to 63 on the CoCo&nbsp;3)</td></tr>
   <tr><td><code>65361</code></td><td><code>$FF51</code></td><td>MIDDLE</td><td>The middle part, 0 to 255</td></tr>
   <tr><td><code>65362</code></td><td><code>$FF52</code></td><td>LOW</td><td>The bottom part, 0 to 255. <b>Writing it goes and gets the byte on that shelf</b></td></tr>
   <tr><td><code>65363</code></td><td><code>$FF53</code></td><td>DATA</td><td>The byte itself. <code>POKE</code> it to put a byte on the shelf; <code>PEEK</code> it to take a copy of the byte there. <b>Either way the hatch then moves on to the next shelf</b></td></tr>
 </table>
 
-<p>A shelf number, an <b>address</b>, runs from 0 to 1,048,575. It is too big for
-one byte, so it is split into three: HIGH × 65536 + MIDDLE × 256 + LOW. For
+<p>A shelf number, an <b>address</b>, runs from 0 to 8,388,607 (4,194,303 on
+the CoCo&nbsp;3). It is too big for one byte, so it is split into three: HIGH × 65536 + MIDDLE × 256 + LOW. For
 shelf 0, all three are 0. For shelf 300, HIGH is 0, MIDDLE is 1 and LOW is 44,
 because 1 × 256 + 44 = 300. Lesson 4 gives you a subroutine that does this sum
 for you.</p>
+
+<p><b>How much is there?</b> HIGH keeps only the bits there are. So
+<code>POKE 65360,255:PRINT PEEK(65360)</code> prints <b>127</b> for 8&nbsp;MB,
+<b>63</b> for the CoCo&nbsp;3's 4&nbsp;MB, and <b>15</b> on firmware from
+before 13 December 2026, which had 1&nbsp;MB.</p>
 
 <p>So every use of the extended memory goes the same way:</p>
 <ol>
@@ -1884,7 +1856,7 @@ order.</b></p>
 <h4>Lesson 4 · Any address: a subroutine</h4>
 <!--XBAS:anyaddr-->
 <p>Prints <code>AT 123456 IS 7</code>. Lines 1000 to 1050 are the subroutine
-the rest of the lessons use: put an address from 0 to 1,048,575 in
+the rest of the lessons use: put an address from 0 to 8,388,607 in
 <code>A</code> and <code>GOSUB 1000</code>, and the hatch points there. It
 works out the three parts with <code>INT</code>: 123456 is 1 × 65536 +
 226 × 256 + 64, so H is 1, M is 226 and L is 64. Keep these lines; type them
@@ -1929,16 +1901,15 @@ the hatch straight at it and puts it back together:</p>
 <pre class="coco">WHICH NUMBER (0-499)? 123
 NUMBER 123 IS 3075</pre>
 <p>This is an <b>array in the extended memory</b>, like <code>DIM V(499)</code>
-but taking none of the CoCo's own memory. With 1,048,576 shelves there is room
-for 524,288 numbers like this.</p>
+but taking none of the CoCo's own memory. With 8,388,608 shelves there is room
+for 4,194,304 numbers like this (half that on the CoCo&nbsp;3).</p>
 
 <div class="box tip">
   <span class="h">Make BASIC faster</span>
   <p><code>POKE 65495,0</code> makes BASIC run faster, and
   <code>POKE 65497,0</code> runs everything at double speed; a press of
   <kbd>Pause</kbd> puts it back to normal. The extended memory keeps up at any
-  speed. (The menu's SPEED POKE setting, which turned one on at every
-  start-up, went in firmware 20261130.)</p>
+  speed.</p>
 </div>
 
 <h4>Lesson 8 · When BASIC is too slow: a machine-code helper</h4>
@@ -1985,7 +1956,8 @@ instructions.</p>
   <tr><td><code>THE LAST ONE IS 35988001</code>, and <code>FREE MEMORY: 22671</code>. The array's 6000 numbers, 30,000 bytes, went to the extended memory, and the CoCo's own memory is still free for the program, its strings and its other variables</td><td><code>?OM ERROR IN 10</code>. Out of memory: 6000 numbers need 30,000 bytes, more than a 32 KB CoCo has left once BASIC and its graphics pages have their share</td></tr>
 </table>
 <p>Filling 6000 numbers takes about a minute at normal speed. Each array can
-be up to 64 KB, about 13,000 numbers, and together they can fill the megabyte.
+be up to 64 KB, about 13,000 numbers, and together they can fill the first
+megabyte, which is where NANO BASIC keeps them.
 String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
 
 <div class="box warn">
@@ -1993,8 +1965,8 @@ String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
   <p>NANO BASIC fills the extended memory with arrays from address 0 upwards,
   and starts again from 0 at every <code>RUN</code>, <code>CLEAR</code> and
   <code>NEW</code>. The lessons above use the bottom of the memory, so in NANO
-  BASIC, keep your own <code>POKE</code>d data <b>at the top</b>: add 917504
-  to every address, so that it uses the top 128 KB.</p>
+  BASIC, keep your own <code>POKE</code>d data <b>above the first
+  megabyte</b>: add 1048576 to every address (HIGH 16 or more).</p>
 </div>
 
 <h3 class="sec" id="s-xmem-asm">From assembly language</h3>
@@ -2043,7 +2015,7 @@ somewhere else on a real CoCo.</p>
 <!--XASM:detect-->
 
 <p><b>Pointing the hatch.</b> <code>XMSET</code> takes the address in two
-registers: A holds the top part (HIGH, 0 to 15) and X the other 16 bits. The
+registers: A holds the top part (HIGH, 0 to 127; 0 to 63 on the CoCo&nbsp;3) and X the other 16 bits. The
 6809's <code>stx</code> stores X's two bytes one after the other, high byte
 first, so a single instruction writes MIDDLE and then LOW, and LOW is
 last, as it must be.</p>
@@ -2111,8 +2083,9 @@ EXEC</pre>
       cartridge and HARD RESET. It loses them when the power goes off,
       and at power-up it holds whatever the memory chip happens to, so clear
       what you use before you rely on it.</li>
-  <li><b>The address wraps round.</b> After the last shelf, 1,048,575
-      (<code>$FFFFF</code>), the hatch moves on to shelf 0.</li>
+  <li><b>The address wraps round.</b> After the last shelf, 8,388,607
+      (<code>$7FFFFF</code>; on the CoCo&nbsp;3 4,194,303, <code>$3FFFFF</code>),
+      the hatch moves on to shelf 0.</li>
 </ul>
 
 <h4>For assembly language</h4>
@@ -2136,14 +2109,15 @@ EXEC</pre>
 <h4>Who else uses it</h4>
 <ul>
   <li><b>Microsoft's Color, Extended and Disk Extended BASIC</b> never touch
-      it. The whole megabyte is your program's.</li>
+      it. All of it is your program's.</li>
   <li><b>COCO2 NANO BASIC</b> puts number arrays in it from address 0 upwards;
       the next free byte is at <code>$D0</code>–<code>$D2</code> in the direct
       page. Every <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
       <code>CLOAD</code> or <code>PCLEAR</code>, and every program line typed
-      in, starts it again from 0. Keep your own data at the top of the
-      megabyte. NANO BASIC's XGFX game library does: its 8 KB screen slots run
-      down from <code>$FE000</code>.</li>
+      in, starts it again from 0. Its arrays stay in the first megabyte, so
+      keep your own data above it, from <code>$100000</code>. NANO BASIC's
+      XGFX game library keeps its 8 KB screen slots at the top of the first
+      megabyte, down from <code>$FE000</code>.</li>
   <li><b>A game that uses it</b> may have left its own data there. If your
       program needs a clean start, it should clear what it uses.</li>
 </ul>
@@ -2151,8 +2125,8 @@ EXEC</pre>
 <div class="box tip">
   <span class="h">Trying a program on a PC first</span>
   <p>The project's emulator, <code>basic/tools/cocomini</code>, has the
-  extended memory with <code>-X</code>, and <code>-Y file</code> writes the whole
-  megabyte to a file when it stops, so you can see what your program left
+  extended memory's first megabyte with <code>-X</code>, and <code>-Y file</code>
+  writes it to a file when it stops, so you can see what your program left
   there. It answers at once, with no memory timing; the timing above is the
   real board's.</p>
 </div>
@@ -2194,10 +2168,8 @@ part lists.</p>
   <tr><td>the CoCo&nbsp;3 ROM, 32&nbsp;KB</td><td>Recognised by its size; <code>COCO3.ROM</code> wins over any other 32&nbsp;KB file. It must be a ROM the 6809 can start on — Tandy's starts at <code>$8C1B</code></td></tr>
   <tr><td>a disk ROM</td><td>8&nbsp;KB or more and under 16&nbsp;KB, with a name beginning <code>D</code>: <code>DISK11.ROM</code>, <code>DECB11.ROM</code>, or a 16128-byte <code>DISK21.BIN</code> dump. It goes in the cartridge slot</td></tr>
 </table>
-<p>Unlike the CoCo&nbsp;2, the CoCo&nbsp;3 has no ROM sets: the card's
-<code>/ROMS/COCO3</code> is always the machine (the room went to the print viewer on
-<kbd>F4</kbd>), and since firmware 20261130 there is no ROM SETS / CUSTOM ROMS
-page either: load another ROM as a cartridge, from CARTS. The CoCo&nbsp;2's
+<p>The card's <code>/ROMS/COCO3</code> is always the machine: load another
+ROM as a cartridge, from CARTS. The CoCo&nbsp;2's
 16&nbsp;KB BASIC on the same card is never taken for the CoCo&nbsp;3's ROM:
 each machine reads only what is its own. With no ROM at all the menu opens by
 itself on the home page and says so.</p>
@@ -2247,7 +2219,7 @@ test the GIME's registers to decide, and take their CoCo&nbsp;3 side here.</p>
 <h3 class="sec" id="s-c3-mem">Memory</h3>
 <p>BASIC is the 128K BASIC it always was; OS-9 Level&nbsp;II and programs that
 drive the MMU use the rest of the 512K or 2&nbsp;MB. Beside that is the
-<b>CoCo&nbsp;2's megabyte of extended memory</b>, through the same four
+<b>extended memory, 4&nbsp;MB of it</b>, through the same four
 addresses at <code>$FF50-$FF53</code> (<a class="xref" href="#s-xmem"></a>),
 so the Nano programs — the Nano games, the diagnostics disk — run
 on the CoCo&nbsp;3 unchanged, from their <code>.DSK</code> images under the
@@ -2296,7 +2268,7 @@ like a file, a clock and a printer. A REV&nbsp;7 board takes one: an
 <b>ESP32-DevKitC</b> running FujiNet's own CoCo firmware, plugged into the
 board's front-left corner. This part is how to use it, on the board and in the
 emulator. Fitting it is in the Build Manual (<a class="xref" href="#s-assembly"></a>);
-flashing it and the wiring for an older board are in <code>docs/fujinet.md</code>
+flashing it and the wiring for a REV&nbsp;6 board are in <code>docs/fujinet.md</code>
 and the <b>FujiNet Build &amp; Wiring Guide</b>.</p>
 
 <h3 class="sec" id="s-fuji-what">What it is on the CoCo Nano</h3>
@@ -2472,7 +2444,7 @@ baud, the CoCo gets a <b>Becker port</b> at
 DevKitC. Nothing on the board changes, and JP1 does nothing in this mode.
 <code>docs/fujinet.md</code> has the whole of it.</p>
 <table class="keep two">
-  <tr><td><b>The firmware</b></td><td>The <b>FujiNet Fast edition</b> of each machine: <b>Flash Nano…</b> in the SD card program offers it, or <code>make fujifast</code>, then <code>make flash-fujifast</code>. Its zips are <code>coco2nano-fujifast-firmware-…</code> and <code>coco3nano-…</code>; older ones named <code>…-nanolink-…</code> are the same edition. The virtual printer stays</td></tr>
+  <tr><td><b>The firmware</b></td><td>The <b>FujiNet Fast edition</b> of each machine: <b>Flash Nano…</b> in the SD card program offers it, or <code>make fujifast</code>, then <code>make flash-fujifast</code>. Its zips are <code>coco2nano-fujifast-firmware-…</code> and <code>coco3nano-…</code>. The virtual printer stays</td></tr>
   <tr><td><b>The DevKitC</b></td><td>FujiNet patched for the Becker port (<code>esp32/fujinet-fast</code>: <code>./build.sh</code>, then flashed as its README says), with the board <b>unpowered</b> and the case open</td></tr>
   <tr><td><b>The DOS</b></td><td>FujiDOS&#8217;s Becker build in CARTS: <code>FUJIDOSB2.CCC</code> on the CoCo&nbsp;2, which signs on as <b>FUJI-DOS 1.2 BECKER COCO 2 NANO</b>; <code>FUJIDOSB.CCC</code> on the CoCo&nbsp;3. Both from <code>apps/fujidos/build.sh</code></td></tr>
   <tr><td><b>In the emulator</b></td><td><code>coconano-emu --coco2 --nanolink</code> gives the CoCo&nbsp;2 the same Becker port, to FujiNet-PC on <code>localhost:65504</code>, paced as on the board</td></tr>
@@ -2502,7 +2474,7 @@ program uses: copy it to the card's <code>DISKS</code>, mount it and type
 menu with <b>X</b>:</p>
 <table class="keep two">
   <tr><td><b>1 · Joysticks</b></td><td>Both ports live: a dot that follows each stick, each axis's reading and the lowest and highest it has reached, each fire button's state and its presses (the joystick test disk's program)</td></tr>
-  <tr><td><b>2 · Extended memory</b></td><td>All 1 MB written and read back twice, each byte its address's three bytes XORed together and then the same flipped, so every data bit is tried both ways and an address line stuck or shorted shows; then 4096 addresses picked at random, each set afresh. About a minute, with a row of progress blocks for each pass, green or red. <b>S</b> runs it with one wrong byte put in on purpose, at <code>$5A5A5</code>, and says whether the test found it</td></tr>
+  <tr><td><b>2 · Extended memory</b></td><td>The first 1 MB written and read back twice, each byte its address's three bytes XORed together and then the same flipped, so every data bit is tried both ways and an address line stuck or shorted shows; then 4096 addresses picked at random, each set afresh. About a minute, with a row of progress blocks for each pass, green or red. <b>S</b> runs it with one wrong byte put in on purpose, at <code>$5A5A5</code>, and says whether the test found it</td></tr>
   <tr><td><b>3 · Graphics</b></td><td>Eight screens, each named first: the character set, normal and inverse; SG4's eight colours and sixteen shapes; PMODE 0 to 4, with <b>SPACE</b> for the other colour set; and in PMODE 4's white set, two stripes in the two artifact colours</td></tr>
   <tr><td><b>4 · Sound</b></td><td>A scale on <code>PLAY</code>, <code>SOUND</code> low to high, a 440 Hz tone on the 6-bit DAC at four levels, each twice the one before, and the same tone on the single-bit sound</td></tr>
 </table>
@@ -2562,11 +2534,8 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><th>Symptom</th><th>Look at</th></tr>
   <tr><td><b>Keyboard does nothing, Pico LED blinking fast</b></td><td>Almost always the 5 V supply to the keyboard. The Pico must <i>supply</i> VBUS through pin 40 — check that joint, or on a breadboard the orange jumper. A USB-C Pico clone does this every time: it cannot power the keyboard, so fit a genuine Pico. See <a class="xref" href="#s-power"></a></td></tr>
   <tr><td><b>Keyboard does nothing, Pico LED dark</b></td><td>Firmware not flashed, or no power reaching the Pico</td></tr>
-  <tr><td><b>Volume or shortcut keys do nothing</b></td><td>Bridge firmware predates them. Reflash the Pico — <a class="xref" href="#s-pico"></a></td></tr>
   <tr><td><b><code>THERE IS NO BASIC ROM</code></b></td><td><code>/ROMS/COCO2</code> has nothing the machine can start on. It needs Color BASIC, 8 KB, at minimum — <a class="xref" href="#s-card"></a></td></tr>
-  <tr><td><b>A disk game loads, then the screen goes garbled</b></td><td>Firmware older than 20260929 kept the disk ROM where 64K games put their data (Caladuril is one). Update the firmware — <a class="xref" href="#s-disks"></a></td></tr>
   <tr><td><b><code>?SN ERROR</code> on <code>DIR</code></b></td><td>No disk operating system is loaded, so BASIC does not know the command. Put a disk ROM in <code>/ROMS/COCO2</code> or load one from CARTS — <a class="xref" href="#s-disks"></a></td></tr>
-  <tr><td><b><code>?WP ERROR</code> on <code>SAVE</code></b></td><td>Firmware from before disk writes answered every write with write-protect. Reflash the FPGA — <a class="xref" href="#s-fpga"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> on <code>CLOAD</code></b></td><td>The wrong tape, or no tape, is on the deck — the menu's TAPES folder marks the mounted one <code>*</code> — or the tape is already past the program: <code>&lt;&lt;&lt;</code> or <code>&gt;&gt;&gt;</code> after its name. Pick it again to rewind it. See <a class="xref" href="#s-tapecmd"></a></td></tr>
   <tr><td><b>A joystick axis reads noise, or the wrong axis moves</b></td><td>A socket fitted wrongly, or a bad joint on it. Buzz it out — <a class="xref" href="#s-before"></a></td></tr>
   <tr><td><b>The stick works from cold, then X and Y stick at 31 after some play, and come back only once it has cooled</b></td><td>A contact opening as the board warms — most often a stamped DIP socket under the MCP3008, sometimes a module pin in its female header. 31 is the centred reading the machine falls back to when the converter stops answering. Fit a machined (turned-pin) socket, reseat the chip and modules, and reflow any dull joints</td></tr>
@@ -2574,7 +2543,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>One joystick works, the other port's axes drift</b></td><td>Expected with nothing in that port. Plug a stick in, or fit the four resistors — <a class="xref" href="#s-joy"></a></td></tr>
   <tr><td><b>The button does nothing on a Deluxe Joystick</b></td><td>On a two-button stick, the black button is the second button, which games for the CoCo 2 do not read: use the red one. A one-button stick whose only button is on the centre contact fires the second button too. Otherwise suspect a cold joint on the socket's fire hole</td></tr>
   <tr><td><b>The keyboard types by itself once a joystick is wired</b></td><td>That socket's GND and FIRE are swapped — a held button is a held key. See <a class="xref" href="#s-bb2"></a></td></tr>
-  <tr><td><b>Faint hum on the headphone output</b></td><td>Should be gone — feeding the Pico from the Nano removed the ground loop. If it survives, keep the headphone ground short and separate</td></tr>
+  <tr><td><b>Faint hum on the headphone output</b></td><td>Keep the headphone ground short and separate from the joystick and keyboard grounds</td></tr>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
   <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder (<code>/PRINTS3</code> on the CoCo&nbsp;3), so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>

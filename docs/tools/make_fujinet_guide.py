@@ -818,7 +818,7 @@ def p_overview(cr):
              "A FujiNet talks to a real CoCo through its <b>serial port, the bit-banger</b>. Here an "
              "<b>ESP32-DevKitC</b> running FujiNet's own CoCo firmware does exactly that, wired to two spare "
              "pins of the Tang Nano 20K. Inside the FPGA those pins are PIA1 <b>PA1</b> (CoCo sends) and "
-             "PIA1 <b>PB0</b> (CoCo receives). The Pico keeps doing the keyboard as before.")
+             "PIA1 <b>PB0</b> (CoCo receives). The Pico still does the keyboard.")
     overview(cr, M, y + 30, W - 2 * M)
     y = fig_caption(cr, y + 222, 1, "The whole system. Four wires join the two boards: "
                     "TX (yellow), RX (blue), ground (black) and 5 V power from the Nano (green).")
@@ -1510,9 +1510,9 @@ def p_bench(cr):
     ]
     y = table(cr, y, [("Symptom", 200), ("Look at", 324)], rows)
     y = callout(cr, y, "NOTE",
-                "<b>The old RESET header (J4) can't be used.</b> It was removed with SW1 on 2026-11-25 (Pause and "
-                "End now reset the machine), and it only ever carried one signal (pad 32, FPGA 49) plus GND. "
-                "FujiNet needs two signals and GND, and the FPGA edition is built for pins 71/72 on pads 37/38.")
+                "<b>A RESET header (J4), on a board that has one, can't be used.</b> It carries one signal "
+                "(pad 32, FPGA 49) plus GND. FujiNet needs two signals and GND, and the FPGA edition is built "
+                "for pins 71/72 on pads 37/38.")
     text(cr, M, y + 4, W - 2 * M, "<b>Sources:</b> docs/fujinet.md; hardware/coconano_pcb/NETLIST.md; FujiNet firmware "
          "<tt>include/pinmap/coco_devkitc.h</tt> and <tt>lib/bus/drivewire/drivewire.cpp</tt> (readBaudConfig); "
          "fujidos-coco.", 7.6, GREY, spacing=1.05)

@@ -618,7 +618,7 @@ def t_big():
     dsk.put(d0, 'FINCAT', 'DAT', B.cat_file(B.DEFCATS, B.pack_date(2026, 11, 9)), 1, False)
     dsk.put(d0, 'FINPAY', 'DAT', B.pay_file(pays), 1, False)
     for y in sorted(years):
-        dsk.put(d0 if y <= 2020 else d1, 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
+        dsk.put(d0 if y <= 2019 else d1, 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
     free = sum(1 for g in d0[dsk._off(17, 2):dsk._off(17, 2) + 68] if g == 0xFF)
     if free:                                    # (drive 0 filled, if the rest has not)
         dsk.put(d0, 'JUNK', 'DAT', bytes(free * 2304 - 10), 1, False)
@@ -665,6 +665,207 @@ def t_big():
     h = H.Ledger(p0, drives=(p1,))
     start(h)
     check(word(h, 'nrec') == total + 1 and h.mem(S['loaderr'], 1) == b'\0', 'and all of it reads back')
+    h.close()
+
+
+def t_huge():
+    """65,535 entries, all four drives full: read, the whole register
+    sorted, and one more refused; with only 1 MB or a real CoCo 3's 512K,
+    too many to read"""
+    rnd = random.Random(5)
+    names = ['%s %02d' % (rnd.choice(['Store', 'Cafe', 'Shop', 'Market']), i) for i in range(50)]
+    pays = [(n, rnd.randint(3, 21), 1000, False, 1, 1) for n in names]
+    sizes = {2023: 19582, 2024: 19582, 2025: 19582, 2026: 6789}     # (four full disks)
+    years = {}
+    for y, n in sizes.items():
+        ds = sorted(B.pack_date(y, rnd.randint(1, 12), rnd.randint(1, 28)) for _ in range(n))
+        years[y] = [(d, pays[p][1], rnd.randint(100, 99999), p) for d, p in zip(ds, (rnd.randrange(50) for _ in ds))]
+    total = sum(sizes.values())
+    disks = [bytearray(open(os.path.join(HERE, 'build', 'ledger.dsk'), 'rb').read())] + [dsk.blank() for _ in range(3)]
+    dsk.put(disks[0], 'FINCAT', 'DAT', B.cat_file(B.DEFCATS, B.pack_date(2026, 11, 9)), 1, False)
+    dsk.put(disks[0], 'FINPAY', 'DAT', B.pay_file(pays), 1, False)
+    for i, y in enumerate((2026, 2023, 2024, 2025)):
+        dsk.put(disks[i], 'FIN%d' % y, 'DAT', B.year_file(y, years[y]), 1, False)
+    paths = []
+    for i, d in enumerate(disks):
+        paths.append(os.path.join(TMP, 'huge%d.dsk' % i))
+        open(paths[-1], 'wb').write(d)
+    xm = os.path.join(TMP, 'xh.bin')
+    h = H.Ledger(paths[0], drives=tuple(paths[1:]), extra=['-Y', xm])
+    n0 = h.n
+    for _ in range(1000):
+        if 'DATE' in h.text() or 'could not be read' in h.text():
+            break
+        h.step(200)
+    if h.mem(S['maxrec'], 2) != b'\xff\xff':
+        check('could not be read in full' in h.text() and word(h, 'nrec') < total,
+              'too many for this memory (%d): a file not read, said so' % word(h, 'maxrec'))
+        h.close()
+        return
+    h.type(ENTER, 30)
+    assert h.wait_for('Quit', 3000, step=10), h.text()
+    check(word(h, 'nrec') == total and h.mem(S['loaderr'], 1) == b'\0',
+          '%d entries from four drives in %.0f seconds' % (total, (h.n - n0) / 60))
+    def settled():
+        for _ in range(400):
+            h.step(100)
+            if 'Sorting' not in h.row(22) and 'listed' in h.text() and word(h, 'nres') == total:
+                return
+    h.type('L', 100)
+    settled()
+    n0 = h.n
+    h.type('S', 30)
+    settled()
+    h.type('S', 30)
+    settled()
+    n = word(h, 'nres')
+    secs = (h.n - n0) / 60
+    check('Too many' not in h.text() and 'biggest first' in h.row(0), 'no "too many to sort": biggest first')
+    h.close()
+    x = open(xm, 'rb').read()
+    recs = records(x, total)
+    lst = [int.from_bytes(x[0x80000 + 2 * i:0x80002 + 2 * i], 'big') for i in range(n)]
+    ordered = all(recs[a][2] <= recs[b][2] for a, b in zip(lst, lst[1:]))   # (kept smallest first; the screen shows it backwards)
+    check(n == total and sorted(lst) == list(range(n)) and ordered,
+          'all %d sorted by amount in %.0f seconds, every entry once, in order' % (n, secs))
+    h = H.Ledger(paths[0], drives=tuple(paths[1:]))
+    assert h.wait_for('DATE', 200000, step=200), h.text()
+    h.type(ENTER, 30)
+    assert h.wait_for('Quit', 3000, step=10), h.text()
+    h.type(BREAK, 60)
+    quiet(h)
+    h.type('A', 60)
+    h.type(UP, 30)
+    h.type(CLEAR + '11/9/26' + ENTER, 60)
+    h.type(names[1].lower() + ENTER, 100)
+    h.type('7.77' + ENTER, 200)
+    check(h.wait_for('The ledger is full', 1200, 10), 'one more: the ledger is full')
+    h.type(BREAK, 60)
+    h.close()
+
+
+def t_dwbackup():
+    """B with the FujiNet Fast edition's Becker port: UP goes over to the
+    FujiNet's drives #0-#3 (DriveWire's 0-3), 1 picks #1, a backup is made
+    there and brought back; DOWN goes back; without the port, UP does
+    nothing"""
+    d0 = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'dw0.dsk')
+    w0, w1 = os.path.join(TMP, 'dww0.dsk'), os.path.join(TMP, 'dww1.dsk')
+    open(w0, 'wb').write(dsk.blank())
+    open(w1, 'wb').write(dsk.blank())
+    n0 = sum(len(v) for v in B.demo_ledger()[2].values())
+    h = H.Ledger(d0)
+    start(h)
+    h.type('B', 300)
+    h.type(UP, 200)
+    check('<#' not in h.row(5) and 'FujiNet' not in h.text(), 'no Becker port: UP does nothing')
+    h.close()
+    h = H.Ledger(d0, dw=(w0, w1))
+    start(h)
+    check(word(h, 'nrec') == n0, 'with the port: the ledger from drive 0 as ever')
+    h.type('B', 300)
+    check("UP: the FujiNet's drives #0-#3" in h.row(11), 'the screen says how to choose a FujiNet drive')
+    h.type(UP, 300)
+    check('<#1>' in h.row(5), 'UP from drive 1: the FujiNet\'s #1')
+    h.type(DOWN, 300)
+    check('<1>' in h.row(5), 'DOWN: back to drive 1')
+    h.type(UP, 300)
+    h.type('0', 300)
+    check('<#0>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), '0 among the FujiNet\'s: #0, empty')
+    h.type('1', 300)
+    check('<#1>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), '1: #1 (DriveWire drive 1), empty')
+    h.type('B', 100)
+    h.type('Y', 30)
+    check(h.wait_for('Backed up.', 6000, step=20), 'backed up to #1')
+    h.type(' ', 200)
+    check('A backup made 11/09/2026:' in h.row(7) and '%d entries' % n0 in h.row(8), '#1 now says what its backup is')
+    h.type('3', 200)                        # the arrows: round #0-#3
+    h.type(RIGHT, 300)
+    check('<#0>' in h.row(5) and 'No backup on this disk yet.' in h.row(7), 'RIGHT from #3: round to #0')
+    h.type(LEFT, 300)
+    check('<#3>' in h.row(5), 'LEFT from #0: round to #3')
+    h.close()
+    a, b = open(d0, 'rb').read(), open(w1, 'rb').read()
+    names = {(n, e) for n, e, t, sz in dsk.files(b)}
+    check(('FINBAK', 'DAT') in names and all(dsk.read(a, n, 'DAT') == dsk.read(b, n, 'DAT')
+                                             for n in ('FINPAY', 'FIN2024', 'FIN2025', 'FIN2026')),
+          '#1: FINBAK, and the payees and every year byte for byte as drive 0\'s')
+    h = H.Ledger(d0, dw=(w0, w1))
+    start(h)
+    h.type('A', 60)                         # one entry more, then the backup back
+    h.type(UP, 30)
+    h.type(CLEAR + '1/5/26' + ENTER, 60)
+    h.type('bulk' + ENTER, 100)
+    h.type('9.99' + ENTER, 300)
+    h.type(BREAK, 100)
+    quiet(h)
+    check(word(h, 'nrec') == n0 + 1, 'an entry added')
+    h.type('B', 300)
+    h.type(UP, 300)
+    h.type('1', 300)
+    h.type('R', 100)
+    h.type('Y', 30)
+    check(h.wait_for('Restored.', 6000, step=20) and word(h, 'nrec') == n0,
+          'restored from #1: %d entries' % n0)
+    h.close()
+
+
+def t_dwledger():
+    """a ledger kept on a FujiNet disk (DriveWire #0) and none in drives
+    0-3: found, loaded, and saved back there"""
+    d0 = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'dwl0.dsk')   # the program only
+    w0 = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'dwlw0.dsk')    # the ledger, on FujiNet
+    n0 = sum(len(v) for v in B.demo_ledger()[2].values())
+    n26 = len(B.demo_ledger()[2][2026])
+    h = H.Ledger(d0, dw=(w0,))
+    start(h)
+    check(word(h, 'nrec') == n0 and h.mem(S['loaderr'], 1) == b'\0', 'the ledger loaded from FujiNet #0: %d entries' % n0)
+    h.type('A', 60)
+    h.type(UP, 30)
+    h.type(CLEAR + '1/5/26' + ENTER, 60)
+    h.type('bulk' + ENTER, 100)
+    h.type('9.99' + ENTER, 300)
+    h.type(BREAK, 100)
+    quiet(h)
+    check(word(h, 'nrec') == n0 + 1, 'an entry added')
+    check(save(h, 6000), 'saved')
+    h.close()
+    b = open(w0, 'rb').read()
+    hdr = dsk.read(b, 'FIN2026', 'DAT')[:16]
+    check(int.from_bytes(hdr[4:6], 'big') == n26 + 1, 'FIN2026 on FujiNet #0 now has %d entries' % (n26 + 1))
+    names = {n for n, e, t, sz in dsk.files(open(d0, 'rb').read())}
+    check(not any(n.startswith('FIN') for n in names), 'nothing of the ledger written to drive 0')
+    h = H.Ledger(d0, dw=(w0,))
+    start(h)
+    check(word(h, 'nrec') == n0 + 1, 'opened again: %d entries, from FujiNet' % (n0 + 1))
+    h.close()
+    h = H.Ledger(d0)                        # no Becker port: drives 0-3 only, as ever
+    start(h)
+    check(word(h, 'nrec') == 0, 'without the port: FujiNet\'s disks not looked at')
+    h.close()
+
+
+def t_quit():
+    """Q: back to BASIC.  On the CoCo 2, the RAM at $E000-$FEFF -- where the
+    board keeps the top half of a 16 KB cartridge such as FujiDOS, and
+    under the ledger's variables -- is as it was"""
+    d = disk_copy(os.path.join(HERE, 'build', 'demo.dsk'), 'quit.dsk')
+    h = H.Ledger(d)
+    pat = bytes((i * 7 + (i >> 8)) & 0xFF for i in range(0x1F00))
+    if not H.COCO3:
+        for a in range(0, 0x1F00, 64):
+            h.send('w %x ' % (0xE000 + a) + ' '.join('%x' % v for v in pat[a:a + 64]))
+            h.step(1)                           # (a frame reads at most 16K of commands)
+    start(h)
+    h.type('Q', 200)
+    if 'Save the changes first?' in h.row(22):     # (the date asked for at the start)
+        h.type('N', 200)
+    check('Leave' in h.row(22), 'Q asks first')
+    h.type('Y', 50)
+    check(h.wait_for('OK', 3000, step=20), 'back at BASIC\'s OK')
+    if not H.COCO3:
+        got = b''.join(h.mem(0xE000 + a, 0x400) for a in range(0, 0x1F00, 0x400))[:0x1F00]
+        check(got == pat, 'the RAM at $E000-$FEFF as it was (a 16 KB cartridge\'s top half)')
     h.close()
 
 
@@ -1119,14 +1320,14 @@ def t_print():
     h.close()
 
 
-TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_payees, t_negative, t_backup, t_sorts, t_big, t_print]
+TESTS = [t_new_ledger, t_typeahead_autosave, t_dates_recur, t_recurring, t_recur_one, t_calendar, t_demo_edit_roundtrip, t_reports, t_payees, t_negative, t_backup, t_dwbackup, t_dwledger, t_quit, t_sorts, t_big, t_huge, t_print]
 
 if __name__ == '__main__':
     only = sys.argv[sys.argv.index('-k') + 1] if '-k' in sys.argv else None
     for t in TESTS:
         if only and only not in t.__name__:
             continue
-        if t is t_big and '-q' in sys.argv:
+        if t in (t_big, t_huge) and '-q' in sys.argv:
             continue
         print(t.__name__ + ': ' + t.__doc__.split('\n')[0])
         try:

@@ -807,15 +807,19 @@ module gime_video (
     // The two pixels to the right come from the next byte for the last two
     // pixels of each one, and the cell machine already has it: nxt_data is
     // loaded two clocks into a cell and the last pixels are drawn at the end.
+    // After the row's last byte it holds whatever lies past the row, so
+    // there the right border stands in: buff in the white set, all luma.
+    // Outside the picture the two pixels to the left hold the left border.
     wire art_mode = ag && (gm == 3'b111) && css_b && (artifact != 2'b00);
 
     reg  mono_d1, mono_d2;     // the two pixels to the LEFT
     always @(posedge clk) begin
-        if (!active)       begin mono_d1 <= 1'b0; mono_d2 <= 1'b0; end
+        if (!active)       begin mono_d1 <= css_line[31]; mono_d2 <= css_line[31]; end
         else if (cpos[0])  begin mono_d2 <= mono_d1; mono_d1 <= bit1; end
     end
 
-    wire [15:0] fwd  = {cur_data, nxt_data};
+    wire [7:0]  nxt_px = (cur_idx == bpr[4:0] - 5'd1) ? {8{css_line[0]}} : nxt_data;
+    wire [15:0] fwd  = {cur_data, nxt_px};
     wire [3:0]  fi   = {1'b0, sub};
     wire        m_p1 = fwd[4'd14 - fi];        // one pixel right
     wire        m_p2 = fwd[4'd13 - fi];        // two pixels right

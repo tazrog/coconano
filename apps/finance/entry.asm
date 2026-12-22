@@ -627,7 +627,7 @@ ens0b   ldd     en_pay          ; the same as one there already?
         orcc    #1
         rts
 ens1    ldd     nrec            ; room?
-        cmpd    #MAXREC
+        cmpd    maxrec
         blo     ens1b
         tst     en_edit
         bne     ens1b
@@ -875,7 +875,7 @@ s_needcat fcc   "Choose a category."
         fcb     0
 s_dup   fcc     "Already there: same day and amount. Again? (Y/N)"
         fcb     0
-s_full  fcc     "The ledger is full (60,000 entries)."
+s_full  fcc     "The ledger is full: no room for more entries."
         fcb     0
 s_payfull fcc   "There is no room for another payee (2,048)."
         fcb     0

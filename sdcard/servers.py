@@ -15,8 +15,21 @@ out, so the window can poll them from a thread.
             systemd unit if it has one, else `ollama serve` started here, up
             when http://127.0.0.1:11434/api/version answers
 
-Nothing here installs a server or writes a systemd unit.  A server this
-program started runs on in the background when the window closes, as a
+Each can also be installed from here (install(), the card's Install…):
+
+    TNFS    tnfsd built from FujiNet's spectranet repository (git clone,
+            make OS=LINUX in tnfs/tnfsd), put in ~/.local/bin, the served
+            folder made, and a systemd user unit tnfsd.service written for
+            it if there is none, then started
+    CoCoAI  the cocoai project copied from a folder the user chooses into
+            ~/cocoai (one there already is kept as ~/cocoai.old-DATE), the
+            bridge's Python packages in ~/cocoai/.venv if it lists any,
+            Ollama downloaded from ollama.com into ~/.local/ollama, the model
+            pulled, cmoc built (install_cmoc) for AICHAT.DSK if it is
+            missing, and the server started: the whole local AI
+
+Everything goes in the user's own folders: nothing needs sudo.  A server
+this program started runs on in the background when the window closes, as a
 unit's does; its process id is kept in STATE_DIR so the next run can stop it.
 """
 
@@ -27,12 +40,29 @@ import shutil
 import signal
 import socket
 import subprocess
+import hashlib
+import tarfile
+import tempfile
 import time
 import urllib.request
 
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or
                          os.path.expanduser("~/.local/state"), "coconano")
 TNFS_PORT = 16384
+LOCAL_BIN = os.path.expanduser("~/.local/bin")
+SRC_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or
+                       os.path.expanduser("~/.local/share"), "coconano", "src")
+UNIT_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or
+                        os.path.expanduser("~/.config"), "systemd", "user")
+SPECTRANET_GIT = "https://github.com/FujiNetWIFI/spectranet"
+OLLAMA_HOME = os.path.expanduser("~/.local/ollama")
+LOCAL_PREFIX = os.path.expanduser("~/.local")
+# CMOC, the 6809 C compiler AICHAT is built with (Pierre Sarrazin's; its site
+# is http only, so the download is checked against this SHA-256)
+CMOC_VERSION = "0.1.102"
+CMOC_URL = f"http://sarrazip.com/dev/cmoc-{CMOC_VERSION}.tar.gz"
+CMOC_SHA256 = "557ad7eb467110969f6de1c2b609271f9f9be133eac1d5f20229a920919630a9"
+OLLAMA_FILES = "https://ollama.com/download"
 OLLAMA_URL = "http://127.0.0.1:11434"
 OLLAMA_DOWNLOAD = "https://ollama.com/download/linux"
 # models to offer for download, with about how much they take: small ones
@@ -75,6 +105,121 @@ def _run(argv, timeout=10):
         return 127, f"{argv[0]} is not installed"
     except subprocess.TimeoutExpired:
         return 124, f"{' '.join(argv)} took more than {timeout} s"
+
+
+def _stream(argv, progress=None, cwd=None, env=None):
+    """Run argv, its output line by line to progress(text); -> (rc, the last
+    lines).  127 if the program is missing."""
+    try:
+        p = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True,
+                             errors="replace")
+    except OSError as e:
+        return 127, f"{argv[0]}: {e}"
+    tail = []
+    for line in p.stdout:
+        line = line.rstrip()
+        if line:
+            tail = (tail + [line])[-4:]
+            if progress:
+                progress(line)
+    return p.wait(), " / ".join(tail[-2:])
+
+
+def _which(name):
+    """A program on PATH or in ~/.local/bin, else ""."""
+    p = shutil.which(name)
+    if p:
+        return p
+    p = os.path.join(LOCAL_BIN, name)
+    return p if os.access(p, os.X_OK) else ""
+
+
+def _missing_tools(names):
+    return [n for n in names if not _which(n)]
+
+
+def _install_file(src, dst, mode=0o755):
+    """src copied to dst through dst.partial, so a running dst is never half written."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + ".partial"
+    shutil.copyfile(src, tmp)
+    os.chmod(tmp, mode)
+    os.replace(tmp, dst)
+
+
+def _unit_quote(arg):
+    """One ExecStart argument, quoted for systemd (and its % specifiers)."""
+    return '"' + arg.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") + '"'
+
+
+def _git_checkout(url, dest, progress=None):
+    """dest a shallow clone of url, brought up to date if it already is one."""
+    if os.path.isdir(os.path.join(dest, ".git")):
+        rc, out = _stream(["git", "-C", dest, "pull", "--ff-only"], progress)
+        if rc == 0:
+            return 0, ""
+        if progress:
+            progress(f"git pull failed ({out}): cloning it again")
+        shutil.rmtree(dest, ignore_errors=True)
+    elif os.path.exists(dest):
+        shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    rc, out = _stream(["git", "clone", "--depth", "1", url, dest], progress)
+    return rc, out
+
+
+def install_cmoc(progress=None, force=False):
+    """CMOC, the 6809 C compiler AICHAT.DSK is built with, from its source
+    release into ~/.local (cmoc in ~/.local/bin): downloaded, its SHA-256
+    checked, ./configure --prefix=~/.local, make, make install.  It needs
+    lwtools (lwasm, lwlink) to work, and make and a C++ compiler to build.
+    Skipped when a cmoc is there already, unless force.  -> (rc, text)."""
+    say = progress or (lambda t: None)
+    if _which("cmoc") and not force:
+        return 0, f"cmoc already installed ({_which('cmoc')})"
+    need = _missing_tools(["make", "tar"]) + ([] if _which("g++") or _which("c++") else ["g++"])
+    if need:
+        return 1, ("building cmoc needs " + ", ".join(need) +
+                   " (on Ubuntu / Pop!_OS: sudo apt install build-essential)")
+    lw = _missing_tools(["lwasm", "lwlink"])
+    if lw:
+        return 1, ("cmoc needs lwtools (" + ", ".join(lw) + " missing): install "
+                   "lwtools from lwtools.ca first, then install cmoc again")
+    os.makedirs(SRC_DIR, exist_ok=True)
+    say(f"downloading CMOC {CMOC_VERSION}, {CMOC_URL}")
+    try:
+        with urllib.request.urlopen(CMOC_URL, timeout=60) as r:
+            data = r.read()
+    except OSError as e:
+        return 1, f"could not download CMOC: {e}"
+    got = hashlib.sha256(data).hexdigest()
+    if got != CMOC_SHA256:
+        return 1, (f"the CMOC download is not the expected file (SHA-256 {got}, "
+                   f"not {CMOC_SHA256}): nothing was built")
+    top = os.path.join(SRC_DIR, f"cmoc-{CMOC_VERSION}")
+    shutil.rmtree(top, ignore_errors=True)
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        with tarfile.open(fileobj=f, mode="r:gz") as tf:
+            names = tf.getnames()
+            if not names or any(not n.startswith(f"cmoc-{CMOC_VERSION}") for n in names):
+                return 1, "the CMOC archive is not laid out as expected"
+            tf.extractall(SRC_DIR, filter="data")
+    env = dict(os.environ, MAKEINFO="true")     # the manual comes built: no texinfo needed
+    env["PATH"] = os.path.join(LOCAL_PREFIX, "bin") + os.pathsep + env.get("PATH", "")
+    say(f"building CMOC (./configure --prefix={LOCAL_PREFIX}, make): a few minutes")
+    for step in (["./configure", f"--prefix={LOCAL_PREFIX}"],
+                 ["make", f"-j{os.cpu_count() or 2}", "MAKEINFO=true"],
+                 ["make", "install", "MAKEINFO=true"]):
+        rc, out = _stream(step, say, cwd=top, env=env)
+        if rc != 0:
+            return 1, f"CMOC: {' '.join(step)} failed: {out}"
+    prog = os.path.join(LOCAL_PREFIX, "bin", "cmoc")
+    if not os.access(prog, os.X_OK):
+        return 1, f"CMOC built, but there is no {prog}"
+    return 0, f"cmoc {CMOC_VERSION} installed in {os.path.dirname(prog)}"
 
 
 class Unit:
@@ -217,8 +362,7 @@ class TNFSServer:
         self.child = _Child("tnfsd", "tnfsd")
 
     def program(self):
-        return shutil.which("tnfsd") or next(
-            (p for p in (os.path.expanduser("~/.local/bin/tnfsd"),) if os.access(p, os.X_OK)), "")
+        return _which("tnfsd")
 
     def status(self):
         p = self.unit.props()
@@ -279,6 +423,68 @@ class TNFSServer:
     def enable(self, on):
         return self.unit.enable(on)
 
+    # --- install -----------------------------------------------------------
+    def install(self, folder=None, progress=None):
+        """Build tnfsd from FujiNet's spectranet sources and install it in
+        ~/.local/bin, make the folder it serves (folder, else the settings'),
+        write the user unit tnfsd.service for it if there is none, and start
+        it.  Run again, it rebuilds from the latest sources.  -> (rc, text)."""
+        say = progress or (lambda t: None)
+        if folder:
+            self.s["tnfs_folder"] = folder
+        folder = os.path.expanduser(self.s["tnfs_folder"])
+        need = _missing_tools(["git", "make"]) + ([] if _which("gcc") else ["gcc"])
+        if need:
+            return 1, ("building tnfsd needs " + ", ".join(need) + " (on Ubuntu / "
+                       "Pop!_OS: sudo apt install git make gcc)")
+        src = os.path.join(SRC_DIR, "spectranet")
+        say(f"getting tnfsd's sources: {SPECTRANET_GIT} into {src}")
+        rc, out = _git_checkout(SPECTRANET_GIT, src, say)
+        if rc != 0:
+            return 1, f"could not get the sources from {SPECTRANET_GIT}: {out}"
+        build = os.path.join(src, "tnfs", "tnfsd")
+        os.makedirs(os.path.join(build, "bin"), exist_ok=True)
+        say("building tnfsd (make OS=LINUX)")
+        _stream(["make", "-C", build, "OS=LINUX", "clean"])
+        rc, out = _stream(["make", "-C", build, "OS=LINUX"], say)
+        made = os.path.join(build, "bin", "tnfsd")
+        if rc != 0 or not os.path.isfile(made):
+            return 1, f"the tnfsd build failed: {out}"
+        prog = os.path.join(LOCAL_BIN, "tnfsd")
+        _install_file(made, prog)
+        say(f"installed {prog}")
+        os.makedirs(folder, exist_ok=True)
+        said = [f"tnfsd installed in {LOCAL_BIN}", f"serving {folder}"]
+
+        if self.unit.exists():
+            said.append(f"your {self.s['tnfs_unit']} is kept as it is")
+            if self.unit.props().get("ActiveState") == "active":
+                self.unit._ctl("restart", timeout=90)    # on the new build
+        elif shutil.which("systemctl"):
+            path = os.path.join(UNIT_DIR, self.s["tnfs_unit"])
+            os.makedirs(UNIT_DIR, exist_ok=True)
+            with open(path, "w") as f:
+                f.write("[Unit]\n"
+                        "Description=TNFS server for FujiNet (CoCo Nano)\n"
+                        "After=network-online.target\n\n"
+                        "[Service]\n"
+                        f"ExecStart={_unit_quote(prog)} {_unit_quote(folder)}\n"
+                        "Restart=on-failure\n\n"
+                        "[Install]\n"
+                        "WantedBy=default.target\n")
+            _run(["systemctl", "--user", "daemon-reload"])
+            say(f"wrote the systemd user unit {path}")
+            said.append(f"systemd user unit {self.s['tnfs_unit']}")
+        if self.child.pid():
+            self.child.stop()                         # the old one, run here
+        st = self.status()
+        if st.state != "running":
+            rc, out = self.start()
+            if rc != 0:
+                return 1, ", ".join(said) + f"; but it did not start: {out}"
+            said.append("started")
+        return 0, ", ".join(said)
+
 
 class CoCoAIServer:
     """The CoCoAI server: AICHAT's bridge (~/cocoai/bridge/aichat_bridge.py,
@@ -305,8 +511,13 @@ class CoCoAIServer:
 
     def ollama(self):
         return shutil.which("ollama") or next(
-            (p for p in (os.path.expanduser("~/.local/ollama/bin/ollama"),)
+            (p for p in (os.path.join(OLLAMA_HOME, "bin", "ollama"),)
              if os.access(p, os.X_OK)), "")
+
+    def python(self):
+        """The bridge's Python: cocoai's own .venv if install() made one."""
+        p = os.path.join(os.path.expanduser(self.s["cocoai_dir"]), ".venv", "bin", "python")
+        return p if os.access(p, os.X_OK) else "python3"
 
     def unit(self):
         """Ollama's unit: the user's own first, then the installer's system one."""
@@ -417,7 +628,7 @@ class CoCoAIServer:
 
     def start_bridge(self, said):
         rc, out = self.child.start(
-            ["python3", self.bridge(), "--port", str(self.port),
+            [self.python(), self.bridge(), "--port", str(self.port),
              "--model", self.s["ai_model"], "--ollama", self.url], "aichat_bridge.log")
         if rc != 0:
             return rc, "the bridge: " + out
@@ -548,6 +759,186 @@ class CoCoAIServer:
         return 0, f"AICHAT.DSK built for {to}" + (
             ": " + ", ".join(written) if written else f" (in {top})"), written
 
+    # --- install: the whole local AI ----------------------------------------
+    @staticmethod
+    def is_cocoai(folder):
+        return os.path.isfile(os.path.join(os.path.expanduser(folder), "bridge",
+                                           "aichat_bridge.py"))
+
+    def install(self, src=None, model=None, progress=None):
+        """The CoCoAI server, everything it needs, on this computer: the
+        cocoai project copied from src (a folder of it; None keeps the one
+        installed), the bridge's Python packages in cocoai/.venv if it lists
+        any, Ollama from ollama.com if there is none, the model pulled, and
+        the server started.  -> (rc, text)."""
+        say = progress or (lambda t: None)
+        said = []
+        if src:
+            rc, out = self.copy_cocoai(src, say)
+            if rc != 0:
+                return rc, out
+            said.append(out)
+        elif not self.bridge():
+            return 1, "choose the cocoai project's folder (the one with bridge/aichat_bridge.py)"
+        rc, out = self.bridge_packages(say)
+        if rc != 0:
+            return rc, out
+        if out:
+            said.append(out)
+        if not self.ollama():
+            rc, out = self.download_ollama(say)
+            if rc != 0:
+                return rc, out
+            said.append(out)
+        if model:
+            self.s["ai_model"] = model
+        model = self.s["ai_model"]
+        have = self.models() if self.ollama_up() else []
+        if model not in have and model + ":latest" not in have:
+            say(f"downloading the model {model} (it can take a while)")
+            seen = {"pct": -10}
+
+            def pulled(line):
+                m = re.search(r"(\d+)%", line)
+                if m:
+                    pct = int(m.group(1))
+                    if pct < seen["pct"] + 10 and pct != 100:
+                        return
+                    seen["pct"] = pct
+                say(f"{model}: {line}")
+            rc, out = self.pull(model, pulled)
+            if rc != 0:
+                return rc, f"the model {model}: {out}"
+            said.append(f"model {model} downloaded")
+        else:
+            said.append(f"model {model} already there")
+        if self.is_cocoai(self.s["cocoai_dir"]) and not _which("cmoc"):
+            rc, out = install_cmoc(say)         # for building AICHAT.DSK
+            said.append(out if rc == 0 else f"cmoc not installed ({out})")
+        if self.child.pid():                    # on the new copy and model
+            self.child.stop()
+        rc, out = self.start()
+        if rc != 0:
+            return rc, ", ".join(said) + f"; but it did not start: {out}"
+        said.append("started")
+        need = [t for t in _missing_tools(["cmoc", "decb"])
+                if not any(x.startswith(t + " not installed") for x in said)]
+        if need:
+            said.append("(to build AICHAT.DSK, also install " + " and ".join(need) +
+                        " in ~/.local/bin or on PATH)")
+        return 0, ", ".join(said)
+
+    def copy_cocoai(self, src, say):
+        """src, a cocoai project, copied to cocoai_dir; one already there is
+        moved aside to cocoai_dir.old-DATE, never deleted."""
+        src = os.path.abspath(os.path.expanduser(src))
+        if not self.is_cocoai(src):
+            return 1, f"{src} is not the cocoai project: it has no bridge/aichat_bridge.py"
+        dst = os.path.abspath(os.path.expanduser(self.s["cocoai_dir"]))
+        rs, rd = os.path.realpath(src), os.path.realpath(dst)
+        if rs == rd:
+            return 0, f"cocoai is already in {dst}"
+        if rd.startswith(rs + os.sep) or rs.startswith(rd + os.sep):
+            return 1, f"{src} and {dst} are inside one another: choose another folder"
+        stage = dst + ".partial"
+        shutil.rmtree(stage, ignore_errors=True)
+        say(f"copying cocoai from {src} to {dst}")
+        shutil.copytree(src, stage, symlinks=True,
+                        ignore=shutil.ignore_patterns("__pycache__", ".venv", "*.partial"))
+        if self.child.pid():
+            self.child.stop()
+        if os.path.lexists(dst):
+            old = f"{dst}.old-{time.strftime('%Y%m%d-%H%M%S')}"
+            os.replace(dst, old)
+            say(f"the cocoai that was there is kept as {old}")
+        os.replace(stage, dst)
+        return 0, f"cocoai copied to {dst}"
+
+    def bridge_packages(self, say):
+        """cocoai's requirements.txt (its own or the bridge's), if it has
+        one, installed into cocoai/.venv.  -> (rc, text or "")."""
+        top = os.path.expanduser(self.s["cocoai_dir"])
+        reqs = next((r for r in (os.path.join(top, "requirements.txt"),
+                                 os.path.join(top, "bridge", "requirements.txt"))
+                     if os.path.isfile(r)), None)
+        if not reqs:
+            return 0, ""
+        venv = os.path.join(top, ".venv")
+        if not os.access(os.path.join(venv, "bin", "python"), os.X_OK):
+            say(f"making the bridge's Python environment, {venv}")
+            rc, out = _stream(["python3", "-m", "venv", venv], say)
+            if rc != 0:
+                return 1, f"python3 -m venv failed ({out}): on Ubuntu, sudo apt install python3-venv"
+        say(f"installing the bridge's Python packages ({os.path.relpath(reqs, top)})")
+        rc, out = _stream([os.path.join(venv, "bin", "python"), "-m", "pip", "install",
+                           "--disable-pip-version-check", "-r", reqs], say)
+        if rc != 0:
+            return 1, f"pip could not install the bridge's packages: {out}"
+        return 0, "the bridge's Python packages installed"
+
+    def download_ollama(self, say):
+        """Ollama for Linux from ollama.com, unpacked into ~/.local/ollama
+        (its bin/ollama and the libraries beside it).  -> (rc, text)."""
+        arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64",
+                "arm64": "arm64"}.get(os.uname().machine)
+        if not arch:
+            return 1, f"Ollama has no Linux build for {os.uname().machine}"
+        stage = OLLAMA_HOME + ".partial"
+        tried = []
+        for ext, flag in ((".tar.zst", "--zstd"), (".tgz", "-z")):
+            if flag == "--zstd" and not shutil.which("zstd"):
+                continue
+            url = f"{OLLAMA_FILES}/ollama-linux-{arch}{ext}"
+            try:
+                r = urllib.request.urlopen(url, timeout=30)
+            except OSError as e:
+                tried.append(f"{url}: {e}")
+                continue
+            shutil.rmtree(stage, ignore_errors=True)
+            os.makedirs(stage)
+            say(f"downloading Ollama, {url}")
+            total = int(r.headers.get("Content-Length") or 0)
+            err = tempfile.TemporaryFile()
+            tar = subprocess.Popen(["tar", flag, "-xf", "-", "-C", stage],
+                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err)
+            got, step, broke = 0, 10, ""
+            try:
+                with r:
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        tar.stdin.write(chunk)
+                        got += len(chunk)
+                        if total and got * 100 // total >= step:
+                            say(f"Ollama: {got * 100 // total}% of {total // (1 << 20)} MB")
+                            step += 10
+            except OSError as e:
+                broke = str(e)
+            try:
+                tar.stdin.close()
+            except OSError:
+                pass
+            rc = tar.wait()
+            err.seek(0)
+            why = broke or err.read().decode(errors="replace").strip()
+            err.close()
+            if rc != 0 or broke or (total and got < total):
+                shutil.rmtree(stage, ignore_errors=True)
+                return 1, f"the Ollama download failed: {why or 'it was cut short'}"
+            break
+        else:
+            return 1, "could not download Ollama: " + ("; ".join(tried) or "no zstd or tar")
+        if not os.access(os.path.join(stage, "bin", "ollama"), os.X_OK):
+            shutil.rmtree(stage, ignore_errors=True)
+            return 1, "the Ollama download has no bin/ollama in it"
+        if os.path.lexists(OLLAMA_HOME):
+            old = f"{OLLAMA_HOME}.old-{time.strftime('%Y%m%d-%H%M%S')}"
+            os.replace(OLLAMA_HOME, old)
+            say(f"the {OLLAMA_HOME} that was there is kept as {old}")
+        os.replace(stage, OLLAMA_HOME)
+        return 0, f"Ollama installed in {OLLAMA_HOME}"
+
     def stop(self):
         said = []
         if self.child.pid():
@@ -570,3 +961,55 @@ class CoCoAIServer:
 def all_servers(conf):
     s = settings(conf)
     return [TNFSServer(s), CoCoAIServer(s)]
+
+
+def main(argv=None):
+    """coco install tnfs [--serve DIR] | coco install cocoai [FOLDER] [--model M]:
+    install() from a terminal, the settings read from and saved to the
+    program's own, as the window's Install… does."""
+    import argparse
+    import sys
+    import sdcore
+    ap = argparse.ArgumentParser(prog="coco install",
+                                 description="Install a server the Servers tab runs.")
+    sub = ap.add_subparsers(dest="what", required=True)
+    t = sub.add_parser("tnfs", help="build tnfsd from FujiNet's sources and set it up")
+    t.add_argument("--serve", metavar="DIR", help="the folder it serves (remembered; ~/FUJISD)")
+    c = sub.add_parser("cocoai", help="the CoCoAI server: cocoai, Ollama and a model")
+    c.add_argument("folder", nargs="?",
+                   help="the cocoai project's folder, copied to ~/cocoai "
+                        "(left out: keep the one installed)")
+    c.add_argument("--model", help="the model to download and run (remembered)")
+    m = sub.add_parser("cmoc", help=f"CMOC {CMOC_VERSION}, the 6809 C compiler, into ~/.local")
+    m.add_argument("--force", action="store_true", help="build it again even if there is a cmoc")
+    a = ap.parse_args(argv)
+    conf = sdcore.load_config()
+    s = settings(conf)
+    mine = conf.setdefault("servers", {})
+
+    def say(line):
+        print("  " + line, flush=True)
+    if a.what == "cmoc":
+        rc, out = install_cmoc(say, a.force)
+        print(out, file=sys.stdout if rc == 0 else sys.stderr)
+        return 0 if rc == 0 else 1
+    if a.what == "tnfs":
+        folder = os.path.abspath(os.path.expanduser(a.serve)) if a.serve else None
+        rc, out = TNFSServer(s).install(folder, say)
+        if rc == 0 and folder:
+            mine["tnfs_folder"] = folder
+    else:
+        rc, out = CoCoAIServer(s).install(a.folder, a.model, say)
+        if rc == 0:
+            if a.model:
+                mine["ai_model"] = a.model
+            if a.folder:
+                mine["cocoai_src"] = os.path.abspath(os.path.expanduser(a.folder))
+    if rc == 0:
+        sdcore.save_config(conf)
+    print(out, file=sys.stdout if rc == 0 else sys.stderr)
+    return 0 if rc == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

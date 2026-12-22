@@ -17,6 +17,7 @@
 //   $080000-$1FFFFF  the rest of 2 MB, with SETTINGS > MEMORY at 2 MB
 //   $200000-$207FFF  the 32 KB internal ROM, loaded off the card
 //   $208000-$20FFFF  the cartridge, up to 32 KB, loaded off the card
+//   $400000-$7FFFFF  the extended memory, 4 MB, through the port at $FF50
 //
 // CPU address map: the GIME's, see gime_mmu.v.  I/O as on a CoCo 2 --
 //   $FF00 PIA0, $FF20 PIA1, $FF40 the disk controller -- plus the GIME's
@@ -767,13 +768,14 @@ module coco3_top (
     wire [21:0] ldr_maddr = ldr_cart ? {7'b1000001, ldr_addr[14:0]}
                                      : {6'b000111, ldr_addr};
 
-    // Extended memory: 1 MB through the port at $FF50-$FF53, as on the CoCo 2
+    // Extended memory: 4 MB through the port at $FF50-$FF53, as on the CoCo 2
     // Nano, so its programs run here unchanged.  The bytes are the SDRAM's
-    // $300000-$3FFFFF -- above the 2 MB of RAM ($000000), the ROM ($200000)
-    // and the cartridge ($208000) -- and each access is one more turn at the
-    // request port below, after the loader and the CPU.
+    // upper half, $400000-$7FFFFF -- above the 2 MB of RAM ($000000), the ROM
+    // ($200000) and the cartridge ($208000) -- and each access is one more
+    // turn at the request port below, after the loader and the CPU.  (The
+    // SDRAM is 8 MB, so 4 MB is what a power of two leaves the port.)
     wire [7:0]  xmem_dout, xmem_wdata;
-    wire [19:0] xmem_addr;
+    wire [21:0] xmem_addr;
     wire        xmem_we, xmem_req;
     reg         xmem_ack;                  // pclk here, so its sync is spare
     reg  [7:0]  xmem_q;                    // the byte a fetch brought back
@@ -782,7 +784,7 @@ module coco3_top (
 `ifdef NO_XMEM
     // The 6309 edition leaves the port out for room: $FF50-$FF53 read 0 and
     // nothing ever asks the SDRAM for a turn.
-    assign xmem_dout = 8'd0; assign xmem_wdata = 8'd0; assign xmem_addr = 20'd0;
+    assign xmem_dout = 8'd0; assign xmem_wdata = 8'd0; assign xmem_addr = 22'd0;
     assign xmem_we = 1'b0;   assign xmem_req = 1'b0;
 `else
     xmem_port xport (
@@ -800,7 +802,7 @@ module coco3_top (
     reg         ldr_pend;
     reg  [21:0] ldr_q_addr;
     reg  [7:0]  ldr_q_data;
-    reg  [21:0] ram_addr;
+    reg  [22:0] ram_addr;            // the SDRAM's byte, all 8 MB
     reg  [7:0]  ram_din;
     reg         ram_we;
     reg         ram_req_tgl;
@@ -818,7 +820,7 @@ module coco3_top (
         if (!rst_n) begin
             cyc_start <= 1'b0; cpu_pend <= 1'b0; cpu_wait <= 1'b0;
             ldr_pend  <= 1'b0; ldr_q_addr <= 22'd0; ldr_q_data <= 8'd0;
-            ram_addr  <= 22'd0; ram_din <= 8'd0; ram_we <= 1'b0;
+            ram_addr  <= 23'd0; ram_din <= 8'd0; ram_we <= 1'b0;
             ram_req_tgl <= 1'b0; rq_cpu <= 1'b0; ram_q <= 8'hFF;
             ack_s1 <= 1'b0; ack_s2 <= 1'b0;
             xmem_ack <= 1'b0; xmem_q <= 8'd0; rq_xm <= 1'b0;
@@ -859,14 +861,14 @@ module coco3_top (
                 // Then start the next: the loader first, it never waits long.
                 if (ldr_pend && !(ldr_rom_we || ldr_we)) begin
                     ldr_pend    <= 1'b0;
-                    ram_addr    <= ldr_q_addr;
+                    ram_addr    <= {1'b0, ldr_q_addr};
                     ram_din     <= ldr_q_data;
                     ram_we      <= 1'b1;
                     ram_req_tgl <= ~ram_req_tgl;
                 end else if (cpu_pend && !rq_cpu) begin
                     cpu_pend    <= 1'b0;
                     rq_cpu      <= 1'b1;
-                    ram_addr    <= cpu_maddr;
+                    ram_addr    <= {1'b0, cpu_maddr};
                     ram_din     <= cpu_dout;
                     ram_we      <= !cpu_rnw && sel_ram;
                     ram_req_tgl <= ~ram_req_tgl;
@@ -877,7 +879,7 @@ module coco3_top (
                 end else if ((xmem_req != xmem_ack) && !rq_xm && !rq_cpu
                              && !cyc_start) begin
                     rq_xm       <= 1'b1;
-                    ram_addr    <= {2'b11, xmem_addr};
+                    ram_addr    <= {1'b1, xmem_addr};
                     ram_din     <= xmem_wdata;
                     ram_we      <= xmem_we;
                     ram_req_tgl <= ~ram_req_tgl;

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Extended memory: 1 MB of the Tang Nano 20K's SDRAM behind a port
+// Extended memory: 8 MB, all of the Tang Nano 20K's SDRAM, behind a port
 // ---------------------------------------------------------------------------
 // COCO2 NANO BASIC keeps its number arrays here (basic/src/vars.asm), so a
 // program has the whole of the CoCo's own RAM for itself.  Nothing else on a
@@ -7,12 +7,16 @@
 // I/O space the disk controller leaves alone ($FF40-$FF4B), and a real CoCo
 // has nothing there at all, which is how the ROM tells the two apart.
 //
-//   $FF50  address bits 19-16 (bits 7-4 read 0)
+//   $FF50  address bits 22-16 (bit 7 reads 0)
 //   $FF51  address bits 15-8
 //   $FF52  address bits 7-0; writing it fetches the byte there
 //   $FF53  the byte at the address.  A read gives the byte already fetched;
 //          a write stores it.  Either way the address then steps on by one
 //          and the byte there is fetched.
+//
+// The size can be read off the port: write $FF to $FF50 and read it back.
+// $7F here is 8 MB; the CoCo 3 core's 4 MB reads $3F, and the 1 MB of
+// firmware before 20261213 read $0F.  The address wraps at the top.
 //
 // So the CPU never waits.  The SDRAM answers in about 0.2 us (two clock
 // crossings and a 5-cycle access at 54 MHz); the closest two $FF53 accesses
@@ -37,7 +41,7 @@ module xmem_port (
     output wire [7:0]  dout,
 
     // to xmem_ram, held steady while the request is outstanding
-    output reg  [19:0] ram_addr,
+    output reg  [22:0] ram_addr,
     output reg  [7:0]  ram_din,
     output reg         ram_we,
     output reg         req_tgl,
@@ -45,26 +49,26 @@ module xmem_port (
     input  wire [7:0]  ram_dout        // ... valid once ack_tgl has crossed
 );
 
-    reg [19:0] addr;
+    reg [22:0] addr;
     reg [7:0]  data;                   // the byte at addr, fetched
     reg        busy, busy_we;
     reg        pend_w, pend_r;         // a write to make, a fetch to make
-    reg [19:0] pw_addr;
+    reg [22:0] pw_addr;
     reg [7:0]  pw_data;
     reg        ack1, ack2;
 
     assign dout = (a == 2'd3) ? data :
                   (a == 2'd2) ? addr[7:0] :
-                  (a == 2'd1) ? addr[15:8] : {4'd0, addr[19:16]};
+                  (a == 2'd1) ? addr[15:8] : {1'd0, addr[22:16]};
 
     wire cpu = sel && e_falling;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            addr <= 20'd0; data <= 8'd0;
+            addr <= 23'd0; data <= 8'd0;
             busy <= 1'b0; busy_we <= 1'b0; pend_w <= 1'b0; pend_r <= 1'b0;
-            pw_addr <= 20'd0; pw_data <= 8'd0;
-            ram_addr <= 20'd0; ram_din <= 8'd0; ram_we <= 1'b0; req_tgl <= 1'b0;
+            pw_addr <= 23'd0; pw_data <= 8'd0;
+            ram_addr <= 23'd0; ram_din <= 8'd0; ram_we <= 1'b0; req_tgl <= 1'b0;
             ack1 <= 1'b0; ack2 <= 1'b0;
         end else begin
             ack1 <= ack_tgl; ack2 <= ack1;
@@ -78,16 +82,16 @@ module xmem_port (
             if (cpu) begin
                 if (!rnw) begin
                     case (a)
-                    2'd0: addr[19:16] <= din[3:0];
+                    2'd0: addr[22:16] <= din[6:0];
                     2'd1: addr[15:8]  <= din;
                     2'd2: begin addr[7:0] <= din; pend_r <= 1'b1; end
                     2'd3: begin
                         pend_w <= 1'b1; pw_addr <= addr; pw_data <= din;
-                        addr <= addr + 20'd1; pend_r <= 1'b1;
+                        addr <= addr + 23'd1; pend_r <= 1'b1;
                     end
                     endcase
                 end else if (a == 2'd3) begin
-                    addr <= addr + 20'd1; pend_r <= 1'b1;
+                    addr <= addr + 23'd1; pend_r <= 1'b1;
                 end
             end else if (!busy) begin
                 // a write before the fetch that follows it
@@ -118,7 +122,7 @@ module xmem_ram #(
     input  wire        clk_sdram,      // 54 MHz, phase shifted for the device
     input  wire        rst_n,
 
-    input  wire [19:0] addr,
+    input  wire [22:0] addr,
     input  wire [7:0]  din,
     input  wire        we,
     input  wire        req_tgl,
@@ -189,7 +193,7 @@ module xmem_ram #(
                     ref_cnt    <= 12'd0;
                     st         <= S_RWAIT;
                 end else if (pending) begin
-                    sd_addr <= {3'd0, addr};
+                    sd_addr <= addr;
                     sd_din  <= din;
                     sd_rd   <= ~we;
                     sd_wr   <=  we;

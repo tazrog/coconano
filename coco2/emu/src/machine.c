@@ -21,7 +21,7 @@
  *   printer   as printer_rx.v: writes to $FF20 counted after a BUSY poll,
  *             each job filed as /PRINTS/PRINTnn.TXT; with FujiNet on, none
  *             (the FujiNet edition): PA1 and PB0 are its serial line (fujinet.c)
- *   memory    64K, and the Nano's 1 MB extended memory at $FF50-$FF53
+ *   memory    64K, and the Nano's 8 MB extended memory at $FF50-$FF53
  *
  * Time is counted in half cycles, so a cycle at double speed is one of them
  * and the picture keeps its timing, as the Nano's does: a line is 57 cycles
@@ -91,7 +91,7 @@ static int ca2_hi(struct pia *p, int port) { return (p->cr[port] & 0x38) == 0x38
 /* ---- the extended memory ---------------------------------------------------- */
 static uint8_t *xram;
 static uint32_t xaddr;
-#define XMASK 0xfffff
+#define XMASK 0x7fffff                     /* 8 MB, as the CoCo 2 core has */
 
 /* ===========================================================================
  * The tape
@@ -766,9 +766,10 @@ static void render(void) {
 		}
 		if (ag && gm == 7 && css && art) {     /* artifact colour: the five-pixel window */
 			static const int yt[5] = {0, 64, 128, 191, 255};
+			/* past either end of the line is the border, buff in the white set: luma, a 1 */
 			for (int x = 0; x < 256; x++) {
-				int d2 = x >= 2 ? bits[x - 2] : 0, d1 = x >= 1 ? bits[x - 1] : 0, on = bits[x];
-				int p1 = x < 255 ? bits[x + 1] : 0, p2 = x < 254 ? bits[x + 2] : 0;
+				int d2 = x >= 2 ? bits[x - 2] : 1, d1 = x >= 1 ? bits[x - 1] : 1, on = bits[x];
+				int p1 = x < 255 ? bits[x + 1] : 1, p2 = x < 254 ? bits[x + 2] : 1;
 				int l = yt[d1 + 2 * on + p1], t = (d2 + 2 * on + p2) - (2 * d1 + 2 * p1);
 				int flip = (x & 1) ^ (art == 1);
 				int aa = flip ? -t : t;

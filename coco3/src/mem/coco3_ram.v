@@ -77,7 +77,7 @@ module coco3_ram #(
     // --- CPU port (request from the pclk domain) ---------------------------
     // 21 bits: the 512K below $080000, the ROM and the cartridge above it
     // (see coco3_top's memory map)
-    input  wire [21:0] cpu_addr,
+    input  wire [22:0] cpu_addr,
     input  wire [7:0]  cpu_din,
     input  wire        cpu_we,
     input  wire        cpu_req_tgl,    // flip to request one access
@@ -194,7 +194,7 @@ module coco3_ram #(
                     sd_refresh <= 1'b1;
                     st         <= S_RWAIT;
                 end else if (cpu_pending) begin
-                    sd_addr <= {1'd0, cpu_addr};
+                    sd_addr <= cpu_addr;
                     sd_din  <= cpu_din;
                     sd_rd   <= ~cpu_we;
                     sd_wr   <=  cpu_we;

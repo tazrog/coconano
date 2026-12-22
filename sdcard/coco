@@ -11,6 +11,7 @@
 #   coco flash [--latest]      program the board (coco card --help: --flash ...)
 #   coco tnfs [--tnfs-host H]  sync a TNFS server's disks into the profile's DISKS
 #                              (--tnfs-push back; --tnfs-ls, --tnfs-mkdir, --tnfs-send)
+#   coco install tnfs|cocoai|cmoc  build and install a server the Servers tab runs
 #   coco help                  this
 set -euo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -37,6 +38,13 @@ coco -- the CoCo Nano program
                                --tnfs-push: send back the ones the CoCo saved to
                                --tnfs-ls [PATH], --tnfs-mkdir PATH: the server's folders
                                --tnfs-send FILE... --tnfs-to PATH [--tnfs-replace]
+  coco install tnfs [--serve DIR]
+                               build tnfsd from FujiNet's sources into ~/.local/bin,
+                               with a systemd user unit serving DIR (~/FUJISD), and start it
+  coco install cocoai [FOLDER] [--model NAME]
+                               the local AI: the cocoai project from FOLDER into ~/cocoai,
+                               Ollama into ~/.local/ollama, the model, then start it
+  coco install cmoc [--force]  CMOC, the 6809 C compiler for the AICHAT disk, into ~/.local/bin
   coco help                    this; coco card --help for every option
 EOF
 }
@@ -74,6 +82,11 @@ pico)
 tnfs)
 	shift
 	exec python3 "$PROG" --cli --tnfs "$@"
+	;;
+install)
+	shift
+	cd "$HERE"
+	exec python3 "$HERE/servers.py" "$@"
 	;;
 --cli)
 	shift

@@ -23,6 +23,13 @@ import zlib
 
 COLS = 51                     # the text columns (defs.asm)
 COCO3 = os.environ.get('LEDGER_COCO3') == '1'
+# LEDGER_PORT=1: the CoCo 3 edition on a CoCo 3 Nano, with the Nano's port
+# (4 MB) beside the 512K; LEDGER_XMEM1=1: the port's 1 MB of firmware from
+# before 13 December 2026; LEDGER_NANODOS=1: COCO2 NANO BASIC and NANO DOS
+# for every test (no Microsoft ROMs needed)
+PORT = os.environ.get('LEDGER_PORT') == '1'
+XMEM1 = os.environ.get('LEDGER_XMEM1') == '1'
+NANODOS = os.environ.get('LEDGER_NANODOS') == '1'
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', 'coco2')
 B = os.path.join(ROOT, 'basic')
@@ -72,23 +79,27 @@ CAPS = '\x0e'
 
 
 class Ledger:
-    def __init__(self, dsk, drives=(), nanodos=False, extra=(), coco3=None):
+    def __init__(self, dsk, drives=(), nanodos=False, extra=(), coco3=None, dw=()):
         """dsk: the disk in drive 0 (written back when it closes); drives:
-        more disks for 1, 2 ...; nanodos: COCO2 NANO BASIC and NANO DOS
+        more disks for 1, 2 ...; dw: disks behind a Becker port, DriveWire's
+        #0, #1 ... (the FujiNet Fast edition); nanodos: COCO2 NANO BASIC and NANO DOS
         instead of Microsoft's; coco3: the CoCo 3 edition"""
         self.coco3 = COCO3 if coco3 is None else coco3
+        nanodos = nanodos or NANODOS
         extra = list(extra)
         self.yfile = None
-        if self.coco3 and '-Y' in extra:
+        if self.coco3 and not PORT and '-Y' in extra:
             self.yfile = extra[extra.index('-Y') + 1]
         args = [os.path.join(B, 'tools', 'cocomini'), '-G', os.path.join(ROOT, 'src', 'video', 'charrom.hex'),
-                '-u'] + (['-3'] if self.coco3 else ['-X'])
+                '-u'] + (['-3'] if self.coco3 else []) + (['-X'] if PORT or not self.coco3 else []) + (['-1'] if XMEM1 else [])
         if nanodos:
             args += ['-c', os.path.join(B, 'build', 'disknano.rom')]
         else:
             args += ['-c', os.path.join(B, 'build', 'disk11.rom')]
         for d in (dsk,) + tuple(drives):
             args += ['-D', d]
+        for d in dw:
+            args += ['-B', d]
         args += ['-k', 'RUN"LEDGER3"\\r' if self.coco3 else 'RUN"LEDGER"\\r'] + extra
         args.append(os.path.join(B, 'build', 'nanobasic.rom' if nanodos else 'ref16k.rom'))
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

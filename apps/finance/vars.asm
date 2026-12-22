@@ -124,8 +124,8 @@ paydirty rmb    1
 loaderr rmb     1
 ydirty  rmb     128
 ydrv    rmb     128
-drvok   rmb     4
-drvbak  rmb     4               ; the drive holds a backup (FINBAK.DAT)
+drvok   rmb     8               ; (4-7: FujiNet's #0-#3; drvbak follows it: scanall clears both)
+drvbak  rmb     8               ; the drive holds a backup (FINBAK.DAT)
 byr     rmb     128             ; the years whose files a backup drive has
 bkmode  rmb     1               ; saveall is making a backup, to bkdrv
 bkdrv   rmb     1
@@ -137,6 +137,9 @@ lvdate  rmb     2
 catdrv  rmb     1
 paydrv  rmb     1
 datadrv rmb     1
+hisaved rmb     1               ; (CoCo 2) $E000-$FEFF is kept in XB_SCR
+ndrv    rmb     1               ; drives looked through: 4, or 8 with FujiNet's
+dwdead  rmb     1               ; FujiNet did not answer at all: not asked again
 REC     rmb     RECLEN
 PAYB    rmb     PAYLEN
 PNAME   rmb     NAMELEN+2
@@ -444,9 +447,14 @@ bt_bud  rmb     4
 bt_mon  rmb     4
 bt_ytd  rmb     4
 
+xbsrta  rmb     1               ; the sort buffers' banks (xmsize)
+xbsrtb  rmb     1
+maxrec  rmb     2               ; the most entries the memory holds
+maxsort rmb     2               ; the most entries a list sorts
  ifdef COCO3
 ; --- the CoCo 3 edition ------------------------------------------------------------
 srbuf   rmb     8               ; an entry, for sumrange
+xport   rmb     1               ; the CoCo 3 edition: not 0 with the Nano's port
 xa0     rmb     1               ; the extended memory's address (xmem3.asm)
 xa1     rmb     1
 xa2     rmb     1

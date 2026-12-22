@@ -43,6 +43,9 @@ start   orcc    #$50            ; the machine to itself: no interrupts,
         sta     $0109           ;   one at the end of each command on a real
         ldx     #nmiret         ;   CoCo; Disk BASIC's own answer to it is
         stx     $010A           ;   not there any more)
+ ifndef COCO3
+        jsr     hisave          ; (the RAM under $E000-$FEFF, kept)
+ endc
         ldx     #VARS           ; (the board's RAM is not zero)
 st0     clr     ,x+
         cmpx    #VARSEND
@@ -58,7 +61,11 @@ st0     clr     ,x+
         bcc     st1
         ldx     #s_noxm
         jsr     fatal
-st1     sta     $FFD9           ; a Nano: double speed
+st1
+ ifndef COCO3
+        inc     hisaved         ; (there is a port: the copy is good)
+ endc
+        sta     $FFD9           ; a Nano: double speed
         lda     #1
         jsr     ttl
         ldx     #s_load
@@ -756,7 +763,14 @@ qt1     ldx     #s_qsure
 qt2     ldx     #s_qquit
         jsr     ask
         bcs     qt9
-quitnow clr     DSKREG          ; BASIC started afresh (cold: Disk BASIC
+quitnow
+ ifndef COCO3
+        tst     hisaved         ; $E000-$FEFF as the ledger found it: a
+        beq     qn0             ;   16 KB cartridge such as FujiDOS keeps
+        jsr     hirest          ;   its top half there, in RAM
+qn0
+ endc
+        clr     DSKREG          ; BASIC started afresh (cold: Disk BASIC
  ifdef COCO3
         ldx     #mmu0           ; (a CoCo 3: its memory as BASIC had it;
         ldu     #$FFA0          ;   the reset puts the rest back)
@@ -1475,8 +1489,32 @@ lowend
 highend
  ifndef COCO3
         org     $C000           ; (past $BFF0-$BFFF: the vectors in all-RAM)
+ ifndef COCO3
+; hisave: the RAM at $E000-$FEFF -- the top half of a 16 KB cartridge
+; (FujiDOS), which the ledger's variables cover -- to the extended memory,
+; before anything is written there; hirest puts it back, for quitnow
+hisave  lda     #XB_SCR
+        ldx     #HISAVE
+        jsr     xset
+        ldx     #$E000
+hs1     lda     ,x+
+        sta     XMD
+        cmpx    #$FF00
+        blo     hs1
+        rts
+hirest  lda     #XB_SCR
+        ldx     #HISAVE
+        jsr     xset
+        ldx     #$E000
+hr1     lda     XMD
+        sta     ,x+
+        cmpx    #$FF00
+        blo     hr1
+        rts
+ endc
  endc
         include "backup.asm"
+        include "dwio.asm"
         include "payrep.asm"
 progend                         ; (the variables straight after it)
         include "vars.asm"

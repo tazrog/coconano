@@ -5,6 +5,7 @@
 #   ./install.sh            install (or update after moving this folder)
 #   ./install.sh --remove   take it out again
 #   ./install.sh --no-udev  without the board's udev rule
+#   ./install.sh --no-cmoc  without building CMOC
 #
 # Nothing is copied: the menu entry points at this folder, so the program can
 # be updated in place.  Run it again if the folder moves.
@@ -20,6 +21,11 @@
 # reach the board without sudo and frees the JTAG interface from the
 # ftdi_sio driver, so flashing never needs unbind-ftdi.sh.  It needs sudo
 # (your password); it is skipped if the same rule is already there.
+#
+# And it builds CMOC, the 6809 C compiler the CoCo's AICHAT disk is built
+# with, into ~/.local/bin (coco install cmoc), when there is no cmoc yet:
+# downloaded from sarrazip.com, its SHA-256 checked, configure, make, make
+# install.  It needs lwtools (lwasm, lwlink), make and g++.
 
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,7 +36,13 @@ COCO="$BIN/coco"                               # the terminal command
 OLD_DESKTOP="$APPS/coco2-sdcard.desktop"     # the entry from before the rename (Nano SD Card)
 
 NOUDEV=0
-[[ "${1:-}" == "--no-udev" ]] && NOUDEV=1
+NOCMOC=0
+for arg in "$@"; do
+    case "$arg" in
+    --no-udev) NOUDEV=1 ;;
+    --no-cmoc) NOCMOC=1 ;;
+    esac
+done
 
 if [[ "${1:-}" == "--remove" ]]; then
     rm -f "$DESKTOP" "$OLD_DESKTOP"
@@ -95,6 +107,18 @@ else
     esac
 fi
 echo "Find \"CoCo Nano\" in the application menu, or type: coco"
+
+# --- CMOC, for building the AICHAT disk --------------------------------------
+if (( ! NOCMOC )); then
+    if command -v cmoc >/dev/null || [[ -x "$BIN/cmoc" ]]; then
+        echo "cmoc is already installed"
+    else
+        echo
+        echo "Building CMOC (the 6809 C compiler for the AICHAT disk) into $BIN: a few minutes"
+        (cd "$HERE" && python3 servers.py cmoc) \
+            || echo "CMOC was not installed (see above). Later: coco install cmoc   (or ./install.sh again)"
+    fi
+fi
 
 # --- the board's udev rule ---------------------------------------------------
 # this folder's copy first, then the project's

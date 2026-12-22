@@ -575,7 +575,7 @@ d_doh3  deca
         lbne    d_doh1
         puls    x,pc
 d_dkts  jsr     GETBYT                  ; drive
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         stb     DCDRV
         jsr     COMBYT                  ; track
@@ -595,7 +595,7 @@ d_dkts  jsr     GETBYT                  ; drive
 ; drive (or "to" left out), the disks are changed between tracks: the
 ; machine asks for each one.
 DBACKUP jsr     GETBYT
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         stb     G.TMP
         stb     G.TMP+1
@@ -604,7 +604,7 @@ DBACKUP jsr     GETBYT
         lbne    d_bk1
         jsr     GETNCH
         jsr     GETBYT
-        cmpb    #3
+        cmpb    #7
         lbhi    FCERR
         stb     G.TMP+1
 d_bk1   clr     G.TMP+2                 ; the track
@@ -668,9 +668,17 @@ d_bkdst fcc     "INSERT DESTINATION DISKETTE AND"
         fcc     "PRESS 'ENTER'"
         fcb     0
 
-; --- DOS: boot from the disk in drive 0 --------------------------------------------------
-; Track 34 into $2600; if it starts "OS" it runs from $2602 (OS-9's boot)
+; --- DOS [n]: boot from the disk in drive n, 0 if none given ---------------------------
+; Track 34 into $2600; if it starts "OS" it runs from $2602 (OS-9's boot).
+; DOS 4 boots the FujiNet's first slot.
 DOS     clr     DCDRV
+        jsr     GETCCH
+        lbeq    d_ds0
+        jsr     GETBYT
+        cmpb    #7
+        lbhi    FCERR
+        stb     DCDRV
+d_ds0
         ldx     #$2600
         ldb     #1
 d_ds1   lda     #34

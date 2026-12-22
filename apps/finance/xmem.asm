@@ -10,7 +10,7 @@
 
  ifndef COCO3
 ; xmtest: carry clear if the Nano's port is there (the address steps on
-; when $FF53 is read)
+; when $FF53 is read); then xmsize says where the sort buffers go
 xmtest  lda     #$20
         XS1A       
         sta     XM2
@@ -22,10 +22,37 @@ xmtest  lda     #$20
         lda     XM2
         cmpa    #$22
         bne     xmt9
+        jsr     xmsize
         andcc   #$FE
         rts
 xmt9    orcc    #1
         rts
+ endc
+
+; xmsize: with 2 MB or more behind the port (its high address byte keeps 5
+; bits or more), the sort buffers above the first megabyte and 65,535
+; entries; with 1 MB, those of old.  The port left at 0.
+xmsize  lda     #$FF
+        sta     XM0
+        lda     XM0             ; only the bits there are: $7F 8 MB, $3F 4 MB, $0F 1 MB
+        clr     XM0
+        cmpa    #$1F
+        blo     xms1
+        lda     #XB_SRTA
+        ldb     #XB_SRTB
+        ldx     #MAXREC
+        stx     maxsort
+        bra     xms2
+xms1    ldx     #MAXSRT1
+        stx     maxsort
+        lda     #XB_SRA1
+        ldb     #XB_SRB1
+        ldx     #MAXREC1
+xms2    sta     xbsrta
+        stb     xbsrtb
+        stx     maxrec
+        rts
+ ifndef COCO3
 
 ; xset: the port to bank A, address X (the fetch starts)
 xset    XS0A       
@@ -265,7 +292,7 @@ recaddr pshs    d
 ; insrec: REC in its place by date; D its number; carry set if full
 insrec  pshs    x
         ldd     nrec
-        cmpd    #MAXREC
+        cmpd    maxrec
         bhs     ir9
         ldd     REC+R_DATE
         jsr     ubound

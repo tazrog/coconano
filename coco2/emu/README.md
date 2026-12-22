@@ -213,7 +213,7 @@ It runs the Nano's machine, from `basic/tools/cocomini.c` and the Nano's RTL:
 - the virtual printer, decoded as `printer_rx.v` decodes it;
 - FujiNet on the bit-banger, as the FujiNet edition has it, bit-timed in the
   CoCo's cycles (above);
-- the 1 MB extended memory at `$FF50-$FF53`;
+- the 8 MB extended memory at `$FF50-$FF53`;
 - the keyboard as the Pico bridge makes it, from `tools/pico/coco_kbd.c`'s own
   tables, with its strokes timed in the CoCo's own time.
 

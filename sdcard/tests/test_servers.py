@@ -264,6 +264,116 @@ nocoai = servers.CoCoAIServer(servers.settings({"servers": {"cocoai_dir": os.pat
 check(nocoai.build_disk("1.2.3.4:5", [d1])[0] == 1, "no cocoai project: nothing built")
 
 import shutil  # noqa: E402
+import tarfile  # noqa: E402
+
+# --- Install…: tnfsd built from (stand-in) spectranet sources ----------------
+servers.LOCAL_BIN = os.path.join(tmp, "localbin")
+servers.SRC_DIR = os.path.join(tmp, "src")
+servers.UNIT_DIR = os.path.join(tmp, "systemd-user")
+# git clone URL DEST: a tnfs/tnfsd whose make makes bin/tnfsd; git pull: fine
+script("git", f"""#!/bin/sh
+echo "$@" >> {tmp}/git.calls
+[ "$1" = -C ] && exit 0
+for d; do :; done
+mkdir -p "$d/tnfs/tnfsd" "$d/.git"
+printf 'all:\\n\\t@[ "$(OS)" = LINUX ] || exit 3\\n\\tprintf "#!/bin/sh\\\\nsleep 60\\\\n" > bin/tnfsd\\nclean:\\n\\trm -f bin/tnfsd\\n' > "$d/tnfs/tnfsd/Makefile"
+""")
+os.remove(os.path.join(bin_, "tnfsd"))          # not on PATH: the build is what puts it there
+served = os.path.join(tmp, "new served")
+t = servers.TNFSServer(servers.settings(conf))
+check(t.status().state == "missing", "before Install…: Not installed")
+lines = []
+rc, out = t.install(served, lines.append)
+prog = os.path.join(servers.LOCAL_BIN, "tnfsd")
+check(rc == 0 and os.access(prog, os.X_OK), f"Install… builds tnfsd into ~/.local/bin ({out})")
+check(os.path.isdir(served), "and makes the folder it serves")
+unit = open(os.path.join(servers.UNIT_DIR, "tnfsd.service")).read()
+check(f'ExecStart="{prog}" "{served}"' in unit and "WantedBy=default.target" in unit,
+      "and writes a user unit serving it, quoted for a space")
+check("clone --depth 1 " + servers.SPECTRANET_GIT in open(os.path.join(tmp, "git.calls")).read(),
+      "from FujiNet's spectranet repository")
+check(t.status().state == "running", "and starts it")
+rc, out = t.install(None, lines.append)
+check(rc == 0 and "-C" in open(os.path.join(tmp, "git.calls")).read().split("\n")[-2],
+      f"run again it pulls and rebuilds ({out})")
+t.stop()
+nogit = dict(os.environ)
+os.environ["PATH"] = os.path.join(tmp, "empty")
+check(t.install()[0] == 1 and "git" in t.install()[1], "with no git or make it says what is missing")
+os.environ["PATH"] = nogit["PATH"]
+
+# --- Install…: the CoCoAI server, the whole local AI ------------------------
+servers.OLLAMA_HOME = os.path.join(tmp, "ollama-home")
+dl = os.path.join(tmp, "download")
+os.makedirs(os.path.join(dl, "pkg", "bin"))
+shutil.move(os.path.join(bin_, "ollama"), os.path.join(dl, "pkg", "bin", "ollama"))
+arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(os.uname().machine, "amd64")
+with tarfile.open(os.path.join(dl, f"ollama-linux-{arch}.tgz"), "w:gz") as tf:
+    tf.add(os.path.join(dl, "pkg", "bin"), "bin")
+servers.OLLAMA_FILES = "file://" + dl           # no .tar.zst there: the .tgz is used
+src = os.path.join(tmp, "cocoai-src")
+shutil.copytree(cocoai, src)
+newhome = os.path.join(tmp, "home-cocoai")
+os.makedirs(newhome)
+open(os.path.join(newhome, "mine.txt"), "w").write("keep me")
+iconf = {"servers": dict(aconf["servers"], cocoai_dir=newhome)}
+a = servers.CoCoAIServer(servers.settings(iconf))
+check(not a.ollama(), "before Install…: no Ollama")
+check(a.install(os.path.join(tmp, "DISKS"))[0] == 1, "a folder that is not cocoai is refused")
+lines = []
+rc, out = a.install(src, "gemma2:2b", lines.append)
+check(rc == 0 and a.is_cocoai(newhome), f"Install… copies cocoai in ({out})")
+olds = [d for d in os.listdir(tmp) if d.startswith("home-cocoai.old-")]
+check(olds and open(os.path.join(tmp, olds[0], "mine.txt")).read() == "keep me",
+      "the one there before is kept as .old-DATE")
+check(os.access(os.path.join(servers.OLLAMA_HOME, "bin", "ollama"), os.X_OK),
+      "Ollama is downloaded and unpacked into ~/.local/ollama")
+check(open(os.path.join(tmp, "pulled")).read() == "gemma2:2b", "the model is pulled")
+st = a.status()
+check(st.state == "running" and ("Model", "gemma2:2b") in st.extra,
+      "and the server runs on it")
+rc, out = a.install(None, "llama3.2:3b", lines.append)
+check(rc == 0 and "already there" in out and a.status().state == "running",
+      f"run again with a model Ollama has: nothing downloaded, restarted on it ({out})")
+a.stop()
+
+# --- CMOC, from a stand-in source release -----------------------------------
+import hashlib  # noqa: E402
+import io  # noqa: E402
+servers.LOCAL_PREFIX = os.path.join(tmp, "prefix")
+rel = os.path.join(tmp, "cmocrel", f"cmoc-{servers.CMOC_VERSION}")
+os.makedirs(rel)
+with open(os.path.join(rel, "configure"), "w") as f:
+    f.write("#!/bin/sh\necho \"$1\" > prefix.txt\n")
+os.chmod(os.path.join(rel, "configure"), 0o755)
+with open(os.path.join(rel, "Makefile"), "w") as f:
+    f.write("all:\n\tprintf '#!/bin/sh\\necho cmoc\\n' > cmoc\n"
+            "install:\n\tP=$$(sed 's/--prefix=//' prefix.txt); mkdir -p $$P/bin; "
+            "cp cmoc $$P/bin/cmoc; chmod +x $$P/bin/cmoc\n")
+buf = io.BytesIO()
+with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+    tf.add(rel, os.path.basename(rel))
+tgz = os.path.join(tmp, "cmoc.tgz")
+open(tgz, "wb").write(buf.getvalue())
+servers.CMOC_URL = "file://" + tgz
+for t in ("lwasm", "lwlink"):
+    script(t, "#!/bin/sh\n")
+real_sha = servers.CMOC_SHA256
+servers.CMOC_SHA256 = "0" * 64
+rc, out = servers.install_cmoc()
+check(rc == 1 and "SHA-256" in out and not os.path.exists(os.path.join(servers.SRC_DIR,
+      f"cmoc-{servers.CMOC_VERSION}")), "a CMOC download that is not the expected file: nothing built")
+servers.CMOC_SHA256 = hashlib.sha256(buf.getvalue()).hexdigest()
+lines = []
+rc, out = servers.install_cmoc(lines.append)
+check(rc == 0 and os.access(os.path.join(servers.LOCAL_PREFIX, "bin", "cmoc"), os.X_OK),
+      f"CMOC: configure --prefix=~/.local, make, make install ({out})")
+servers.LOCAL_BIN = os.path.join(servers.LOCAL_PREFIX, "bin")
+check(servers.install_cmoc()[1].startswith("cmoc already installed"), "a cmoc there already: skipped")
+os.remove(os.path.join(bin_, "lwlink"))
+check("lwtools" in servers.install_cmoc(force=True)[1], "with no lwtools it says so")
+servers.CMOC_SHA256 = real_sha
+
 shutil.rmtree(tmp, ignore_errors=True)
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
 sys.exit(1 if fails else 0)

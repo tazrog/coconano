@@ -42,7 +42,7 @@
     tested stages</b> before you order a board at all. How to use the finished machine is in the companion
     <b>Operator's Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261115.04b &nbsp;·&nbsp; board REV 7 2026-12-10 &nbsp;·&nbsp; manual 11 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261213.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -89,7 +89,7 @@ headphone jack, a microSD card slot, a <b>DISPLAY</b> button, and a socket for
 an <b>ESP32-DevKitC running FujiNet</b>: WiFi, network disks and FujiNet's
 clock and printer, through the CoCo's serial port. It is laid out on one rule: <b>cables go in at the back, hands
 reach in at the front.</b> One USB-C cable powers all of it, and a printed
-case in two halves closes round it.</p>
+case in three parts snaps round it.</p>
 
 <figure class="render">
   <img src="img/case_3d_closed.png" alt="">
@@ -121,8 +121,7 @@ ROM at all.</p>
       directory, so a blank file becomes a usable blank disk, but a used disk
       keeps its old sector contents.</li>
   <li><b><code>CSAVE</code> cannot name its own tape.</b> It records into a
-      pre-made scratch tape and stays there; rename it from the menu or on a
-      PC.</li>
+      pre-made scratch tape and stays there; rename it on a PC.</li>
 </ul>
 
 <h3 class="sec" id="s-spec">Specifications</h3>
@@ -135,7 +134,7 @@ and power; what is different about it is in
 <table class="two">
   <tr><td>CPU</td><td>MC6809E, the project's own cycle-accurate core, 0.89 MHz — or double-rate by speed poke</td></tr>
   <tr><td>RAM</td><td>64 KB</td></tr>
-  <tr><td>Extended memory</td><td>1 MB more, outside the 6809's 64 KB, through a port at <code>$FF50</code>–<code>$FF53</code>; see <a class="xref" href="#s-xmem"></a></td></tr>
+  <tr><td>Extended memory</td><td>8 MB more on the CoCo&nbsp;2 (4 MB on the CoCo&nbsp;3, which keeps its own 2 MB in the same chip), outside the 6809's 64 KB, through a port at <code>$FF50</code>–<code>$FF53</code>; see <a class="xref" href="#s-xmem"></a></td></tr>
   <tr><td>ROM</td><td>None built in. Read from the microSD card at power-up</td></tr>
   <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact color</td></tr>
   <tr><td>Video out</td><td>HDMI, 720×480p59.94 (NTSC) or 720×576p50 (PAL). PC MONITOR mode: DVI 640×480 at 60 Hz, with the picture pillarboxed by the machine. The DISPLAY button steps through the four</td></tr>
@@ -149,7 +148,7 @@ and power; what is different about it is in
   <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
   <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers — see the <b>FujiNet Build &amp; Wiring Guide</b>. Or <b>FujiNet Fast</b>, the same FujiNet on the FujiNet Fast edition's Becker port at 1,000,000 baud (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
   <tr><td>Board</td><td>REV 7: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
-  <tr><td>Case</td><td>Printed in two halves, top and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), a stepped join, five M3 × 16 countersunk screws from underneath</td></tr>
+  <tr><td>Case</td><td>Printed in three parts, top, back panel and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), snapped together, one M3 × 16 countersunk screw from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
 </table>
 
@@ -222,8 +221,8 @@ footprints were drawn around.</p>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
   <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/coconano_case/coconano_case.stl</code> and <code>coconano_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
-  <tr><td>5</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
-  <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end is clamped between the halves in the case's left-hand bay, its socket in the back wall. The case is cut for a female end about 12 × 6.5 × 22 mm — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
+  <tr><td>1</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
+  <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end slides into a tunnel on the back panel, in the case's left-hand bay, its socket in the back. The case is cut for a flat-oval female end 11.2 × 5.6 mm and 16 mm long, with a flat 7.6 × 3.8 mm collar behind it — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
 </table>
 
 <h4>Optional</h4>
@@ -304,18 +303,17 @@ with its micro-USB at the left-hand edge and its antenna toward the middle of
 the board, where neither the ground pour nor any track runs under it. Its
 diode and the speed jumper's resistors lie flat underneath it, as DISPLAY does
 under the Nano; JP1, the speed jumper, is just east of it, where a finger
-reaches it. The mounting hole that was in this corner on REV 6, H3, moved east
-of the module.</p>
+reaches it. The mounting hole H3 is just east of the module.</p>
 
 <p><b>The Tang Nano's USB-C faces the front</b>, because HDMI is at its other
 end and only one end can be on the rear edge. The right-angle end of a short
 90° USB-C extension goes in there, its cable leaving west; the cable runs west
 in front of the Pico and into a bay on the left of the case, where the
-extension's female end is clamped with its socket in the case's rear wall,
+extension's female end sits in a tunnel with its socket in the case's back panel,
 in line with the other connectors. The board keeps 12 mm in front of the Nano's USB-C clear for the plug, and says so on the
 silkscreen.</p>
 
-<p>Five plated M3 holes, all on ground, hold the board in its case. The back of
+<p>Five plated M3 holes, all on ground: the middle one (H2) takes the case's one screw, and the board rests on plain standoffs at the other four. The back of
 the board carries the name, <code>PCB REV 7 2026-12-10</code>, and a map of the
 connectors.</p>
 
@@ -386,7 +384,7 @@ copper, HASL finish, any solder mask colour.</p>
   <li><b>A multimeter with a continuity buzzer.</b> Not optional — see <a class="xref" href="#s-before"></a></li>
   <li>Desoldering braid, for the mistake you will make on the DIN sockets</li>
   <li>Calipers, for the one measurement in <a class="xref" href="#s-before"></a></li>
-  <li>A Phillips or hex driver for the case's five M3 screws</li>
+  <li>A Phillips or hex driver for the case's M3 screw</li>
 </ul>
 
 <h3 class="sec" id="s-assembly">Assembly, step by step</h3>
@@ -625,110 +623,124 @@ jumper, and everything else on the board runs from the Nano's 3.3 V.</p>
 
 <h3 class="sec" id="s-case">The case</h3>
 
-<p>The case is in <b>two halves, top and bottom</b>, 121.0 × 105.8 × 32.1 mm closed, tight
-to the board on three sides, with a close-fitting window for every connector and two groups of
-vent slots in the top toward the back, one over each half, the slots running
-side to side. On the left it runs 15.2 mm (0.6 in) past the board: a
-<b>bay for the power socket</b>, where the female end of the USB-C extension is
-clamped between the halves, its socket in the back wall. The two
-halves screw together <b>from underneath</b>, as a real CoCo 2's do, so the top
-stays clean.</p>
+<p>The case is in <b>three parts</b>: a <b>top</b>, a <b>back panel</b> and a
+<b>bottom</b>, 121.0 × 105.8 × 32.1 mm closed, tight to the board, with a
+close-fitting window for every connector and two groups of vent slots in the
+top toward the back, the slots running side to side. On the left it runs
+15.2 mm (0.6 in) past the board: a <b>bay for the power socket</b>. The parts
+<b>snap together</b>, and every snap is inside, so from outside the case is
+smooth; one screw in the middle of the bottom holds it all.</p>
 
-<p>The case is drawn for the <b>REV 7</b> board: same outline and holes as
-REV 6, except H3, which moved, and the case's post over it with it. For a
-REV 6 board, check that post against your board's H3 before printing.</p>
+<p>The case is drawn for the <b>REV 7</b> board. A REV 6 board has the same
+outline and holes except H3, the front-left mounting hole: check the bottom's
+standoff under it against your board before printing.</p>
 
 <table class="keep two">
-  <tr><td><code>hardware/coconano_case/coconano_case.stl</code></td><td>The bottom half, 10.6 mm tall (17.6 mm at the joystick sockets). Print it floor down</td></tr>
-  <tr><td><code>hardware/coconano_case/coconano_lid.stl</code></td><td>The top half, 21.5 mm tall. It is written upside down: print it as it comes, top on the bed</td></tr>
+  <tr><td><code>hardware/coconano_case/coconano_lid.stl</code></td><td>The top: the top, front, left and right walls, all the way down. It is written upside down: print it as it comes, top on the bed</td></tr>
+  <tr><td><code>hardware/coconano_case/coconano_back.stl</code></td><td>The back panel, with every rear window and the power socket's tunnel. It is written flat, outside face down: print it as it comes, so the outside is the smooth bed side</td></tr>
+  <tr><td><code>hardware/coconano_case/coconano_case.stl</code></td><td>The bottom: a 2 mm plate with the standoffs. Print it flat</td></tr>
 </table>
-<p>PETG or PLA, 0.2 mm layers, <b>no supports</b>, for both.</p>
+<p>PLA, 0.2 mm layers, <b>no supports</b>, for all three: every overhang is 45°
+or a short bridge, and every snap bends along the layers, not across them.</p>
 
 <figure class="render">
   <img src="img/case_3d_exploded.png" alt="">
-  <figcaption>The top half lifted off. The two halves meet in the middle of
-  each port's window, so the board drops into the bottom half with its
-  sockets, jack and buttons sitting in the lower halves of their windows, and
-  the top half closes over them.</figcaption>
+  <figcaption>The top lifted off. The back panel stands over the rear
+  connectors, and the bottom, under the board, locks its lower edge.</figcaption>
 </figure>
 
 <table class="keep two">
   <tr><th>Wall</th><th>Windows, left to right as seen from the front</th></tr>
-  <tr><td>Back</td><td>USB-C power socket, the extension's female end (12.8 × 7.2 mm), in the bay · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
-  <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm)</td></tr>
+  <tr><td>Back panel</td><td>USB-C power socket, the extension's female end, in the bay (a 9.8 × 4.2 mm oval lip) · Pico micro-USB, the keyboard (10 × 4.8 mm) · Tang Nano HDMI (17 × 8 mm), with DISPLAY's 5.5 mm hole under it · JOY LEFT · JOY RIGHT (15.6 mm round)</td></tr>
+  <tr><td>Right</td><td>PHONES (7.5 mm round) · the microSD card, in a finger dimple (13 × 4 mm), with a hood over its socket inside</td></tr>
   <tr><td>Left</td><td>— (no openings)</td></tr>
   <tr><td>Front</td><td>— (no openings)</td></tr>
 </table>
 
-<p><b>The split.</b> The halves meet 3 mm above the board all round. That
-line runs through the middle of the USB-C socket's window, PHONES, the microSD
-card's window and both buttons' holes. At each joystick socket it steps up
-to the socket's centre, 10 mm above the board: the bottom half rises there as
-a tab with the lower half of the ring cut in it, and the top half has a notch
-to match. The HDMI window sits wholly in the top half, because it is stacked
-over DISPLAY's hole, whose split its column has to share; the keyboard window
-is kept wholly in the top half too. Neither socket reaches into the wall, so
-the top half comes down past them.</p>
+<p><b>How the parts hold.</b> The bottom sits up inside the foot of the
+top's walls, which are thinned from inside there, so the plate's edge stops
+against a step and its underside is flush with the walls. Small ridges round
+the plate's edge click into grooves inside the walls. The back panel slides
+on to the back of the top, over the rear connectors, and a fin on its inside
+at each end clicks into a groove in the top's left and right walls; the
+bottom then goes under the panel, and a rib along its back edge sits in a
+groove under the panel, so the panel cannot come off while the bottom is on.
+Every snap has 45° faces both ways, so the parts pull apart by hand.</p>
 
-<p><b>The power socket.</b> The extension's female end lies at the back of the
-bay with its centre on the split line, so the halves clamp it: a solid block
-under it in the bottom half and one over it in the top half, each with half
-the pocket and two small crush ribs that grip the housing, and a shoulder
-behind it, so pushing a plug in pushes the housing against plastic, not
-against the clamp's grip.</p>
+<p><b>The screw.</b> One <b>M3 × 16 countersunk</b>, up through the bottom at
+the board's middle hole (H2), through the board, into a post that comes down
+from the top. It clamps the board between its standoff and the post, and
+holds the three parts together. The board also rests on plain standoffs at
+the other four holes.</p>
 
-<p>Where a plug has to reach a socket through the wall — HDMI, the micro-USB
-and the joystick sockets — the wall is thinned from outside round the window to
-1.2 mm, so the plug seats. The buttons' plungers stand out through plain 5 mm
-holes, with a pocket inside the wall for each switch body.</p>
+<p><b>The power socket.</b> The extension's female end slides into a
+<b>tunnel</b> on the inside of the back panel, socket first, until it stops
+on a lip at the outside face. The tunnel is 0.25 mm bigger than the end all
+round (11.7 × 6.1 mm), so it slides in easily; the lip's opening
+(9.8 × 4.2 mm) holds the end's face and leaves a USB-C plug's metal shell
+0.7 mm all round. When the bottom goes on, a fork on it stands behind the
+female end, round its collar, so pushing a plug in cannot push the socket
+back. The case is cut for a flat-oval end 11.2 × 5.6 mm and 16 mm long, with
+a flat 7.6 × 3.8 mm collar: <b>measure yours</b>. A plug whose moulding is
+bigger than the lip's opening stops 0.8 mm short of the socket, which still
+makes contact.</p>
 
-<p><b>Made to survive printing and handling.</b> Nothing where the wall is
-thinned is under 1.2 mm, three lines of a 0.4 mm nozzle; the strips of wall
-between the windows keep their full 2.5 mm; the tabs' top corners are rounded
-and their feet filleted, so a crack has nowhere to start; and the top half's
-posts are up to 8.5 mm thick, with webs tying the four near the edges to the
-walls. The weakest place left is the two horns of each joystick tab on the
-bottom half, beside the ring: handle the empty bottom half by its floor.</p>
+<p><b>The microSD hood.</b> The card socket sits about 1 mm in from the right
+wall, its top about 1 mm under the window's top edge, so a card pushed in a
+little high could ride over the socket and drop into the case. The top
+carries a small hood inside the wall, over the socket's mouth: a roof 0.7 mm
+above the socket, 5 mm deep and 14 mm wide, with a lead-in that slopes from
+the window's top edge down to it, so a high card is steered into the socket.
+Its top slopes at 45° into the wall, so the top still prints top down with
+no supports.</p>
+
+<p>The back panel is flat and flush round every window, its full 2.5 mm,
+with no recess round the HDMI, micro-USB or joystick openings. DISPLAY's
+plunger stands out through a plain round hole, with a pocket inside the panel
+for the switch body.</p>
 
 <h4>Putting it together</h4>
 <ol>
   <li>Fit U3 and the three modules to the finished board, and plug the extension's
       <b>right-angle end</b> into the Tang Nano, its cable leaving to the
       <b>left</b>, toward the Pico.</li>
-  <li>Lower the board into the bottom half, the joystick sockets and HDMI to
-      the back wall, the bay on your left. The joystick rings, the headphone
-      jack and the button plungers settle into the lower halves of their
-      windows.</li>
-  <li>Press the extension's <b>female end</b> into its pocket at the back of
-      the bay, socket to the back wall. Run the cable from the Nano to the
-      left, in front of the mounting hole beside the Pico (a post in the top
-      half comes down on it), down into the bay, and along the bay's floor to
-      the female end. Loop the spare cable in the bay, clear of the pocket.</li>
-  <li>Put the top half on: its notches go over the joystick tabs, its wall
-      goes down outside the lip on the bottom half's wall, and its five
-      posts come down onto the board's mounting holes.</li>
-  <li>Turn the case over and drive the five <b>M3 × 16 countersunk screws</b> up through
-      the floor. Each goes through a standoff and the board and into a post in
-      the top half, so each one holds the halves together and clamps the board. Snug them up
-      and stop: their heads sit flush in countersinks, so the case stands flat.</li>
+  <li>Turn the <b>top</b> upside down. Lower the board in, parts down,
+      about <b>3.5 mm to the left</b> of its place (the bay leaves room), then
+      slide it to the right: the headphone jack goes into its hole and the
+      microSD socket under the hood. The post in the middle rests on the
+      board at H2.</li>
+  <li>Push the extension's <b>female end</b> into the back panel's tunnel from
+      the inside, socket first, until it stops on the lip.</li>
+  <li>Slide the <b>back panel</b> on to the back, over the joystick sockets,
+      HDMI, the micro-USB and DISPLAY, until its two fins click into the
+      side walls. Lay the extension's cable along the bay, from the back of
+      the female end to the board, clear of the tunnel's end.</li>
+  <li>Press the <b>bottom</b> on until it clicks: its fork goes behind the
+      female end, round its collar, and the rib along its back edge under the
+      back panel.</li>
+  <li>Drive the <b>M3 × 16 countersunk screw</b> up through the middle of the
+      bottom into the post. Snug it up and stop: its head sits flush, so the
+      case stands flat.</li>
 </ol>
-
-
+<p>To open it, take the screw out, ease the bottom off from the notch under
+its back edge, slide the back panel off, and lift the board out of the top,
+sliding it left first.</p>
 
 <div class="box">
-  <span class="h">What the top half covers</span>
-  <p>With the top half on, the Tang Nano's own S1 and S2 buttons and the Pico's
+  <span class="h">What the top covers</span>
+  <p>With the case closed, the Tang Nano's own S1 and S2 buttons and the Pico's
   BOOTSEL button cannot be reached. Nothing needs them in use: the keyboard's
   <kbd>F12</kbd> opens the menu, and DISPLAY on the back does what the S2 hold
-  does. Take the top half off to reflash the Pico (<a class="xref" href="#s-pico"></a>).</p>
+  does. Open the case to reflash the Pico (<a class="xref" href="#s-pico"></a>).</p>
 </div>
 
 <p><b>Before printing</b>, the case script checks its own fit: every part
-inside its window with clearance, every part that crosses a wall able to pass
-the split line as the halves go together, the screws biting into the posts, the posts clear of every part
-and of the USB-C plug and cable, and the clamp for the extension's female end. It reads the board's geometry, so if the board
-changes, <code>python3 gen_coconano_case.py</code> in <code>hardware/coconano_case/</code>
-redraws the case to match.</p>
+inside its window with clearance, the board's way in (its jack clear of the
+wall, nothing in its path), the post clear of every part and of the USB-C
+plug, the screw biting into the post, the tunnel, its lip and the fork, the
+snaps' strain in PLA, and the hood. It reads the board's geometry, so if the
+board changes, <code>python3 gen_coconano_case.py</code> in
+<code>hardware/coconano_case/</code> redraws the case to match.</p>
 
 <!-- ============================ PART FIVE ============================ -->
 <h2 class="part" data-hue="green" data-part="Part five · Programming" id="s-fpga">Programming the FPGA</h2>
@@ -819,8 +831,8 @@ the build that is there, without building.</p>
   node is not writable by your user. Both are released by:</p>
   <pre><code>sudo ./tools/unbind-ftdi.sh</code></pre>
   <p>That lasts until the board is unplugged. The permanent fix is the udev rule
-  in <code>tools/99-gowin-fpga.rules</code>; the project README explains why the
-  rule that originally shipped never worked.</p>
+  in <code>tools/99-gowin-fpga.rules</code>; the project README says how to
+  install it.</p>
 </div>
 
 <h3 class="sec" id="s-esp32">Programming the ESP32: FujiNet or FujiNet Fast</h3>
@@ -859,18 +871,8 @@ there instead.</p>
 
 <p>Put the Pico back on the board, then plug the keyboard into its micro-USB
 through the OTG cable. In the case, the Pico and its BOOTSEL button are under
-the top half: take out the five screws underneath and lift the top half off first.</p>
+the top: open the case first (the screw underneath, then the bottom, then the back panel).</p>
 
-<div class="box">
-  <span class="h">Reflash the bridge if the extra keys do nothing</span>
-  <p>Volume (<kbd>F9</kbd>–<kbd>F11</kbd>) and the menu shortcuts
-  (<kbd>F1</kbd>–<kbd>F4</kbd>, <kbd>Super</kbd>, <kbd>Tab</kbd>) travel in
-  a frame type older bridge firmware never sends, <kbd>F6</kbd>, the tape
-  rewind, only from bridge firmware of 2026-10-11 on, and <kbd>F8</kbd>, to the
-  end of the tape, <kbd>Page Up</kbd>/<kbd>Page Down</kbd> and the PC MODERN
-  <kbd>[</kbd> <kbd>]</kbd> from 2026-10-12 on. The keyboard keeps working
-  either way — the keys simply do nothing until the Pico is reflashed.</p>
-</div>
 
 <div class="box tip">
   <span class="h">Next: the microSD card</span>

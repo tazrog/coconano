@@ -19,13 +19,17 @@
 ; all-RAM mode, its own keyboard scan, its frames counted from the VDG's
 ; field sync (PIA0 CB1).  Nothing calls the ROMs.
 ;
-; Extended memory (1 MB through $FF50-$FF53):
-;   $00000-$7FFFF transactions, 8 bytes each, kept in date order
-;   $80000-$9FFFF the list being viewed: 2-byte transaction numbers
-;   $A0000-$AFFFF payees, 32 bytes each
-;   $B0000-$CFFFF sort buffer A   (5-byte items: key 3, number 2)
-;   $D0000-$EFFFF sort buffer B
-;   $F0000-$FFFFF scratch (the category file on its way to and from disk)
+; Extended memory (through $FF50-$FF53: 8 MB on the CoCo 2 Nano, 4 MB on
+; the CoCo 3 Nano, 1 MB on firmware from before 13 December 2026):
+;   $000000-$07FFFF transactions, 8 bytes each, kept in date order
+;   $080000-$09FFFF the list being viewed: 2-byte transaction numbers
+;   $0A0000-$0AFFFF payees, 32 bytes each
+;   $0F0000-$0FFFFF scratch (the category file on its way to and from disk)
+;   $100000-$17FFFF sort buffer A   (5-byte items: key 3, number 2)
+;   $180000-$1FFFFF sort buffer B
+; With only 1 MB the sort buffers are at $B0000 and $D0000, 128K each, the
+; ledger stops at 60,000 entries and a list of more than 26,000 is not
+; sorted (xmtest: xbsrta, xbsrtb, maxrec and maxsort say which).
 ; ===========================================================================
 
 ; --- the machine ---------------------------------------------------------------
@@ -33,7 +37,7 @@ PIA0A   equ     $FF00
 PIA0B   equ     $FF02
 PIA1A   equ     $FF20           ; bit 1: the serial printer's data line
 PIA1B   equ     $FF22           ; VDG mode bits 7-3; bit 0: the printer BUSY
-XM0     equ     $FF50           ; extended memory address 19-16
+XM0     equ     $FF50           ; extended memory address 22-16
 XM1     equ     $FF51           ;   15-8
 XM2     equ     $FF52           ;   7-0 (writing it fetches)
 XMD     equ     $FF53           ; data, stepping on
@@ -85,13 +89,16 @@ PB_SCR  equ     $34             ;   the screen, 3 blocks (24K)
 COLS    equ     51
 ROWS    equ     24
 
-; --- extended memory banks (address bits 19-16) -------------------------------
+; --- extended memory banks (address bits 22-16) -------------------------------
 XB_REC  equ     $00
 XB_LIST equ     $08
 XB_PAY  equ     $0A
-XB_SRTA equ     $0B
-XB_SRTB equ     $0D
 XB_SCR  equ     $0F
+HISAVE  equ     $8000           ; (CoCo 2) $E000-$FEFF kept in XB_SCR from here
+XB_SRTA equ     $10             ; the sort buffers, with 2 MB or more
+XB_SRTB equ     $18
+XB_SRA1 equ     $0B             ;   with 1 MB (and a real CoCo 3's 512K)
+XB_SRB1 equ     $0D
 
 ; --- a transaction (8 bytes) -------------------------------------------------------
 ; date: yyyyyyym mmmddddd (year-2000, month 1-12, day 1-31), so the 16 bits
@@ -103,11 +110,10 @@ R_NEG   equ     $80             ;   the amount goes the other way (a refund
 R_AMT   equ     3               ; cents, 3 bytes, never 0
 R_PAY   equ     6               ; payee number, 2
 RECLEN  equ     8
- ifndef COCO3
-MAXREC  equ     60000
- else
-MAXREC  equ     17408           ; (17 blocks: what 512K leaves room for)
- endc
+MAXREC  equ     65535           ; (the numbers are 2 bytes; maxrec has the limit)
+MAXREC1 equ     60000           ; with 1 MB
+MAXSRT1 equ     26000           ;   and the most it sorts (two buffers of 128K)
+MAXREC3 equ     17408           ; a real CoCo 3: 17 blocks, what 512K leaves room for
 
 ; --- a payee (32 bytes, in the extended memory) -------------------------------------
 P_NAME  equ     0               ; 20, 0-padded

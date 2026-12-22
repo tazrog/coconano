@@ -311,11 +311,20 @@ module mc6847 (
     // lookahead byte is selected by `la` delayed by one.
     reg       la_d;
     reg [7:0] next_q;
+
+    // The colour-set samples (see "the colour set" below), declared here
+    // because the artifact edges read them.
+    reg [31:0] css_sr;      // this line's samples, byte 0 in the top bit
+    reg [31:0] css_line;    // the previous line's, being drawn
     reg       mono_d1, mono_d2;
 
     always @(posedge clk) begin
         la_d <= la;
-        if (la_d) next_q <= vram_data;      // byte+1
+        // byte+1 -- except after the row's last byte, where byte+1 is the
+        // NEXT row's first and the beam really meets the right border: buff
+        // in the white set, so all ones (the border's luma).
+        if (la_d) next_q <= (wide_row ? (cx_d1[7:4] == 4'd15) : (cx_d1[7:3] == 5'd31))
+                           ? {8{css_line[0]}} : vram_data;
         else      data_q <= vram_data;      // unchanged input, safe to skip
         inv_q  <= t1_inv;
 
@@ -345,10 +354,12 @@ module mc6847 (
     // The two pixels to the LEFT of the one being drawn, taken off the same
     // mono_on that already renders correctly rather than re-deriving them from
     // the byte, so there is no second alignment to get wrong.  One shift per
-    // VDG pixel.  Cleared outside the active area, so a line never begins with
-    // the previous line's right-hand edge sitting in the window.
+    // VDG pixel.  Outside the active area they hold the left border, which in
+    // the white set is buff -- all luma, a white pixel to the decode -- so the
+    // first pixels of a line meet the border a television really sees, and
+    // never the previous line's right-hand edge.
     always @(posedge clk) begin
-        if (!act_d2)        begin mono_d1 <= 1'b0; mono_d2 <= 1'b0; end
+        if (!act_d2)        begin mono_d1 <= css_line[31]; mono_d2 <= css_line[31]; end
         else if (last_d2)   begin mono_d2 <= mono_d1; mono_d1 <= mono_on; end
     end
 
@@ -402,9 +413,6 @@ module mc6847 (
     // of the time spent 6 cycles on PSHS #$00 instead of 5, and a three-line loop built on
     // it delayed everything below it.  With the core fixed, back to 14.
     localparam [5:0] CSS_CYC0 = 6'd14;
-
-    reg [31:0] css_sr;      // this line's samples, byte 0 in the top bit
-    reg [31:0] css_line;    // the previous line's, being drawn
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

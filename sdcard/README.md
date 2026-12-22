@@ -100,6 +100,8 @@ coco emu coco3              # the emulator on the simulated card (coco2 by defau
 coco emu --fujinet          # ... with FujiNet, FujiNet-PC started alongside
 coco card /media/$USER/COCONANO --dry-run    # a card, without the window
 coco flash --latest         # the latest firmware from GitHub onto the board
+coco install tnfs           # build and start the TNFS server (tnfsd) for FujiNet
+coco install cocoai DIR     # the local AI for AICHAT: cocoai from DIR, Ollama, a model
 coco help                   # the rest; coco card --help for every option
 ```
 
@@ -117,6 +119,11 @@ interface is freed from the `ftdi_sio` driver by itself, so flashing never
 needs `unbind-ftdi.sh`. `sudo` asks for your password for it; it reloads udev
 and applies the rule to a board already plugged in, and is skipped when the
 same rule is already there. `./install.sh --no-udev` leaves it out.
+
+When there is no `cmoc`, it also builds **CMOC**, the 6809 C compiler the
+CoCo's AICHAT disk is built with, into `~/.local/bin` (`coco install cmoc`;
+see [The Servers tab](#the-servers-tab-tnfs-and-cocoai)). It needs lwtools,
+`make` and `g++`. `./install.sh --no-cmoc` leaves it out.
 
 It needs Python 3 with GTK 3 (`python3-gi`, `gir1.2-gtk-3.0`) and `udisks2`,
 which Ubuntu and Pop!_OS already have. `python3-numpy` is only needed to
@@ -373,6 +380,44 @@ program leaves both as they are.
   each one a tick (`"aichat_bridge"`, `"aichat_to_disks"`,
   `"aichat_to_tnfs"` in the settings); a copy there that differs is kept as
   `AICHAT.DSK~` (`CoCoAIServer.build_disk`).
+
+**Install…** (a card that says Not installed; **Update…** once it is
+there) sets the server up, all in your own folders, with no sudo, its
+progress in the log (`TNFSServer.install`, `CoCoAIServer.install`):
+
+- **TNFS server**: `git clone` of FujiNet's
+  [spectranet](https://github.com/FujiNetWIFI/spectranet) into
+  `~/.local/share/coconano/src` (a `git pull` the next time), `make OS=LINUX`
+  in `tnfs/tnfsd`, `tnfsd` installed in `~/.local/bin`, the folder it serves
+  made (`~/FUJISD`, or the one chosen), the user unit
+  `~/.config/systemd/user/tnfsd.service` written for it unless there is one
+  already, and started. It needs `git`, `make` and `gcc`.
+- **CoCoAI server**, the whole local AI: the cocoai project copied from the
+  folder you choose into `~/cocoai` (one there already is moved to
+  `~/cocoai.old-DATE`, never deleted; the source is remembered as
+  `"cocoai_src"`), the bridge's `requirements.txt`, if it has one, installed
+  into `~/cocoai/.venv` (which the bridge then runs with), Ollama for Linux
+  downloaded from ollama.com into `~/.local/ollama` if there is none
+  (`.tar.zst`, else `.tgz`), the chosen model pulled, and the server
+  started. With no `cmoc`, it builds CMOC (below) for AICHAT.DSK, and it
+  says if `decb` (ToolShed) is still missing.
+
+From a terminal, the same:
+
+```bash
+coco install tnfs [--serve DIR]
+coco install cocoai [~/src/cocoai] [--model llama3.2:3b]
+coco install cmoc [--force]
+```
+
+**CMOC**, the 6809 C compiler AICHAT is built with (`servers.install_cmoc`),
+is built from its source release, `cmoc-0.1.102.tar.gz` from sarrazip.com:
+the site is http only, so the download must match the SHA-256 in
+`servers.CMOC_SHA256` or nothing is built. Then `./configure
+--prefix=~/.local`, `make` and `make install` put `cmoc` in `~/.local/bin`.
+It needs lwtools (`lwasm`, `lwlink`), `make` and `g++`. `./install.sh` does
+this too when there is no `cmoc` (`--no-cmoc` leaves it out), as does the
+CoCoAI server's Install….
 
 A server this program starts without systemd writes its log and process id
 to `~/.local/state/coconano/`, so a later run can still stop it.
@@ -711,7 +756,7 @@ python3 tests/test_merge.py     # Disk BASIC disks read and merged, and the sync
 python3 tests/test_capture.py   # a cartridge as tape audio decoded and saved, disks, help, the emulator's card
 python3 tests/test_card.py      # a real FAT32 image, loop-mounted with udisks
 python3 tests/test_rtl.py       # and the FPGA's own code reading that card
-python3 tests/test_servers.py   # the Servers tab's tnfsd and CoCoAI server, against a fake systemctl and stand-ins
+python3 tests/test_servers.py   # the Servers tab's tnfsd and CoCoAI server, and Install…, against a fake systemctl, git and stand-ins
 python3 test_tnfs.py            # the TNFS client against a small server of its own (reads and writes), the syncs' rules, send and get
 ```
 
@@ -779,7 +824,7 @@ missing; nothing else here depends on them.
 | `sdcore.py` | everything else: the machines' rules, scanning, naming, the plan, the transfer, the settings files, sync, one card for both machines, firmware |
 | `tnfs.py`, `test_tnfs.py` | a TNFS client (UDP, standard library only; reads, writes, folders), the syncs with DISKS/TNFS both ways, and send/get with their checks |
 | `tnfs_page.py` | the window's TNFS tab: DISKS beside the server's folders |
-| `servers.py`, `servers_page.py` | the Servers tab: tnfsd and the CoCoAI server (AICHAT's bridge and Ollama), their state, Start and Stop (systemd units, or processes of its own) |
+| `servers.py`, `servers_page.py` | the Servers tab: tnfsd and the CoCoAI server (AICHAT's bridge and Ollama), their state, Start and Stop (systemd units, or processes of its own), Install… (tnfsd built from source; cocoai, Ollama and a model), `coco install` |
 | `rsdos.py` | Disk BASIC disk images file by file: reading one, and merging two |
 | `printout.py` | a print job as a PDF on green-bar paper, in the CoCo's dot-matrix face; no packages needed |
 | `fatscan.py` | reads a FAT32 directory from the raw card, folders included; read-only, and used by the RTL tests — nothing in a transfer needs your password |
