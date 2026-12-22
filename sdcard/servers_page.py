@@ -508,8 +508,10 @@ class ServerCard(Gtk.Frame):
         def run():
             try:
                 rc, out = work()
-            except OSError as e:
-                rc, out = 1, str(e)
+            except Exception as e:          # noqa: BLE001 -- logged: never a card stuck busy
+                import traceback
+                traceback.print_exc()
+                rc, out = 1, f"it stopped with an error: {type(e).__name__}: {e}"
             GLib.idle_add(done, rc, out)
 
         def done(rc, out):

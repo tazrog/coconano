@@ -49,6 +49,7 @@ import urllib.request
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or
                          os.path.expanduser("~/.local/state"), "coconano")
 TNFS_PORT = 16384
+TNFS_PORTS = [(TNFS_PORT, "udp"), (TNFS_PORT, "tcp")]
 LOCAL_BIN = os.path.expanduser("~/.local/bin")
 SRC_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or
                        os.path.expanduser("~/.local/share"), "coconano", "src")
@@ -62,6 +63,16 @@ LOCAL_PREFIX = os.path.expanduser("~/.local")
 CMOC_VERSION = "0.1.102"
 CMOC_URL = f"http://sarrazip.com/dev/cmoc-{CMOC_VERSION}.tar.gz"
 CMOC_SHA256 = "557ad7eb467110969f6de1c2b609271f9f9be133eac1d5f20229a920919630a9"
+# lwtools, the 6809 assembler and linker CMOC needs (William Astle's; http
+# only too, so checked against this SHA-256)
+LWTOOLS_VERSION = "4.26"
+LWTOOLS_URL = f"http://www.lwtools.ca/releases/lwtools/lwtools-{LWTOOLS_VERSION}.tar.gz"
+LWTOOLS_SHA256 = "1eed7a8ab9e82403badf351c1ac7de9d26aaae126f7acac9ecde906fd6636bff"
+# ToolShed, for decb, which puts AICHAT's program on its .DSK
+TOOLSHED_GIT = "https://github.com/nitros9project/toolshed"
+TOOLSHED_TAG = "v2_5"
+TOOLSHED_DIRS = ["libtoolshed", "libnative", "libcecb", "librbf", "libcoco",
+                 "libdecb", "libmisc", "libsys", "decb"]
 OLLAMA_FILES = "https://ollama.com/download"
 OLLAMA_URL = "http://127.0.0.1:11434"
 OLLAMA_DOWNLOAD = "https://ollama.com/download/linux"
@@ -178,14 +189,16 @@ def install_cmoc(progress=None, force=False):
     say = progress or (lambda t: None)
     if _which("cmoc") and not force:
         return 0, f"cmoc already installed ({_which('cmoc')})"
-    need = _missing_tools(["make", "tar"]) + ([] if _which("g++") or _which("c++") else ["g++"])
+    need = (_missing_tools(["make", "tar", "which", "bison", "flex"]) +
+            ([] if _which("g++") or _which("c++") else ["g++"]))
     if need:
-        return 1, ("building cmoc needs " + ", ".join(need) +
-                   " (on Ubuntu / Pop!_OS: sudo apt install build-essential)")
+        return 1, ("building cmoc needs " + ", ".join(need) + " (" +
+                   _pkg_hint(need) + ", then try again)")
     lw = _missing_tools(["lwasm", "lwlink"])
     if lw:
-        return 1, ("cmoc needs lwtools (" + ", ".join(lw) + " missing): install "
-                   "lwtools from lwtools.ca first, then install cmoc again")
+        return 1, ("cmoc needs lwtools (" + ", ".join(lw) + " missing or not "
+                   "runnable): `coco install lwtools` builds it into ~/.local, then "
+                   "install cmoc again")
     os.makedirs(SRC_DIR, exist_ok=True)
     say(f"downloading CMOC {CMOC_VERSION}, {CMOC_URL}")
     try:
@@ -220,6 +233,272 @@ def install_cmoc(progress=None, force=False):
     if not os.access(prog, os.X_OK):
         return 1, f"CMOC built, but there is no {prog}"
     return 0, f"cmoc {CMOC_VERSION} installed in {os.path.dirname(prog)}"
+
+
+def _pkg_hint(tools):
+    """How to install these build tools on this system, as a command."""
+    apt = {"g++": "build-essential", "gcc": "build-essential", "make": "build-essential"}
+    pac = {"g++": "gcc", "gcc": "gcc", "make": "make"}
+    if _which("pacman"):
+        pk = sorted({pac.get(t, t) for t in tools})
+        return "on Arch: sudo pacman -S --needed " + " ".join(pk)
+    if _which("dnf"):
+        pk = sorted({{"g++": "gcc-c++"}.get(t, t) for t in tools})
+        return "on Fedora: sudo dnf install " + " ".join(pk)
+    pk = sorted({apt.get(t, t) for t in tools})
+    return "on Ubuntu / Pop!_OS: sudo apt install " + " ".join(pk)
+
+
+def _download_tgz(url, sha256, top, say):
+    """url, a .tar.gz checked against sha256, unpacked into SRC_DIR, where
+    every name must start with top (its folder).  -> (rc, text)."""
+    os.makedirs(SRC_DIR, exist_ok=True)
+    say(f"downloading {url}")
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            data = r.read()
+    except OSError as e:
+        return 1, f"could not download {url}: {e}"
+    got = hashlib.sha256(data).hexdigest()
+    if got != sha256:
+        return 1, (f"the download {url} is not the expected file (SHA-256 {got}, "
+                   f"not {sha256}): nothing was built")
+    shutil.rmtree(os.path.join(SRC_DIR, top), ignore_errors=True)
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        with tarfile.open(fileobj=f, mode="r:gz") as tf:
+            names = tf.getnames()
+            if not names or any(not n.startswith(top) for n in names):
+                return 1, f"the archive from {url} is not laid out as expected"
+            tf.extractall(SRC_DIR, filter="data")
+    return 0, ""
+
+
+def _broken_on_path(name):
+    """A file of that name on PATH that is there but cannot be run (an
+    install that lost its execute bits), else ""."""
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        p = os.path.join(d, name)
+        if os.path.isfile(p) and not os.access(p, os.X_OK):
+            return p
+    return ""
+
+
+def install_lwtools(progress=None, force=False):
+    """lwtools (lwasm, lwlink, lwar), which CMOC assembles and links with,
+    from its source release into ~/.local/bin: downloaded, its SHA-256
+    checked, make, make install PREFIX=~/.local.  Needs make and gcc.  Also
+    the cure for a system copy that cannot be run (installed without its
+    execute bits): ~/.local/bin comes first on PATH.  -> (rc, text)."""
+    say = progress or (lambda t: None)
+    if not _missing_tools(["lwasm", "lwlink"]) and not force:
+        return 0, f"lwtools already installed ({_which('lwasm')})"
+    for t in ("lwasm", "lwlink"):
+        bad = _broken_on_path(t)
+        if bad:
+            say(f"{bad} is there but cannot be run (no execute permission): "
+                f"building lwtools into {LOCAL_BIN} instead")
+    need = _missing_tools(["make", "tar"]) + ([] if _which("gcc") or _which("cc") else ["gcc"])
+    if need:
+        return 1, ("building lwtools needs " + ", ".join(need) + " (" + _pkg_hint(need) + ")")
+    top = f"lwtools-{LWTOOLS_VERSION}"
+    rc, out = _download_tgz(LWTOOLS_URL, LWTOOLS_SHA256, top, say)
+    if rc != 0:
+        return rc, out
+    src = os.path.join(SRC_DIR, top)
+    say(f"building lwtools {LWTOOLS_VERSION} (make, make install PREFIX={LOCAL_PREFIX})")
+    for step in (["make", f"-j{os.cpu_count() or 2}"],
+                 ["make", "install", f"PREFIX={LOCAL_PREFIX}"]):
+        rc, out = _stream(step, say, cwd=src)
+        if rc != 0:
+            return 1, f"lwtools: {' '.join(step)} failed: {out}"
+    for t in ("lwasm", "lwlink"):
+        if not os.access(os.path.join(LOCAL_PREFIX, "bin", t), os.X_OK):
+            return 1, f"lwtools built, but there is no {t} in {LOCAL_PREFIX}/bin"
+    return 0, f"lwtools {LWTOOLS_VERSION} installed in {os.path.join(LOCAL_PREFIX, 'bin')}"
+
+
+def install_toolshed(progress=None, force=False):
+    """decb, from ToolShed (the NitrOS-9 project's), built from its release
+    tag and put in ~/.local/bin: only its libraries and decb are built, so
+    FUSE is not needed.  Needs git, make and gcc.  -> (rc, text)."""
+    say = progress or (lambda t: None)
+    if _which("decb") and not force:
+        return 0, f"decb already installed ({_which('decb')})"
+    need = _missing_tools(["git", "make"]) + ([] if _which("gcc") or _which("cc") else ["gcc"])
+    if need:
+        return 1, ("building ToolShed's decb needs " + ", ".join(need) + " (" + _pkg_hint(need) + ")")
+    src = os.path.join(SRC_DIR, "toolshed")
+    shutil.rmtree(src, ignore_errors=True)
+    os.makedirs(SRC_DIR, exist_ok=True)
+    say(f"getting ToolShed {TOOLSHED_TAG}: {TOOLSHED_GIT} into {src}")
+    rc, out = _stream(["git", "-c", "advice.detachedHead=false", "clone", "--depth", "1",
+                       "--branch", TOOLSHED_TAG, TOOLSHED_GIT, src], say)
+    if rc != 0:
+        return 1, f"could not get ToolShed from {TOOLSHED_GIT}: {out}"
+    unix = os.path.join(src, "build", "unix")
+    say("building ToolShed's decb")
+    for d in TOOLSHED_DIRS:
+        rc, out = _stream(["make", "-C", os.path.join(unix, d)], say)
+        if rc != 0:
+            return 1, f"ToolShed: make in build/unix/{d} failed: {out}"
+    made = os.path.join(unix, "decb", "decb")
+    if not os.access(made, os.X_OK):
+        return 1, "ToolShed built, but there is no decb"
+    _install_file(made, os.path.join(LOCAL_BIN, "decb"))
+    return 0, f"decb (ToolShed {TOOLSHED_TAG}) installed in {LOCAL_BIN}"
+
+
+def install_aichat_tools(progress=None):
+    """Everything AICHAT.DSK is built with, each only if it is missing:
+    lwtools, then CMOC (which needs it), then ToolShed's decb.
+    -> (rc, [what was done or found])."""
+    said = []
+    for step in (install_lwtools, install_cmoc, install_toolshed):
+        rc, out = step(progress)
+        said.append(out)
+        if rc != 0:
+            return rc, said
+    return 0, said
+
+
+# --- the firewall ------------------------------------------------------------
+UFW_CONF = "/etc/ufw/ufw.conf"
+UFW_RULES = "/etc/ufw/user.rules"
+
+
+def firewall():
+    """The firewall that is on, "ufw" or "firewalld", or "" for none found."""
+    try:
+        with open(UFW_CONF) as f:
+            if re.search(r"^\s*ENABLED\s*=\s*yes", f.read(), re.M | re.I) and _which("ufw"):
+                return "ufw"
+    except OSError:
+        pass
+    if _which("firewall-cmd") and _run(["firewall-cmd", "--state"], 5)[1].strip() == "running":
+        return "firewalld"
+    return ""
+
+
+def port_allowed(port, proto):
+    """Whether the firewall lets port/proto in: True, False, or None when it
+    cannot be told (no firewall counts as True)."""
+    fw = firewall()
+    if not fw:
+        return True
+    if fw == "ufw":
+        try:
+            rules = open(UFW_RULES).read()
+        except OSError:
+            return None
+        for line in rules.splitlines():
+            if "-j ACCEPT" not in line or "ufw-user-input" not in line:
+                continue
+            m = re.search(r"--dports? (\S+)", line)
+            if not m:
+                if "--dport" not in line and not re.search(r"\s-p\s", line):
+                    return True             # everything allowed from somewhere
+                continue
+            pm = re.search(r"-p (\w+)", line)
+            if pm and pm.group(1) != proto:
+                continue
+            for part in m.group(1).split(","):
+                lo, _, hi = part.partition(":")
+                if lo.isdigit() and int(lo) <= port <= int(hi or lo):
+                    return True
+        return False
+    rc, out = _run(["firewall-cmd", f"--query-port={port}/{proto}"], 5)
+    return True if out.strip() == "yes" else False if out.strip() == "no" else None
+
+
+def local_network():
+    """This computer's own network, as 192.168.1.0/24, for a firewall rule
+    that lets in the local network only; "" if it cannot be told."""
+    import ipaddress
+    addrs = local_addresses()
+    rc, out = _run(["ip", "-4", "-o", "addr", "show"], 3)
+    if rc != 0 or not addrs:
+        return ""
+    for m in re.finditer(r"inet (\d+\.\d+\.\d+\.\d+/\d+)", out):
+        iface = ipaddress.ip_interface(m.group(1))
+        if str(iface.ip) == addrs[0]:
+            return str(iface.network)
+    return ""
+
+
+def _as_root(cmds, say):
+    """cmds (each an argv) run as root, asking once: pkexec's dialog in a
+    desktop session, else sudo at a terminal.  -> (rc, text)."""
+    script = " && ".join(" ".join(_sh_quote(a) for a in c) for c in cmds)
+    by_hand = f"run it yourself in a terminal: sudo sh -c {_sh_quote(script)}"
+    if _which("sudo") and os.isatty(0) and os.isatty(1):
+        argv = ["sudo", "/bin/sh", "-c", script]           # at a terminal: asks there
+        stdin = None
+    elif (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) and _which("pkexec"):
+        # only a desktop's polkit agent may ask: never pkexec's own prompt on
+        # a terminal no one is looking at, which would wait for ever
+        argv = ["pkexec", "--disable-internal-agent", "/bin/sh", "-c", script]
+        stdin = subprocess.DEVNULL
+    else:
+        return 1, "no way to ask for the password here: " + by_hand
+    say("asking for your password to run: " + script)
+    try:
+        p = subprocess.run(argv, stdin=stdin, capture_output=argv[0] == "pkexec",
+                           text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return 1, "no password was given within 3 minutes: " + by_hand
+    except OSError as e:
+        return 1, f"{e}: {by_hand}"
+    if p.returncode != 0:
+        why = ((p.stdout or "") + (p.stderr or "")).strip() or f"exit {p.returncode}"
+        if argv[0] == "pkexec" and "authentication agent" in why.lower():
+            why = "this desktop has no polkit agent to ask for the password"
+        elif argv[0] == "pkexec" and p.returncode in (126, 127):
+            why = "the password was not given"
+        return 1, f"{why}: {by_hand}"
+    return 0, ""
+
+
+def _sh_quote(a):
+    return a if re.fullmatch(r"[\w./:=@%+-]+", a) else "'" + a.replace("'", "'\\''") + "'"
+
+
+def open_firewall(ports, what, say=None):
+    """ports [(port, proto)] let in from the local network if the firewall
+    keeps them out, asking for the password once.  -> (rc, text); rc 0 and
+    "" when there was nothing to do."""
+    say = say or (lambda t: None)
+    fw = firewall()
+    shut = [(p, pr) for p, pr in ports if port_allowed(p, pr) is not True]
+    if not fw or not shut:
+        return 0, ""
+    net = local_network()
+    desc = ", ".join(f"{p}/{pr}" for p, pr in shut)
+    if fw == "ufw":
+        cmds = [["ufw", "allow", "from", net, "to", "any", "port", str(p), "proto", pr,
+                 "comment", f"CoCo Nano {what}"] if net else
+                ["ufw", "allow", f"{p}/{pr}", "comment", f"CoCo Nano {what}"]
+                for p, pr in shut]
+    else:
+        cmds = [["firewall-cmd", "--permanent", f"--add-port={p}/{pr}"] for p, pr in shut]
+        cmds.append(["firewall-cmd", "--reload"])
+    say(f"the firewall ({fw}) keeps {desc} out: opening it" +
+        (f" to {net}" if net else ""))
+    rc, out = _as_root(cmds, say)
+    if rc != 0:
+        return 1, (f"the firewall ({fw}) still blocks {desc}, so a FujiNet cannot reach "
+                   f"the {what} ({out})")
+    return 0, f"firewall ({fw}) opened for {desc}" + (f" from {net}" if net else "")
+
+
+def firewall_row(ports, what):
+    """A (label, text) row for a server's card when the firewall blocks it."""
+    shut = [f"{p}/{pr}" for p, pr in ports if port_allowed(p, pr) is False]
+    if not shut:
+        return None
+    return ("Firewall", f"{firewall()} blocks {', '.join(shut)}: a FujiNet cannot reach "
+            f"the {what}. Update… opens it")
 
 
 class Unit:
@@ -400,6 +679,9 @@ class TNFSServer:
             rows.append(("Files", f"{n} in the folder"))
         except OSError:
             pass
+        fw = firewall_row(TNFS_PORTS, "TNFS server")
+        if fw:
+            rows.append(fw)
         return rows
 
     def start(self):
@@ -483,6 +765,14 @@ class TNFSServer:
             if rc != 0:
                 return 1, ", ".join(said) + f"; but it did not start: {out}"
             said.append("started")
+        if self.unit.exists() and self.unit.props().get("UnitFileState") != "enabled":
+            if self.unit.enable(True)[0] == 0:
+                said.append("starts when you log in")
+        rc, out = open_firewall(TNFS_PORTS, "TNFS server", say)
+        if out:
+            said.append(out)
+        if rc != 0:
+            return 1, ", ".join(said)
         return 0, ", ".join(said)
 
 
@@ -576,6 +866,13 @@ class CoCoAIServer:
         extra.append(("Model", model))
         extra.append(("Ollama", f"running, version {ver}" if ver else
                       ("stopped" if self.ollama() or self.unit() else "not installed")))
+        tools = _missing_tools(["lwasm", "lwlink", "cmoc", "decb"])
+        if tools:
+            extra.append(("AICHAT.DSK", "needs " + ", ".join(tools) +
+                          ": Build AICHAT.DSK or Update… builds them into ~/.local"))
+        fw = firewall_row(self.ports(), "CoCoAI server")
+        if fw:
+            extra.append(fw)
         if line and ver:
             st = Status("running", "Running", "child", where, None, extra)
         elif line:
@@ -716,6 +1013,13 @@ class CoCoAIServer:
         top = os.path.expanduser(self.s["cocoai_dir"])
         if not os.path.isfile(os.path.join(top, "Makefile")):
             return 1, f"there is no cocoai project in {top}", []
+        if _missing_tools(["lwasm", "lwlink", "cmoc", "decb"]):
+            if progress:
+                progress("AICHAT.DSK needs lwtools, CMOC and decb: building the "
+                         "missing ones into ~/.local first (a few minutes, once)")
+            rc, said = install_aichat_tools(progress)
+            if rc != 0:
+                return 1, said[-1], []
         env = dict(os.environ)
         env["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + env.get("PATH", "")
         try:
@@ -812,21 +1116,25 @@ class CoCoAIServer:
             said.append(f"model {model} downloaded")
         else:
             said.append(f"model {model} already there")
-        if self.is_cocoai(self.s["cocoai_dir"]) and not _which("cmoc"):
-            rc, out = install_cmoc(say)         # for building AICHAT.DSK
-            said.append(out if rc == 0 else f"cmoc not installed ({out})")
+        tools_rc, tools = install_aichat_tools(say)     # for building AICHAT.DSK
+        said.extend(t for t in tools if "already installed" not in t)
         if self.child.pid():                    # on the new copy and model
             self.child.stop()
         rc, out = self.start()
         if rc != 0:
             return rc, ", ".join(said) + f"; but it did not start: {out}"
         said.append("started")
-        need = [t for t in _missing_tools(["cmoc", "decb"])
-                if not any(x.startswith(t + " not installed") for x in said)]
-        if need:
-            said.append("(to build AICHAT.DSK, also install " + " and ".join(need) +
-                        " in ~/.local/bin or on PATH)")
+        rc, out = open_firewall(self.ports(), "CoCoAI server", say)
+        if out:
+            said.append(out)
+        if rc != 0:
+            return 1, ", ".join(said)
+        if tools_rc != 0:
+            return 1, ", ".join(said) + "; AICHAT.DSK cannot be built until that is fixed"
         return 0, ", ".join(said)
+
+    def ports(self):
+        return [(int(self.s["ai_port"]), "tcp")]
 
     def copy_cocoai(self, src, say):
         """src, a cocoai project, copied to cocoai_dir; one already there is
@@ -964,7 +1272,8 @@ def all_servers(conf):
 
 
 def main(argv=None):
-    """coco install tnfs [--serve DIR] | coco install cocoai [FOLDER] [--model M]:
+    """coco install tnfs [--serve DIR] | cocoai [FOLDER] [--model M] | cmoc |
+    lwtools | toolshed | aichat-tools | firewall:
     install() from a terminal, the settings read from and saved to the
     program's own, as the window's Install… does."""
     import argparse
@@ -982,6 +1291,12 @@ def main(argv=None):
     c.add_argument("--model", help="the model to download and run (remembered)")
     m = sub.add_parser("cmoc", help=f"CMOC {CMOC_VERSION}, the 6809 C compiler, into ~/.local")
     m.add_argument("--force", action="store_true", help="build it again even if there is a cmoc")
+    lw = sub.add_parser("lwtools", help=f"lwtools {LWTOOLS_VERSION} (lwasm, lwlink), into ~/.local")
+    lw.add_argument("--force", action="store_true", help="build it again even if it is there")
+    ts = sub.add_parser("toolshed", help=f"ToolShed's decb ({TOOLSHED_TAG}), into ~/.local/bin")
+    ts.add_argument("--force", action="store_true", help="build it again even if it is there")
+    sub.add_parser("aichat-tools", help="lwtools, CMOC and decb: what AICHAT.DSK is built with")
+    sub.add_parser("firewall", help="let a FujiNet on this network reach the TNFS and CoCoAI servers")
     a = ap.parse_args(argv)
     conf = sdcore.load_config()
     s = settings(conf)
@@ -989,9 +1304,20 @@ def main(argv=None):
 
     def say(line):
         print("  " + line, flush=True)
-    if a.what == "cmoc":
-        rc, out = install_cmoc(say, a.force)
+    one = {"cmoc": install_cmoc, "lwtools": install_lwtools, "toolshed": install_toolshed}
+    if a.what in one:
+        rc, out = one[a.what](say, a.force)
         print(out, file=sys.stdout if rc == 0 else sys.stderr)
+        return 0 if rc == 0 else 1
+    if a.what == "aichat-tools":
+        rc, said = install_aichat_tools(say)
+        print("\n".join(said), file=sys.stdout if rc == 0 else sys.stderr)
+        return 0 if rc == 0 else 1
+    if a.what == "firewall":
+        rc, out = open_firewall(TNFS_PORTS + CoCoAIServer(s).ports(), "TNFS and CoCoAI servers", say)
+        print(out or (f"the firewall ({firewall()}) already lets them in" if firewall()
+                      else "no firewall is on: nothing to open"),
+              file=sys.stdout if rc == 0 else sys.stderr)
         return 0 if rc == 0 else 1
     if a.what == "tnfs":
         folder = os.path.abspath(os.path.expanduser(a.serve)) if a.serve else None

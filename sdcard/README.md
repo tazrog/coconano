@@ -120,14 +120,29 @@ needs `unbind-ftdi.sh`. `sudo` asks for your password for it; it reloads udev
 and applies the rule to a board already plugged in, and is skipped when the
 same rule is already there. `./install.sh --no-udev` leaves it out.
 
-When there is no `cmoc`, it also builds **CMOC**, the 6809 C compiler the
-CoCo's AICHAT disk is built with, into `~/.local/bin` (`coco install cmoc`;
-see [The Servers tab](#the-servers-tab-tnfs-and-cocoai)). It needs lwtools,
-`make` and `g++`. `./install.sh --no-cmoc` leaves it out.
+On a fresh system -- a CoCo Linux just installed from its ISO, or any Arch,
+Debian/Ubuntu or Fedora -- it first lists the packages that are missing and
+offers to install them with the system's package manager (`pacman`,
+`apt-get` or `dnf`; sudo asks for your password): GTK 3 for Python,
+`udisks2`, `dosfstools`, `alsa-utils` and numpy for the program, and `git`,
+`make`, `gcc`/`g++`, `bison`, `flex`, `which` and `tar`, which the Servers
+tab's installs build with. `--no-packages` only lists them; `--yes` answers
+yes to every question.
 
-It needs Python 3 with GTK 3 (`python3-gi`, `gir1.2-gtk-3.0`) and `udisks2`,
-which Ubuntu and Pop!_OS already have. `python3-numpy` is only needed to
-convert WAV files, and `dosfstools` only for **Format FAT32**.
+Then it builds the AICHAT disk's tools into `~/.local/bin`, each only if it
+is missing: lwtools, CMOC and ToolShed's `decb` (`coco install
+aichat-tools`; see [The Servers tab](#the-servers-tab-tnfs-and-cocoai)).
+`./install.sh --no-cmoc` leaves them out.
+
+Last, if a firewall is on (ufw or firewalld), it offers to let the local
+network in to the TNFS server's port 16384 and the CoCoAI server's 8642, so a
+FujiNet can reach them (`coco install firewall`; `--no-firewall` leaves it
+out). Here, at a terminal, sudo asks for the password; the window can ask only
+through a desktop's polkit agent, which not every desktop has.
+
+So after `./install.sh`, the Servers tab's **Install…** needs no more
+packages or passwords: the TNFS server and the CoCoAI server install from
+there.
 
 ## Using it
 
@@ -402,12 +417,33 @@ progress in the log (`TNFSServer.install`, `CoCoAIServer.install`):
   started. With no `cmoc`, it builds CMOC (below) for AICHAT.DSK, and it
   says if `decb` (ToolShed) is still missing.
 
+Both installs end by letting the server's port in through the firewall
+when one is on (ufw, from `/etc/ufw/ufw.conf` and `user.rules`, or
+firewalld): `ufw allow from <this network> to any port N proto P`, or
+`firewall-cmd --permanent --add-port`, run through `pkexec` in the window
+or `sudo` at a terminal, so the password is asked once
+(`servers.open_firewall`). While a port is shut, the card shows a
+**Firewall** row. The TNFS server is also enabled to start at login.
+
+**AICHAT.DSK's tools**, each built into `~/.local` only if it is missing
+(`servers.install_aichat_tools`), by the CoCoAI Install…/Update… and by
+**Build AICHAT.DSK** itself: **lwtools** 4.26 from lwtools.ca (SHA-256
+checked; a copy on PATH without its execute bits is passed over), **CMOC**
+(below), and ToolShed's **decb**, `git clone --branch v2_5` of
+nitros9project/toolshed with only its libraries and `decb` built (no FUSE).
+They need `git`, `make`, `gcc`/`g++`, and for CMOC `bison`, `flex` and
+`which`; a missing one is named with the command that installs it.
+
 From a terminal, the same:
 
 ```bash
 coco install tnfs [--serve DIR]
 coco install cocoai [~/src/cocoai] [--model llama3.2:3b]
 coco install cmoc [--force]
+coco install lwtools [--force]
+coco install toolshed [--force]
+coco install aichat-tools      # lwtools, CMOC and decb, the missing ones
+coco install firewall          # let the FujiNet reach both servers
 ```
 
 **CMOC**, the 6809 C compiler AICHAT is built with (`servers.install_cmoc`),

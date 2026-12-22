@@ -5,7 +5,10 @@
 #   ./install.sh            install (or update after moving this folder)
 #   ./install.sh --remove   take it out again
 #   ./install.sh --no-udev  without the board's udev rule
-#   ./install.sh --no-cmoc  without building CMOC
+#   ./install.sh --no-cmoc  without building the AICHAT disk's tools
+#   ./install.sh --no-packages   without offering to install missing packages
+#   ./install.sh --no-firewall   without opening the firewall for the servers
+#   ./install.sh --yes      answer yes to every question (for a fresh system)
 #
 # Nothing is copied: the menu entry points at this folder, so the program can
 # be updated in place.  Run it again if the folder moves.
@@ -22,10 +25,20 @@
 # ftdi_sio driver, so flashing never needs unbind-ftdi.sh.  It needs sudo
 # (your password); it is skipped if the same rule is already there.
 #
-# And it builds CMOC, the 6809 C compiler the CoCo's AICHAT disk is built
-# with, into ~/.local/bin (coco install cmoc), when there is no cmoc yet:
-# downloaded from sarrazip.com, its SHA-256 checked, configure, make, make
-# install.  It needs lwtools (lwasm, lwlink), make and g++.
+# On a fresh system (a CoCo Linux just installed from its ISO, or any
+# Arch, Debian/Ubuntu or Fedora) it offers to install, with sudo, the
+# packages the program and the Servers tab's installs need: GTK for Python,
+# udisks2, dosfstools, alsa-utils, numpy, and git, make, gcc/g++, bison,
+# flex and which to build tnfsd, lwtools, CMOC and ToolShed's decb.
+#
+# Then it builds the AICHAT disk's tools into ~/.local/bin, each only if it
+# is missing (coco install aichat-tools): lwtools, CMOC and decb.
+#
+# And if a firewall (ufw or firewalld) is on, it lets the local network in
+# to the TNFS server (16384) and the CoCoAI server (8642), so a FujiNet can
+# reach them (coco install firewall).  Done here, at a terminal, sudo asks:
+# the window can only ask through a desktop's polkit agent, and not every
+# desktop has one.
 
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,12 +50,26 @@ OLD_DESKTOP="$APPS/coco2-sdcard.desktop"     # the entry from before the rename 
 
 NOUDEV=0
 NOCMOC=0
+NOPKG=0
+NOFW=0
+YES=0
 for arg in "$@"; do
     case "$arg" in
     --no-udev) NOUDEV=1 ;;
-    --no-cmoc) NOCMOC=1 ;;
+    --no-cmoc|--no-aichat-tools) NOCMOC=1 ;;
+    --no-packages) NOPKG=1 ;;
+    --no-firewall) NOFW=1 ;;
+    --yes|-y) YES=1 ;;
     esac
 done
+
+ask() {    # ask "question": yes with --yes, no when nobody is at a terminal
+    (( YES )) && return 0
+    [[ -t 0 ]] || return 1
+    local a
+    read -r -p "$1 [Y/n] " a || return 1
+    [[ -z "$a" || "$a" == [Yy]* ]]
+}
 
 if [[ "${1:-}" == "--remove" ]]; then
     rm -f "$DESKTOP" "$OLD_DESKTOP"
@@ -53,17 +80,58 @@ if [[ "${1:-}" == "--remove" ]]; then
     exit 0
 fi
 
-missing=()
-python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' \
-    2>/dev/null || missing+=("python3-gi gir1.2-gtk-3.0")
-python3 -c 'import numpy' 2>/dev/null || missing+=("python3-numpy (for WAV tapes and the Capture tab)")
-command -v arecord >/dev/null || missing+=("alsa-utils (only for recording on the Capture tab)")
-command -v udisksctl >/dev/null || missing+=("udisks2")
-command -v mkfs.vfat >/dev/null || missing+=("dosfstools (only for Format FAT32)")
-if ((${#missing[@]})); then
-    echo "Some packages are missing:"
-    printf '  %s\n' "${missing[@]}"
-    echo "On Ubuntu / Pop!_OS:  sudo apt install python3-gi gir1.2-gtk-3.0 python3-numpy udisks2 dosfstools alsa-utils"
+# --- packages ------------------------------------------------------------------
+# name to test : Arch package : Debian/Ubuntu package : Fedora package : why
+NEEDS=(
+  "gi:python-gobject gtk3:python3-gi gir1.2-gtk-3.0:python3-gobject gtk3:the window"
+  "numpy:python-numpy:python3-numpy:python3-numpy:WAV tapes and the Capture tab"
+  "udisksctl:udisks2:udisks2:udisks2:writing the card"
+  "mkfs.vfat:dosfstools:dosfstools:dosfstools:Format FAT32"
+  "arecord:alsa-utils:alsa-utils:alsa-utils:recording on the Capture tab"
+  "git:git:git:git:the TNFS server and ToolShed's sources"
+  "make:make:make:make:building tnfsd, lwtools, CMOC and decb"
+  "gcc:gcc:gcc:gcc:building tnfsd, lwtools and decb"
+  "g++:gcc:g++:gcc-c++:building CMOC"
+  "bison:bison:bison:bison:building CMOC"
+  "flex:flex:flex:flex:building CMOC"
+  "which:which:debianutils:which:building CMOC"
+  "tar:tar:tar:tar:unpacking lwtools and CMOC"
+)
+have() {
+    case "$1" in
+    gi) python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null ;;
+    numpy) python3 -c 'import numpy' 2>/dev/null ;;
+    *) command -v "$1" >/dev/null ;;
+    esac
+}
+if command -v pacman >/dev/null; then PM=arch; col=2
+elif command -v apt-get >/dev/null; then PM=debian; col=3
+elif command -v dnf >/dev/null; then PM=fedora; col=4
+else PM=""; col=3
+fi
+pkgs=()
+for n in "${NEEDS[@]}"; do
+    IFS=: read -r test arch deb fed why <<<"$n"
+    have "$test" && continue
+    case $col in 2) p=$arch ;; 3) p=$deb ;; 4) p=$fed ;; esac
+    echo "missing: $p  ($why)"
+    for w in $p; do [[ " ${pkgs[*]} " == *" $w "* ]] || pkgs+=("$w"); done
+done
+if ((${#pkgs[@]})); then
+    case $PM in
+    arch) CMD=(sudo pacman -S --needed --noconfirm "${pkgs[@]}") ;;
+    debian) CMD=(sudo apt-get install -y "${pkgs[@]}") ;;
+    fedora) CMD=(sudo dnf install -y "${pkgs[@]}") ;;
+    *) CMD=() ;;
+    esac
+    if (( ${#CMD[@]} )) && (( ! NOPKG )) && ask "Install them now (${CMD[*]})?"; then
+        [[ $PM == debian ]] && sudo apt-get update -q || true
+        "${CMD[@]}" || echo "the packages were not all installed: see above"
+    elif (( ${#CMD[@]} )); then
+        echo "To install them:  ${CMD[*]}"
+    else
+        echo "Install them with your system's package manager."
+    fi
 fi
 
 chmod +x "$HERE/nano_sdcard.py" "$HERE/fatscan.py" "$HERE/coco"
@@ -108,15 +176,30 @@ else
 fi
 echo "Find \"CoCo Nano\" in the application menu, or type: coco"
 
-# --- CMOC, for building the AICHAT disk --------------------------------------
+# --- the AICHAT disk's tools: lwtools, CMOC, decb ----------------------------
 if (( ! NOCMOC )); then
-    if command -v cmoc >/dev/null || [[ -x "$BIN/cmoc" ]]; then
-        echo "cmoc is already installed"
-    else
-        echo
-        echo "Building CMOC (the 6809 C compiler for the AICHAT disk) into $BIN: a few minutes"
-        (cd "$HERE" && python3 servers.py cmoc) \
-            || echo "CMOC was not installed (see above). Later: coco install cmoc   (or ./install.sh again)"
+    echo
+    echo "The AICHAT disk's tools (lwtools, CMOC, decb), each built into $BIN if missing:"
+    (cd "$HERE" && python3 servers.py aichat-tools) \
+        || echo "Not all were built (see above). Later: coco install aichat-tools   (or ./install.sh again)"
+fi
+
+# --- the firewall, for the TNFS and CoCoAI servers ---------------------------
+if (( ! NOFW )); then
+    FW="$(cd "$HERE" && python3 -c 'import servers; print(servers.firewall())' 2>/dev/null || true)"
+    if [[ -n "$FW" ]]; then
+        SHUT="$(cd "$HERE" && python3 -c '
+import servers, sdcore
+s = servers.settings(sdcore.load_config())
+ports = servers.TNFS_PORTS + servers.CoCoAIServer(s).ports()
+print(" ".join(f"{p}/{q}" for p, q in ports if servers.port_allowed(p, q) is not True))' 2>/dev/null || true)"
+        if [[ -z "$SHUT" ]]; then
+            echo "the firewall ($FW) already lets a FujiNet reach the TNFS and CoCoAI servers"
+        elif ask "The firewall ($FW) keeps $SHUT out, so a FujiNet cannot reach the TNFS and CoCoAI servers. Let the local network in (sudo)?"; then
+            (cd "$HERE" && python3 servers.py firewall) || echo "Later: coco install firewall"
+        else
+            echo "the firewall still keeps $SHUT out. Later: coco install firewall"
+        fi
     fi
 fi
 

@@ -75,6 +75,13 @@ os.makedirs(os.path.join(tmp, "served"))
 open(os.path.join(tmp, "served", "LEDGER.DSK"), "wb").write(b"\0" * 10)
 
 import servers  # noqa: E402
+# never the real firewall: no ufw.conf (so "no firewall") unless a test makes one
+servers.UFW_CONF = os.path.join(tmp, "ufw", "ufw.conf")
+servers.UFW_RULES = os.path.join(tmp, "ufw", "user.rules")
+# nor the real ~/.local: every install here goes into tmp
+servers.LOCAL_BIN = os.path.join(tmp, "localbin")
+servers.LOCAL_PREFIX = os.path.join(tmp, "localprefix")
+servers.SRC_DIR = os.path.join(tmp, "src")
 
 conf = {"servers": {"tnfs_folder": os.path.join(tmp, "served")}}
 
@@ -230,6 +237,8 @@ term.terminate()
 term.wait()
 
 # --- the AICHAT disk, from a stand-in cocoai project ------------------------
+for t in ("lwasm", "lwlink", "cmoc", "decb"):     # the tools it is built with
+    script(t, "#!/bin/sh\n")
 with open(os.path.join(cocoai, "Makefile"), "w") as f:
     f.write("BRIDGE ?= 1.1.1.1:8642\n"
             "aichat.dsk: FORCE\n"
@@ -338,6 +347,10 @@ check(rc == 0 and "already there" in out and a.status().state == "running",
 a.stop()
 
 # --- CMOC, from a stand-in source release -----------------------------------
+for t in ("cmoc", "decb"):
+    os.remove(os.path.join(bin_, t))
+for t in ("which", "bison", "flex"):                # what CMOC's configure needs
+    script(t, "#!/bin/sh\n")
 import hashlib  # noqa: E402
 import io  # noqa: E402
 servers.LOCAL_PREFIX = os.path.join(tmp, "prefix")
@@ -373,6 +386,100 @@ check(servers.install_cmoc()[1].startswith("cmoc already installed"), "a cmoc th
 os.remove(os.path.join(bin_, "lwlink"))
 check("lwtools" in servers.install_cmoc(force=True)[1], "with no lwtools it says so")
 servers.CMOC_SHA256 = real_sha
+
+# --- lwtools and ToolShed, from stand-ins -------------------------------------
+servers.LOCAL_BIN = os.path.join(tmp, "prefix2", "bin")
+servers.LOCAL_PREFIX = os.path.join(tmp, "prefix2")
+for t in ("lwasm", "lwlink"):
+    if os.path.exists(os.path.join(bin_, t)):
+        os.remove(os.path.join(bin_, t))
+noexec = os.path.join(tmp, "noexec")
+os.makedirs(noexec)
+open(os.path.join(noexec, "lwasm"), "w").write("#!/bin/sh\n")      # mode 644, as found
+os.environ["PATH"] = bin_ + os.pathsep + noexec + os.pathsep + "/usr/bin:/bin"
+check(servers._broken_on_path("lwasm") == os.path.join(noexec, "lwasm"),
+      "an lwasm on PATH that cannot be run is seen")
+check("lwasm" in servers._missing_tools(["lwasm"]), "... and counts as missing")
+rel = os.path.join(tmp, "lwrel", f"lwtools-{servers.LWTOOLS_VERSION}")
+os.makedirs(rel)
+with open(os.path.join(rel, "Makefile"), "w") as f:
+    f.write("all:\n\tprintf '#!/bin/sh\\n' > lwasm; cp lwasm lwlink\n"
+            "install:\n\tmkdir -p $(PREFIX)/bin; cp lwasm lwlink $(PREFIX)/bin; "
+            "chmod +x $(PREFIX)/bin/lwasm $(PREFIX)/bin/lwlink\n")
+buf = io.BytesIO()
+with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+    tf.add(rel, os.path.basename(rel))
+open(os.path.join(tmp, "lw.tgz"), "wb").write(buf.getvalue())
+servers.LWTOOLS_URL = "file://" + os.path.join(tmp, "lw.tgz")
+real_lw = servers.LWTOOLS_SHA256
+servers.LWTOOLS_SHA256 = "0" * 64
+check("SHA-256" in servers.install_lwtools()[1], "an lwtools download that is not the expected file: refused")
+servers.LWTOOLS_SHA256 = hashlib.sha256(buf.getvalue()).hexdigest()
+lines = []
+rc, out = servers.install_lwtools(lines.append)
+check(rc == 0 and os.access(os.path.join(servers.LOCAL_BIN, "lwasm"), os.X_OK),
+      f"lwtools: make, make install PREFIX=~/.local ({out})")
+check(any("cannot be run" in x for x in lines), "... and it said why the system one would not do")
+check(servers.install_lwtools()[1].startswith("lwtools already installed"), "lwtools there: skipped")
+servers.LWTOOLS_SHA256 = real_lw
+
+ts = os.path.join(tmp, "toolshed-src")
+for d in servers.TOOLSHED_DIRS:
+    os.makedirs(os.path.join(ts, "build", "unix", d))
+    mk = "all:\n\ttrue\n"
+    if d == "decb":
+        mk = "all:\n\tprintf '#!/bin/sh\\necho decb\\n' > decb; chmod +x decb\n"
+    open(os.path.join(ts, "build", "unix", d, "Makefile"), "w").write(mk)
+os.remove(os.path.join(bin_, "git"))              # the real git now: a real clone
+subprocess.run(["git", "init", "-q", ts], check=True)
+subprocess.run(["git", "-C", ts, "add", "-f", "."], check=True)
+subprocess.run(["git", "-C", ts, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"],
+               check=True)
+subprocess.run(["git", "-C", ts, "tag", servers.TOOLSHED_TAG], check=True)
+servers.TOOLSHED_GIT = ts
+rc, out = servers.install_toolshed()
+check(rc == 0 and os.access(os.path.join(servers.LOCAL_BIN, "decb"), os.X_OK),
+      f"ToolShed: its libraries and decb built, decb in ~/.local/bin ({out})")
+check(servers.install_toolshed()[1].startswith("decb already installed"), "decb there: skipped")
+
+# --- the firewall, against a stand-in ufw -------------------------------------
+os.makedirs(os.path.dirname(servers.UFW_CONF))
+check(servers.firewall() == "" and servers.port_allowed(16384, "udp") is True,
+      "no ufw.conf: no firewall, every port counts as open")
+script("ufw", "#!/bin/sh\n")
+open(servers.UFW_CONF, "w").write("ENABLED=no\n")
+check(servers.firewall() == "", "ufw installed but off: no firewall")
+open(servers.UFW_CONF, "w").write("ENABLED=yes\nLOGLEVEL=low\n")
+open(servers.UFW_RULES, "w").write("*filter\n### RULES ###\n### END RULES ###\nCOMMIT\n")
+check(servers.firewall() == "ufw", "ufw on")
+check(servers.port_allowed(16384, "udp") is False, "ufw with no rules keeps 16384/udp out")
+row = servers.firewall_row(servers.TNFS_PORTS, "TNFS server")
+check(row and "16384/udp" in row[1] and "16384/tcp" in row[1], f"the card says so ({row})")
+open(servers.UFW_RULES, "w").write(
+    "-A ufw-user-input -p udp --dport 16384 -s 192.168.1.0/24 -j ACCEPT\n"
+    "-A ufw-user-input -p tcp -m multiport --dports 8000:8700 -j ACCEPT\n")
+check(servers.port_allowed(16384, "udp") is True and servers.port_allowed(16384, "tcp") is False,
+      "a udp rule lets udp in, not tcp")
+check(servers.port_allowed(8642, "tcp") is True, "a port range counts")
+open(servers.UFW_RULES, "w").write("")
+log = os.path.join(tmp, "pkexec.log")
+script("pkexec", f"#!/bin/sh\necho \"$@\" >> {log}\n")
+os.environ["DISPLAY"] = ":99"
+os.isatty = lambda fd: False                      # as in the window: never the real sudo
+rc, out = servers.open_firewall(servers.TNFS_PORTS, "TNFS server")
+ran = open(log).read() if os.path.exists(log) else ""
+check(rc == 0 and ran.count("ufw allow") == 2 and "port 16384 proto udp" in ran
+      and "port 16384 proto tcp" in ran, f"open_firewall asks once, through pkexec, for both ({ran.strip()})")
+script("pkexec", "#!/bin/sh\nexit 126\n")
+rc, out = servers.open_firewall(servers.TNFS_PORTS, "TNFS server")
+check(rc == 1 and "still blocks" in out, "a refused password: it says the port is still shut")
+script("pkexec", "#!/bin/sh\n[ \"$1\" = --disable-internal-agent ] || sleep 600\n"
+       "echo 'Error executing command as another user: No authentication agent found.' >&2\nexit 127\n")
+t0 = time.time()
+rc, out = servers.open_firewall(servers.TNFS_PORTS, "TNFS server")
+check(rc == 1 and "no polkit agent" in out and "sudo sh -c" in out and time.time() - t0 < 10,
+      f"no polkit agent: it says so at once, with the command to run by hand ({out[:90]}…)")
+open(servers.UFW_CONF, "w").write("ENABLED=no\n")
 
 shutil.rmtree(tmp, ignore_errors=True)
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
