@@ -65,7 +65,7 @@ five is programs and Color BASIC. <b>Part six is a beginner's guide to the
 extended memory</b>, the 8 MB a CoCo 2 never had, from BASIC and from
 assembly language. <b>Part seven is the CoCo&nbsp;3</b>: what is different
 about it. <b>Part eight is FujiNet</b>: network disks from TNFS servers, its
-CONFIG menu, FujiNet in the emulator, and FujiNet Fast, the same FujiNet on a
+CONFIG menu, your own TNFS server, the CoCoAI chat, FujiNet in the emulator, and FujiNet Fast, the same FujiNet on a
 much faster line. Part nine is for when something is
 wrong.</p>
 
@@ -249,21 +249,28 @@ keeps a <b>profile</b> for each — its folders, settings and firmware — and
 
 <h3 class="sec" id="s-sd-install">Installing and starting it</h3>
 
-<p>The program is in the repository's <code>sdcard</code> folder. It needs
-Python 3 with GTK 3 and <code>udisks2</code>; <code>numpy</code> only to convert
-WAV tapes, and <code>dosfstools</code> only to format a card.</p>
-<table class="keep two">
-  <tr><th>System</th><th>Install what it needs</th></tr>
-  <tr><td>Arch and its relatives</td><td><code>sudo pacman -S python-gobject gtk3 udisks2 python-numpy dosfstools</code></td></tr>
-  <tr><td>Ubuntu, Debian, Pop!_OS</td><td><code>sudo apt install python3-gi gir1.2-gtk-3.0 udisks2 python3-numpy dosfstools</code></td></tr>
-</table>
-<p>Then, once:</p>
+<p>The program is in the repository's <code>sdcard</code> folder. Install it
+once, from a terminal:</p>
 <pre><code>cd sdcard
 ./install.sh</code></pre>
-<p>That adds <b>CoCo Nano</b> to your application menu, for your user only
-(<code>./install.sh --remove</code> takes it out again). Nothing is copied: the
-menu entry runs the program where it is, so updating the project updates the
-program. <code>./nano_sdcard.py</code> runs it without installing.</p>
+<p>That adds <b>CoCo Nano</b> to your application menu and the <code>coco</code>
+command, for your user only (<code>./install.sh --remove</code> takes them out
+again). Nothing is copied: the menu entry runs the program where it is, so
+updating the project updates the program. On a system just installed — a
+CoCo&nbsp;Linux from its ISO, or any Arch, Debian, Ubuntu or Fedora — it also
+sets up everything the program and its servers need, asking before each:</p>
+<table class="keep two">
+  <tr><th>Step</th><th>What it does</th></tr>
+  <tr><td>Packages</td><td>Lists what is missing and offers to install it with <code>pacman</code>, <code>apt-get</code> or <code>dnf</code> (your password): GTK&nbsp;3 for Python, <code>udisks2</code>, <code>dosfstools</code>, <code>alsa-utils</code> and numpy for the program; <code>git</code>, <code>make</code>, <code>gcc</code>, <code>bison</code>, <code>flex</code> and <code>which</code> for building the servers' programs</td></tr>
+  <tr><td>The AICHAT disk's tools</td><td>Builds lwtools, CMOC and ToolShed's <code>decb</code> into <code>~/.local/bin</code>, each only if it is missing (a few minutes, once)</td></tr>
+  <tr><td>The firewall</td><td>If ufw or firewalld is on, lets your local network in to ports 16384 (TNFS) and 8642 (CoCoAI), so a FujiNet can reach the servers (<a class="xref" href="#s-fuji-tnfsd"></a>)</td></tr>
+  <tr><td>The board's udev rule</td><td>Lets the programmer reach the board without <code>sudo</code> (<a class="xref" href="#s-sd-board"></a>)</td></tr>
+</table>
+<p><code>./install.sh --yes</code> answers yes to all of them; <code>--no-packages</code>,
+<code>--no-cmoc</code>, <code>--no-firewall</code> and <code>--no-udev</code> leave one out.
+After it, the Servers tab's <b>Install…</b> needs nothing more
+(<a class="xref" href="#s-sd-servers"></a>). <code>./nano_sdcard.py</code> runs
+the program without installing it.</p>
 
 <h3 class="sec" id="s-sd-window">The window</h3>
 
@@ -490,6 +497,14 @@ they are.</p>
   <tr><td><b>CoCoAI server</b></td><td>The PC end of <b>AICHAT</b>, the CoCo&#8217;s AI chat over FujiNet: its bridge on port <b>8642</b>, and <b>Ollama</b>, which runs the model. <b>Start</b> starts Ollama if it is not running, then the bridge; <b>Stop</b> stops the bridge, and Ollama if Start started it. The card shows the <b>address for AICHAT</b> and whether Ollama runs. The <b>Model</b> dropdown picks one of Ollama&#8217;s models; chosen while it runs, the bridge restarts on it at once. <code>llama3.1:8b</code> answers better, <code>llama3.2:3b</code> about twice as fast. Its last entry, <b>Download another model…</b>, downloads another, smaller or larger, and adds it to the list</td></tr>
   <tr><td><b>The AICHAT disk</b></td><td>Under the CoCoAI card: builds the CoCo&#8217;s side, <code>AICHAT.DSK</code>, with the <b>bridge address</b> it calls in it — this PC&#8217;s on port 8642, any other <i>host:port</i>, or none, for Pollinations over the internet. <b>Build AICHAT.DSK</b> puts it in your DISKS folder (onto the card at the next transfer) and in the TNFS server&#8217;s folder (for CONFIG); a different copy already there is kept as <code>AICHAT.DSK~</code>. On the CoCo, <code>RUN"AUTOEXEC"</code> starts it</td></tr>
 </table>
+<p>A card that says <b>Not installed</b> has <b>Install…</b>, which sets the
+server up in your own folders, with no <code>sudo</code>, its progress in the
+log; once it is there the button is <b>Update…</b>. What each one needs, and
+setting it up step by step, are in <a class="xref" href="#s-fuji-tnfsd"></a>
+and <a class="xref" href="#s-fuji-ai"></a>. From a terminal:
+<code>coco install tnfs</code>, <code>coco install cocoai <i>folder</i></code>,
+<code>coco install aichat-tools</code> (lwtools, CMOC and <code>decb</code>) and
+<code>coco install firewall</code>.</p>
 <p>On the <b>TNFS</b> tab, <b>This computer</b> connects to the PC&#8217;s own TNFS
 server (<code>127.0.0.1</code>), to send it disks and fetch them back
 (<a class="xref" href="#s-sd-tnfs"></a>).</p>
@@ -2266,10 +2281,11 @@ that one first. To go back, flash the standard CoCo&nbsp;3 zip.</p>
 disks from file servers on the network, a network device that BASIC can open
 like a file, a clock and a printer. A REV&nbsp;7 board takes one: an
 <b>ESP32-DevKitC</b> running FujiNet's own CoCo firmware, plugged into the
-board's front-left corner. This part is how to use it, on the board and in the
-emulator. Fitting it is in the Build Manual (<a class="xref" href="#s-assembly"></a>);
-flashing it and the wiring for a REV&nbsp;6 board are in <code>docs/fujinet.md</code>
-and the <b>FujiNet Build &amp; Wiring Guide</b>.</p>
+board's front-left corner. This part is how to use it: setting it up, CONFIG,
+disks over TNFS, your own TNFS server, the CoCoAI chat, the emulator and
+FujiNet Fast. Fitting it is in <a class="xref" href="#s-assembly"></a>;
+flashing its firmware, its speed jumper, and the wiring for a REV&nbsp;6 board
+are in <a class="xref" href="#s-fn"></a>.</p>
 
 <h3 class="sec" id="s-fuji-what">What it is on the CoCo Nano</h3>
 <p>A real CoCo talks to a FujiNet through its <b>serial port</b>, the
@@ -2302,16 +2318,18 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
 <h3 class="sec" id="s-fuji-setup">Setting it up</h3>
 <ol>
   <li><b>Flash the DevKitC</b> with FujiNet's <code>fujinet-coco-devkitc</code>
-      build, from a PC, with the board <b>unpowered</b>. <code>docs/fujinet.md</code>
-      has the commands, and how to check what a second-hand DevKitC already has
-      on it.</li>
+      build, from a PC, with the board <b>unpowered</b>. The Build Manual has the
+      commands, and how to check what a second-hand DevKitC already has on it
+      (<a class="xref" href="#s-esp32"></a>).</li>
   <li><b>Set JP1</b> for the machine you will run: COCO2 or COCO3.</li>
-  <li><b>Load the FujiNet edition</b> of that machine's firmware. It is a
-      separate bitstream, built and written from the machine's folder with the
-      Gowin tools: <code>make fujinet</code>, then <code>make flash-fujinet</code>
-      (<code>make sram-fujinet</code> to try it until power-off). The SD card
-      program's firmware zips are the standard editions, so <b>Flash Nano…</b>
-      one of those to go back (<a class="xref" href="#s-sd-board"></a>).</li>
+  <li><b>Load the FujiNet edition</b> of that machine's firmware: in the SD
+      card program, <b>Flash Nano…</b> and choose the
+      <code>coco2nano-fujinet-firmware-…</code> zip (<code>coco3nano-…</code>
+      for the CoCo&nbsp;3) from the project's releases
+      (<a class="xref" href="#s-sd-board"></a>). Or build it from the machine's
+      folder: <code>make fujinet</code>, then <code>make flash-fujinet</code>
+      (<code>make sram-fujinet</code> to try it until power-off). Flash a
+      standard zip to go back.</li>
   <li><b>Put FujiDOS on the card.</b> Get the serial ROM for the machine,
       <code>fujidos-bitbanger-coco2</code> or <code>-coco3</code>, from the
       fujidos-coco project's releases (not the Becker-port
@@ -2386,6 +2404,148 @@ can use without the FujiNet, let the SD card program's <b>Sync from TNFS</b>
 bring the server's disks into your DISKS folder; its <b>TNFS</b> tab also sends
 your own disks to a server of yours, makes its folders, and sends back the
 disks the CoCo saved to (<a class="xref" href="#s-sd-tnfs"></a>).</p>
+
+<h3 class="sec" id="s-fuji-tnfsd">Your own TNFS server, on this PC</h3>
+<p>The public TNFS servers in CONFIG's host slots are read only, and hold
+other people's disks. A server of your own, on a PC on the same network,
+serves <b>your</b> disks, and lets the CoCo write to them. The SD card program
+installs one, runs it, and fills it.</p>
+
+<h4>What it needs</h4>
+<table class="two">
+  <tr><th>Needed</th><th>Why</th></tr>
+  <tr><td>A Linux PC on the <b>same network</b> as the FujiNet, switched on while the CoCo uses it</td><td>FujiNet reads each sector from it as the CoCo asks; nothing is copied to the FujiNet</td></tr>
+  <tr><td><code>git</code>, <code>make</code> and <code>gcc</code> (Ubuntu, Pop!_OS: <code>sudo apt install git make gcc</code>)</td><td><code>tnfsd</code> is built from FujiNet's own source, the <code>spectranet</code> repository</td></tr>
+  <tr><td><b>UDP and TCP port 16384</b> let in by the PC's firewall, from the local network</td><td>The port FujiNet asks on. A blocked port looks exactly like a stopped server. Install… and Update… open it in ufw or firewalld, asking once for your password; the card says <b>Firewall … blocks</b> while it is shut. A desktop with no password dialog (no polkit agent) cannot be asked: the log then gives the one command to run in a terminal, or run <code>coco install firewall</code> there</td></tr>
+  <tr><td>The PC's <b>IPv4 address</b>, as the Servers tab shows it</td><td>For the host slot. Not <code>localhost</code>, which is the FujiNet itself; many <code>tnfsd</code> builds listen on IPv4 only</td></tr>
+</table>
+<p>Only the packages and the firewall need your password: everything else
+goes in your own folders. The firewall rule lets in your own network only
+(for example <code>192.168.1.0/24</code>); <code>coco install firewall</code>
+opens it again by itself.</p>
+
+<h4>Setting it up</h4>
+<ol>
+  <li><b>Install it.</b> In the SD card program's <b>Servers</b> tab, the TNFS
+      server's card says <b>Not installed</b>; press <b>Install…</b>. It fetches
+      the source into <code>~/.local/share/coconano/src</code>, builds
+      <code>tnfsd</code> into <code>~/.local/bin</code>, makes the folder it
+      serves, <code>~/FUJISD</code> unless you choose another, writes a user
+      service for it, starts it, sets it to start when you log in, and opens
+      the firewall for it. From a terminal:
+      <code>coco install tnfs</code> (<code>--serve <i>folder</i></code> for
+      another folder). Its progress is in the log.</li>
+  <li><b>Keep it running.</b> The card turns green, <b>Running</b>. Tick
+      <b>Start when I log in</b> so it is there whenever the PC is. It runs on
+      when the SD card program is closed.</li>
+  <li><b>Fill it.</b> On the <b>TNFS</b> tab, <b>This computer</b> connects to
+      it; send it disks from your DISKS folder, and make folders on it
+      (<a class="xref" href="#s-sd-tnfs"></a>). Or copy <code>.DSK</code> files
+      straight into <code>~/FUJISD</code>: <b>Open the folder</b> on the card
+      opens it.</li>
+  <li><b>Point FujiNet at it.</b> In CONFIG, pick an empty host slot, press
+      <kbd>E</kbd> and type the <b>address for CONFIG</b> the card shows, for
+      example <code>192.168.1.20</code> (<a class="xref" href="#s-fuji-tnfs"></a>).
+      FujiNet keeps it.</li>
+</ol>
+<p>A disk mounted with <kbd>W</kbd> is written on the PC, in
+<code>~/FUJISD</code>, as the CoCo saves to it. <b>Stop</b> asks first: a
+FujiNet with a disk mounted from the server loses it until the server starts
+again. The emulator's FujiNet-PC uses the same server, as host
+<code>127.0.0.1</code> (<a class="xref" href="#s-fuji-emu"></a>).</p>
+
+<h3 class="sec" id="s-fuji-ai">CoCoAI: an AI chat on the CoCo</h3>
+<p><b>AICHAT</b> is a CoCo program, on its own disk, that asks an AI a
+question and shows the answer as it is written, on a 42×24 hi-res text screen
+with true lowercase. It remembers the last few exchanges, so a follow-up
+question works. The CoCo asks through FujiNet; the AI runs on a PC of yours,
+in <b>Ollama</b>, behind a small bridge program, the <b>CoCoAI server</b>.
+It costs nothing, needs no account or key, and has no limit.</p>
+<pre><code>CoCo --DriveWire--> FujiNet --WiFi, HTTP--> the bridge, port 8642 --> Ollama, the model</code></pre>
+<p>No single request waits for the whole answer, because FujiNet gives up on
+one after about 15&nbsp;s: the CoCo sends the question, gets a job number back
+at once, and then asks for the text written so far until the end mark comes.
+So a slow model works too, only slowly.</p>
+
+<h4>What it needs</h4>
+<table class="two">
+  <tr><th>Needed</th><th>Why</th></tr>
+  <tr><td><b>On the CoCo</b>: FujiNet working, on WiFi, with FujiDOS (<a class="xref" href="#s-fuji-setup"></a>) — the bit-banger or FujiNet Fast; 32&nbsp;KB or more; Disk Extended Color BASIC</td><td>AICHAT talks to FujiNet through the DOS's DriveWire routines, so either line works</td></tr>
+  <tr><td><b>The cocoai project</b>, a folder with <code>bridge/aichat_bridge.py</code> in it</td><td>The bridge and AICHAT's source. It is not part of this repository: Install… asks where yours is</td></tr>
+  <tr><td>A Linux PC on the same network, x86-64 or ARM64, with Python&nbsp;3 (<code>python3-venv</code> if the bridge lists packages)</td><td>The bridge is a Python program; Ollama runs the model</td></tr>
+  <tr><td><b>Disk space and memory</b> for the model: 1.3&nbsp;GB for <code>llama3.2:1b</code>, 2.0&nbsp;GB for <code>llama3.2:3b</code>, 4.9&nbsp;GB for <code>llama3.1:8b</code>, and at least that much free memory while it answers</td><td>The model is loaded into memory to answer. No graphics card is needed: it runs on the CPU</td></tr>
+  <tr><td><b>TCP port 8642</b> let in by the PC's firewall, from the local network</td><td>The port FujiNet calls the bridge on. Install… and Update… open it, as for TNFS</td></tr>
+  <tr><td>To build the disk: <code>git</code>, <code>make</code>, <code>gcc</code>/<code>g++</code>, <code>bison</code>, <code>flex</code> and <code>which</code> (Arch: <code>sudo pacman -S --needed git base-devel bison flex which</code>; Ubuntu: <code>sudo apt install git build-essential bison flex</code>)</td><td>AICHAT is a C program, compiled with the bridge's address in it. From these the program builds the rest into <code>~/.local</code> by itself: <b>lwtools</b> (<code>lwasm</code>, <code>lwlink</code>), <b>CMOC</b> and ToolShed's <b><code>decb</code></b>. An lwtools on the PC that cannot be run is passed over</td></tr>
+  <tr><td>An internet connection, the first time</td><td>Ollama and the model are downloaded from ollama.com, CMOC from its author's site</td></tr>
+</table>
+
+<h4>Setting it up</h4>
+<ol>
+  <li><b>Install it.</b> On the <b>Servers</b> tab, the CoCoAI server's card
+      says <b>Not installed</b>; press <b>Install…</b> and choose the cocoai
+      project's folder. It is copied to <code>~/cocoai</code> (one there
+      already is kept as <code>~/cocoai.old-<i>date</i></code>), the bridge's
+      Python packages go in <code>~/cocoai/.venv</code>, Ollama is downloaded
+      into <code>~/.local/ollama</code> if there is none, the model is pulled,
+      lwtools, CMOC and <code>decb</code> are built if they are missing, the
+      server starts, and the firewall is opened for port 8642. From a terminal:
+      <code>coco install cocoai <i>folder</i> --model llama3.2:3b</code>.
+      Several gigabytes come down, so the first install takes a while.</li>
+  <li><b>Pick a model</b> in the card's <b>Model</b> list. <code>llama3.1:8b</code>
+      answers best; <code>llama3.2:3b</code> about twice as fast.
+      <b>Download another model…</b>, its last entry, adds another, from the
+      1.3&nbsp;GB <code>llama3.2:1b</code> up. Chosen while it runs, the bridge
+      restarts on it at once.</li>
+  <li><b>Build the AICHAT disk</b>, under the card. The <b>bridge address</b>
+      is the PC's own on port 8642, as offered, another
+      <code><i>host</i>:<i>port</i></code> for a bridge on another PC, or none
+      (below). <b>Build AICHAT.DSK</b> compiles it with that address in it and
+      puts it in your DISKS folder, for the card at the next transfer, and in
+      the TNFS server's folder, for CONFIG. A different copy already there is
+      kept as <code>AICHAT.DSK~</code>. If lwtools, CMOC or <code>decb</code>
+      is missing it builds them first, once, which takes a few minutes; the
+      card's <b>AICHAT.DSK</b> row says which are missing. Build it again if
+      the PC's address changes.</li>
+  <li><b>Start it</b> on the card, if it is not running: green
+      <b>Running</b>, with Ollama's state and the <b>address for AICHAT</b>.</li>
+  <li><b>On the CoCo</b>, with FujiDOS: mount <code>AICHAT.DSK</code> in
+      drive&nbsp;0 from your TNFS server in CONFIG, or choose it from DISKS on
+      the card. Then <code>RUN"AUTOEXEC"</code>, or
+      <code>LOADM"AICHAT":EXEC</code>.</li>
+</ol>
+
+<h4>Using AICHAT</h4>
+<table class="keep keys">
+  <tr><th>Key or command</th><th>In AICHAT</th></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Send the question</td></tr>
+  <tr><td><kbd>←</kbd></td><td>Backspace</td></tr>
+  <tr><td><b>CLEAR</b> (<kbd>Home</kbd>), or <kbd>Shift</kbd>+<kbd>←</kbd></td><td>Erase the line</td></tr>
+  <tr><td><kbd>↑</kbd></td><td>The last question again, to retry it</td></tr>
+  <tr><td><kbd>Shift</kbd>+a letter</td><td>A capital: typing is lowercase unless shifted</td></tr>
+  <tr><td><b>BREAK</b> (<kbd>Esc</kbd>)</td><td>Cancel a question; at the prompt, quit. At <code>-- more --</code>, skip the rest of a long answer</td></tr>
+  <tr><td><code>/new</code></td><td>Forget the conversation</td></tr>
+  <tr><td><code>/host <i>ip</i>:<i>port</i></code></td><td>Use a bridge at another address, until you quit; <code>/host</code> alone shows the one in use</td></tr>
+  <tr><td><code>/help</code>, <code>/quit</code></td><td></td></tr>
+</table>
+<p>The first question after the server starts waits 15 to 25&nbsp;s while the
+model loads; after that text starts in about 2&nbsp;s, and a 200-word answer
+takes about 45&nbsp;s with <code>llama3.1:8b</code> on the desktop CPU it was tried on. Ollama
+unloads the model after 30 idle minutes. Small models do not know CoCo trivia,
+so the bridge adds a short fact sheet, <code>~/cocoai/bridge/coco_facts.txt</code>,
+to every question; edit it freely, it is read again each time. Beyond it, the
+model can still make things up.</p>
+
+<div class="box">
+  <span class="h">With no PC: Pollinations</span>
+  <p>Built with <b>no</b> bridge address, AICHAT asks Pollinations' free text
+  service over the internet instead, with no server of your own. It allows
+  about one answer every 45&nbsp;s from one address; asked sooner, it answers
+  <i>Free anonymous limit reached</i>.</p>
+</div>
+<p>If AICHAT cannot reach the bridge: the CoCoAI card must say
+<b>Running</b>, the disk must have been built for the PC's current address,
+and the PC's firewall must let TCP 8642 in. <code>/host</code> on the CoCo
+shows the address it is calling.</p>
 
 <h3 class="sec" id="s-fuji-emu">FujiNet in the emulator</h3>
 <p>The CoCo Nano Emulator (<code>coco2/emu</code>) does what the FujiNet

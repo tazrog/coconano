@@ -51,11 +51,13 @@
 <p class="lede">This manual builds the machine. Parts one to four build it on its
 own circuit board, REV 7, and close it in its printed case; part five programs
 its two modules with either of the two machines the board runs — the
-CoCo&nbsp;2 and the CoCo&nbsp;3. <b>Part six builds the
+CoCo&nbsp;2 and the CoCo&nbsp;3. Part six builds and checks the
+<b>FujiNet</b>: the ESP32's firmware, its speed jumper, FujiDOS, and the wiring
+for a REV&nbsp;6 board. <b>Part seven builds the
 same machine on a breadboard instead</b>, in three stages, each tested before the
-next. Part seven is the pin reference. Once it runs, the companion
-<b>Operator's Manual</b> takes over: the SD card, the menu, and everything the
-machine does.</p>
+next. Part eight is the pin reference. Once it runs, the companion
+<b>Operator's Manual</b> takes over: the SD card, the menu, FujiNet's own
+servers, and everything the machine does.</p>
 
 <div class="toc">
 <!--TOC-->
@@ -146,7 +148,7 @@ and power; what is different about it is in
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
   <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> twice cold</td></tr>
   <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
-  <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers — see the <b>FujiNet Build &amp; Wiring Guide</b>. Or <b>FujiNet Fast</b>, the same FujiNet on the FujiNet Fast edition's Becker port at 1,000,000 baud (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
+  <tr><td>Network</td><td>An ESP32-DevKitC plugged into the board, running one of two firmwares. <b>FujiNet</b>, through the CoCo's serial port (the bit-banger): WiFi, CONFIG, disks from TNFS servers (<a class="xref" href="#s-fn"></a>). Or <b>FujiNet Fast</b>, the same FujiNet on the FujiNet Fast edition's Becker port at 1,000,000 baud (<a class="xref" href="#s-esp32"></a>). The same board and wiring for both</td></tr>
   <tr><td>Board</td><td>REV 7: 100 × 100 mm, two layers, 1.6 mm, entirely through-hole, five M3 mounting holes</td></tr>
   <tr><td>Case</td><td>Printed in three parts, top, back panel and bottom, 121.0 × 105.8 × 32.1 mm closed (a bay on the left for the power socket), snapped together, one M3 × 16 countersunk screw from underneath</td></tr>
   <tr><td>Boot time</td><td>About 0.3 s for the FPGA to load itself; after that, mostly the display finding the signal</td></tr>
@@ -568,10 +570,9 @@ on JP1: <b>COCO2</b> (pins 1–2) for the CoCo&nbsp;2 firmware, <b>COCO3</b>
 press its EN button after moving it.</p>
 
 <p>The DevKitC needs FujiNet's own firmware, flashed from a PC through its
-micro-USB with the board <b>unpowered</b>, before it does anything. That, and
-setting FujiNet up from the CoCo, is in the <b>FujiNet Build &amp; Wiring
-Guide</b>. The rest of the machine runs whether or not the DevKitC is
-fitted.</p>
+micro-USB with the board <b>unpowered</b>, before it does anything: that is
+<a class="xref" href="#s-fn"></a>, best done before it goes on the board. The
+rest of the machine runs whether or not the DevKitC is fitted.</p>
 
 <h3 class="sec" id="s-power">Power, and the one thing not to do</h3>
 
@@ -835,27 +836,6 @@ the build that is there, without building.</p>
   install it.</p>
 </div>
 
-<h3 class="sec" id="s-esp32">Programming the ESP32: FujiNet or FujiNet Fast</h3>
-<p>The DevKitC runs FujiNet in one of two builds, with no change to the board:
-nothing is added, moved or cut for either, and JP1 is the bit-banger&#8217;s
-alone.</p>
-<table class="two">
-  <tr><th>Firmware</th><th>What it gives</th></tr>
-  <tr><td><b>FujiNet</b></td><td>FujiNet itself: CONFIG, TNFS servers, its network device, clock and printer, over the CoCo's serial port at 57,600 (CoCo&nbsp;2) or 115,200 (CoCo&nbsp;3). Built and flashed as the <b>FujiNet Build &amp; Wiring Guide</b> says (<code>./build.sh -cbuf</code>: the program and its file system). With the FujiNet edition and <code>FUJIDOS2.CCC</code></td></tr>
-  <tr><td><b>FujiNet Fast</b></td><td>The same FujiNet on a Becker port at 1,000,000 baud: FujiNet&#8217;s source with a small patch, in <code>esp32/fujinet-fast</code>. With the FujiNet Fast edition and <code>FUJIDOSB2.CCC</code> (FujiDOS&#8217;s Becker build for the CoCo&nbsp;2)</td></tr>
-</table>
-<p>Flash it with the board <b>unpowered</b> and the case open, the DevKitC's
-own USB to the PC. FujiNet Fast builds with PlatformIO, the same install that
-builds FujiNet:</p>
-<pre><code>cd esp32/fujinet-fast
-./build.sh                              # FujiNet fetched, patched, built: build/out</code></pre>
-<p>then the four files in <code>build/out</code> go on with
-<code>esptool.py</code>, at the addresses its README gives. If an upload will
-not start, hold <b>BOOT</b>, press and release <b>EN</b>, then release BOOT.
-The edition, the DevKitC&#8217;s build and the DOS must match; the
-Operator&#8217;s Manual&#8217;s FujiNet Fast section has them side by side, and
-<code>docs/fujinet.md</code> the details.</p>
-
 <h3 class="sec" id="s-pico">Programming the keyboard bridge</h3>
 
 <p><b>Lift the Pico off the board first</b> (<a class="xref" href="#s-power"></a>) — or,
@@ -884,8 +864,246 @@ the top: open the case first (the screw underneath, then the bottom, then the ba
   Then switch on: <a class="xref" href="#s-first"></a>.</p>
 </div>
 
-<!-- ============================ PART SIX: BREADBOARD ============================ -->
-<h2 class="part" data-hue="blue" data-part="Part six · A breadboard build" id="s-bb">Before you start</h2>
+<!-- ============================ PART SIX: FUJINET ============================ -->
+<h2 class="part" data-hue="blue" data-part="Part six · FujiNet" id="s-fn">What a FujiNet needs</h2>
+
+<p class="lede">An <b>ESP32-DevKitC</b> running FujiNet gives the machine WiFi,
+disks from TNFS servers on the network, FujiNet's network device, a clock and
+a printer. This part builds it: the firmware for the DevKitC, its speed
+jumper, the DOS for the card, and the checks on the bench. On a REV&nbsp;7
+board the DevKitC plugs straight in (<a class="xref" href="#s-assembly"></a>);
+on a REV&nbsp;6 board it is wired on by hand (<a class="xref" href="#s-fn-rev6"></a>).
+Using it from the CoCo is in <a class="xref" href="#s-fuji"></a>.</p>
+
+<p>Three things go together, and all three must match. Mismatched, nothing
+is damaged, but nothing gets through:</p>
+<table class="keep">
+  <tr><th></th><th>FujiNet (the bit-banger)</th><th>FujiNet Fast (the Becker port)</th></tr>
+  <tr><td><b>The Nano's firmware</b></td><td>The FujiNet edition: <code>coco2nano-fujinet-firmware-…</code>, or <code>make fujinet</code> (<a class="xref" href="#s-fpga"></a>)</td><td>The FujiNet Fast edition: <code>coco2nano-fujifast-firmware-…</code>, or <code>make fujifast</code></td></tr>
+  <tr><td><b>The DevKitC's firmware</b></td><td>FujiNet's own <code>fujinet-coco-devkitc</code> build (<a class="xref" href="#s-esp32"></a>)</td><td>FujiNet patched for the Becker port, <code>esp32/fujinet-fast</code></td></tr>
+  <tr><td><b>The DOS, in CARTS</b></td><td><code>FUJIDOS2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOS3.CCC</code> (CoCo&nbsp;3)</td><td><code>FUJIDOSB2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOSB.CCC</code> (CoCo&nbsp;3)</td></tr>
+  <tr><td><b>The line</b></td><td>PIA1 PA1 / PB0, timed by the CPU: 57,600 baud (CoCo&nbsp;2), 115,200 (CoCo&nbsp;3)</td><td><code>$FF41</code>–<code>$FF42</code>, a hardware UART at 1,000,000 baud</td></tr>
+  <tr><td><b>JP1</b></td><td>Sets the speed: COCO2 or COCO3 (<a class="xref" href="#s-fn-speed"></a>)</td><td>Does nothing</td></tr>
+  <tr><td><b>The virtual printer</b></td><td>Off: PA1 carries DriveWire. FujiNet's printer takes <code>LLIST</code></td><td>On, as on the standard firmware</td></tr>
+</table>
+
+<h4>What you need</h4>
+<table class="two">
+  <tr><th>Part or tool</th><th>For</th></tr>
+  <tr><td>Espressif <b>ESP32-DevKitC-VE</b> (WROVER-E, 8&nbsp;MB flash, 8&nbsp;MB PSRAM)</td><td>The FujiNet. The <code>fujinet-coco-devkitc</code> build is made for this exact board; see the parts list (<a class="xref" href="#s-parts"></a>) for the variants that will not do</td></tr>
+  <tr><td>A micro-USB data cable</td><td>Flashing the DevKitC and reading its console. On REV&nbsp;7 it is not needed to run it</td></tr>
+  <tr><td>A Linux PC with <code>git</code> and Python&nbsp;3</td><td>Building and flashing FujiNet. FujiNet's <code>build.sh</code> installs PlatformIO itself</td></tr>
+  <tr><td>WiFi, 2.4&nbsp;GHz</td><td>The ESP32 has no 5&nbsp;GHz radio</td></tr>
+  <tr><td>FujiDOS</td><td>The DOS the CoCo boots it with (<a class="xref" href="#s-fn-dos"></a>)</td></tr>
+  <tr><td>For REV&nbsp;6 only: two 10&nbsp;kΩ resistors, a small breadboard, jumper wires, a soldering iron and a meter</td><td>Wiring it by hand (<a class="xref" href="#s-fn-rev6"></a>)</td></tr>
+</table>
+
+<h3 class="sec" id="s-fn-check">Checking what is on a DevKitC</h3>
+<p>A DevKitC that has been in a FujiNet cartridge may hold a build that does
+not work here, so look before you flash. Plug it into the PC by itself, wired
+to nothing (on REV&nbsp;7, lift it off the board first or have the board
+unpowered), and open a serial terminal on its port at <b>460,800 baud</b>,
+8N1: <code>/dev/ttyUSB0</code> on Linux as a rule, or
+<code>pio device monitor -b 460800</code>. Press <b>EN</b>. FujiNet prints
+<code>FujiNet &lt;version&gt; Started</code>, and later a line about its
+DriveWire speed:</p>
+<table class="two">
+  <tr><th>It prints</th><th>It is</th></tr>
+  <tr><td><code>FORCE_UART_BAUD set to 1000000</code> or <code>… 921600</code></td><td>A cartridge build (<code>fujinet-coco-becker</code> or <code>-centipede</code>): reflash it. <code>1000000</code> is also what FujiNet Fast prints</td></tr>
+  <tr><td>One of the <code>A14 … A15 … baud</code> lines (<a class="xref" href="#s-fn-speed"></a>)</td><td>A DevKitC build. Reflash it anyway unless you know it is recent: one from before 18&nbsp;October&nbsp;2026 can reboot by itself (FujiNet #2034)</td></tr>
+  <tr><td>Nothing readable</td><td>Try 115,200. Text there means it is not a FujiNet debug build: reflash it</td></tr>
+</table>
+
+<h3 class="sec" id="s-esp32">Flashing the ESP32: FujiNet or FujiNet Fast</h3>
+<p>Flash it with the board <b>unpowered</b> and the case open, the DevKitC's
+own micro-USB to the PC. Nothing on the board is added, moved or cut for
+either build.</p>
+
+<h4>FujiNet</h4>
+<pre><code>git clone https://github.com/FujiNetWIFI/fujinet-firmware
+cd fujinet-firmware
+./build.sh -s fujinet-coco-devkitc      # writes platformio.local.ini</code></pre>
+<p>Open <code>platformio.local.ini</code> and give the DevKitC's port in its
+<code>[env]</code> section:</p>
+<pre><code>[env]
+upload_port = /dev/ttyUSB0
+monitor_port = /dev/ttyUSB0</code></pre>
+<p>Then:</p>
+<pre><code>./build.sh -cbuf      # clean, build, upload the firmware (-u) and its web page (-f)
+./build.sh -m         # the console, to watch it start</code></pre>
+<p>Both uploads matter: <code>-u</code> writes the program and <code>-f</code>
+the file system that holds FujiNet's web page. Write down the commit you
+flashed (<code>git log -1 --oneline</code>).</p>
+
+<h4>FujiNet Fast</h4>
+<p>The same FujiNet with a small patch for the Becker port, built with the
+same PlatformIO:</p>
+<pre><code>cd esp32/fujinet-fast
+./build.sh                              # FujiNet fetched, patched, built: build/out</code></pre>
+<p>The four files in <code>build/out</code> go on with
+<code>esptool.py</code>, at the addresses in
+<code>esp32/fujinet-fast/README.md</code>, which also says how to go back to
+the plain FujiNet build.</p>
+
+<div class="box tip">
+  <span class="h">If an upload will not start</span>
+  <p>Hold <b>BOOT</b>, press and release <b>EN</b>, then release BOOT, and
+  upload again.</p>
+</div>
+
+<h3 class="sec" id="s-fn-speed">JP1: FujiNet's speed</h3>
+<p>FujiNet's CoCo firmware was written for a cartridge that has to work in a
+CoCo&nbsp;1, 2 and 3, so at boot it reads two pins to pick its serial speed:
+<b>SVP</b> (GPIO&nbsp;36) and <b>SVN</b> (GPIO&nbsp;39), called
+<code>A14</code> and <code>A15</code> in its log. Both are input-only, with no
+pull-up or pull-down of their own, so both must be held. On REV&nbsp;7, R13
+and R14 pull both low and JP1 lifts one of them through R15:</p>
+<table class="keep">
+  <tr><th>JP1</th><th>SVP</th><th>SVN</th><th>FujiNet picks</th><th>The console says</th></tr>
+  <tr><td><b>COCO2</b>, pins 1–2</td><td>high</td><td>low</td><td>57,600, for the CoCo&nbsp;2</td><td><code>A14 High, A15 Low, 57600 baud</code></td></tr>
+  <tr><td><b>COCO3</b>, pins 2–3</td><td>low</td><td>high</td><td>115,200, for the CoCo&nbsp;3</td><td><code>A14 Low, A15 High, 115200 baud</code></td></tr>
+  <tr><td>no jumper</td><td>low</td><td>low</td><td>38,400 — wrong for both</td><td><code>A14 Low, A15 Low, 38400 baud</code></td></tr>
+  <tr><td>—</td><td>high</td><td>high</td><td>57,600 in Dragon mode — wrong</td><td><code>A14 and A15 High, (DRAGON) 57600 baud</code></td></tr>
+</table>
+<p>It reads them <b>only when it starts</b>: after moving the jumper, press
+the DevKitC's <b>EN</b>, or power the board off and on. With a meter, the
+pin set high reads about 3.0&nbsp;V and the other 0&nbsp;V. FujiNet Fast
+ignores JP1: its speed is fixed.</p>
+
+<h3 class="sec" id="s-fn-dos">FujiDOS, on the card</h3>
+<p><b>FujiDOS</b> is HDB-DOS&nbsp;1.5 with FujiNet's commands
+(<a href="https://github.com/RichStephens/fujidos-coco">github.com/RichStephens/fujidos-coco</a>).
+It is 16&nbsp;KB, so the machine runs it as a cartridge from CARTS, and like
+every ROM it is yours to supply. Use the <b>serial</b> (bit-banger) ROM for
+FujiNet, not the Becker one.</p>
+<p>On the CoCo&nbsp;2, use the patched build from <code>apps/fujidos</code>
+instead (<code>./build.sh</code>; it needs <code>lwasm</code>). The released
+ROM gives <code>?IO ERROR</code> when a program sets double speed and then
+loads from a FujiNet disk; the patched one runs each transfer at normal
+speed and puts the speed back afterwards, resends a command FujiNet has not
+answered within about 10&nbsp;s, and signs on as <code>COCO 2 NANO</code>. The
+same script builds <code>FUJIDOSB2.CCC</code>, the Becker build for FujiNet
+Fast on the CoCo&nbsp;2.</p>
+<p>The SD card program's Emulator tab has <b>Get FujiDOS</b>, which puts
+<code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code> in your CARTS folder;
+the next transfer puts them on the card.</p>
+
+<h3 class="sec" id="s-fn-rev6">Wiring a DevKitC to a REV&nbsp;6 board</h3>
+<p>REV&nbsp;7 has all of this as traces. On a REV&nbsp;6 board the DevKitC is
+wired on by hand, with no new PCB: three signal wires and ground to the Tang
+Nano's header, and two speed resistors on a small breadboard.</p>
+
+<h4>The pads</h4>
+<p>The DevKitC's TX and RX go to FPGA <b>pins 72 and 71</b>, which are Tang
+Nano <b>pads 37 and 38</b>. They are on the <b>west header</b>, the one whose
+first position at the USB-C end is 5V with GND beside it. Counting from the
+USB-C end:</p>
+<table class="keep">
+  <tr><th>Position</th><th>Pad</th><th>What it is</th><th>Wire</th></tr>
+  <tr><td>1st</td><td>21</td><td>5V</td><td>DevKitC 5V, only if it runs from the board (below)</td></tr>
+  <tr><td>15th</td><td><b>35</b></td><td><b>GND</b></td><td>DevKitC GND — <b>required</b></td></tr>
+  <tr><td>16th</td><td>36</td><td>3V3</td><td><b>Leave alone</b></td></tr>
+  <tr><td>17th</td><td><b>37</b></td><td>FPGA pin 72, into PIA1 PB0</td><td>From DevKitC <b>IO21</b> (TX)</td></tr>
+  <tr><td>18th</td><td><b>38</b></td><td>FPGA pin 71, from PIA1 PA1</td><td>To DevKitC <b>IO33</b> (RX)</td></tr>
+</table>
+<p>The Nano sits in female headers, so the pads are reached from the
+<b>bottom</b> of the board, where each header pin is soldered, and seen from
+below east and west swap sides. Trust the meter, with the Nano powered: pad
+35 reads 0&nbsp;Ω to the USB-C shell, pad 36 reads 3.3&nbsp;V, and 37 and 38
+are the next two, away from the USB-C end. You can also solder to the top of
+the Nano's joints, with the Nano out of its sockets; then check that nothing
+bridges to 3V3 at position 16, between them, and fit a four-pin connector
+inline so the Nano can still be lifted out.</p>
+
+<h4>The connections</h4>
+<table class="keep">
+  <tr><th>DevKitC pin</th><th>Goes to</th><th>Notes</th></tr>
+  <tr><td>IO21 (TX)</td><td>Pad 37, FPGA pin 72</td><td>FujiNet to the CoCo's PB0</td></tr>
+  <tr><td>IO33 (RX)</td><td>Pad 38, FPGA pin 71</td><td>The CoCo's PA1 to FujiNet</td></tr>
+  <tr><td>GND</td><td>Pad 35</td><td>The two boards must share a ground</td></tr>
+  <tr><td>SVP, SVN</td><td>The speed resistors only</td><td>Below</td></tr>
+  <tr><td>3V3</td><td>The speed resistors only</td><td><b>Never</b> the Nano's 3V3: two regulators would fight</td></tr>
+</table>
+<p>Keep the three wires under about 20&nbsp;cm and twist the ground with the
+other two. They connect <b>directly, with no inverter</b>: the FPGA inverts
+both lines to match FujiNet's UART&nbsp;2, where low is mark, so both idle at
+0&nbsp;V.</p>
+
+<h4>The speed resistors</h4>
+<p>Both pins get a 10&nbsp;kΩ resistor, one to the DevKitC's own 3V3 (reads
+high), the other to its GND (reads low). Leaving the "low" pin unconnected is
+the easy mistake: it floats, may work on the bench, and picks the wrong speed
+another day.</p>
+<table class="keep">
+  <tr><th>Machine</th><th>SVP (GPIO 36)</th><th>SVN (GPIO 39)</th><th>Baud</th></tr>
+  <tr><td>CoCo&nbsp;2</td><td>10&nbsp;kΩ to 3V3</td><td>10&nbsp;kΩ to GND</td><td>57,600</td></tr>
+  <tr><td>CoCo&nbsp;3</td><td>10&nbsp;kΩ to GND</td><td>10&nbsp;kΩ to 3V3</td><td>115,200</td></tr>
+</table>
+<p>To switch between the two often, do what REV&nbsp;7 does: a 10&nbsp;kΩ
+pull-down on both pins, and one 1&nbsp;kΩ from 3V3 to a single-pole switch or
+three-pin jumper that feeds either SVP or SVN. The chosen pin sits near
+3.0&nbsp;V, well above the 2.5&nbsp;V the ESP32 needs.</p>
+
+<h4>Power</h4>
+<p>Simplest is the DevKitC's <b>own micro-USB</b>, from a charger or the PC,
+with only GND joined to the board. It keeps WiFi's bursts off the Nano's
+USB-C and leaves the console free. Or run it from the board: a wire from pad
+21 (5V) to the DevKitC's <b>5V</b> pin, and a 5&nbsp;V supply of 2&nbsp;A or
+more. Then <b>never plug the DevKitC's micro-USB in while the board is
+powered</b> — that joins two 5&nbsp;V supplies, the same rule as the Pico.
+Take the 5V wire off first. REV&nbsp;7's diode D1 is what removes that rule.</p>
+
+<div class="box warn">
+  <span class="h">Pads not to use</span>
+  <p><b>Pads 24 and 4</b> (FPGA pins 80 and 85) are on the headers but shared
+  with the Nano's own microSD slot. A RESET header (J4), on a board that has
+  one, carries one signal and ground: FujiNet needs two signals.</p>
+</div>
+
+<h3 class="sec" id="s-fn-bench">First start, and the checks on the bench</h3>
+<ol>
+  <li>Flash the DevKitC (<a class="xref" href="#s-esp32"></a>), fit it, and set
+      JP1 for the machine you will run.</li>
+  <li>Load the matching edition of the Nano's firmware: <b>Flash Nano…</b> in
+      the SD card program with a <code>…-fujinet-firmware-…</code> zip, or
+      <code>make flash-fujinet</code> (<code>make sram-fujinet</code> to try it
+      until power-off).</li>
+  <li>Put FujiDOS on the card (<a class="xref" href="#s-fn-dos"></a>), pick it
+      in CARTS, and hold the reset button for a cold start.</li>
+  <li>The first time, FujiNet opens a WiFi network of its own: join it from a
+      phone and give it yours.</li>
+  <li>Type <code>DOS</code>. FujiDOS boots FujiNet's CONFIG, where TNFS hosts
+      and disks are chosen.</li>
+</ol>
+<p>Prove it in this order, on the CoCo&nbsp;2 first:</p>
+<ol>
+  <li><b>The edition runs.</b> With no DevKitC fitted, BASIC, disks and the
+      keyboard work as on the standard firmware.</li>
+  <li><b>The right speed.</b> On the console after EN: the
+      <code>57600 baud</code> line (<a class="xref" href="#s-fn-speed"></a>).</li>
+  <li><b>Bytes arrive.</b> With the console open, type <code>DOS</code> and
+      watch for DriveWire traffic.</li>
+  <li><b>CONFIG appears</b>: the bit timing works both ways.</li>
+  <li><b>A disk mounts</b> from a TNFS server and a program loads from it.</li>
+  <li><b>Typing still works</b> during disk traffic, no stuck or lost keys.</li>
+  <li>Then the CoCo&nbsp;3, with JP1 on COCO3.</li>
+</ol>
+<table class="two">
+  <tr><th>If</th><th>Look at</th></tr>
+  <tr><td>The speed is wrong, or changes from boot to boot</td><td>JP1 is missing or moved without EN; on REV&nbsp;6, a speed pin is floating: fit both resistors</td></tr>
+  <tr><td>The console shows <code>FORCE_UART_BAUD</code> with the FujiNet edition</td><td>A cartridge or FujiNet Fast build: reflash <code>fujinet-coco-devkitc</code>, or load the FujiNet Fast edition to match</td></tr>
+  <tr><td>Nothing at <code>DOS</code>, the console silent</td><td>The standard firmware is loaded. On REV&nbsp;6: the GND wire, then TX and RX swapped; both lines should idle at 0&nbsp;V</td></tr>
+  <tr><td>The board browns out or resets</td><td>A supply under 2&nbsp;A; on REV&nbsp;6, the DevKitC's USB plugged in with its 5V wire on</td></tr>
+  <tr><td>microSD errors after wiring a REV&nbsp;6 board</td><td>Pad 4 or 24 was used: those belong to the microSD slot</td></tr>
+</table>
+<p>On 10&nbsp;December&nbsp;2026 FujiDOS booted from a FujiNet on the CoCo&nbsp;2
+edition, with a DevKitC wired by hand to a REV&nbsp;6 board. A built
+REV&nbsp;7 board, the CoCo&nbsp;3 at 115,200 and FujiNet Fast on the board are
+still to be proved. <code>docs/fujinet.md</code> has the reasoning behind every
+step here.</p>
+
+<!-- ============================ PART SEVEN: BREADBOARD ============================ -->
+<h2 class="part" data-hue="red" data-part="Part seven · A breadboard build" id="s-bb">Before you start</h2>
 
 <p class="lede">The same machine, wired up on a solderless breadboard in three
 stages — <b>first the FPGA and the keyboard bridge, then the
@@ -1311,8 +1529,8 @@ its striped &minus; faces the jack (0 V).</figcaption>
 cartridges, disks, tapes, settings — works the same on the breadboard as on
 the board.</p>
 
-<!-- ============================ PART SEVEN ============================ -->
-<h2 class="part" data-hue="red" data-part="Part seven · Reference" id="s-pins">Pin reference</h2>
+<!-- ============================ PART EIGHT ============================ -->
+<h2 class="part" data-hue="green" data-part="Part eight · Reference" id="s-pins">Pin reference</h2>
 
 <p>FPGA pin numbers, for wiring anything by hand or checking a joint. The same
 pins, laid out as they sit on the module, are in <a class="xref" href="#s-bb"></a>'s
@@ -1367,6 +1585,8 @@ reasoning behind every decision in it.</p>
   <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>docs/joysticks.md</code></td></tr>
   <tr><td>The headphone filter, measured</td><td><code>docs/headphones.md</code></td></tr>
   <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
+  <tr><td>FujiNet on the CoCo Nano: the pins, the polarity, FujiDOS's speed patch, and what is still to be proved</td><td><code>docs/fujinet.md</code></td></tr>
+  <tr><td>FujiNet Fast's firmware and patch</td><td><code>esp32/fujinet-fast/README.md</code></td></tr>
   <tr><td>The SD card program</td><td><code>sdcard/README.md</code></td></tr>
   <tr><td>Everything else — how it works and what was measured</td><td><code>coco2/README.md</code></td></tr>
 </table>
