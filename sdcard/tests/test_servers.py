@@ -326,6 +326,9 @@ newhome = os.path.join(tmp, "home-cocoai")
 os.makedirs(newhome)
 open(os.path.join(newhome, "mine.txt"), "w").write("keep me")
 iconf = {"servers": dict(aconf["servers"], cocoai_dir=newhome)}
+# an Ollama installed on this computer is not the one under test
+real_which = shutil.which
+servers.shutil.which = lambda n, *k, **kw: None if n == "ollama" else real_which(n, *k, **kw)
 a = servers.CoCoAIServer(servers.settings(iconf))
 check(not a.ollama(), "before Install…: no Ollama")
 check(a.install(os.path.join(tmp, "DISKS"))[0] == 1, "a folder that is not cocoai is refused")
@@ -345,6 +348,34 @@ rc, out = a.install(None, "llama3.2:3b", lines.append)
 check(rc == 0 and "already there" in out and a.status().state == "running",
       f"run again with a model Ollama has: nothing downloaded, restarted on it ({out})")
 a.stop()
+
+# with no folder chosen, the cocoai that comes with the program is used
+check(servers.CoCoAIServer.is_cocoai(servers.COCOAI_BUNDLED[0]), "cocoai comes with the program")
+servers.COCOAI_BUNDLED = [os.path.join(tmp, "none"), src]
+b = servers.CoCoAIServer(servers.settings({"servers": dict(
+    aconf["servers"], cocoai_dir=os.path.join(tmp, "fresh-cocoai"))}))
+rc, out = b.install(None, "llama3.2:3b", lines.append)
+check(rc == 0 and b.bridge() and b.status().state == "running",
+      f"Install… with no folder uses the bundled cocoai ({out})")
+b.stop()
+
+
+# a system ollama.service this user may not start: Ollama is run here instead
+class Denied:
+    user = False
+
+    def props(self):
+        return {"LoadState": "loaded"}
+
+    def start(self):
+        return 1, "Access denied"
+
+
+b.unit = Denied
+rc, out = b.start()
+check(rc == 0 and b.ollama_child.pid(), f"a system unit that may not be started: run here ({out})")
+b.stop()
+servers.shutil.which = real_which
 
 # --- CMOC, from a stand-in source release -----------------------------------
 for t in ("cmoc", "decb"):

@@ -21,7 +21,8 @@ Each can also be installed from here (install(), the card's Install…):
             make OS=LINUX in tnfs/tnfsd), put in ~/.local/bin, the served
             folder made, and a systemd user unit tnfsd.service written for
             it if there is none, then started
-    CoCoAI  the cocoai project copied from a folder the user chooses into
+    CoCoAI  the cocoai project that comes with the program (../cocoai), or
+            the one in a folder the user chooses, copied into
             ~/cocoai (one there already is kept as ~/cocoai.old-DATE), the
             bridge's Python packages in ~/cocoai/.venv if it lists any,
             Ollama downloaded from ollama.com into ~/.local/ollama, the model
@@ -73,6 +74,10 @@ TOOLSHED_GIT = "https://github.com/nitros9project/toolshed"
 TOOLSHED_TAG = "v2_5"
 TOOLSHED_DIRS = ["libtoolshed", "libnative", "libcecb", "librbf", "libcoco",
                  "libdecb", "libmisc", "libsys", "decb"]
+# the cocoai project that comes with this program: beside this folder, or in
+# CoCo Linux's own copy (Install... uses the first one that is there)
+COCOAI_BUNDLED = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cocoai"),
+                  "/opt/coconano/cocoai"]
 OLLAMA_FILES = "https://ollama.com/download"
 OLLAMA_URL = "http://127.0.0.1:11434"
 OLLAMA_DOWNLOAD = "https://ollama.com/download/linux"
@@ -906,11 +911,12 @@ class CoCoAIServer:
             unit = self.unit()
             if unit:
                 rc, out = unit.start()
-            elif self.ollama():
+            if (unit is None or (rc != 0 and not unit.user)) and self.ollama():
+                # no unit, or a system one this user may not start: run it here
                 env_argv = ["env", "OLLAMA_HOST=" + self.url.split("//", 1)[-1],
                             self.ollama(), "serve"]
                 rc, out = self.ollama_child.start(env_argv, "ollama.log")
-            else:
+            elif unit is None:
                 return 1, "Ollama is not installed (~/.local/ollama, or on PATH)"
             if rc != 0:
                 return rc, "Ollama: " + out
@@ -1069,14 +1075,21 @@ class CoCoAIServer:
         return os.path.isfile(os.path.join(os.path.expanduser(folder), "bridge",
                                            "aichat_bridge.py"))
 
+    @classmethod
+    def bundled(cls):
+        """The cocoai project that comes with this program, or ""."""
+        return next((d for d in COCOAI_BUNDLED if cls.is_cocoai(d)), "")
+
     def install(self, src=None, model=None, progress=None):
         """The CoCoAI server, everything it needs, on this computer: the
         cocoai project copied from src (a folder of it; None keeps the one
-        installed), the bridge's Python packages in cocoai/.venv if it lists
+        installed, or if there is none copies the bundled one), the bridge's Python packages in cocoai/.venv if it lists
         any, Ollama from ollama.com if there is none, the model pulled, and
         the server started.  -> (rc, text)."""
         say = progress or (lambda t: None)
         said = []
+        if not src and not self.bridge():
+            src = self.bundled()
         if src:
             rc, out = self.copy_cocoai(src, say)
             if rc != 0:
@@ -1287,7 +1300,8 @@ def main(argv=None):
     c = sub.add_parser("cocoai", help="the CoCoAI server: cocoai, Ollama and a model")
     c.add_argument("folder", nargs="?",
                    help="the cocoai project's folder, copied to ~/cocoai "
-                        "(left out: keep the one installed)")
+                        "(left out: keep the one installed, else the one that "
+                        "comes with this program)")
     c.add_argument("--model", help="the model to download and run (remembered)")
     m = sub.add_parser("cmoc", help=f"CMOC {CMOC_VERSION}, the 6809 C compiler, into ~/.local")
     m.add_argument("--force", action="store_true", help="build it again even if there is a cmoc")

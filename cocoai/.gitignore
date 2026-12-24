@@ -1,0 +1,10 @@
+key.txt
+bridge.txt
+build/
+.venv/
+*.bin
+*.dsk
+*.partial
+hirestxt/*.o
+hirestxt/*.d
+hirestxt/*.a

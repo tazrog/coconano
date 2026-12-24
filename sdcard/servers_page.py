@@ -2,7 +2,7 @@
 reads disks from, and the CoCoAI server (AICHAT's bridge and Ollama), each on a card of its
 own with what it is doing and a Start and a Stop button (servers.py), and
 Install… (Update… once it is there), which builds and installs it: tnfsd from
-FujiNet's sources, and the CoCoAI server from the cocoai folder chosen, with
+FujiNet's sources, and the CoCoAI server from the cocoai that comes with it, with
 Ollama and the model, the whole local AI.
 
 Their status is read in a thread every few seconds while the window is open;
@@ -243,8 +243,8 @@ class ServerCard(Gtk.Frame):
              "build it, put it in ~/.local/bin with a systemd user unit for the "
              "folder it serves, and start it. Update… rebuilds it from the latest.")
             if isinstance(self.server, servers.TNFSServer) else
-            ("Install the whole local AI: the cocoai project from a folder you "
-             "choose into ~/cocoai, Ollama from ollama.com into ~/.local/ollama, "
+            ("Install the whole local AI: the cocoai project (AICHAT's "
+             "bridge) into ~/cocoai, Ollama from ollama.com into ~/.local/ollama, "
              "and a model, then start it. Nothing needs sudo."))
         if self.model is not None and st.models is not None and not self.working:
             self.fill_models(st.models)
@@ -360,7 +360,10 @@ class ServerCard(Gtk.Frame):
                                   "again; the one there is kept as cocoai.old-DATE")
         grid.attach(copy, 0, 0, 2, 1)
         grid.attach(Gtk.Label(label="cocoai folder", xalign=0), 0, 1, 1, 1)
-        start = self.page.win.conf.get("servers", {}).get("cocoai_src") or os.path.expanduser("~")
+        # the folder used last time, else the cocoai that comes with this program
+        last = self.page.win.conf.get("servers", {}).get("cocoai_src") or ""
+        start = (last if last and sv.is_cocoai(last) else
+                 sv.bundled() or os.path.expanduser("~"))
         pick = self._folder_button("The cocoai project's folder", start)
         pick.set_hexpand(True)
         grid.attach(pick, 1, 1, 1, 1)
