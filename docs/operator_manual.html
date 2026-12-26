@@ -219,11 +219,9 @@ from CARTS. It is there until the next power cycle or the <b>ROM</b> row.
 Keeping it out of <code>/ROMS/COCO2</code> is what stops it being mistaken for part
 of the machine.</p>
 
-<h4>Names and the catalogue</h4>
-<p>The FPGA reads FAT32 <i>short</i> names, so
-<code>dungeonsofdaggorath.ccc</code> would show as <code>DUNGEO~1</code>. Both
-card tools truncate to eight uppercase characters up front so the menu stays
-readable. The catalogue holds <b>127 entries</b>, and <b>a subfolder counts as
+<h4>The catalogue</h4>
+<p>File names are eight characters and an ending; the rules, for adding files
+by hand, are in <a class="xref" href="#s-names"></a>. The catalogue holds <b>127 entries</b>, and <b>a subfolder counts as
 one</b> — so folders are how you carry more than 127 files. <code>/FUJI</code> is
 not listed and costs none.</p>
 
@@ -240,6 +238,86 @@ not listed and costs none.</p>
   in is not seen until the machine is switched off and on again. Switch off,
   change the card, switch on.</p>
 </div>
+
+<h3 class="sec" id="s-names">Adding files yourself: names and folders</h3>
+
+<p>You do not need the SD card program to add a file. Put the card in a PC,
+copy the file into the right folder under a name that follows the rules here,
+and take the card out safely. These are the names the program itself uses, so
+the two can be mixed on one card.</p>
+
+<h4>The rules for a name</h4>
+<ul>
+  <li><b>Eight characters at most</b>, then a dot and the three-letter
+      ending: <code>DIGDUG.CCC</code>. The machine reads only this short kind of
+      name. A longer one still loads, but the menu shows what the PC shortened it
+      to, <code>DUNGEO~1</code>.</li>
+  <li><b>Letters A–Z and digits only</b>: no spaces, dots or brackets. Capitals
+      or small letters make no difference to the machine.</li>
+  <li><b>The ending must be the right one for the folder</b> (the table below).
+      The machine does not list a file with any other ending. Renaming
+      <code>GAME.BIN</code> or <code>GAME.ROM</code> to <code>GAME.CCC</code> is
+      all a cartridge image needs.</li>
+  <li><b>Folders</b> follow the same rule, eight letters or digits with no
+      ending. They work inside <code>/CARTS</code>, <code>/DISKS</code> and
+      <code>/TAPES</code> only, <b>two levels deep</b>:
+      <code>/DISKS/GAMES/ARCADE/ZAXXON.DSK</code>.</li>
+</ul>
+
+<h4>What goes where</h4>
+<table class="three">
+  <tr><th>Folder</th><th>Name</th><th>What it must be</th></tr>
+  <tr><td><code>/CARTS</code></td><td>Any, ending <code>.CCC</code></td><td>A cartridge: 16&nbsp;KB at most on the CoCo&nbsp;2, 32&nbsp;KB on the CoCo&nbsp;3</td></tr>
+  <tr><td><code>/DISKS</code></td><td>Any, ending <code>.DSK</code></td><td>A single-sided disk image, 256&nbsp;KB at most. A <code>.JVC</code> or <code>.VDK</code> image is renamed <code>.DSK</code></td></tr>
+  <tr><td><code>/TAPES</code></td><td>Any, ending <code>.CAS</code> or <code>.WAV</code></td><td>A tape. A WAV must be 8-bit mono at 8,000, 11,025, 22,050, 44,100 or 48,000&nbsp;Hz; the program converts others, a plain copy does not</td></tr>
+  <tr><td><code>/ROMS/COCO2</code></td><td><code>COCOBAS.ROM</code></td><td>Extended Color BASIC and Color BASIC joined, 16&nbsp;KB, Extended first. Or Color BASIC alone, 8&nbsp;KB</td></tr>
+  <tr><td><code>/ROMS/COCO2</code></td><td><code>DECB11.ROM</code>: any name beginning <code>D</code></td><td>The disk ROM, 8&nbsp;KB. The <code>D</code> is how the machine knows it</td></tr>
+  <tr><td><code>/ROMS/COCO3</code></td><td><code>COCO3.ROM</code></td><td>The CoCo&nbsp;3's ROM, 32&nbsp;KB</td></tr>
+  <tr><td><code>/ROMS/COCO3</code></td><td><code>DECB11.ROM</code>: any name beginning <code>D</code></td><td>The same disk ROM</td></tr>
+  <tr><td><code>/FUJI</code></td><td><code>FUJI2.CCC</code>, <code>FUJI3.CCC</code></td><td>The FujiNet cartridge F5 loads on the CoCo&nbsp;2, 16&nbsp;KB at most, and on the CoCo&nbsp;3, 32&nbsp;KB. The name must be <b>exactly</b> this (<a class="xref" href="#s-fuji-f5"></a>)</td></tr>
+</table>
+<p>To join the two halves of BASIC by hand, on Linux or a Mac:</p>
+<pre><code>cat extbas11.rom bas13.rom &gt; COCOBAS.ROM</code></pre>
+<p>Kept as two files they work too, if Extended BASIC's name begins
+<code>EXT</code>, as in <code>EXTBAS11.ROM</code>.</p>
+
+<h4>Names the machine uses itself</h4>
+<p>Do not give these to files of your own. The program never deletes the disks
+and tapes among them.</p>
+<table class="keep two">
+  <tr><th>Name</th><th>What it is</th></tr>
+  <tr><td><code>NEW00.DSK</code>, <code>NEW01.DSK</code> …</td><td>Disks made with NEW BLANK DISK</td></tr>
+  <tr><td><code>BLANK0.CAS</code> to <code>BLANK9.CAS</code></td><td>Blank tapes, in <code>/TAPES/BLANK</code>. After a <code>CSAVE</code> the machine renames one <code>TAPE01.CAS</code>, <code>TAPE02.CAS</code> …</td></tr>
+  <tr><td><code>CSAVE.CAS</code></td><td>A tape that can be recorded on, again and again</td></tr>
+  <tr><td><code>PRINT01.TXT</code> …</td><td>Printouts, in <code>/PRINTS</code> and <code>/PRINTS3</code></td></tr>
+  <tr><td><code>COCO2.CFG</code>, <code>COCO3.CFG</code></td><td>Each machine's settings, in the top of the card</td></tr>
+</table>
+
+<h4>How the program makes a name</h4>
+<p>It puts the name in capitals, drops everything but letters and digits, and
+keeps the first eight:</p>
+<table class="keep three">
+  <tr><th>Your file</th><th>On the card</th><th>Why</th></tr>
+  <tr><td><code>Dig Dug.rom</code></td><td><code>DIGDUG.CCC</code></td><td>The space goes, and a cartridge always ends <code>.CCC</code></td></tr>
+  <tr><td><code>dungeonsofdaggorath.ccc</code></td><td><code>DUNGEONS.CCC</code></td><td>The first eight letters</td></tr>
+  <tr><td><code>dungeons-2.ccc</code></td><td><code>DUNGEON1.CCC</code></td><td>Also comes to <code>DUNGEONS</code>, so if that is taken a number replaces the end</td></tr>
+  <tr><td><code>Games (Arcade)/</code></td><td><code>GAMESARC</code></td><td>A folder follows the same rule</td></tr>
+</table>
+<p>To choose the name yourself, give your file on the PC a name of eight letters
+or digits: the program then leaves it as it is.</p>
+
+<h4>After adding files by hand</h4>
+<ul>
+  <li><b>The order.</b> The menus list files in the order they were copied. The
+      program sorts them A–Z at its next transfer.</li>
+  <li><b>They stay.</b> A transfer keeps files it did not put there, unless you
+      tick <b>Remove card files that are not in my folders</b>
+      (<a class="xref" href="#s-sd-options"></a>). Two files with the same name
+      are the exception: with <b>Replace card files that differ</b> on, yours on
+      the PC replaces the one on the card.</li>
+  <li><b>Switch the machine off</b> before you take the card out. It
+      reads the card at power-up, so it sees the new files when it starts.</li>
+</ul>
 
 <!-- ============================ PART TWO: THE SD CARD PROGRAM ============================ -->
 <h2 class="part" data-hue="green" data-part="Part two · The SD card program" id="s-sdtool">The SD card program</h2>
@@ -381,7 +459,8 @@ Note says where it came from.</p>
 
 <p><b>Names are made to fit.</b> <code>dungeonsofdaggorath.ccc</code> becomes
 <code>DUNGEONS.CCC</code>; two that come out the same get a number
-(<code>EDTASM1.CCC</code>); files that are exact copies of each other are copied
+(<code>EDTASM1.CCC</code>). The full rules are in
+<a class="xref" href="#s-names"></a>. Files that are exact copies of each other are copied
 once.</p>
 
 <h4>The ROMs are read, not trusted by name</h4>
@@ -2197,7 +2276,8 @@ part lists.</p>
 ROM as a cartridge, from CARTS. The CoCo&nbsp;2's
 16&nbsp;KB BASIC on the same card is never taken for the CoCo&nbsp;3's ROM:
 each machine reads only what is its own. With no ROM at all the menu opens by
-itself on the home page and says so.</p>
+itself on the home page and says so. <b>FujiNet needs Tandy's ROM here</b>: it does
+not work with SUPER COCO NANO BASIC (<a class="xref" href="#s-fuji-what"></a>).</p>
 
 <h3 class="sec" id="s-c3-keys">The keyboard</h3>
 <table class="keep keys">
@@ -2319,6 +2399,17 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   a TNFS server for <code>DIR</code> to read. <code>RUN</code> and
   <code>SAVE</code> over DriveWire have been run against a test server.
   FujiNet's network files, lobby and printer have not been tried.</p>
+</div>
+
+<div class="box stop">
+  <span class="h">FujiNet does not work with SUPER COCO NANO BASIC</span>
+  <p>FujiNet's DOSes, FujiDOS and HDB-DOS, are built on Tandy's Disk BASIC and
+  need Tandy's own BASIC under them. If the card's
+  <code>/ROMS/COCO3/COCO3.ROM</code> is SUPER COCO NANO BASIC, the project's own
+  BASIC for the CoCo&nbsp;3, FujiNet will not work. <b>To use FujiNet on the
+  CoCo&nbsp;3, put Tandy's 32&nbsp;KB CoCo&nbsp;3 ROM there instead</b>, as
+  <code>COCO3.ROM</code>, and switch off and on. The start-up banner says which
+  BASIC the machine is running. The SD card's own drives work with either.</p>
 </div>
 
 <h3 class="sec" id="s-fuji-setup">Setting it up</h3>
@@ -2877,6 +2968,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> opens CARTS instead of loading FujiNet</b></td><td>The card has no <code>/FUJI/FUJI2.CCC</code> (<code>FUJI3.CCC</code> on the CoCo&nbsp;3), or the name is not exactly that — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> starts FujiDOS, but it finds no FujiNet</b></td><td>The cartridge is for the other edition: a serial (DW3) ROM needs the FujiNet edition, a Becker one FujiNet Fast. The banner says which it is — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b>FujiNet does not work on the CoCo&nbsp;3, and the banner says SUPER COCO NANO BASIC</b></td><td>It needs Tandy's CoCo&nbsp;3 ROM: put that in <code>/ROMS/COCO3</code> as <code>COCO3.ROM</code> — <a class="xref" href="#s-fuji-what"></a></td></tr>
   <tr><td><b>With FujiNet Fast, the FujiDOS or HDB-DOS banner appears but no cursor follows</b></td><td>The line between the FujiNet and the Nano is not getting through, or
 the DevKitC is not running FujiNet Fast. Most often it is a solder joint on the
 two data pins: the Build Manual's jumper test

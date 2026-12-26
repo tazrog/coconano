@@ -31,8 +31,7 @@ the disk system is inside, so there is no BASIC ROM and disk ROM to keep
 in step, and the drives are still there with a cartridge in the slot. A
 Tandy disk ROM (or HDB-DOS) left in `/ROMS/COCO3` does no harm. It is loaded into
 the cartridge slot, and this BASIC knows it for a DOS and leaves it alone. To
-switch between this BASIC and Tandy's, put each in a ROM-set folder under
-`/CUSTOM` and pick it from ROM SETS.
+switch between this BASIC and Tandy's, change `COCO3.ROM` on the card.
 
 ## What it has
 
@@ -51,7 +50,8 @@ disks are interchangeable with Tandy's. Lines crunch the way Microsoft's do:
 
 Beyond Tandy's:
 
-- **FujiNet as drives 4-7.** On the FujiNet Fast edition of the CoCo 3
+- **FujiNet as drives 4-7: does not work on the board.** Use Tandy's ROM for
+  FujiNet. What was written, and is still in the ROM: on the FujiNet Fast edition of the CoCo 3
   Nano's firmware, a FujiNet's four slots are drives 4 to 7, beside the SD
   card's 0 to 3: `DIR 4`, `LOAD "GAME:5"`, `DRIVE 4`, `COPY "PROG:4" TO
   "PROG:0"`, `DSKI$ 4,...`, `BACKUP 4 TO 0`, and `DOS 4` boots the first
