@@ -43,6 +43,14 @@ into `build/` (not committed); nothing goes upstream.
 
 Nothing on the board changes: the pins are the ones REV 7 wires.
 
+## The built firmware
+
+The build on the working DevKitC (12 December 2026) is on this repository's
+releases as **fujinet-fast-esp32-20261212**: the same four files, with FujiNet's
+default settings and no WiFi details. Do not flash FujiNet's own
+`fujinet-COCO` releases instead: they do not run at 1,000,000 baud. v1.6.1 was
+tried on 25 December 2026, and did not work with the CoCo Nano.
+
 ## Flashing it
 
 Not done by any script here. With the board **unpowered** and the case open

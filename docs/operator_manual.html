@@ -2761,7 +2761,7 @@ DevKitC. Nothing on the board changes, and JP1 does nothing in this mode.
 <code>DIR</code> took 0.03&nbsp;s instead of 0.15, loading CHOMP 4.8&nbsp;s instead
 of 23.7, and reading a whole disk at double speed 10.1&nbsp;s instead of 37.1.
 On the board, WiFi and the TNFS server add their own time.</p>
-<div class="box">
+<div class="box" style="break-before: page">
   <span class="h">All three must match</span>
   <p>The Nano&#8217;s edition, the DevKitC&#8217;s FujiNet build and the DOS go
   together: FujiNet edition, <code>fujinet-coco-devkitc</code> and
@@ -2770,6 +2770,41 @@ On the board, WiFi and the TNFS server add their own time.</p>
   port. Mismatched, nothing gets through. FujiNet Fast is tried in the
   emulator; on the board it is still to be proved.</p>
 </div>
+
+<h4>Do not update it with FujiNet's own releases</h4>
+<p>A DevKitC set up for FujiNet Fast has to keep the FujiNet Fast build.
+FujiNet's released CoCo firmware (<code>fujinet-COCO-v1.6.1.zip</code>, and
+the same from FujiNet's web flasher) is made for the cartridge in a real CoCo.
+It goes on without an error and starts, but it talks at
+57,600 or 115,200 baud, not 1,000,000, so the CoCo Nano never hears it. This was
+tried on 25&nbsp;December&nbsp;2026 with v1.6.1: it did not work, and putting the
+old firmware back restored the 1,000,000 baud line and WiFi.</p>
+<p>The DevKitC's console, at 460,800 baud, says which build is on it:</p>
+<table class="keep two">
+  <tr><th>The console says</th><th>The build</th></tr>
+  <tr><td><code>FORCE_UART_BAUD set to 1000000</code></td><td>FujiNet Fast: right for the FujiNet Fast edition</td></tr>
+  <tr><td><code>A14 High, A15 Low, 57600 baud</code>, or another <code>A14 … A15</code> line</td><td>Not FujiNet Fast: nothing gets through to the FujiNet Fast edition</td></tr>
+</table>
+
+<h4>Backing up the DevKitC, and putting FujiNet Fast back</h4>
+<p>Do this with the board <b>unpowered</b> and the DevKitC's own USB to the PC.
+<code>esptool</code> is version 5, from <code>pip install esptool</code>.
+<b>Back up first</b>, before any update:</p>
+<pre><code>esptool -p /dev/ttyUSB0 -b 921600 read-flash 0 0x800000 devkitc-backup.bin</code></pre>
+<p>To put that backup back, WiFi and disk slots included:</p>
+<pre><code>esptool -p /dev/ttyUSB0 -b 921600 write-flash 0 devkitc-backup.bin</code></pre>
+<p>The backup holds your <b>WiFi password</b>: keep it to yourself, and never put
+it on GitHub. With no backup, get
+<code>coconano-fujinet-fast-esp32-20261212.zip</code> from the project's
+releases, under <b>fujinet-fast-esp32-20261212</b>. It is the same firmware with
+no settings in it. Unzip it, and in its folder:</p>
+<pre><code>esptool -p /dev/ttyUSB0 -b 921600 write-flash \
+    0x1000 bootloader.bin 0x8000 partitions.bin \
+    0x10000 firmware.bin 0x570000 littlefs.bin</code></pre>
+<p>WiFi and the disk slots then have to be set up again
+(<a class="xref" href="#s-fuji-setup"></a>). If Linux refuses the port, run
+<code>sudo setfacl -m u:$USER:rw /dev/ttyUSB0</code>; it lasts until the
+DevKitC is unplugged.</p>
 
 <!-- ============================ PART NINE ============================ -->
 <h2 class="part" data-hue="red" data-part="Part nine · Reference" id="s-trouble">If something is wrong</h2>
@@ -2857,6 +2892,7 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> opens CARTS instead of loading FujiNet</b></td><td>The card has no <code>/FUJI/FUJI2.CCC</code> (<code>FUJI3.CCC</code> on the CoCo&nbsp;3), or the name is not exactly that — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> starts FujiDOS, but it finds no FujiNet</b></td><td>The cartridge is for the other edition: a serial (DW3) ROM needs the FujiNet edition, a Becker one FujiNet Fast. The banner says which it is — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b>FujiNet Fast stopped working after the DevKitC was updated</b></td><td>It has FujiNet's own release on it, which does not run at 1,000,000 baud. Put the FujiNet Fast build back — <a class="xref" href="#s-fujifast"></a></td></tr>
   <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Disk BASIC looks for a DOS only on a cold start: hold the reset button. Or use <kbd>F5</kbd>, which cold starts by itself — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the fixed one, which keeps the program's speed and does each transfer at normal speed: <b>Update a FujiNet ROM…</b> in the SD card program makes it from the released ROM (<a class="xref" href="#s-fuji-f5"></a>). Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
   <tr><td><b>CONFIG cannot list this PC&#8217;s TNFS host</b></td><td>Its TNFS server is stopped: the SD card program&#8217;s <b>Servers</b> tab says so, and <b>Start</b> starts it. The host slot needs the address that tab shows, not <code>localhost</code>, and a firewall on the PC must let UDP 16384 in — <a class="xref" href="#s-fuji-tnfsd"></a></td></tr>
