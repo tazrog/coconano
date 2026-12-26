@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; console.asm -- the screen, the keyboard and the line editor
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; --- CHROUT: send A to the current device ---------------------------------

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # hcmp.sh "KEYS" [SECS]: on the reference CoCo 3 ROM and ours; the HSCREEN's
 # 32K at physical $60000 must be the same bytes.  Prints SAME or a count.
 here=$(cd "$(dirname "$0")" && pwd); t=$(mktemp -d); trap 'rm -rf $t' EXIT

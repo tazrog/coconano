@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; vars.asm -- variables, arrays, LET and DIM
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; Variables are kept as every Microsoft BASIC on the CoCo keeps them, since
 ; machine code walks them: two characters of the name count (more may be

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # gcmp.sh "PROGRAM" [SECS]: the program on the reference CoCo 3 (Disk BASIC)
 # and on ours; the four graphics pages ($0E00-$25FF) must be the same bytes.
 # Prints SAME, or how many bytes differ and a picture of the first rows that do.

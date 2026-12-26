@@ -43,7 +43,7 @@
     guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261213.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261225.01b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 26 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -76,20 +76,38 @@ wrong.</p>
 <!-- ============================ PART ONE ============================ -->
 <h2 class="part" data-hue="red" data-part="Part one · Getting started" id="s-first">First power-on</h2>
 
-<p>Everything plugs into the back of the case. Seen from the front, the USB-C
-power goes into the socket at the far left, the keyboard's OTG cable into the
-Pico's micro-USB beside it, HDMI in the middle, and the joysticks on the right.
-The microSD card goes into the slot on the right-hand side <b>before</b> the
+<p>Everything but the microSD card and the headphones plugs into the back of
+the case. The card goes into the slot on the right-hand side <b>before</b> the
 power, and comes out only after it (<a class="xref" href="#s-card"></a>). Plug
 in HDMI, then the power.</p>
 
-<table class="keep two">
-  <caption>What is where on the case</caption>
-  <tr><th>Side</th><th>Left to right, seen from the front</th></tr>
-  <tr><td>Back</td><td>USB-C power socket · Keyboard (micro-USB, through an OTG cable) · HDMI, with the <b>DISPLAY</b> button under it · JOY LEFT · JOY RIGHT</td></tr>
-  <tr><td>Right side</td><td>PHONES, toward the back · the <b>microSD card</b> slot, toward the front</td></tr>
-  <tr><td>Front</td><td>Nothing: reset is on the keyboard, <kbd>Pause</kbd> warm and <kbd>End</kbd> twice cold</td></tr>
+<figure class="detail full">
+  <img src="img/ports_back.png" alt="The back of the case, with each port numbered">
+  <figcaption>The back of the CoCo Nano. The numbers are those in the table
+  below.</figcaption>
+</figure>
+<figure class="detail">
+  <img src="img/ports_side.png" alt="The right-hand side of the case, with the microSD slot and the headphone jack numbered">
+  <figcaption>The side on your right when the machine faces you: the card slot
+  toward the front, the headphone jack toward the back.</figcaption>
+</figure>
+
+<table class="keep three">
+  <caption>What each port does, and what plugs into it</caption>
+  <tr><th>Port</th><th>Connects to</th><th>What it does</th></tr>
+  <tr><td><b>1 JOY RIGHT</b><br>6-pin DIN</td><td>A Tandy joystick: 26-3008 or any Deluxe</td><td>The CoCo's right joystick, the one most one-player games read. <a class="xref" href="#s-joy"></a></td></tr>
+  <tr><td><b>2 JOY LEFT</b><br>6-pin DIN</td><td>A second Tandy joystick</td><td>The CoCo's left joystick, for the second player</td></tr>
+  <tr><td><b>3 HDMI</b></td><td>A television or monitor, with an HDMI cable</td><td>Picture and sound</td></tr>
+  <tr><td><b>4 DISPLAY</b><br>button</td><td>Nothing: press it</td><td>Steps through the display modes, for a screen that shows no picture. <a class="xref" href="#s-menu-buttons"></a></td></tr>
+  <tr><td><b>5 KEYBOARD</b><br>micro-USB</td><td>A USB keyboard, wireless receiver or USB gamepad, through a micro-USB <b>OTG</b> cable</td><td>The keyboard. It powers what is plugged in, so <b>never connect a charger or a PC here</b> while the machine is on</td></tr>
+  <tr><td><b>6 POWER</b><br>USB-C</td><td>A 5&nbsp;V USB supply, <b>2&nbsp;A or more</b>. Or a PC, to load new firmware</td><td>Powers the whole machine, FujiNet included. The machine has no switch: this plug is it. <a class="xref" href="#s-sd-board"></a></td></tr>
+  <tr><td><b>7 microSD</b><br>right side</td><td>A FAT32 microSD card</td><td>The BASIC ROMs, cartridges, disks, tapes, printouts and settings. Push to put it in, push again to take it out, with the power off. <a class="xref" href="#s-card"></a></td></tr>
+  <tr><td><b>8 PHONES</b><br>right side</td><td>Headphones or powered speakers, 3.5&nbsp;mm stereo plug</td><td>The same sound as HDMI. The only sound with a PC monitor (DVI) setting</td></tr>
 </table>
+<p>Nothing is on the front: reset is on the keyboard, <kbd>Pause</kbd> for a
+warm reset and <kbd>End</kbd> twice for a cold start. <b>FujiNet needs no
+cable</b>: it is inside the case and works over WiFi. Its own micro-USB socket,
+used only to load its firmware, is inside too, with no window.</p>
 
 <p><b>The first moment is the FPGA reading its own bitstream</b> out of the
 board's SPI flash — 7.26 megabits at 25 MHz, about 0.3 s, before any of this
@@ -147,7 +165,7 @@ once</b> (<a class="xref" href="#s-sd-switch"></a>).</p>
 <p><b>To change machine</b>, flash its firmware from the SD card program's
 <b>Board</b> tab (<a class="xref" href="#s-sd-board"></a>). A card that holds
 both needs nothing done to it; a card that does not yet hold that
-machine's part gets it from one <b>Transfer</b> with that machine chosen. The
+machine's part gets it from one <b>Transfer all to card</b>. The
 keyboard Pico runs the same firmware for both and never needs changing. To see which CoCo
 firmware is on the board, open the menu: the build number is at the right of
 its title bar.</p>
@@ -159,7 +177,7 @@ desktop program (<a class="xref" href="#s-sdtool"></a>), which builds the
 layout, sorts ROMs by reading them rather than by filename, adds blank tapes,
 and warns if a card has outgrown the catalogue. The command-line
 route is:</p>
-<pre><code>./tools/mkcartsd.sh /path/to/mounted/card</code></pre>
+<pre><code>./coco2/tools/mkcartsd.sh /path/to/mounted/card</code></pre>
 
 <h4>Where the card goes</h4>
 <p>The board's card slot is on the <b>right-hand side of the case</b>, toward
@@ -280,7 +298,7 @@ the program without installing it.</p>
 <figure>
   <img src="img/sdtool/card.png" alt="">
   <figcaption>The window. At the top, always in view: which machines the card
-  holds, and the card. Below, five tabs — here <b>On the card</b>, listing the
+  holds, and the card. The tabs are in a list down the left — here <b>On the card</b>, listing the
   six disks that will go on, with <code>GAMES</code> as a subfolder — and
   <b>Transfer all to card</b> at the bottom right.</figcaption>
 </figure>
@@ -389,12 +407,12 @@ in <code>/ROMS/COCO2</code> that can start the machine.</p>
 
 <table class="two">
   <tr><th>Option</th><th>What it does</th></tr>
-  <tr><td>Keep my subfolders as folders on the card</td><td>On: your subfolders become menu folders. Off: every file goes straight into the five top folders</td></tr>
+  <tr><td>Keep my subfolders as folders on the card</td><td>On: your subfolders become menu folders. Off: every file goes straight into the top folders</td></tr>
   <tr><td>Add blank tapes BLANK0–BLANK9 in /TAPES/BLANK</td><td>Ten empty tapes to <code>CSAVE</code> onto, in a folder of their own so they cost the menu one entry instead of ten. One already on the card is never overwritten — it may hold a recording</td></tr>
   <tr><td>Replace card files that differ</td><td>A card file with the same name but different contents is replaced by yours. Identical files are always skipped</td></tr>
   <tr><td>Tidy every folder</td><td>Also rewrites the folders that did not change, gives long names proper 8.3 names, and merges a hand-made <code>/cart</code> into <code>/CARTS</code>. Every file is kept</td></tr>
   <tr><td>Remove card files that are not in my folders</td><td>Off unless you tick it. Deletes cartridges, disks, tapes and ROMs on the card that are not in your folders — after showing you the list and asking. Disks the machine made (<code>NEWnn.DSK</code>) and tapes it records into are always kept</td></tr>
-  <tr><td>Write COCO2.CFG, Write COCO3.CFG, <b>Settings…</b></td><td>One row for each CoCo: each writes that machine's settings file onto the card, from its own <b>Settings…</b>. <b>Settings…</b> has the same eight rows, with the same names and values, as the machine's own SETTINGS page (<a class="xref" href="#s-settings"></a>); the line beside it sums them up — <code>$0001: ART A, NTSC, TV</code>. <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one with the machine's defaults, so the card says what it is for</td></tr>
+  <tr><td>Write COCO2.CFG, Write COCO3.CFG, <b>Settings…</b></td><td>One row for each CoCo: each writes that machine's settings file onto the card, from its own <b>Settings…</b>. <b>Settings…</b> has the same settings, with the same names and values, as the machine's own SETTINGS page (<a class="xref" href="#s-settings"></a>); the line beside it sums them up — <code>$0001: ART A, NTSC, TV</code>. <b>Read from card</b> loads the card's current ones. Unticked, a card with no <code>COCO2.CFG</code> still gets one with the machine's defaults, so the card says what it is for</td></tr>
   <tr><td>Save the CoCo&nbsp;2&#8217;s printouts, as text and PDF, to<br>Save the CoCo&nbsp;3&#8217;s printouts, as text and PDF, to</td><td>One row for each CoCo, each with its own folder. Every sync copies each machine&#8217;s own print jobs into its folder: the CoCo&nbsp;2 profile those in the card&#8217;s <code>/PRINTS</code>, into <code>CoCo2 prints</code> in your home folder unless you choose another, and the CoCo&nbsp;3 profile those in <code>/PRINTS3</code>, into <code>CoCo3 prints</code>. The two machines&#8217; printouts never mix. Each comes as its <code>.TXT</code> and as a PDF on green-bar paper in the CoCo's own lettering (<a class="xref" href="#s-printer"></a>). <b>Save now</b> does it without a transfer. Nothing already saved is overwritten</td></tr>
 </table>
 
@@ -533,18 +551,24 @@ server (<code>127.0.0.1</code>), to send it disks and fetch them back
 </figure>
 
 <h4>Flash Nano… — new firmware for the FPGA</h4>
-<p>Each machine's firmware comes as a zip of its own, in its folder's
-<code>release/</code> folder or on the project's GitHub releases page:</p>
+<p><b>Flash Nano…</b> asks which firmware goes on the board:</p>
+<ul>
+  <li><b>The latest release from GitHub</b>, for the machine and edition you
+      pick from the list. The program downloads it. This is the choice for most
+      people, and the first one offered.</li>
+  <li><b>A firmware zip on this computer…</b>, one you built or
+      downloaded.</li>
+</ul>
+<p>Each machine and edition has a zip of its own, on the project's GitHub
+releases page or, if you build it, in the machine's <code>release/</code>
+folder. For the standard editions:</p>
 <table class="keep two">
   <tr><td><b>CoCo&nbsp;2</b></td><td><code>coco2/release/coco2nano-firmware-&lt;version&gt;.zip</code></td></tr>
   <tr><td><b>CoCo&nbsp;3</b></td><td><code>coco3/release/coco3nano-firmware-&lt;version&gt;.zip</code></td></tr>
 </table>
-<p><b>Flash Nano…</b> flashes the machine chosen at the top of the window, and
-starts in that machine's <code>release/</code> folder.
-<b>Choose the zip as it is — do not unzip it.</b> The program checks it is
-that machine's firmware for this board — another machine's zip is refused,
-with its name — and that the firmware inside is intact, shows its version and
-asks; then writes it to the board's flash memory
+<p><b>Leave a zip as it is — do not unzip it.</b> The program checks that it is
+firmware for this board and that the firmware inside is intact, shows its
+machine and version and asks; then writes it to the board's flash memory
 over the Nano's USB-C. It takes about a minute, and cannot be cancelled once
 writing has begun, because a half-written flash leaves the board unable to
 start. <b>Unplug and replug the board's power afterwards</b> to start the new
@@ -1109,14 +1133,15 @@ off and on: the machine finds it, starts, and the menu gets out of the way.</p>
 
 <h3 class="sec" id="s-menu-buttons">The buttons on the board</h3>
 
-<p>Two buttons stand out of the case for a fingertip: <b>RESET</b> on the front
-and <b>DISPLAY</b> on the back, under the HDMI socket. The Tang Nano module
+<p>One button stands out of the case for a fingertip: <b>DISPLAY</b> on the back,
+under the HDMI socket. There is no reset button: <kbd>Pause</kbd> and
+<kbd>End</kbd> on the keyboard do that (<a class="xref" href="#s-reset"></a>). The Tang Nano module
 has two more, <b>S1</b> and <b>S2</b>, which can be reached only with the case
 open; the keyboard does everything they do.</p>
 
 <table class="three">
   <tr><th>Button</th><th>Tapped</th><th>Held</th></tr>
-  <tr><td><b>RESET</b> (front)</td><td>Warm reset — like RESET</td><td>1&nbsp;s: cold start — like HARD RESET</td></tr>
+  
   <tr><td><b>DISPLAY</b> (back)</td><td>The next display mode, saved at once: HDMI 480p, HDMI 576p, PC MONITOR 480p, PC MONITOR 576p, then round again</td><td>—</td></tr>
   <tr><td><b>S2</b> (on the module)</td><td>Opens the menu; inside it, chooses — the same as <kbd>Enter</kbd></td><td>1.5&nbsp;s: the next display mode, as DISPLAY does</td></tr>
   <tr><td><b>S1</b> (on the module)</td><td>In the menu, the next row — the same as <kbd>&darr;</kbd></td><td>1.5&nbsp;s: switches VIDEO STANDARD between 480p NTSC and 576p PAL, and saves it</td></tr>
@@ -2124,7 +2149,7 @@ EXEC</pre>
 
 <div class="box tip">
   <span class="h">Trying a program on a PC first</span>
-  <p>The project's emulator, <code>basic/tools/cocomini</code>, has the
+  <p>The project's emulator, <code>coco2/basic/tools/cocomini</code>, has the
   extended memory's first megabyte with <code>-X</code>, and <code>-Y file</code>
   writes it to a file when it stops, so you can see what your program left
   there. It answers at once, with no memory timing; the timing above is the
@@ -2157,7 +2182,7 @@ part lists.</p>
   <tr><td><b>Keys</b></td><td>The CoCo&nbsp;3 has F1, F2, CTRL and ALT keys of its own; F1–F3 stay the menu's shortcuts and <kbd>F5</kbd> loads FujiNet, so the CoCo&nbsp;3's F1 and F2 are on <kbd>F7</kbd> and <kbd>F6</kbd> (<a class="xref" href="#s-c3-keys"></a>)</td></tr>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
-  <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
+  <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew </td></tr>
   <tr><td><b>Printer</b></td><td>The CoCo&nbsp;2's virtual printer is in the standard firmware: <code>LLIST</code> and <code>PRINT #-2</code> are filed just the same, in the CoCo&nbsp;3&#8217;s own <code>/PRINTS3</code>, so the two machines&#8217; printouts stay apart on a shared card (<a class="xref" href="#s-printer"></a>). The 6309 edition has none, the chip being full: there <code>LLIST</code> and <code>PRINT #-2</code> run through into nothing, as on a CoCo with no printer cable</td></tr>
   <tr><td><b>Start-up</b></td><td>A CoCo&nbsp;3 copies its ROM into RAM and tests the memory before it prints anything. The firmware runs that at double speed, and the banner is up in well under a second</td></tr>
 </table>
@@ -2180,7 +2205,7 @@ itself on the home page and says so.</p>
   <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, PRINTS — the same shortcuts as on the CoCo&nbsp;2 (<a class="xref" href="#s-menu-prints"></a>). <kbd>Super</kbd> opens DISKS too. In the 6309 edition, which has no printer, <kbd>F4</kbd> is SETTINGS</td></tr>
   <tr><td><kbd>F5</kbd></td><td>FujiNet: load <code>/FUJI/FUJI3.CCC</code> from the card and cold start on it (<a class="xref" href="#s-fuji-f5"></a>). With no such file, opens CARTS</td></tr>
-  <tr><td><kbd>F7</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b> F1 was on F5 before firmware 20261225. In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
+  <tr><td><kbd>F7</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b>  In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd></td><td>The CoCo&nbsp;3's CTRL and ALT (left Alt; AltGr is left to type symbols)</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Wind the tape on past its last recording, at any time</td></tr>
   <tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></td><td>Mute, volume down, volume up</td></tr>
@@ -2222,8 +2247,7 @@ test the GIME's registers to decide, and take their CoCo&nbsp;3 side here.</p>
 drive the MMU use the rest of the 512K or 2&nbsp;MB. Beside that is the
 <b>extended memory, 4&nbsp;MB of it</b>, through the same four
 addresses at <code>$FF50-$FF53</code> (<a class="xref" href="#s-xmem"></a>),
-so the Nano programs — the Nano games, the diagnostics disk — run
-on the CoCo&nbsp;3 unchanged, from their <code>.DSK</code> images under the
+so programs written for it, the diagnostics disk among them, run on the CoCo&nbsp;3 unchanged, from their <code>.DSK</code> images under the
 CoCo&nbsp;3's Disk BASIC. <b>NANO LEDGER</b> has a CoCo&nbsp;3 edition of its
 own on the same disk, which <code>RUN"LEDGER"</code> starts on a CoCo&nbsp;3:
 the same program in the GIME's 16 colours (colour charts, coloured budget
@@ -2233,7 +2257,7 @@ serves the CoCo&nbsp;2 and the CoCo&nbsp;3.</p>
 
 <h3 class="sec" id="s-c3-joy">Joysticks</h3>
 <p>A CoCo&nbsp;3 stick has <b>two buttons</b>. Button&nbsp;2 comes from the
-socket's centre contact on a REV&nbsp;6 board, or from a USB gamepad's second
+socket's centre contact, or from a USB gamepad's second
 button (B on most pads; every other pad button is button&nbsp;1). On a
 one-button stick it reads released. RAMPAGE jumps on button&nbsp;2.</p>
 
@@ -2255,10 +2279,8 @@ gets its extra registers, its new instructions and its speed.</p>
       go nowhere, and <kbd>F4</kbd> is SETTINGS.</li>
   <li>No CoCo&nbsp;2 Nano extended memory port.</li>
 </ul>
-<p>To use it, choose the CoCo&nbsp;3 profile in the SD card program and
-<b>Flash Nano…</b> with the 6309 zip; the same card works with either
-firmware. The program remembers which edition you flashed last and offers
-that one first. To go back, flash the standard CoCo&nbsp;3 zip.</p>
+<p>To use it, press <b>Flash Nano…</b> in the SD card program and pick the CoCo&nbsp;3 6309 edition; the same card works with either firmware. The program remembers which edition you flashed last and offers
+that one first. To go back, flash the standard CoCo&nbsp;3 edition.</p>
 
 <!-- ============================ PART EIGHT ============================ -->
 <h2 class="part" data-hue="green" data-part="Part eight · FujiNet" id="s-fuji">FujiNet</h2>
@@ -2270,8 +2292,7 @@ like a file, a clock and a printer. A REV&nbsp;7 board takes one: an
 board's front-left corner. This part is how to use it: setting it up, CONFIG,
 disks over TNFS, your own TNFS server, the CoCoAI chat, the emulator and
 FujiNet Fast. Fitting it is in <a class="xref" href="#s-assembly"></a>;
-flashing its firmware, its speed jumper, and the wiring for a REV&nbsp;6 board
-are in <a class="xref" href="#s-fn"></a>.</p>
+flashing its firmware and its speed jumper are in <a class="xref" href="#s-fn"></a>.</p>
 
 <h3 class="sec" id="s-fuji-what">What it is on the CoCo Nano</h3>
 <p>A real CoCo talks to a FujiNet through its <b>serial port</b>, the
@@ -2289,11 +2310,10 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
 </table>
 <div class="box">
   <span class="h">How far this has been tested</span>
-  <p>On 10 December 2026, FujiDOS booted from a FujiNet on the CoCo&nbsp;2
-  edition, with a DevKitC wired by hand to a REV&nbsp;6 board, at 57,600
-  baud. A built REV&nbsp;7 board and the CoCo&nbsp;3 at
-  115,200 have not been tried yet. <code>docs/fujinet.md</code> lists what is
-  still to be proved on the bench. In the emulator, on the CoCo&nbsp;2
+  <p><b>The REV&nbsp;7 board is built, tested and working</b>, with its DevKitC
+  running FujiNet Fast (26 December 2026). FujiDOS has also booted on the
+  CoCo&nbsp;2 over the serial line at 57,600 baud, from a hand-wired DevKitC. The CoCo&nbsp;3 at 115,200 has not been tried on a
+  board. In the emulator, on the CoCo&nbsp;2
   (<a class="xref" href="#s-fuji-emu"></a>), FujiDOS has booted CONFIG from
   FujiNet-PC, and CONFIG has mounted disks from FujiNet-PC's storage and from
   a TNFS server for <code>DIR</code> to read. <code>RUN</code> and
@@ -2345,8 +2365,7 @@ exactly this:</p>
 first. It does nothing in the first two seconds after power-on or a reset. If
 the file is not on the card it opens <b>CARTS</b> instead. <code>/FUJI</code>
 is not shown in the menus. <b>HARD RESET</b> (<kbd>Pause</kbd> twice) takes the
-cartridge out again. F5 needs firmware 20261225 or later; the keyboard Pico's
-firmware does not change.</p>
+cartridge out again.</p>
 
 <h4>Update a FujiNet ROM for the CoCo Nano</h4>
 <p>The FujiNet on the CoCo Nano has no SD card of its own, so its cartridge
@@ -2734,8 +2753,7 @@ On the board, WiFi and the TNFS server add their own time.</p>
   together: FujiNet edition, <code>fujinet-coco-devkitc</code> and
   <code>FUJIDOS2.CCC</code> for the bit-banger; FujiNet Fast edition,
   <code>esp32/fujinet-fast</code> and <code>FUJIDOSB2.CCC</code> for the Becker
-  port. Mismatched, nothing gets through. FujiNet Fast is tried in the
-  emulator; on the board it is still to be proved.</p>
+  port. Mismatched, nothing gets through. FujiNet Fast works on the REV&nbsp;7 board.</p>
 </div>
 
 <h4>Do not update it with FujiNet's own releases</h4>
@@ -2859,8 +2877,12 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> opens CARTS instead of loading FujiNet</b></td><td>The card has no <code>/FUJI/FUJI2.CCC</code> (<code>FUJI3.CCC</code> on the CoCo&nbsp;3), or the name is not exactly that — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> starts FujiDOS, but it finds no FujiNet</b></td><td>The cartridge is for the other edition: a serial (DW3) ROM needs the FujiNet edition, a Becker one FujiNet Fast. The banner says which it is — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b>With FujiNet Fast, the FujiDOS or HDB-DOS banner appears but no cursor follows</b></td><td>The line between the FujiNet and the Nano is not getting through, or
+the DevKitC is not running FujiNet Fast. Most often it is a solder joint on the
+two data pins: the Build Manual's jumper test
+(<i>First start, and the checks on the bench</i>) finds it in a minute</td></tr>
   <tr><td><b>FujiNet Fast stopped working after the DevKitC was updated</b></td><td>It has FujiNet's own release on it, which does not run at 1,000,000 baud. Put the FujiNet Fast build back — <a class="xref" href="#s-fujifast"></a></td></tr>
-  <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Disk BASIC looks for a DOS only on a cold start: hold the reset button. Or use <kbd>F5</kbd>, which cold starts by itself — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Disk BASIC looks for a DOS only on a cold start: tap <kbd>Pause</kbd> twice. Or use <kbd>F5</kbd>, which cold starts by itself — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the fixed one, which keeps the program's speed and does each transfer at normal speed: <b>Update a FujiNet ROM…</b> in the SD card program makes it from the released ROM (<a class="xref" href="#s-fuji-f5"></a>). Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
   <tr><td><b>CONFIG cannot list this PC&#8217;s TNFS host</b></td><td>Its TNFS server is stopped: the SD card program&#8217;s <b>Servers</b> tab says so, and <b>Start</b> starts it. The host slot needs the address that tab shows, not <code>localhost</code>, and a firewall on the PC must let UDP 16384 in — <a class="xref" href="#s-fuji-tnfsd"></a></td></tr>
   <tr><td><b>With FujiDOS, <code>DIR</code> does not show the disk chosen on the DISKS page</b></td><td>The drives are the FujiNet&#8217;s. <code>DRIVE OFF</code> gives them to the card&#8217;s disks — <a class="xref" href="#s-fuji-tnfs"></a></td></tr>
@@ -2878,12 +2900,18 @@ is expected behaviour, and no amount of firmware will change it.</p>
 
 <div class="box">
   <span class="h">Licence and credits</span>
-  <p>The CoCo Nano's firmware, board, case and programs are free software under
-  the GNU General Public License version 3, the 6809 CPU in the firmware
-  included. They build on others' work:</p>
+  <p>The CoCo Nano's own work &mdash; the board, the case, the 6809 CPU, the
+  programs and these manuals &mdash; is under the <b>MIT License</b>. Some files
+  build on others' work and keep their licences; <code>THIRD_PARTY.md</code>
+  lists every one. The main ones:</p>
   <ul>
-    <li>The MC6847T1 lowercase character set and the sound level tables, from
-    XRoar by Ciaran Anscomb, GNU GPL version 3 or later.</li>
+    <li>Parts taken from XRoar by Ciaran Anscomb, GNU GPL version 3 or later:
+    the MC6847T1 lowercase character set, the sound level tables and, on the
+    CoCo&nbsp;3, parts of the GIME. <b>Because of them a finished firmware file is
+    under the GPL version 3 as a whole.</b></li>
+    <li>The SDRAM controller by nand2mario, Apache License 2.0.</li>
+    <li>FujiNet Fast is a patch to FujiNet's own firmware, GNU GPL
+    version 3.</li>
     <li>The Fira Sans and Fira Mono typefaces this manual is set in, SIL Open
     Font License.</li>
   </ul>

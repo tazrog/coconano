@@ -4,7 +4,7 @@
 #   sim/cpu/build_ref6309.sh [XROAR_TREE]
 #
 # XROAR_TREE is a configured XRoar source tree (1.12.1 was used; default the
-# one coco2/emu builds in).  XRoar is GPL v3 or later, like this project; its
+# one coco2/emu builds in).  XRoar is GPL v3 or later; its
 # source is not copied here.
 #
 # One line of hd6309.c is changed on the way: after MULD it sets N where Z

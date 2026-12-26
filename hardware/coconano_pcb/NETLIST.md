@@ -6,7 +6,7 @@ and two joystick ports, replacing the breadboard.
 This file is the **design**: every net, and the reasoning behind it. For
 assembling one, see [`docs/build_guide.md`](../../docs/build_guide.md).
 
-**REV 7 (2026-12-10): REV 6 plus FujiNet.** An ESP32-DevKitC stands in two
+**REV 7 (2026-12-10): REV 6 plus FujiNet. Built, tested and working (2026-12-26).** An ESP32-DevKitC stands in two
 female headers in the south-west corner, its micro-USB at the left edge,
 wired to the bit-banger pins and fed from the Nano's 5 V, so one supply runs
 the whole machine. See [FujiNet](#fujinet-the-esp32-devkitc-rev-7) below.
@@ -757,8 +757,9 @@ warning, a pad on the wrong net, a Gerber mismatch or a pin-check failure.
 
 ## Bill of materials
 
-Distributor links, and why a cheaper DIN socket is a risk, are in
-[`parts/README.md`](../../../parts/README.md) at the top of the project.
+Where to buy each part and what it costs (2026) are in the Build Manual
+([`docs/CoCo_Nano_Build_Manual.pdf`](../../docs/CoCo_Nano_Build_Manual.pdf),
+*What it costs, and where to buy it*).
 
 | Ref | Part | Note |
 |---|---|---|

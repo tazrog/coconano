@@ -1,6 +1,6 @@
 /* cocomini3 -- a headless CoCo 3 for testing SUPER COCO NANO BASIC, fast.
  *
- * Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+ * Copyright (C) 2026 tazrog.  GPL v3 (see LICENSES/GPL-3.0.txt at the top).
  *
  * Forked from coco2/basic/tools/cocomini.c (the CoCo 2 one).  The machine:
  * XRoar's 6809, the GIME as XRoar's tcc1014.c decodes memory -- the MMU

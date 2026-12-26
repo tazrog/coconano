@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; fp.asm -- floating point
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; The CoCo's 5-byte format: an exponent byte (excess 128; 0 means the value
 ; is 0) and a 32-bit mantissa, normalised so that its top bit is 1 -- which

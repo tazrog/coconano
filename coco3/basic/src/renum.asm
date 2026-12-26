@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; renum.asm -- RENUM [new][,[from][,step]]
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; As Extended BASIC does it: the lines from "from" (the first) on are
 ; numbered from "new" (10) in steps of "step" (10), and every line number

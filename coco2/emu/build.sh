@@ -2,7 +2,7 @@
 # build.sh -- builds the CoCo Nano emulator, build/coconano-emu.
 #
 # Needs gcc, SDL2 (libsdl2-dev), python3, and XRoar's source for its 6809
-# (GPL v3+, like this project; it is not copied into this repository).  The
+# (GPL v3+; it is not copied into this repository).  The
 # XRoar tree is taken from $XROAR_SRC, ~/Downloads/xroar-1.12.1 or
 # build/xroar-1.12.1, and downloaded into build/ if none is there.
 set -euo pipefail

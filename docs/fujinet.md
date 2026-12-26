@@ -25,11 +25,11 @@ without the FujiNet: the CoCo Nano program's **Sync from TNFS** (Sync tab, or
 DISKS folder as `DISKS/TNFS`, one way, and the next transfer puts them on the
 card (see [`sdcard/README.md`](../sdcard/README.md#disks-from-a-tnfs-server)).
 
-> **Status.** Bench-proved on 2026-12-10 on the CoCo 2 edition, with a
-> DevKitC wired by hand to a REV 6 board: FujiDOS boots from the FujiNet at
-> 57,600 baud, with the FPGA inverting both lines (see Polarity). Not yet
-> proved: the CoCo 3 edition at 115,200, and a built REV 7 board (ordered
-> 2026-12-11). The bench list at the end still applies to both.
+> **Status.** The REV 7 board is built, tested and working with FujiNet Fast
+> (2026-12-26). The FujiNet edition was proved on 2026-12-10 on the CoCo 2,
+> with a DevKitC wired by hand to a REV 6 board: FujiDOS boots from the
+> FujiNet at 57,600 baud, with the FPGA inverting both lines (see Polarity).
+> Not tried on a board: the CoCo 3 at 115,200.
 
 > **FujiNet Fast** runs the same FujiNet on a Becker port at 1,000,000 baud
 > instead of the bit-banger: a firmware edition of its own and a patched
@@ -360,13 +360,7 @@ make sram-fujinet      # try it: load it into the FPGA until power-off
 make flash-fujinet     # keep it: write it to the Nano's flash
 ```
 
-> **Not yet built or tested.** This edition was written without the Gowin
-> tools, so it has not been through synthesis, place and route, or a
-> simulation. The first `make fujinet` is the first real check, and the
-> place to look is the fit: the CoCo 2 core is at 99% of the chip. This
-> edition drops the virtual printer's decoder and adds two flops and a gate,
-> so it should come out a little smaller than the standard one, but only a
-> build shows whether it places and routes.
+
 
 What the edition changes, all in `src/coco2_top.v` (and `src/coco3_top.v`)
 under `FUJINET` and `NO_PRINTER`, which `src/edition_fujinet.v` defines:
@@ -521,10 +515,26 @@ the CoCo's own seconds from the first DriveWire byte to the last
 At 57,600 a sector takes about 45 ms on the line alone. At 1,000,000 it
 takes 2.6 ms, and the rest is BASIC and the server: the sweep is `DSKI$`
 in a BASIC loop, so it gains most at double speed. On the board, FujiNet on
-the ESP32 and TNFS over WiFi add their own time to both. These figures are
-the emulator's, not yet the board's.
+the ESP32 and TNFS over WiFi add their own time to both. These figures are the emulator's.
 
-## What has to be proved on the bench
+## FujiNet Fast: a banner but no cursor
+
+The CoCo is waiting for a DevKitC that never answers. To find which side is at
+fault, take the DevKitC out (power off), join IO33 (back row, hole 8) to IO21
+(front row, hole 6), both counted from the antenna end, power on without F5,
+and type:
+
+```
+POKE 65346,65:PRINT PEEK(65345);PEEK(65346)
+```
+
+| It prints | Meaning |
+|---|---|
+| `2 65` | the Nano, the board and its joints are good: look at the DevKitC |
+| `0` and any number | an open or shorted line: check IO33 to the Nano's pad 38 and IO21 to pad 37, and reflow the joints |
+| `255 255` | the Nano is not running the FujiNet Fast edition |
+
+## Checks on the bench
 
 In this order, on the CoCo 2 core first:
 

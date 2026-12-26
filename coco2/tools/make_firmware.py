@@ -15,7 +15,7 @@
     99-gowin-fpga.rules   the udev rule that makes that permanent
     README.txt            how to flash it, from the SD card program or a shell,
                           and the licence notices
-    LICENSE.txt           the GNU GPL v3, the project's licence
+    LICENSE.txt           the GNU GPL v3, the licence of the firmware as a whole
     coco_kbd.uf2          the keyboard Pico's firmware, when it has been built
                           (tools/pico/build.sh): one firmware for the CoCo 2
                           and the CoCo 3 alike
@@ -218,7 +218,7 @@ def main(argv=None):
         add(z, "flash.sh", src("tools/flash.sh"), 0o755)
         add(z, "unbind-ftdi.sh", src("tools/unbind-ftdi.sh"), 0o755)
         add(z, "99-gowin-fpga.rules", src("tools/99-gowin-fpga.rules"))
-        add(z, "LICENSE.txt", src("LICENSE"))
+        add(z, "LICENSE.txt", src("../LICENSES/GPL-3.0.txt"))
         if os.path.isfile(UF2):
             add(z, "coco_kbd.uf2", src(UF2))
 

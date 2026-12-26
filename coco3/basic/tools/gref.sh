@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # gref.sh "PROGRAM LINES" SECS DUMP: run on the reference CoCo 3 (Disk BASIC, so
 # the graphics pages are at $0E00 as ours) and print the screen and a dump
 here=$(cd "$(dirname "$0")" && pwd); t=$(mktemp -d); trap 'rm -rf $t' EXIT; : > $t/a.dsk

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 """dpcheck.py -- fail if an instruction reaches the direct page ($00xx) with
 extended addressing.  That happens when the variable is defined in a file
 assembled later (a forward reference), costs a byte and a cycle each time,

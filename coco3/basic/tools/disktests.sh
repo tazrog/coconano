@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # disktests.sh -- the disk system on cocomini3's WD1793 (-D), each check a
 # run whose screen must show what it says.  Then, if you have them (they
 # are not in the repository): Tandy's CoCo 3 ROM and Disk BASIC 2.1 in

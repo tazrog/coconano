@@ -153,8 +153,7 @@ two header pins for an ESP32-DevKitC running FujiNet: PIA1 PA1 on FPGA pin 71
 (header pad 38) and PIA1 PB0 on pin 72 (pad 37). The virtual printer is left
 out (`NO_PRINTER`), because PA1 carries DriveWire here. As in the 6309 edition, the menu has no PRINTS page. The wiring, the
 ESP32's speed resistors and its firmware are in
-[`docs/fujinet.md`](../docs/fujinet.md). **Written but not yet built or
-tested.** The emulator has the same line, for trying FujiNet software
+[`docs/fujinet.md`](../docs/fujinet.md). Built and released; not tried on a board at the CoCo 3's 115,200 baud. FujiNet Fast is the edition proved on the REV 7 board. The emulator has the same line, for trying FujiNet software
 against FujiNet-PC ([`emu/`](../coco2/emu/README.md#fujinet)).
 
 ## Programming
@@ -792,17 +791,19 @@ roms/                    your ROMs (not in git)
 
 ## Licence
 
-This project is released under the **GNU General Public License v3.0** -- see
-`LICENSE`. The third-party parts below keep their own licences, all compatible
-with GPLv3.
+The project's own work is under the **MIT License** -- see `LICENSE`. The
+third-party parts below keep their own licences. Because some of them are GPL,
+**a built firmware (`.fs`, or its zip) is under the GPL v3 as a whole**
+([`LICENSES/GPL-3.0.txt`](../LICENSES/GPL-3.0.txt)). The full list, file by
+file, is in [`THIRD_PARTY.md`](../THIRD_PARTY.md).
 
 ### Third-party code
 
 | Component | Author | Licence |
 |---|---|---|
-| `src/cpu/mc6809i.v` (modified) -- the reference the project's own core is checked against; not in the firmware | Greg Miller | BSD 3-clause (`docs/LICENSE.mc6809.md`) |
+| `src/cpu/mc6809i.v` (modified) -- the reference the project's own core is checked against; not in the firmware | Greg Miller | BSD 3-clause ([`docs/LICENSE.mc6809.md`](../docs/LICENSE.mc6809.md)) |
 | `src/gime/gime_mmu.v`'s decode, transcribed from `tcc1014.c`; the GIME palette voltages; the MC6847T1 lower-case glyphs in `tools/gen_charrom.py`; the audio gain and offset tables in `src/sound/coco_audio.v` | XRoar, Ciaran Anscomb | GPL v3 or later |
-| `src/sdram/sdram.v`, the SDRAM controller | nand2mario | none stated in the file |
+| `src/sdram/sdram.v`, the SDRAM controller | nand2mario | Apache 2.0 ([`docs/LICENSE.sdram.md`](../docs/LICENSE.sdram.md)) |
 | `tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause |
 
 The CoCo ROM images and the cartridges and disks in `COCO3Only/` and

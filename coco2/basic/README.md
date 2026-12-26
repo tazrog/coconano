@@ -1,7 +1,7 @@
 # COCO2 NANO BASIC
 
 An original BASIC for the CoCo Nano, written from scratch for this project
-(GPL v3), so the machine can run with no Microsoft or Tandy ROM at all.  It
+(MIT licence), so the machine can run with no Microsoft or Tandy ROM at all.  It
 is a 16 KB ROM for `$8000-$BFFF`, put on the card in `/ROMS` or a ROM-set
 folder like any other BASIC.
 

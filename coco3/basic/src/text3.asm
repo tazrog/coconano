@@ -2,7 +2,7 @@
 ; text3.asm -- the CoCo 3's 40- and 80-column screens, and the statements
 ; for its text and palette: WIDTH LOCATE ATTR HSTAT PALETTE RGB CMP, CLS
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; The screen is 24 rows of a character and its attribute, at physical
 ; $6C000 (block $36), where every CoCo 3 BASIC keeps it.  An attribute is

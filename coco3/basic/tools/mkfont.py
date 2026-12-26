@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 """mkfont.py -- src/font8.asm, HPRINT's 8 x 8 font: characters $20-$7F.
 
 $20-$5F are the CoCo Nano's own 5 x 7 drawings (coco3/tools/gen_charrom.py's
@@ -47,7 +47,7 @@ L = {
 '\x7f': ["#####", "#####", "#####", "#####", "#####", "#####", "#####", "....."],
 }
 out = ['; font8.asm -- made by tools/mkfont.py: HPRINT\'s font, $20-$7F, 8 bytes each',
-       '; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).',
+       '; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).',
        'FONT8']
 for c in range(0x20, 0x80):
     ch = chr(c)

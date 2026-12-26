@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; ecb.asm -- the Extended BASIC keywords: tables, dispatch, the simpler ones
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; Extended BASIC's keywords sit in the second command table stub, after
 ; Color BASIC's: statements $B5-$CD, functions $FF94-$FFA1.  As on every

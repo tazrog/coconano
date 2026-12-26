@@ -72,7 +72,7 @@ BOOT. Then:
    its zip with **Flash Nano…** in the SD card program).
 2. `FUJIDOSB2.CCC` (`apps/fujidos/build.sh`) on the card as
    `/FUJI/FUJI2.CCC` (**Update a FujiNet ROM…** in the SD card program); press
-   F5. (Or in CARTS: pick it, then hold the reset button.) The banner reads
+   F5. (Or in CARTS: pick it, then tap Pause twice.) The banner reads
    `FUJI-DOS 1.2 BECKER COCO 2 NANO`.
 3. FujiNet's WiFi the first time, as always: it opens its own network for
    setup.

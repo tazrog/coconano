@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; math.asm -- polynomials and the transcendental functions
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; POLY: the polynomial at X evaluated at FPA0: a count byte, then the

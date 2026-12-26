@@ -42,7 +42,7 @@
     tested stages</b> before you order a board at all. How to use the finished machine is in the companion
     <b>Operator's Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261213.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 13 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20261225.01b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 26 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -52,8 +52,7 @@
 own circuit board, REV 7, and close it in its printed case; part five programs
 its two modules with either of the two machines the board runs — the
 CoCo&nbsp;2 and the CoCo&nbsp;3. Part six builds and checks the
-<b>FujiNet</b>: the ESP32's firmware, its speed jumper, FujiDOS, and the wiring
-for a REV&nbsp;6 board. <b>Part seven builds the
+<b>FujiNet</b>: the ESP32's firmware, its speed jumper and FujiDOS. <b>Part seven builds the
 same machine on a breadboard instead</b>, in three stages, each tested before the
 next. Part eight is the pin reference. Once it runs, the companion
 <b>Operator's Manual</b> takes over: the SD card, the menu, FujiNet's own
@@ -84,7 +83,7 @@ card — no soldering, nothing to move:</p>
 you choose and flashes the board with its firmware
 (<a class="xref" href="#s-fpga"></a>; <a class="xref" href="#s-sdtool"></a>).</p>
 
-<p>The board in this manual is <b>REV 7</b>, 100 mm square. It carries the
+<p>The board in this manual is <b>REV 7</b>, 100 mm square, built, tested and working. It carries the
 FPGA module, a Raspberry Pi Pico that turns a USB keyboard into a CoCo key
 matrix, an MCP3008 converter for real joysticks, two DIN joystick sockets, a
 headphone jack, a microSD card slot, a <b>DISPLAY</b> button, and a socket for
@@ -144,7 +143,7 @@ and power; what is different about it is in
   <tr><td>Storage</td><td>microSD, FAT32, in the board's push-push slot on the right-hand side. Cartridges, disks, tapes and ROMs. 127-entry catalogue</td></tr>
   <tr><td>Disk drives</td><td>Four, numbered 0–3. WD1793 subset with a <code>.DSK</code> sector server</td></tr>
   <tr><td>Printer</td><td>Virtual: each print job is filed on the card as a text file, which the SD card program also turns into a PDF</td></tr>
-  <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
+  <tr><td>Keyboard</td><td>USB, through the on-board Pico</td></tr>
   <tr><td>Joysticks</td><td>Two 6-pin DIN 45322 sockets via MCP3008, both buttons of a two-button Deluxe read, or a USB gamepad through the bridge</td></tr>
   <tr><td>Buttons</td><td>DISPLAY on the back. Reset is on the keyboard: <kbd>Pause</kbd> warm, <kbd>End</kbd> twice cold</td></tr>
   <tr><td>Power</td><td>5 V into the Tang Nano's USB-C, brought out to a socket in the case's rear wall by a short 90° extension. No other inlet</td></tr>
@@ -222,7 +221,7 @@ footprints were drawn around.</p>
 <h4>The case</h4>
 <table class="keep qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
-  <tr><td>1</td><td>—</td><td>The bottom and top halves, printed</td><td><code>hardware/coconano_case/coconano_case.stl</code> and <code>coconano_lid.stl</code>; see <a class="xref" href="#s-case"></a></td></tr>
+  <tr><td>1</td><td>—</td><td>The top, back panel and bottom, printed</td><td><code>coconano_lid.stl</code>, <code>coconano_back.stl</code> and <code>coconano_case.stl</code>, in <code>hardware/coconano_case/</code>; see <a class="xref" href="#s-case"></a></td></tr>
   <tr><td>1</td><td>—</td><td>M3 × 16 countersunk (flat-head, 90°) screw</td><td>Self-tapping for plastic, or an ordinary machine screw (ISO 10642 / DIN 7991), which cuts its own thread</td></tr>
   <tr><td>1</td><td>—</td><td>USB-C extension, <b>90° (right-angle) male to straight female</b>, 0.66 ft (20 cm)</td><td>The power inlet. The right-angle end plugs into the Tang Nano inside the case; the female end slides into a tunnel on the back panel, in the case's left-hand bay, its socket in the back. The case is cut for a flat-oval female end 11.2 × 5.6 mm and 16 mm long, with a flat 7.6 × 3.8 mm collar behind it — <b>measure yours</b>. It must carry the data lines too, for programming</td></tr>
 </table>
@@ -244,6 +243,78 @@ footprints were drawn around.</p>
   <tr><td>1</td><td>—</td><td>HDMI cable and a display</td><td>See <a class="xref" href="#s-trouble"></a> if nothing appears</td></tr>
   <tr><td>—</td><td>—</td><td>Tandy joysticks</td><td>Optional. 26-3008 and every Deluxe — 26-3012, -3012A, -3012B — all work</td></tr>
 </table>
+
+<h3 class="sec" id="s-cost">What it costs, and where to buy it (2026 prices)</h3>
+
+<p>One complete machine, board, case and FujiNet, comes to about
+<b>$110 to $175</b> in parts. The keyboard, card, cables and supply, if
+you have none, bring it to about <b>$155 to $225</b>. The Tang Nano 20K
+is the largest part of that, and the one whose price varies most between
+sellers, so shop around for it first.</p>
+
+<table class="cost">
+  <caption>The board and its modules</caption>
+  <tr><th>Part</th><th>Qty</th><th>Where</th><th>Cost</th></tr>
+  <tr><td>Circuit board, REV 7 (fabs sell five at a time), with shipping</td><td>5</td><td><a href="https://jlcpcb.com/">JLCPCB</a>, or PCBWay and others, from the project's Gerber zip</td><td>~$10.00–29.00</td></tr>
+  <tr><td>Tang Nano 20K</td><td>1</td><td>Sipeed's store on AliExpress, Newegg, eBay, Amazon</td><td>$40.00–70.00</td></tr>
+  <tr><td>Raspberry Pi Pico</td><td>1</td><td><a href="https://www.adafruit.com/product/4864">Adafruit 4864</a>, DigiKey, Micro Center. $5 with loose headers in the bag</td><td>$4.00–5.00</td></tr>
+  <tr><td>ESP32-DevKitC-VE</td><td>1</td><td><a href="https://www.digikey.com/en/products/detail/espressif-systems/ESP32-DEVKITC-VE/12091812">DigiKey</a>, <a href="https://www.mouser.com/c/?q=ESP32-DevKitC-VE">Mouser</a></td><td>$11.00</td></tr>
+  <tr><td>Adafruit 254 microSD breakout</td><td>1</td><td><a href="https://www.adafruit.com/product/254">Adafruit</a>, DigiKey</td><td>$7.50</td></tr>
+  <tr class="sum"><td><b>The board and its modules: total</b></td><td></td><td></td><td><b>$72.50–122.50</b></td></tr>
+</table>
+
+<table class="cost">
+  <caption>Parts soldered to the board</caption>
+  <tr><th>Part</th><th>Qty</th><th>Where</th><th>Cost</th></tr>
+  <tr><td>MCP3008-I/P</td><td>1</td><td><a href="https://www.adafruit.com/product/856">Adafruit 856</a>, DigiKey, Mouser</td><td>$4.50</td></tr>
+  <tr><td>Lumberg 0105 06 DIN socket</td><td>2</td><td><a href="https://www.tme.com/us/en-us/details/0105-06/din-connectors/lumberg/0105-06/">TME</a>, DigiKey</td><td>$5.90–7.04</td></tr>
+  <tr><td>1×20 female header, PPTC201LFBN-RC</td><td>4</td><td><a href="https://www.digikey.com/en/products/detail/sullins-connector-solutions/PPTC201LFBN-RC/810158">DigiKey</a></td><td>$4.92</td></tr>
+  <tr><td>1×19 female header, PPTC191LFBN-RC</td><td>2</td><td><a href="https://www.digikey.com/en/products/result?keywords=PPTC191LFBN-RC">DigiKey</a>, <a href="https://www.mouser.com/c/?q=PPTC191LFBN-RC">Mouser</a></td><td>$2.38</td></tr>
+  <tr><td>DISPLAY button, PTS645VL31-2 LFS</td><td>1</td><td><a href="https://www.digikey.com/en/products/detail/c-k/PTS645VL31-2-LFS/1146747">DigiKey</a></td><td>$0.42</td></tr>
+  <tr><td>PJ-307 headphone jack (sold in packs of 10 or 20)</td><td>1</td><td>AliExpress, Walmart, eBay</td><td>$1.00–6.19</td></tr>
+  <tr><td>DIP-16 socket, machined pins</td><td>1</td><td>DigiKey, Mouser</td><td>~$1.00</td></tr>
+  <tr><td>Ceramic capacitors C1–C6, C10, C11</td><td>8</td><td>DigiKey, Mouser</td><td>~$2.00</td></tr>
+  <tr><td>220 µF electrolytic, C12</td><td>1</td><td>DigiKey, Mouser</td><td>~$0.30</td></tr>
+  <tr><td>Resistors R10–R15</td><td>6</td><td>DigiKey, Mouser</td><td>~$0.60</td></tr>
+  <tr><td>1N5817 diode, D1</td><td>1</td><td><a href="https://www.digikey.com/en/products/result?keywords=1N5817">DigiKey</a>, <a href="https://www.mouser.com/c/?q=1N5817">Mouser</a></td><td>~$0.25</td></tr>
+  <tr><td>1×3 pin header and jumper, JP1</td><td>1</td><td>DigiKey, Mouser</td><td>~$0.30</td></tr>
+  <tr class="sum"><td><b>Parts soldered to the board: total</b></td><td></td><td></td><td><b>$23.57–29.90</b></td></tr>
+</table>
+
+<table class="cost">
+  <caption>The case</caption>
+  <tr><th>Part</th><th>Qty</th><th>Where</th><th>Cost</th></tr>
+  <tr><td>Filament for the three printed parts</td><td>—</td><td>Any 3D printing shop, or your own spool</td><td>~$2.00–3.00</td></tr>
+  <tr><td>M3 × 16 countersunk screw (sold in packs)</td><td>1</td><td>Hardware shop, Amazon</td><td>~$1.00–5.00</td></tr>
+  <tr><td>USB-C extension, 90° male to straight female, 0.66 ft</td><td>1</td><td>Newegg, eBay, Amazon</td><td>$9.99–12.99</td></tr>
+  <tr class="sum"><td><b>The case: total</b></td><td></td><td></td><td><b>$12.99–20.99</b></td></tr>
+</table>
+
+<table class="cost">
+  <caption>To use it, if you do not have them</caption>
+  <tr><th>Part</th><th>Qty</th><th>Where</th><th>Cost</th></tr>
+  <tr><td>microSD card</td><td>1</td><td>Any electronics shop</td><td>~$8.00</td></tr>
+  <tr><td>micro-USB OTG cable</td><td>1</td><td>Amazon, any electronics shop</td><td>~$6.00</td></tr>
+  <tr><td>5 V 2 A supply and USB-C cable</td><td>1</td><td>Any electronics shop</td><td>~$10.00–15.00</td></tr>
+  <tr><td>USB keyboard</td><td>1</td><td>Any electronics shop</td><td>~$15.00</td></tr>
+  <tr><td>HDMI cable</td><td>1</td><td>Any electronics shop</td><td>~$5.00–8.00</td></tr>
+  <tr class="sum"><td><b>To use it, if you do not have them: total</b></td><td></td><td></td><td><b>$44.00–52.00</b></td></tr>
+</table>
+
+<p>Costs are in US dollars, for the quantity shown, before tax and, except for
+the circuit board, shipping. Looked up in December 2026. <b>~ marks an
+estimate</b>, not a price from a shop. Prices move: treat all of this as a guide.
+Tandy joysticks are optional and only sold second-hand, so they are not
+counted.</p>
+<div class="box tip">
+  <span class="h">Ordering</span>
+  <p>Order the small parts from one distributor: each order pays its own
+  shipping, often more than the parts. Resistors and ceramics cost little
+  more in tens, so buy spares. Without FujiNet you can leave out the
+  DevKitC, its two 1×19 headers, D1, R13–R15 and JP1, and save about $14. Two
+  parts must be exactly the ones named: the <b>ESP32-DevKitC-VE</b>, as shops list
+  other DevKitCs beside it, and a genuine <b>Raspberry Pi Pico</b>.</p>
+</div>
 
 <h3 class="sec" id="s-before">Three things to check before you solder</h3>
 
@@ -632,9 +703,7 @@ top toward the back, the slots running side to side. On the left it runs
 <b>snap together</b>, and every snap is inside, so from outside the case is
 smooth; one screw in the middle of the bottom holds it all.</p>
 
-<p>The case is drawn for the <b>REV 7</b> board. A REV 6 board has the same
-outline and holes except H3, the front-left mounting hole: check the bottom's
-standoff under it against your board before printing.</p>
+<p>The case is drawn for the <b>REV 7</b> board.</p>
 
 <table class="keep two">
   <tr><td><code>hardware/coconano_case/coconano_lid.stl</code></td><td>The top: the top, front, left and right walls, all the way down. It is written upside down: print it as it comes, top on the bed</td></tr>
@@ -870,9 +939,7 @@ the top: open the case first (the screw underneath, then the bottom, then the ba
 <p class="lede">An <b>ESP32-DevKitC</b> running FujiNet gives the machine WiFi,
 disks from TNFS servers on the network, FujiNet's network device, a clock and
 a printer. This part builds it: the firmware for the DevKitC, its speed
-jumper, the DOS for the card, and the checks on the bench. On a REV&nbsp;7
-board the DevKitC plugs straight in (<a class="xref" href="#s-assembly"></a>);
-on a REV&nbsp;6 board it is wired on by hand (<a class="xref" href="#s-fn-rev6"></a>).
+jumper, the DOS for the card, and the checks on the bench. The DevKitC plugs straight into the board (<a class="xref" href="#s-assembly"></a>).
 Using it from the CoCo is in <a class="xref" href="#s-fuji"></a>.</p>
 
 <p>Three things go together, and all three must match. Mismatched, nothing
@@ -891,11 +958,11 @@ is damaged, but nothing gets through:</p>
 <table class="two">
   <tr><th>Part or tool</th><th>For</th></tr>
   <tr><td>Espressif <b>ESP32-DevKitC-VE</b> (WROVER-E, 8&nbsp;MB flash, 8&nbsp;MB PSRAM)</td><td>The FujiNet. The <code>fujinet-coco-devkitc</code> build is made for this exact board; see the parts list (<a class="xref" href="#s-parts"></a>) for the variants that will not do</td></tr>
-  <tr><td>A micro-USB data cable</td><td>Flashing the DevKitC and reading its console. On REV&nbsp;7 it is not needed to run it</td></tr>
+  <tr><td>A micro-USB data cable</td><td>Flashing the DevKitC and reading its console. It is not needed to run it</td></tr>
   <tr><td>A Linux PC with <code>git</code> and Python&nbsp;3</td><td>Building and flashing FujiNet. FujiNet's <code>build.sh</code> installs PlatformIO itself</td></tr>
   <tr><td>WiFi, 2.4&nbsp;GHz</td><td>The ESP32 has no 5&nbsp;GHz radio</td></tr>
   <tr><td>FujiDOS</td><td>The DOS the CoCo boots it with (<a class="xref" href="#s-fn-dos"></a>)</td></tr>
-  <tr><td>For REV&nbsp;6 only: two 10&nbsp;kΩ resistors, a small breadboard, jumper wires, a soldering iron and a meter</td><td>Wiring it by hand (<a class="xref" href="#s-fn-rev6"></a>)</td></tr>
+  
 </table>
 
 <h3 class="sec" id="s-fn-check">Checking what is on a DevKitC</h3>
@@ -956,8 +1023,7 @@ the plain FujiNet build.</p>
 CoCo&nbsp;1, 2 and 3, so at boot it reads two pins to pick its serial speed:
 <b>SVP</b> (GPIO&nbsp;36) and <b>SVN</b> (GPIO&nbsp;39), called
 <code>A14</code> and <code>A15</code> in its log. Both are input-only, with no
-pull-up or pull-down of their own, so both must be held. On REV&nbsp;7, R13
-and R14 pull both low and JP1 lifts one of them through R15:</p>
+pull-up or pull-down of their own, so both must be held. R13 and R14 pull both low and JP1 lifts one of them through R15:</p>
 <table class="keep">
   <tr><th>JP1</th><th>SVP</th><th>SVN</th><th>FujiNet picks</th><th>The console says</th></tr>
   <tr><td><b>COCO2</b>, pins 1–2</td><td>high</td><td>low</td><td>57,600, for the CoCo&nbsp;2</td><td><code>A14 High, A15 Low, 57600 baud</code></td></tr>
@@ -994,78 +1060,6 @@ Fast on the CoCo&nbsp;2.</p>
 and the <code>FUJI2.CCC</code> and <code>FUJI3.CCC</code> for F5 in your FUJI folder
 if they are not there; the next transfer puts them on the card.</p>
 
-<h3 class="sec" id="s-fn-rev6">Wiring a DevKitC to a REV&nbsp;6 board</h3>
-<p>REV&nbsp;7 has all of this as traces. On a REV&nbsp;6 board the DevKitC is
-wired on by hand, with no new PCB: three signal wires and ground to the Tang
-Nano's header, and two speed resistors on a small breadboard.</p>
-
-<h4>The pads</h4>
-<p>The DevKitC's TX and RX go to FPGA <b>pins 72 and 71</b>, which are Tang
-Nano <b>pads 37 and 38</b>. They are on the <b>west header</b>, the one whose
-first position at the USB-C end is 5V with GND beside it. Counting from the
-USB-C end:</p>
-<table class="keep">
-  <tr><th>Position</th><th>Pad</th><th>What it is</th><th>Wire</th></tr>
-  <tr><td>1st</td><td>21</td><td>5V</td><td>DevKitC 5V, only if it runs from the board (below)</td></tr>
-  <tr><td>15th</td><td><b>35</b></td><td><b>GND</b></td><td>DevKitC GND — <b>required</b></td></tr>
-  <tr><td>16th</td><td>36</td><td>3V3</td><td><b>Leave alone</b></td></tr>
-  <tr><td>17th</td><td><b>37</b></td><td>FPGA pin 72, into PIA1 PB0</td><td>From DevKitC <b>IO21</b> (TX)</td></tr>
-  <tr><td>18th</td><td><b>38</b></td><td>FPGA pin 71, from PIA1 PA1</td><td>To DevKitC <b>IO33</b> (RX)</td></tr>
-</table>
-<p>The Nano sits in female headers, so the pads are reached from the
-<b>bottom</b> of the board, where each header pin is soldered, and seen from
-below east and west swap sides. Trust the meter, with the Nano powered: pad
-35 reads 0&nbsp;Ω to the USB-C shell, pad 36 reads 3.3&nbsp;V, and 37 and 38
-are the next two, away from the USB-C end. You can also solder to the top of
-the Nano's joints, with the Nano out of its sockets; then check that nothing
-bridges to 3V3 at position 16, between them, and fit a four-pin connector
-inline so the Nano can still be lifted out.</p>
-
-<h4>The connections</h4>
-<table class="keep">
-  <tr><th>DevKitC pin</th><th>Goes to</th><th>Notes</th></tr>
-  <tr><td>IO21 (TX)</td><td>Pad 37, FPGA pin 72</td><td>FujiNet to the CoCo's PB0</td></tr>
-  <tr><td>IO33 (RX)</td><td>Pad 38, FPGA pin 71</td><td>The CoCo's PA1 to FujiNet</td></tr>
-  <tr><td>GND</td><td>Pad 35</td><td>The two boards must share a ground</td></tr>
-  <tr><td>SVP, SVN</td><td>The speed resistors only</td><td>Below</td></tr>
-  <tr><td>3V3</td><td>The speed resistors only</td><td><b>Never</b> the Nano's 3V3: two regulators would fight</td></tr>
-</table>
-<p>Keep the three wires under about 20&nbsp;cm and twist the ground with the
-other two. They connect <b>directly, with no inverter</b>: the FPGA inverts
-both lines to match FujiNet's UART&nbsp;2, where low is mark, so both idle at
-0&nbsp;V.</p>
-
-<h4>The speed resistors</h4>
-<p>Both pins get a 10&nbsp;kΩ resistor, one to the DevKitC's own 3V3 (reads
-high), the other to its GND (reads low). Leaving the "low" pin unconnected is
-the easy mistake: it floats, may work on the bench, and picks the wrong speed
-another day.</p>
-<table class="keep">
-  <tr><th>Machine</th><th>SVP (GPIO 36)</th><th>SVN (GPIO 39)</th><th>Baud</th></tr>
-  <tr><td>CoCo&nbsp;2</td><td>10&nbsp;kΩ to 3V3</td><td>10&nbsp;kΩ to GND</td><td>57,600</td></tr>
-  <tr><td>CoCo&nbsp;3</td><td>10&nbsp;kΩ to GND</td><td>10&nbsp;kΩ to 3V3</td><td>115,200</td></tr>
-</table>
-<p>To switch between the two often, do what REV&nbsp;7 does: a 10&nbsp;kΩ
-pull-down on both pins, and one 1&nbsp;kΩ from 3V3 to a single-pole switch or
-three-pin jumper that feeds either SVP or SVN. The chosen pin sits near
-3.0&nbsp;V, well above the 2.5&nbsp;V the ESP32 needs.</p>
-
-<h4>Power</h4>
-<p>Simplest is the DevKitC's <b>own micro-USB</b>, from a charger or the PC,
-with only GND joined to the board. It keeps WiFi's bursts off the Nano's
-USB-C and leaves the console free. Or run it from the board: a wire from pad
-21 (5V) to the DevKitC's <b>5V</b> pin, and a 5&nbsp;V supply of 2&nbsp;A or
-more. Then <b>never plug the DevKitC's micro-USB in while the board is
-powered</b> — that joins two 5&nbsp;V supplies, the same rule as the Pico.
-Take the 5V wire off first. REV&nbsp;7's diode D1 is what removes that rule.</p>
-
-<div class="box warn">
-  <span class="h">Pads not to use</span>
-  <p><b>Pads 24 and 4</b> (FPGA pins 80 and 85) are on the headers but shared
-  with the Nano's own microSD slot. A RESET header (J4), on a board that has
-  one, carries one signal and ground: FujiNet needs two signals.</p>
-</div>
-
 <h3 class="sec" id="s-fn-bench">First start, and the checks on the bench</h3>
 <ol>
   <li>Flash the DevKitC (<a class="xref" href="#s-esp32"></a>), fit it, and set
@@ -1096,16 +1090,37 @@ Take the 5V wire off first. REV&nbsp;7's diode D1 is what removes that rule.</p>
 </ol>
 <table class="two">
   <tr><th>If</th><th>Look at</th></tr>
-  <tr><td>The speed is wrong, or changes from boot to boot</td><td>JP1 is missing or moved without EN; on REV&nbsp;6, a speed pin is floating: fit both resistors</td></tr>
+  <tr><td>The speed is wrong, or changes from boot to boot</td><td>JP1 is missing, or was moved without pressing EN</td></tr>
   <tr><td>The console shows <code>FORCE_UART_BAUD</code> with the FujiNet edition</td><td>A cartridge or FujiNet Fast build: reflash <code>fujinet-coco-devkitc</code>, or load the FujiNet Fast edition to match</td></tr>
-  <tr><td>Nothing at <code>DOS</code>, the console silent</td><td>The standard firmware is loaded. On REV&nbsp;6: the GND wire, then TX and RX swapped; both lines should idle at 0&nbsp;V</td></tr>
-  <tr><td>The board browns out or resets</td><td>A supply under 2&nbsp;A; on REV&nbsp;6, the DevKitC's USB plugged in with its 5V wire on</td></tr>
-  <tr><td>microSD errors after wiring a REV&nbsp;6 board</td><td>Pad 4 or 24 was used: those belong to the microSD slot</td></tr>
+  <tr><td>Nothing at <code>DOS</code>, the console silent</td><td>The standard firmware is loaded. Otherwise a data line is open: check the joints as in the test below</td></tr>
+  <tr><td>The board browns out or resets</td><td>A supply under 2&nbsp;A</td></tr>
+  
 </table>
-<p>On 10&nbsp;December&nbsp;2026 FujiDOS booted from a FujiNet on the CoCo&nbsp;2
-edition, with a DevKitC wired by hand to a REV&nbsp;6 board. A built
-REV&nbsp;7 board, the CoCo&nbsp;3 at 115,200 and FujiNet Fast on the board are
-still to be proved. <code>docs/fujinet.md</code> has the reasoning behind every
+<h4>FujiNet Fast: a banner but no cursor</h4>
+<p>If <kbd>F5</kbd> shows the DOS banner and then nothing, not even a cursor,
+the CoCo is waiting for a DevKitC that never answers. This test tells you which side the
+fault is on, with the FujiNet Fast edition loaded:</p>
+<ol>
+  <li>Unplug the power and lift the DevKitC out of its sockets.</li>
+  <li>With one jumper wire, join its two data lines in the empty sockets:
+      <b>IO33</b>, hole 8 of the back row, to <b>IO21</b>, hole 6 of the front row, both
+      counted from the antenna end (the right). Nothing else must touch.</li>
+  <li>Power on <b>without</b> pressing F5, and type
+      <code>POKE 65346,65:PRINT PEEK(65345);PEEK(65346)</code></li>
+</ol>
+<table class="keep two">
+  <tr><th>It prints</th><th>Meaning</th></tr>
+  <tr><td><code>2 65</code></td><td>The Nano, the board and its joints are good. Look at the DevKitC: its firmware (<a class="xref" href="#s-esp32"></a>), its power, its pins in the sockets</td></tr>
+  <tr><td><code>0</code> and any number</td><td>The byte did not come back: an open or shorted line. Unplug the power, and check for a beep from IO33 to the Nano's pad 38 and from IO21 to pad 37: the third and fourth pins from the HDMI end of the Nano's left row. Then reflow those joints and clean between them</td></tr>
+  <tr><td><code>255 255</code></td><td>The Nano is not running the FujiNet Fast edition</td></tr>
+</table>
+<p>On the first REV&nbsp;7 board this was the only fault, and touching up those
+joints cured it.</p>
+
+<p><b>The REV&nbsp;7 board is proven</b>: built, tested and working with FujiNet
+Fast on 26&nbsp;December&nbsp;2026. The serial line at 57,600 baud was proven on
+the CoCo&nbsp;2 with a hand-wired DevKitC. The CoCo&nbsp;3 at
+115,200 has not been tried on a board. <code>docs/fujinet.md</code> has the reasoning behind every
 step here.</p>
 
 <!-- ============================ PART SEVEN: BREADBOARD ============================ -->
@@ -1585,13 +1600,13 @@ reasoning behind every decision in it.</p>
 <table class="two">
   <tr><th>For</th><th>See</th></tr>
   <tr><td>The case: every window, and the checks the script makes</td><td><code>hardware/coconano_case/README.md</code></td></tr>
-  <tr><td>The board: every net, and why it is that way</td><td><code>coco2/hardware/coconano_pcb/NETLIST.md</code></td></tr>
+  <tr><td>The board: every net, and why it is that way</td><td><code>hardware/coconano_pcb/NETLIST.md</code></td></tr>
   <tr><td>The breadboard build: every wire, and the pictures</td><td><code>coco2/tools/gen_breadboard.py</code> — one table draws both</td></tr>
-  <tr><td>Where to buy each part, and what can go wrong buying it</td><td><code>parts/README.md</code></td></tr>
+  
   <tr><td>Joystick bring-up, trimming, what the Deluxe's levers do</td><td><code>docs/joysticks.md</code></td></tr>
   <tr><td>The headphone filter, measured</td><td><code>docs/headphones.md</code></td></tr>
   <tr><td>The keyboard bridge and its wire protocol</td><td><code>coco2/tools/pico/README.md</code></td></tr>
-  <tr><td>FujiNet on the CoCo Nano: the pins, the polarity, FujiDOS's speed patch, and what is still to be proved</td><td><code>docs/fujinet.md</code></td></tr>
+  <tr><td>FujiNet on the CoCo Nano: the pins, the polarity, and FujiDOS's speed patch</td><td><code>docs/fujinet.md</code></td></tr>
   <tr><td>FujiNet Fast's firmware and patch</td><td><code>esp32/fujinet-fast/README.md</code></td></tr>
   <tr><td>The SD card program</td><td><code>sdcard/README.md</code></td></tr>
   <tr><td>Everything else — how it works and what was measured</td><td><code>coco2/README.md</code></td></tr>
@@ -1606,12 +1621,18 @@ reasoning behind every decision in it.</p>
 
 <div class="box">
   <span class="h">Licence and credits</span>
-  <p>The CoCo Nano's firmware, board, case and programs are free software under
-  the GNU General Public License version 3, the 6809 CPU in the firmware
-  included. They build on others' work:</p>
+  <p>The CoCo Nano's own work &mdash; the board, the case, the 6809 CPU, the
+  programs and these manuals &mdash; is under the <b>MIT License</b>. Some files
+  build on others' work and keep their licences; <code>THIRD_PARTY.md</code>
+  lists every one. The main ones:</p>
   <ul>
-    <li>The MC6847T1 lowercase character set and the sound level tables, from
-    XRoar by Ciaran Anscomb, GNU GPL version 3 or later.</li>
+    <li>Parts taken from XRoar by Ciaran Anscomb, GNU GPL version 3 or later:
+    the MC6847T1 lowercase character set, the sound level tables and, on the
+    CoCo&nbsp;3, parts of the GIME. <b>Because of them a finished firmware file is
+    under the GPL version 3 as a whole.</b></li>
+    <li>The SDRAM controller by nand2mario, Apache License 2.0.</li>
+    <li>FujiNet Fast is a patch to FujiNet's own firmware, GNU GPL
+    version 3.</li>
     <li>The Fira Sans and Fira Mono typefaces this manual is set in, SIL Open
     Font License.</li>
   </ul>

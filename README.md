@@ -1,6 +1,6 @@
 # CoCo Nano
 
-FPGA machines for one board: a Sipeed Tang Nano 20K with HDMI, a Raspberry
+FPGA machines for one board (REV 7, built, tested and working): a Sipeed Tang Nano 20K with HDMI, a Raspberry
 Pi Pico USB keyboard bridge, DIN joystick sockets and microSD. Each folder is
 a complete core with its own build, documentation and tools; they all load
 onto the same hardware.
@@ -19,3 +19,10 @@ Build a core from inside its folder (`make` there); each README says what
 it needs. The manuals are built with `coco2/tools/make_manual.sh`.
 ROM, cartridge, disk and tape images are never in this
 repository -- you supply your own.
+
+## Licence
+
+The project's own work is under the [MIT License](LICENSE). Some files come
+from, or build on, other projects and keep their licences, and because of them
+the firmware files on the releases page are under the GPL v3 as a whole:
+[`THIRD_PARTY.md`](THIRD_PARTY.md) lists every one.

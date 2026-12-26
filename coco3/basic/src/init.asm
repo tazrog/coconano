@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; init.asm -- reset, the banner, interrupts, the main loop and errors
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; --- the cold start ------------------------------------------------------------

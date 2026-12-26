@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; flow.asm -- FOR/NEXT, ON, data and input, memory statements
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; --- FOR var = start TO limit [STEP step] -----------------------------------

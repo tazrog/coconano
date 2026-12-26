@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # gfxtests.sh: graphics drawn by the reference CoCo 3 ROM (with Disk BASIC)
 # and by ours must be the same bytes: the PMODE pages (gcmp.sh) and the
 # HSCREEN (hcmp.sh).  CIRCLE is left out: Extended BASIC draws its circles

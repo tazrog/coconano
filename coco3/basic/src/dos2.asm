@@ -3,7 +3,7 @@
 ; RSET, GET #, PUT #, CVN, MKN$, LOC, LOF), BACKUP, DSKI$, DSKO$, DOS,
 ; FILES
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; A random file is a run of records, each the record length (256 unless
 ; OPEN gives one, up to 256), record r at byte (r-1) x the length.  Its

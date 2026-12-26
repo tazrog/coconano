@@ -24,7 +24,7 @@ sudo apt install build-essential libsdl2-dev python3 zenity
 ```
 
 `./build.sh` alone builds `build/coconano-emu`. Its 6809 is XRoar's (GPL v3
-or later, like this project), compiled from XRoar 1.12.1's source, which is
+or later), compiled from XRoar 1.12.1's source, which is
 not in this repository: the script uses `$XROAR_SRC`,
 `~/Downloads/xroar-1.12.1` or `build/xroar-1.12.1`, and downloads it into
 `build/` if none is there.

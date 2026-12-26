@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; xgfx.asm -- XGFX, screens kept in the CoCo2 Nano's extra memory
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 the CoCo2 Nano project.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 the CoCo2 Nano project.  MIT licence (see ../../LICENSE).
 ;
 ; A small machine-code library for COCO2 NANO BASIC games, at $7E00 (so
 ; CLEAR 200,&H7DFF first).  It keeps whole graphics screens in the Nano's

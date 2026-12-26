@@ -1,5 +1,5 @@
 ; dw.asm -- drives 4-7: a FujiNet's four slots, over DriveWire
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; The FujiNet Fast edition of the CoCo 3 Nano has a Becker port, $FF41 and
 ; $FF42, on a 1,000,000-baud line to a FujiNet (an ESP32) that speaks

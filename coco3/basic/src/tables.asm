@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; tables.asm -- keywords and token numbers
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; The token numbers are the language's: a program saved on tape or disk is
 ; stored tokenized, so they have to be the same as every other CoCo's.

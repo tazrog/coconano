@@ -2,7 +2,7 @@
 
 An original BASIC for the CoCo 3 Nano (or any CoCo 3), in **one 32 KB ROM**,
 in place of Tandy's Super Extended Color BASIC *and* Disk Extended Color
-BASIC. GPL v3. None of Microsoft's or Tandy's code is in it: it is built on
+BASIC. MIT licence. None of Microsoft's or Tandy's code is in it: it is built on
 this project's own [COCO2 NANO BASIC](../../coco2/basic/README.md) and NANO
 DOS, with everything for the CoCo 3 written new.
 

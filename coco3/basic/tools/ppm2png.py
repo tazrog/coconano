@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 """ppm2png.py IN.ppm OUT.png [SCALE]: a P6 PPM (cocomini3 -o) as a PNG"""
 import sys, zlib, struct
 d = open(sys.argv[1], 'rb').read().split(b'\n', 3)

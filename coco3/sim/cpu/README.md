@@ -1,7 +1,7 @@
 # The 6809 core and how it is checked
 
 `src/cpu/cpu6809e.v` is the CoCo2 Nano's own MC6809E, written for this
-project (GPL v3).  It replaced Greg Miller's `mc6809i.v`, which stays in
+project (MIT licence).  It replaced Greg Miller's `mc6809i.v`, which stays in
 `src/cpu/` only as the reference these tests compare against -- it is not in
 `build.tcl` and not in the bitstream.
 
@@ -89,7 +89,7 @@ gcc -O2 -w -I$X -I$X/src -I$X/portalib -o sim/cpu/ref6809 \
     sim/cpu/ref6809.c sim/cpu/ref_stubs.c $X/src/mc6809/mc6809.c $X/portalib/delegate.c
 ```
 
-XRoar is GPL v3 or later, like this project; its source is not copied here.
+XRoar is GPL v3 or later; its source is not copied here.
 
 ## The 6309: `cpu6309e` and how it is checked
 

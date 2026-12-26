@@ -97,8 +97,8 @@ footprints were drawn for.
 | HDMI cable and a display | |
 | Tandy joysticks | optional. 26-3008, 26-3012, 26-3012A, 26-3012B all work |
 
-Where to buy, with the distributor notes and what was actually confirmed in a
-browser, is in [`../../parts/README.md`](../../parts/README.md).
+Where to buy each part, and what it costs in 2026, is in the
+[Build Manual](CoCo_Nano_Build_Manual.pdf).
 
 ---
 
@@ -422,7 +422,7 @@ them either.
 | | |
 |---|---|
 | Board files, netlist, the reasoning behind every net | [`../hardware/coconano_pcb/NETLIST.md`](../hardware/coconano_pcb/NETLIST.md) |
-| Where to buy each part | [`../../parts/README.md`](../../parts/README.md) |
+| Where to buy each part | [Build Manual](CoCo_Nano_Build_Manual.pdf) |
 | Joystick bring-up, trimming, what the Deluxe's levers do | [`joysticks.md`](joysticks.md) |
 | The headphone filter, measured | [`headphones.md`](headphones.md) |
 | The keyboard bridge | [`../coco2/tools/pico/README.md`](../coco2/tools/pico/README.md) |

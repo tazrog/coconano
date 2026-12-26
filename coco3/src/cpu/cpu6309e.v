@@ -1,6 +1,6 @@
 // cpu6309e -- an HD6309E for the CoCo 3 Nano's 6309 edition.
 //
-// Copyright (C) 2026 the CoCo Nano project.  GNU GPL v3 -- see LICENSE.
+// Copyright (C) 2026 the CoCo Nano project.  GNU GPL v3 -- see LICENSES/GPL-3.0.txt.
 //
 // cpu6809e.v with the Hitachi 6309's additions, written the same way: one
 // state per bus cycle, everything on `e_fall`, blocking "next" copies of the

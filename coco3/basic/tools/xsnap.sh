@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+# Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # xsnap.sh ROM [N] [xroar options...]: boot ROM on XRoar's CoCo 3, headless,
 # and print the 32-column text screen as it is the Nth time BASIC waits for
 # a key (KEYIN), from XRoar's snapshot of the RAM.

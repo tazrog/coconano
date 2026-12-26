@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; numio.asm -- numbers to text and back
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; --- FOUT: FPA0 as text at STRBUF, NUL terminated; X = STRBUF ----------------

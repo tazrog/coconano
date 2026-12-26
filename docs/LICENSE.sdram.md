@@ -7,6 +7,7 @@ board).  It is licensed under the **Apache License, Version 2.0**:
 <https://www.apache.org/licenses/LICENSE-2.0>.  The author's header comment is
 kept in the file.
 
-The rest of this project is GPL v3 (see `LICENSE`); Apache 2.0 code may be
+The project's own work is MIT-licensed (see `LICENSE`), and the firmware as a whole
+is GPL v3 (see `THIRD_PARTY.md`); Apache 2.0 code may be
 combined into a GPL v3 work.  `src/mem/xmem.v` and `src/mem/sdram_clk.v` are
 this project's own.

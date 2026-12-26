@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; play.asm -- PLAY and DRAW: the two little languages in a string
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 OCTAVE  equ     $DE                     ; 0-4 for octaves 1-5
 VOLHI   equ     $DF                     ; the DAC's high and low for the volume

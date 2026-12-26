@@ -1,6 +1,6 @@
 // cpu6809e -- an MC6809E for the CoCo2 Nano, written for this project.
 //
-// Copyright (C) 2026 the CoCo2 Nano project.  GNU GPL v3 -- see LICENSE.
+// Copyright (C) 2026 the CoCo2 Nano project.  MIT licence -- see LICENSE.
 //
 // One state per bus cycle.  Everything happens on `e_fall`, the machine's
 // end-of-bus-cycle strobe (sam.v's e_falling): the cycle on the bus finishes

@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; gfx4.asm -- DRAW and HDRAW; HPRINT
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 ; DRAW's language, as Extended BASIC has it:
 ;   U D L R  up down left right n (1 if no n)    E F G H  the diagonals

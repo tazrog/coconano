@@ -1,5 +1,5 @@
 ; font8.asm -- made by tools/mkfont.py: HPRINT's font, $20-$7F, 8 bytes each
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 FONT8
         fcb     $00,$00,$00,$00,$00,$00,$00,$00  ;  
         fcb     $10,$10,$10,$10,$10,$00,$10,$00  ; !

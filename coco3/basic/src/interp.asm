@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------------------
 ; interp.asm -- tokens, program lines, and the statement loop
 ; ---------------------------------------------------------------------------
-; Copyright (C) 2026 tazrog.  GPL v3 (see ../../LICENSE).
+; Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 ;
 
 ; --- CRUNCH: tokenize LINBUF in place ---------------------------------------
