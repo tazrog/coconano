@@ -410,10 +410,12 @@ at 57,600 and the CoCo 3 ROM at 115,200. Use the **serial** ROM, not the
 Becker one.
 
 Like every ROM, it is yours to supply and is not kept in this repository.
-Coconano runs an HDB-DOS as a cartridge, so FujiDOS goes the same way: put it
-in `/CARTS` as a `.CCC` (the CoCo Nano program does this for you) and pick it
-from CARTS. *Running FujiDOS this way is expected to work, as HDB-DOS does,
-but has not been tried.*
+Coconano runs an HDB-DOS as a cartridge, so FujiDOS goes the same way: in
+`/CARTS` as a `.CCC`, picked from CARTS -- or, from firmware 20261225, on
+**F5**, which loads `/FUJI/FUJI2.CCC` on the CoCo 2 and `/FUJI/FUJI3.CCC` on
+the CoCo 3 and cold starts on it. **Update a FujiNet ROM…** on the CoCo Nano
+program's Folders tab (`coco fuji FILE`) turns a released FujiDOS 1.2 ROM into
+that file, with the fix below on the CoCo 2.
 
 **Double speed on the CoCo 2.** FujiDOS's serial line is timed in CPU cycles,
 and FujiDOS 1.2 slows the CPU for a transfer only on a CoCo 3. On a CoCo 2, a
@@ -429,14 +431,16 @@ afterwards. Two lines, because the Nano's last scan line in each field is
 half length and fooled a one-line timing. It resends a command FujiNet has
 not answered within about 10 s, and signs on as `COCO 2 NANO`. It also stops
 HDB-DOS turning `POKE 65495,0` off at the first disk access. Put its
-`FUJIDOS2.CCC` in CARTS in place of the release's ROM.
+`FUJIDOS2.CCC` in CARTS in place of the release's ROM, or let **Update a
+FujiNet ROM…** make the same bytes from the release as F5's `FUJI2.CCC`.
 
 ## First start
 
 1. Wire the DevKitC, fit the speed resistors for the core you are running,
    and power the DevKitC.
 2. Power the Coconano board with the core's FujiNet edition loaded
-   (`make sram-fujinet` or `make flash-fujinet`), and pick FujiDOS from CARTS.
+   (`make sram-fujinet` or `make flash-fujinet`), and press F5 (or pick
+   FujiDOS from CARTS).
 3. On first boot FujiNet opens its own WiFi access point for setup. Join it
    from a phone and give it your WiFi network; FujiNet's own documentation has
    the details.
@@ -475,7 +479,7 @@ pins. Nothing on the board changes, and JP1 does nothing in this mode.
 | The Nano | the FujiNet edition (`make flash-fujinet`) | the FujiNet Fast edition (`make flash-fujifast`) |
 | The DevKitC | FujiNet's `fujinet-coco-devkitc` | FujiNet patched for the Becker port: [`esp32/fujinet-fast`](../esp32/fujinet-fast) |
 | The line | PIA1 PA1/PB0, the CPU timing each bit, 57,600 | the Becker port, `$FF41`-`$FF42`, 1,000,000, 8N1, a 256-byte FIFO |
-| The DOS | `FUJIDOS2.CCC` | `FUJIDOSB2.CCC`, FujiDOS's Becker build for the CoCo 2 |
+| The DOS, as `/FUJI/FUJI2.CCC` for F5 | `FUJIDOS2.CCC` | `FUJIDOSB2.CCC`, FujiDOS's Becker build for the CoCo 2 |
 | The printer | off: PA1 carries DriveWire | on, as on the standard firmware |
 
 **The firmware.** [`esp32/fujinet-fast/build.sh`](../esp32/fujinet-fast/build.sh)

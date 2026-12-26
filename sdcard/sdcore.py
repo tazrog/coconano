@@ -12,15 +12,18 @@ What the FPGA expects (from coco2/src/sd/sd_store.v):
     /TAPES  *.CAS *.WAV   WAV as 8-bit mono PCM with a plain 44-byte header
     /ROMS/COCO2  *.ROM *.CCC   16 KB replaces BASIC, smaller loads as a cartridge
             (on a card from before: /ROM2, else files loose in /ROMS)
+    /FUJI  FUJI2.CCC FUJI3.CCC   the FujiNet cartridge F5 loads, the CoCo 2's
+            and the CoCo 3's (FPGA builds from 2026-12-25); not in the menus
     /COCO2.CFG      settings: "CC2CFG01", settings word, then zero (10-13, once the ROM set)
     Singular folder names (CART, DISK, TAPE) also work,
     so a card that already uses them keeps them.
   * Folders inside /CARTS, /DISKS and /TAPES, two levels deep, which the menu
     lists with the files and opens (FPGA build 260919.01a on).  Not in /ROMS
     and not in the root, and a hidden or dotted folder is passed over.
-  * ONE catalogue of 128 entries (64 before FPGA build 260918.04a), filled in
+  * ONE catalogue of 127 entries (128 before F5's cartridge took the last, 64
+    before FPGA build 260918.04a), filled in
     the order root *.CCC, CARTS, DISKS, TAPES, ROMS, each folder in on-card
-    directory order, a subfolder counting as one entry.  Anything past 128
+    directory order, a subfolder counting as one entry.  Anything past 127
     does not appear in the menu.  Opening a folder swaps its contents in for
     that category's own list, so each folder is really its own menu.
   * CSAVE records only into a tape named CSAVE.CAS or BLANK0.CAS-BLANK9.CAS,
@@ -63,6 +66,7 @@ import wave
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fujirom  # noqa: E402
 import rsdos  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,7 +74,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # --------------------------------------------------------------------------
 # Card rules
 # --------------------------------------------------------------------------
-MAX_ENTRIES = 128                   # 64 on FPGA builds before 260918.04a
+MAX_ENTRIES = 127                   # and one kept for F5's FujiNet cartridge
 CART_MAX = 16384
 DISK_MAX = 512 * 512 + 255          # 512-sector table, plus a JVC header
 ROM_MAX = 24576                     # a 16 KB BASIC with its 8 KB disk ROM after it
@@ -105,19 +109,27 @@ FOLDERS = {
     "disk": ("DISKS", ("DISKS", "DISK")),
     "tape": ("TAPES", ("TAPES", "TAPE")),
     "rom":  ("ROMS/COCO2", ("ROMS/COCO2",)),  # or ROMS/COCO3: see use_platform
+    "fuji": ("FUJI", ("FUJI",)),
     "custom": ("CUSTOM", ("CUSTOM", "CUSTOMS")),
 }
-ORDER = ("cart", "disk", "tape", "rom")   # the card's folders, catalogue order after root
+# /FUJI holds the FujiNet cartridge the F5 key loads, one for each machine:
+# FUJI2.CCC and FUJI3.CCC.  The FPGA looks for its own by name and lists
+# neither, so the folder costs the menus nothing (LISTED leaves it out).
+FUJI_NAMES = {"FUJI2.CCC": 16384, "FUJI3.CCC": 32768}      # name -> largest size
+ORDER = ("cart", "disk", "tape", "rom", "fuji")   # the card's folders, catalogue order after root
+LISTED = tuple(k for k in ORDER if k != "fuji")   # those the CoCo's menus list
 SOURCE_ORDER = ORDER + ("custom",)        # the folders on this computer copied from
 ACCEPT = {                                   # extensions the FPGA lists
     "cart": ("CCC",),
     "disk": ("DSK",),
     "tape": ("CAS", "WAV"),
     "rom":  ("ROM", "CCC"),
+    "fuji": ("CCC",),
     "custom": ("ROM", "CCC"),
 }
 KIND_LABEL = {"cart": "Cartridges", "disk": "Disks", "tape": "Tapes",
-              "rom": "System ROMs", "custom": "Custom ROMs"}
+              "rom": "System ROMs", "fuji": "FujiNet cartridge (F5)",
+              "custom": "Custom ROMs"}
 
 # The two halves of stock BASIC.  They are not copied under their own names;
 # they are joined into COCOBAS.ROM, the 16 KB image the FPGA loads into its
@@ -479,6 +491,8 @@ EXT_KIND = {"dsk": "disk", "jvc": "disk", "vdk": "disk",
 
 def file_kind(ext, from_kind):
     ext = ext.lower()
+    if from_kind == "fuji" and ext in ("ccc", "rom", "bin"):
+        return "fuji"
     if ext in EXT_KIND:
         return EXT_KIND[ext]
     # .ccc and .rom are the ambiguous pair, so the folder a file was found in
@@ -502,7 +516,7 @@ def file_kind(ext, from_kind):
 # the machine runs as a cartridge), and the custom folder's in /ROMS never:
 # that split is decided per file later, by reading them.
 SUPPLIES = {"cart": {"cart"}, "disk": {"disk"}, "tape": {"tape"},
-            "rom": {"rom"}, "custom": {"custom"}}
+            "rom": {"rom"}, "fuji": {"fuji"}, "custom": {"custom"}}
 
 
 def gather_sources(sources, left_out=None):
@@ -581,9 +595,10 @@ class Items(list):
 
 
 KIND_NAME = {"cart": "cartridge", "disk": "disk", "tape": "tape",
-             "rom": "ROM", "custom": "ROM"}
+             "rom": "ROM", "fuji": "FujiNet cartridge", "custom": "ROM"}
 SOURCE_NAME = {"cart": "Cartridges", "disk": "Disks", "tape": "Tapes",
-               "rom": "System ROMs", "custom": "Custom ROMs"}
+               "rom": "System ROMs", "fuji": "FujiNet cartridge",
+               "custom": "Custom ROMs"}
 
 
 def left_out_warning(left_out):
@@ -781,6 +796,42 @@ def scan_sources(sources, blank_tapes=True, folders=True):
                     it.gen, it.note = "wavconv", f"{desc} -> converted to 8-bit mono"
         items.append(it)
 
+    # The FujiNet cartridge, by its name: the FPGA loads /FUJI/FUJI2.CCC (the
+    # CoCo 2) or FUJI3.CCC (the CoCo 3) and looks at nothing else in there.
+    fuji = sorted(found["fuji"], key=lambda f: (f[2].count(os.sep) + bool(f[2]),
+                                                not f[0].lower().endswith(".ccc"), f[0].lower()))
+    for p, _, rel, _ in fuji:
+        size = os.path.getsize(p)
+        stem = os.path.splitext(os.path.basename(p))[0].upper()
+        name = f"{stem}.CCC"
+        if name not in FUJI_NAMES:
+            it = Item("fuji", short_base(stem, "FUJI") + ".CCC", size, p, ok=False,
+                      note="F5 loads only FUJI2.CCC (CoCo 2) and FUJI3.CCC (CoCo 3): "
+                           "Update a FujiNet ROM, on the Folders tab, makes them")
+        else:
+            it = Item("fuji", name, size, p,
+                      note=f"F5 on the CoCo {stem[4]} loads this")
+            most = FUJI_NAMES[name]
+            if size == 0:
+                it.ok, it.note = False, "empty file"
+            elif size > most:
+                it.ok, it.note = False, (f"{size // 1024} KB, larger than the CoCo "
+                                         f"{stem[4]}'s {most // 1024} KB cartridge window")
+            elif name in names_in("fuji"):
+                it.ok, it.note = False, f"another {name} is used"
+            else:
+                names_in("fuji").add(name)
+                got = fujirom.identify(read(p))
+                if got and got.name != name:
+                    it.note = (f"this is the CoCo {got.machine[-1]}'s ROM, so F5 on the CoCo "
+                               f"{stem[4]} will not work with it")
+                elif got and not got.ready:
+                    it.note = ("as released, without the CoCo Nano's fix: Update a FujiNet "
+                               "ROM, on the Folders tab, adds it")
+                elif got:
+                    it.note += f" ({got.edition} edition)"
+        items.append(it)
+
     if blank_tapes:
         # In a folder of their own since 2026-10-01, at the user's request, so
         # the ten cost the menu one entry.  CSAVE into one and its rename to
@@ -921,7 +972,7 @@ def scan_sources(sources, blank_tapes=True, folders=True):
             continue
         try:
             # one copy of a file per card folder: a second in the same
-            # folder would only cost another of the 128 menu entries, while
+            # folder would only cost another of the 127 menu entries, while
             # the same game in two folders is the user's own arrangement
             d = (it.kind, it.sub, it.size, _digest_file(it.src))
         except OSError:
@@ -1474,17 +1525,17 @@ def make_plan(card, items, *, tidy=False, prune=False, replace=True,
                 plan_kind(kind, True)
             tidy_kinds.add(kind)
 
-    for kind in ORDER:
+    for kind in LISTED:
         catalogue += tops[kind]
 
     # Each folder is its own menu: opening one swaps its contents in for that
     # category's own list, and the rest of the card is still listed with it.
     views = {}
-    for kind in ORDER:
+    for kind in LISTED:
         for (k, place), names in order.items():
             if k != kind or not place:
                 continue
-            other = sum(len(tops[o]) for o in ORDER if o != kind)
+            other = sum(len(tops[o]) for o in LISTED if o != kind)
             # cartridges loose in the root are hidden inside a /CARTS folder
             n = other + len(dirs[(kind, place)]) + len(names) + \
                 (0 if kind == "cart" else len(root))
@@ -1753,6 +1804,10 @@ def execute(card, plan, log=print, progress=None, cancel=None):
         emit("")
         shutil.rmtree(stage, ignore_errors=True)
 
+    # the FujiNet cartridge's folder, there to be filled by hand too
+    if not find_ci(card, FOLDERS["fuji"][1]):
+        os.makedirs(os.path.join(card, FOLDERS["fuji"][0]), exist_ok=True)
+        log("made folder /FUJI (FUJI2.CCC and FUJI3.CCC in it are what F5 loads)")
     # A CoCo only prints to the card when its print folder is there: both
     # are made, /PRINTS for the CoCo 2 and /PRINTS3 for the CoCo 3, as the
     # card holds both machines
@@ -2004,7 +2059,7 @@ def card_holds(card):
 # The two CoCos are one screen in the window: the folders they share -- and
 # how they are written -- are set once, on the CoCo 2's profile, and copied to
 # the CoCo 3's; each keeps its own ROM folder and its own settings file.
-COCO_SHARED_KINDS = ("cart", "disk", "tape", "custom")
+COCO_SHARED_KINDS = ("cart", "disk", "tape", "fuji", "custom")
 COCO_SHARED_OPTIONS = ("blank_tapes", "folders", "replace", "tidy", "prune", "merge_disks")
 
 
@@ -2083,7 +2138,7 @@ def plan_has_work(plan):
 
 def coco_shared_names(conf, key):
     """(kind, folder, NAME) of every file the OTHER CoCo's profile puts in the
-    folders the two share on a card -- /CARTS /DISKS /TAPES -- so a
+    folders the two share on a card -- /CARTS /DISKS /TAPES /FUJI -- so a
     pruning transfer of this one's leaves them (make_plan shared_keep)."""
     other = {"coco2": "coco3", "coco3": "coco2"}.get(key)
     prof = (conf.get("profiles") or {}).get(other) if other else None
@@ -2098,7 +2153,7 @@ def coco_shared_names(conf, key):
         except OSError:
             return frozenset()
     return frozenset((it.kind, it.sub.upper(), it.card_name.upper()) for it in items
-                     if it.kind in ("cart", "disk", "tape") and it.ok)
+                     if it.kind in ("cart", "disk", "tape", "fuji") and it.ok)
 
 
 def card_platform(card):
@@ -2249,7 +2304,8 @@ def record_card(card, key):
 # Profiles
 # --------------------------------------------------------------------------
 PROFILE_HOME = os.path.join(os.path.expanduser("~"), "CoCo Nano profiles")
-SYNC_FOLDER = {"disk": "DISKS", "tape": "TAPES", "cart": "CARTS", "rom": "ROMS"}
+SYNC_FOLDER = {"disk": "DISKS", "tape": "TAPES", "cart": "CARTS", "rom": "ROMS",
+               "fuji": "FUJI"}
 SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 
 
@@ -2261,14 +2317,14 @@ SAVES_FOLDER = "SAVES"              # where the tapes the machine recorded go
 # that one folder somewhere keeps everything: paste it back after installing
 # again (or on another computer) and the folders and the settings come back
 # with it.  Any folder can still be changed in the window.  The two CoCos
-# share DISKS, TAPES and CARTS (COCO_SHARED_KINDS).  There is no default
+# share DISKS, TAPES, CARTS and FUJI (COCO_SHARED_KINDS).  There is no default
 # Custom ROMs folder any more (2026-12-11): a ROM that is not part of the
 # machine goes in the machine's ROM folder and is run as a cartridge.
 #
 # Until 2026-12-11 the layout was one folder a machine ("CoCo 2/Disks",
 # "CoCo 2/System ROMs", "CoCo 3/System ROMs" ...); migrate_library moves an
 # install's folders across, once.
-LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom"),
+LIBRARY_KINDS = {"coco2": ("cart", "disk", "tape", "rom", "fuji"),
                  "coco3": ("rom",)}
 LIBRARY_README = "README.txt"
 SETTINGS_BACKUP = "settings.json"
@@ -2292,6 +2348,24 @@ def library_folder(key, kind):
     if kind == "rom":
         return os.path.join(PROFILE_HOME, SYNC_FOLDER["rom"], LIB_MACHINE[key])
     return os.path.join(PROFILE_HOME, SYNC_FOLDER[kind])
+
+
+def fuji_folder(conf):
+    """The folder FUJI2.CCC and FUJI3.CCC are kept in: the one chosen on the
+    Folders tab, else the default one."""
+    src = ((conf.get("profiles") or {}).get("coco2") or {}).get("sources") or {}
+    return src.get("fuji") or library_folder("coco2", "fuji")
+
+
+def fuji_edition(conf, card=""):
+    """The firmware edition FujiNet ROMs are made for: the one chosen, else the
+    one the FUJI files here or on the card are for, else FujiNet's own."""
+    got = (conf.get("fujirom") or {}).get("edition")
+    if got in fujirom.EDITIONS:
+        return got
+    on = find_ci(card, FOLDERS["fuji"][1]) if card and os.path.isdir(card) else []
+    return (fujirom.edition_in(fuji_folder(conf), *(os.path.join(card, d) for d in on))
+            or fujirom.SERIAL)
 
 
 def library_prints(key):
@@ -2360,6 +2434,8 @@ def make_library():
             "  CARTS        -> /CARTS        (both CoCos)\n"
             "  ROMS/COCO2   -> /ROMS/COCO2   (the CoCo 2's BASIC and disk ROM)\n"
             "  ROMS/COCO3   -> /ROMS/COCO3   (the CoCo 3's 32 KB ROM and disk ROM)\n"
+            "  FUJI         -> /FUJI         (the FujiNet cartridge F5 loads:\n"
+            "                                 FUJI2.CCC, and FUJI3.CCC for the CoCo 3)\n"
             "  PRINTS/COCO2, PRINTS/COCO3: what each CoCo printed\n"
             "  DISKS/TNFS: disks synced from a TNFS server\n"
             "\n"
@@ -2377,7 +2453,8 @@ def make_library():
     except OSError:
         old = None
     # the README is the program's own: rewritten when the layout it tells of changed
-    if old is None or "CoCo 2/Disks" in old:
+    if old is None or "CoCo 2/Disks" in old or (
+            old.startswith("CoCo Nano profiles --") and "/FUJI" not in old):
         with open(readme, "w") as f:
             f.write(text)
     return made
@@ -2755,7 +2832,7 @@ def _sync_coco(card, prof, srcs, rec, agree, res, log, progress, cancel, switchi
         depth = len(parts) - 2
         if kind in FOLDER_KINDS and depth <= MAX_DEPTH and ext in ACCEPT[kind]:
             pass
-        elif kind == "rom" and depth <= 0 and ext in ACCEPT[kind]:
+        elif kind in ("rom", "fuji") and depth <= 0 and ext in ACCEPT[kind]:
             pass
         else:
             res.leftovers.append((rel, "a file the machine does not list"))
@@ -3068,6 +3145,7 @@ def default_sources():
     bases += [os.path.join(os.path.dirname(HERE), p.project) for p in PLATFORMS.values()]
     guess = {"cart": ("cart", "carts"), "disk": ("disks", "disk", "DISKS"),
              "tape": ("tape", "tapes"), "rom": ("roms", "rom"),
+             "fuji": ("fuji", "FUJI"),
              "custom": ("custom", "customs")}
     out = {}
     for kind, names in guess.items():
@@ -3106,7 +3184,7 @@ def _paths_from_backup(cfg):
                       if s == "~" or s.startswith("~" + os.sep) else s)
 
 
-WINDOW_KEYS = ("window", "emulator", "capture", "flash")
+WINDOW_KEYS = ("window", "emulator", "capture", "flash", "fujirom")
 
 
 def load_config():

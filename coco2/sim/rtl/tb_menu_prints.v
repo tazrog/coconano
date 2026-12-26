@@ -68,6 +68,7 @@ module tb_menu_prints;
         .view_ready(view_ready), .view_len(view_len), .view_more(view_more), .view_end(view_end),
         .view_on(view_on), .view_req(view_req), .view_page(view_page), .view_start(view_start),
         .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd4), .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
+        .key_fuji(1'b0), .fuji_ok(1'b0), .act_fuji(),
         .key_rew(1'b0), .key_tend(1'b0),
         .drv_have(4'd0), .drv_idxs(28'd0), .drv_listed(4'h0),
         .key_pgup(1'b0), .key_pgdn(1'b0),

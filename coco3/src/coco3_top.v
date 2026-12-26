@@ -943,6 +943,7 @@ module coco3_top (
     wire [7:0]  br_menu;
     wire [10:0] br_extra;
     wire [7:0]  br_c3;
+    wire        br_f7;
     wire        br_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
@@ -961,7 +962,7 @@ module coco3_top (
         .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
         .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
         .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok),
-        .key_pause(kbd_pause), .key_end(kbd_end), .key_del(kbd_del)
+        .key_pause(kbd_pause), .key_end(kbd_end), .key_del(kbd_del), .key_f7(br_f7)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -970,9 +971,10 @@ module coco3_top (
     // ALT, CTRL, F1 and F2 are the CoCo 3's own keys, in row 6 beside SHIFT
     // (columns 3-6).  The bridge reports them on their own, so they are
     // simply ORed into the matrix.  The CoCo 3's F1 and F2 come from the PC's
-    // F5 and F6 (bridge bits 4 and 5): the PC's F1 and F2 are the menu's
-    // CARTS and DISKS, as on the CoCo 2 (since 2026-11-16).
-    wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[5:4], br_c3[1:0], 51'd0};
+    // F7 and F6 (bridge bit 5): the PC's F1 and F2 are the menu's CARTS and
+    // DISKS, as on the CoCo 2 (since 2026-11-16), and F5, which was the CoCo
+    // 3's F1 until 2026-12-25, loads the FujiNet cartridge on both.
+    wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[5], br_f7, br_c3[1:0], 51'd0};
     wire [55:0] br_active = menu_open ? 56'd0 : br_keys;
 
 
@@ -1006,6 +1008,8 @@ module coco3_top (
     // the indicator is still fading in.
     reg  [10:0] br_extra_d;
     always @(posedge pclk) br_extra_d <= br_extra;
+    reg  br_f5_d;
+    always @(posedge pclk) br_f5_d <= br_c3[4];
     wire [10:0] br_extra_press = br_extra & ~br_extra_d;
 
     wire [6:0]  vol_mul;
@@ -1460,13 +1464,13 @@ module coco3_top (
     // guard is the menu's two seconds AND the boot turbo: a CoCo 3 is still
     // sizing its memory when a CoCo 2 is at OK, and the turbo ends at BASIC's
     // first keyboard read -- the first moment typing can reach it.
-    wire        au_ready, au_ml, au_go, boot_guard;
+    wire        au_ready, au_go, boot_guard;
     wire [6:0]  au_idx;
-    wire [1:0]  au_kind;
-    wire [47:0] au_name;
-    // No auto start: the program in /AUTO is not started at power-up (taken
-    // out of every build on 2026-11-16).  autostart.v is no longer built.
-    assign au_go = 1'b0; assign au_inj = 1'b0; assign au_inj_pos = 6'd0; assign au_inj_sh = 1'b0;
+    // No auto start since 2026-11-16 (autostart.v is not built, nothing is
+    // typed).  What is left of it loads the FujiNet cartridge, /FUJI/FUJI3.CCC,
+    // when F5 asks (act_fuji).
+    wire act_fuji;
+    assign au_go = act_fuji; assign au_inj = 1'b0; assign au_inj_pos = 6'd0; assign au_inj_sh = 1'b0;
 
     // One SPI master, two sockets.  The idle socket is held deselected with
     // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
@@ -1507,13 +1511,13 @@ module coco3_top (
         .view_req(view_req), .view_page(view_page), .view_ready(view_ready),
         .view_len(view_len), .view_more(view_more),
         .name_addr(menu_name_addr), .name_char(menu_name_char),
-        .load_req(act_load || (au_go && (au_kind == 2'd0))),
-        .mount_req(act_mount || (au_go && (au_kind == 2'd1))),
-        .tape_req(act_tape || (au_go && (au_kind == 2'd2))),
+        .load_req(act_load || au_go),
+        .mount_req(act_mount),
+        .tape_req(act_tape),
         // Delete with the menu closed empties the drive the CoCo is using
         // (cur_drv: the one Disk BASIC last read, wrote or had mounted),
         // not the menu's DRIVE row, which nobody can see then.
-        .mount_drv(au_go ? 2'd0 : (key_ej1 && !menu_open) ? cur_drv : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
+        .mount_drv((key_ej1 && !menu_open) ? cur_drv : act_drive), .drv_have(drv_have), .drv_idxs(drv_idxs), .cur_drv(cur_drv),
         .mkdisk_req(act_mkdisk), .mk_stat(mk_stat), .new_num(new_num),
         .cd_req(act_cd), .cd_up(act_cdup), .cd_home(act_cdhome), .cd_cat(act_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(cat_dir_bits),
@@ -1524,8 +1528,7 @@ module coco3_top (
         .eject_req(act_eject || key_ej1), .eject_all_req(key_ejall),
         .forget_req(act_basic), .hard_req(act_hard || key_hard),
         .act_idx(au_go ? au_idx : act_idx),
-        .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
-        .au_name(au_name), .au_go(au_go),
+        .au_ready(au_ready), .au_idx(au_idx), .au_go(au_go),
         .busy(cart_busy), .busy_wronly(cart_busy_wronly), .wr_slot(1'b1),
         .wr_addr(ldr_addr), .wr_cart(ldr_cart), .wr_data(ldr_data), .wr_en(ldr_we),
         .rom_addr(ldr_rom_addr), .rom_we(ldr_rom_we),
@@ -1640,7 +1643,7 @@ module coco3_top (
         // The bridge reports F1 on one bit, F2 and Super on another, F3 on a
         // third -- the CoCo 2's shortcuts, the same here.  (Until 2026-11-16
         // F1 and F2 were the CoCo 3's own keys and F5/F6 stood in for them;
-        // now F5 and F6 are the CoCo 3's F1 and F2, see br_keys.)  An old
+        // now F7 and F6 are the CoCo 3's F1 and F2, see br_keys.)  An old
         // Pico still sends left Ctrl and left Alt as CARTS and TAPES, which
         // is why CTRL and ALT still gate them.
         .key_carts(br_extra_press[3] && !br_c3[1]),
@@ -1649,6 +1652,8 @@ module coco3_top (
         // F4: SETTINGS.  (Tab, bit 7, was SETTINGS in the natural layout,
         // which is gone; Tab is the right arrow now.)
         .key_setts(br_extra_press[6]),
+        .key_fuji(br_c3[4] && !br_f5_d), // F5: /FUJI/FUJI3.CCC
+        .fuji_ok(au_ready), .act_fuji(act_fuji),
         .key_rew  (br_menu_press[7] && f6_tape),  // F6 in TAPES: rewind
         .key_tend (br_extra_press[8]),   // F8: fast-forward the tape, any time
         .key_pgup (br_extra_press[9]),   // Page Up / Down: a page of the list

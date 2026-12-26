@@ -90,7 +90,7 @@ footprints were drawn for.
 
 | Item | Note |
 |---|---|
-| microSD card | **FAT32.** Size is irrelevant; the catalogue holds 128 entries |
+| microSD card | **FAT32.** Size is irrelevant; the catalogue holds 127 entries |
 | USB keyboard | wired, or a unifying receiver. It plugs into the **Pico** |
 | micro-USB **OTG** adapter | the keyboard's route into the Pico. A plain cable will not do — the Pico has to be the host |
 | USB-C cable and a 5 V supply | powers the whole board through the Tang Nano |
@@ -309,7 +309,7 @@ through the OTG adapter.
 
 Format a microSD as **FAT32**. The easy route is the desktop program in
 [`../../sdcard`](../sdcard/README.md), which builds the layout,
-sorts ROMs by reading them, and warns if a card is past the 128-entry
+sorts ROMs by reading them, and warns if a card is past the 127-entry
 catalogue. The command-line route is:
 
 ```bash
@@ -324,6 +324,7 @@ Either way you get:
 /TAPES/*.CAS *.WAV    tapes
 /ROMS/*.ROM  *.CCC    the machine itself
 /CUSTOM/*.ROM *.CCC   every other ROM: HDB-DOS, EDTASM, ...
+/FUJI/FUJI2.CCC       the FujiNet cartridge F5 loads (FUJI3.CCC on the CoCo 3)
 /COCO2.CFG            512 bytes of settings, written by the machine
 ```
 
@@ -335,7 +336,7 @@ the card can make. With no BASIC at all, the CPU is held in reset and the menu
 says so.
 
 A subfolder counts as **one** catalogue entry, so folders are the way to carry
-more than 128 files.
+more than 127 files.
 
 ---
 

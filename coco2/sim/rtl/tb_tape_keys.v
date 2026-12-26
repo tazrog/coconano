@@ -27,6 +27,7 @@ module tb_tape_keys;
         .key_menu(keys[MENU]), .key_up(keys[UP]), .key_down(keys[DOWN]),
         .key_enter(keys[ENTER]), .key_esc(keys[ESC]),
         .key_carts(keys[CARTS]), .key_disks(1'b0), .key_tapes(1'b0), .key_prints(1'b0),
+        .key_fuji(1'b0), .fuji_ok(1'b0), .act_fuji(),
         .key_rew(keys[REW]), .key_tend(keys[TEND]), .key_pgup(1'b0), .key_pgdn(1'b0),
         .no_basic(1'b0),
         .key_right(1'b0), .key_pos(6'd0), .key_pos_stb(1'b0),

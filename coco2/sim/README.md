@@ -54,7 +54,7 @@ model instead when the IDE is installed.
 | `tb_dir.v`, `tb_warm.v` | Disk BASIC loading, a `.DSK` mounted, `DIR` typed through the keyboard matrix; `+skipmotor=1` skips the spin-up delays | by hand |
 | `tb_sdfold.v` | the real `sd_store.v` against `sd_card_model.v` and a FAT32 image: folders, loads, disks across folder changes, NEW BLANK DISK, renames, CSAVE into a folder | `tools/subfolder_sim.py` |
 | `tb_mountsave.v` | `sd_store.v` over three power-ups of one FAT32 image: disks and a tape from folders mounted, EJECT, HARD RESET keeping them, all put back at power-up, and a deleted disk not | `tools/mountsave_sim.py` (no root or udisks; Verilator if there is no iverilog) |
-| `tb_sdtool.v` | `sd_store.v` reading a card written by the SD card program, its `/AUTO` program included | `sdcard/tests/test_rtl.py` |
+| `tb_sdtool.v` | `sd_store.v` reading a card written by the SD card program, F5's `/FUJI` cartridge included | `sdcard/tests/test_rtl.py` |
 | `tb_basic.v` | how `/ROMS` becomes the machine, and that `/CUSTOM` and a saved ROM set are ignored | `tools/basic_rom_sim.py` |
 | `tb_tape.v` | tape playback and recording, several programs on one tape | `tools/tape_multi_sim.py` |
 | `tb_printer.v` | print jobs filed on a FAT32 card, catalogued in /PRINTS, and read back through the menu's viewer page by page | `tools/printer_sim.py` |
@@ -69,6 +69,7 @@ model instead when the IDE is installed.
 | `tb_xmem.v` | the extended-memory port, the SDRAM controller and `sdram_device.v`: runs, address changes, the 1 MB wrap, every bank, refresh | `tools/xmem_examples_check.py` |
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC, on the home page | by hand |
+| `tb_menu_fuji.v` | F5: loads the FujiNet cartridge, or opens CARTS when there is none | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
 | `tb_menu_drives.v` | RIGHT / LEFT putting a disk in a drive, moving it round the drives and ejecting it; no EJECT row, LEFT on the DRIVE row emptying that drive; R opening the rename editor | by hand |
 | `tb_menu_prints.v` | PRINTS: F4, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT or SPEED POKE, and no ROM SETS row | by hand |

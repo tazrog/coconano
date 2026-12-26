@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the SD card program's tabs for the Operator's Manual.
 
-    python3 tools/sdtool_screens.py ROMDIR      # writes docs/img/sdtool/tab*.png
+    python3 tools/sdtool_screens.py ROMDIR [NAME...]  # writes docs/img/sdtool/NAME.png
 
 ROMDIR holds your own bas13.rom, extbas11.rom and disk11.rom (and, optionally,
 edtasm.rom and hdbdos.rom), so the ROMs tab sorts real ROMs.  Only file names
@@ -28,9 +28,52 @@ ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "..", "sdcard", "nano_sdcard.py")
 OUT = os.path.join(ROOT, "..", "docs", "img", "sdtool")
 # picture name -> the tab it shows, by the tab's name (not its place)
-# (not Servers: it would show this computer's own address and folders)
 TABS = {"card": "On the card", "folders": "Folders", "options": "Options",
-        "sync": "Sync", "board": "Board"}
+        "sync": "Sync", "board": "Board", "tnfs": "TNFS", "servers": "Servers"}
+# The TNFS and Servers tabs show servers, which are stood in for: a small TNFS
+# server of test_tnfs.py's over a staged folder, and two running servers'
+# states with made-up addresses -- never this computer's own servers, address
+# or folders.  The window that draws them is the program's own.
+STANDIN = """
+import os, runpy, sys
+app, tab, served = sys.argv[1:4]
+sys.path.insert(0, os.path.dirname(app))
+import servers, tnfs
+ADDR = "192.168.1.20"
+servers.local_addresses = lambda: [ADDR]
+servers.firewall_row = lambda *a: None
+def tnfs_status(self):
+    return servers.Status("running", "Running", "unit", "~/FUJISD", True, [
+        ("Folder", "~/FUJISD"), ("Address for CONFIG", ADDR),
+        ("Files", f"{sum(len(f) for _, _, f in os.walk(served))} in the folder")])
+def ai_status(self):
+    st = servers.Status("running", "Running", "child", ADDR, None, [
+        ("Address for AICHAT", ADDR + ":8642"), ("Model", "llama3.1:8b"),
+        ("Ollama", "running")])
+    st.models, st.ours = ["llama3.1:8b", "llama3.2:3b"], True
+    return st
+servers.TNFSServer.status = tnfs_status
+servers.CoCoAIServer.status = ai_status
+servers.CoCoAIServer.ollama = lambda self: "ollama"
+if tab == "TNFS":
+    import test_tnfs, tnfs_page
+    fake = test_tnfs.FakeServer(served)
+    real = tnfs.Client
+    tnfs.Client = lambda host, port=0, *a, **k: real("127.0.0.1", fake.port, *a, **k)
+    init = tnfs_page.TNFSPage.__init__
+    def opened(self, win):
+        init(self, win)
+        self.host.set_text(ADDR)
+        self.list_remote("/")
+    tnfs_page.TNFSPage.__init__ = opened
+    local = tnfs_page.TNFSPage.load_local
+    def titled(self):                   # not the scratch folder's own name
+        local(self)
+        self.local_title.set_markup("<b>On this computer:</b> ~/CoCo/disks")
+    tnfs_page.TNFSPage.load_local = titled
+sys.argv = [app]
+runpy.run_path(app, run_name="__main__")
+"""
 
 
 def disk(path, files):
@@ -64,7 +107,7 @@ def cas(name):
 
 def stage(home, romdir):
     c = os.path.join(home, "CoCo")
-    for d in ("cartridges", "disks/Games", "tapes", "roms", "custom"):
+    for d in ("cartridges", "disks/Games", "tapes", "roms", "fuji", "custom"):
         os.makedirs(os.path.join(c, d), exist_ok=True)
     os.makedirs(os.path.join(home, "SD card"))
     random.seed(1)
@@ -87,13 +130,23 @@ def stage(home, romdir):
         if os.path.exists(os.path.join(romdir, f)):
             shutil.copy(os.path.join(romdir, f), os.path.join(c, "custom", f))
 
+    for n in ("FUJI2", "FUJI3"):            # made up: FujiDOS holds Disk BASIC
+        open(os.path.join(c, "fuji", n + ".CCC"), "wb").write(
+            b"\x8e" + bytes(random.randrange(256) for _ in range(16383)))
+
+    served = os.path.join(home, "FUJISD")       # what the stand-in TNFS server serves
+    disk(served + "/AICHAT.DSK", [("AUTOEXEC", "BAS", '10 LOADM"AICHAT":EXEC\n')])
+    disk(served + "/MYWORK.DSK", [("BUDGET", "BAS", "10 REM BUDGET\n")])
+    disk(served + "/GAMES/BLACKJACK.DSK", [("BLKJACK", "BAS", "10 REM BLACKJACK\n")])
+    disk(served + "/GAMES/STARTREK.DSK", [("STARTREK", "BAS", "10 REM STAR TREK\n")])
+
     # the program's settings, as if these folders had been chosen in it
     env = dict(os.environ, HOME=home)
     code = f"""
 import sys; sys.path.insert(0, {os.path.dirname(APP)!r}); import sdcore
 cfg = sdcore.load_config(); cfg["profile"] = "coco2"; p = cfg["profiles"]["coco2"]
 p["sources"] = {{"cart": "CoCo/cartridges", "disk": "CoCo/disks", "tape": "CoCo/tapes",
-                 "rom": "CoCo/roms", "custom": "CoCo/custom"}}
+                 "rom": "CoCo/roms", "fuji": "CoCo/fuji", "custom": "CoCo/custom"}}
 p["enabled"] = {{k: True for k in p["sources"]}}
 p["write_cfg"] = True; p["prints_dir"] = "CoCo2 prints"
 cfg["last_folder"] = "SD card"; cfg["window"] = {{"w": 1000, "h": 820, "tab": 0}}
@@ -103,13 +156,15 @@ sdcore.save_config(cfg)
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2 or set(sys.argv[2:]) - set(TABS):
         raise SystemExit(__doc__)
     romdir = sys.argv[1]
     home = tempfile.mkdtemp(prefix="sdtool_screens_")
     stage(home, romdir)
     os.makedirs(OUT, exist_ok=True)
     for name, tab in TABS.items():
+        if sys.argv[2:] and name not in sys.argv[2:]:
+            continue
         # broadwayd does not survive its client leaving, so one per picture
         bw = subprocess.Popen(["broadwayd", ":7"], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL)
@@ -119,7 +174,11 @@ def main():
                    GDK_BACKEND="broadway", BROADWAY_DISPLAY=":7",
                    COCO2SD_SNAPSHOT=out, COCO2SD_SNAPSHOT_TAB=tab,
                    COCO2SD_SNAPSHOT_SIZE="1000x760", COCO2SD_SNAPSHOT_CARD="SD card")
-        subprocess.run([sys.executable, APP], env=env, cwd=home, timeout=90,
+        size = {"servers": "1000x1000"}.get(name, "1000x760")
+        env["COCO2SD_SNAPSHOT_SIZE"] = size
+        cmd = ([sys.executable, "-c", STANDIN, APP, tab, os.path.join(home, "FUJISD")]
+               if name in ("tnfs", "servers") else [sys.executable, APP])
+        subprocess.run(cmd, env=env, cwd=home, timeout=90,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         bw.terminate(); bw.wait()
         print("wrote", os.path.relpath(out, ROOT) if os.path.exists(out) else f"NOTHING for {name}")

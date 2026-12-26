@@ -25,8 +25,8 @@
 //   * files whatever the CoCo prints as /PRINTS3/PRINTnn.TXT, one a print job
 //     (see "the virtual printer").
 //
-//   * finds the auto-start program: the one file in /AUTO, catalogued after
-//     everything else so no list shows it (see "auto start").
+//   * finds the FujiNet cartridge F5 loads, /FUJI/FUJI3.CCC, catalogued in
+//     the last entry so no list shows it (see "the FujiNet cartridge").
 //
 //   * loads and saves COCO3.CFG, a pre-allocated 512-byte file in the root.
 //     Rewriting its first sector in place needs no FAT or directory update,
@@ -261,19 +261,12 @@ module sd_store #(
     output reg         view_more,
 
     // --- card state --------------------------------------------------------
-    // --- auto start -----------------------------------------------------------
-    // The file in /AUTO: its entry, what it is (0 cartridge, 1 disk, 2 tape:
-    // the extension's first two letters, DS or CA/WA, anything else is a
-    // cartridge), whether it is machine code (the extension ends in M: LOADM
-    // rather than RUN), and its name, six bits a character ({b6, b4-b0}, see
-    // autostart.v).  au_ready from the end of the power-up scan until a
-    // re-scan moves the catalogue.  tape_req with au_go is the auto-start
-    // tape, which is not remembered as the last tape.
+    // --- the FujiNet cartridge ------------------------------------------------
+    // /FUJI/FUJI3.CCC, which F5 loads.  These ports were the auto start's,
+    // whose /AUTO is not read since 2026-11-16: au_ready says the cartridge is
+    // on the card, au_idx is its entry, and au_go (with load_req) picks it.
     output reg         au_ready,
     output reg  [6:0]  au_idx,
-    output reg  [1:0]  au_kind,
-    output reg         au_ml,
-    output reg  [47:0] au_name,
     input  wire        au_go,
 
     // --- card state --------------------------------------------------------
@@ -475,12 +468,15 @@ module sd_store #(
     reg [2:0]  stage;                  // 0 root, 1 carts, 2 disks, 3 tapes, 4 roms
     reg [4:0]  nw_cnt;
     reg        nw_active;
-    reg [31:0] sub_clust [0:6];        // 5 is /PRINTS3, 6 /AUTO
+    reg [31:0] sub_clust [0:6];        // 5 is /PRINTS3, 6 /FUJI
     reg [6:0]  sub_have;
-    // /AUTO is walked once, at the end of the power-up scan, and its file is
-    // catalogued past n_total, where no list reaches.  au_done keeps every
-    // later scan out of it: they rebuild the lists, not the power-up.
-    reg        au_done, au_found;
+    // (/AUTO went on 2026-11-16; its place is /FUJI's now, 2026-12-25.)
+    // /FUJI is walked last in every scan, for one file: FUJI3.CCC, the
+    // FujiNet cartridge F5 loads.  It goes in the catalogue's last entry,
+    // FUJI_IX, which nothing else may take: past n_total, so no list shows
+    // it, and there however full the card is.
+    localparam [6:0] FUJI_IX = 7'd127;
+    reg        au_found;
     reg [31:0] cfg_clust;
 
     // --- subfolders ----------------------------------------------------------
@@ -1166,6 +1162,8 @@ module sd_store #(
     // would be no telling which folder a row came from.
     wire root_hide = (fold_depth != 2'd0) && (fold_cat == 2'd0);
 
+    // this machine's cartridge in /FUJI: each takes only its own
+    wire hit_fuji  = is_ccc && (name8 == "FUJI3   ");
     wire accept_file = ent_live && !ent_dir &&
         ((stage == 3'd0) ? (is_ccc && !root_hide) :
          (stage == 3'd1) ? is_ccc :
@@ -1173,10 +1171,11 @@ module sd_store #(
          (stage == 3'd3) ? (is_cas || is_wav) :
          (stage == 3'd4) ? (is_rom || is_ccc) :
          (stage == 3'd5) ? (is_rom || is_ccc) :
+         (stage == 3'd7) ? hit_fuji :     // /FUJI: the one file
 `ifdef NO_PRINTER
-         (stage[0] && !dattr[1]));        // /AUTO: any file not hidden
+         1'b0);
 `else
-         !dattr[1]);                      // /PRINTS3 and /AUTO: any file not hidden
+         !dattr[1]);                      // /PRINTS3: any file not hidden
 `endif
 
     // PRINTnn.TXT, a finished print job, so the next one gets a new number
@@ -1222,10 +1221,8 @@ module sd_store #(
     // loads.
     wire hit_prints = prn_on && ent_live && ent_dir && (name8 == "PRINTS3 ");
     wire hit_cfg   = ent_live && !ent_dir && is_cfg && (name8 == "COCO3   ");
-    // The auto-start program's folder
-    // No auto start any more (2026-11-16): /AUTO is passed by like any
-    // folder of no meaning here, so its program is never found or loaded.
-    wire hit_auto  = 1'b0;
+    // The folder of the FujiNet cartridge F5 loads (/FUJI/FUJI3.CCC)
+    wire hit_fdir  = ent_live && ent_dir && (name8 == "FUJI    ");
     // ... and the disk ROM, which is what a card holding one should come up
     // on without being told.  8 KB and a name beginning D covers DECB and
     // DISK, which is what these files are called; anything else is a custom
@@ -1245,7 +1242,9 @@ module sd_store #(
 
     // How far the catalogue may be filled in THIS stage.  Everything before
     // /ROMS stops short, so /ROMS always has room: see ROM_KEEP above.
-    wire [7:0] cat_lim = (stage >= 3'd4) ? MAX_ENTRY[7:0]
+    // The last entry is /FUJI's (FUJI_IX).
+    wire [6:0] cat_ix  = (stage == 3'd7) ? FUJI_IX : found[6:0];
+    wire [7:0] cat_lim = (stage >= 3'd4) ? (MAX_ENTRY[7:0] - 8'd1)
                                          : (MAX_ENTRY[7:0] - ROM_KEEP[7:0]);
 
     // --- NEWnn.DSK, so a created disk gets a name nothing else has -----------
@@ -1394,7 +1393,7 @@ module sd_store #(
             stage     <= 3'd0;
             sub_have  <= 7'd0; rom_pref <= 1'b0;
             rom_seek  <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
-            au_done   <= 1'b0; au_found <= 1'b0; au_ready <= 1'b0;
+            au_found <= 1'b0; au_ready <= 1'b0;
             found     <= 8'd0;
             phase     <= PH_NONE;
             load_pending  <= 1'b0;
@@ -1871,14 +1870,14 @@ module sd_store #(
                     rom_sub_clust <= dclust; rom_sub_have <= 1'b1;
                 end else if (stage == 3'd0 && hit_prints) begin
                     sub_clust[5] <= dclust; sub_have[5] <= 1'b1;
-                end else if (stage == 3'd0 && hit_auto) begin
-                    sub_clust[6] <= dclust; sub_have[6] <= !au_done;
+                end else if (stage == 3'd0 && hit_fdir) begin
+                    sub_clust[6] <= dclust; sub_have[6] <= 1'b1;
                 end else if (stage == 3'd0 && hit_cfg) begin
                     cfg_clust   <= dclust;
                     set_present <= 1'b1;
                 end else if (accept_file || accept_dir) begin
-                    if (found < cat_lim) begin
-                        is_dir_v[found[6:0]] <= accept_dir;
+                    if ((found < cat_lim) || (stage == 3'd7)) begin
+                        is_dir_v[cat_ix] <= accept_dir;
                         // Whatever is in a drive or on the deck is found again
                         // by cluster, so its name, stars and the tape's star
                         // follow it to its new position -- or go, if this
@@ -1916,24 +1915,19 @@ module sd_store #(
                             rr_idx <= found[6:0];
                             rr_hit <= 1'b1;
                         end
-                        // the auto-start program, the first file in /AUTO
+                        // the FujiNet cartridge
                         if ((stage == 3'd7) && !au_found) begin
                             au_found <= 1'b1;
-                            au_idx   <= found[6:0];
-                            au_kind  <= (ext3[23:8] == "DS") ? 2'd1
-                                      : ((ext3[23:8] == "CA") || is_wav) ? 2'd2 : 2'd0;
-                            au_ml    <= (ext3[7:0] == "M");
-                            for (k = 0; k < 8; k = k + 1)
-                                au_name[6*k +: 6] <= {dname[7-k][6], dname[7-k][4:0]};
+                            au_idx   <= FUJI_IX;
                         end
                         meta_scr   <= (stage == 3'd3) && !accept_dir
                                                        && (is_csave || is_blank || is_tapenn);
                         meta_blank <= (stage == 3'd3) && !accept_dir && is_blank;
-                        commit_idx <= found[6:0];
+                        commit_idx <= cat_ix;
                         nw_cnt     <= 5'd0;
                         nw_active  <= 1'b1;
                         meta_we    <= 1'b1;
-                        meta_waddr <= found[6:0];
+                        meta_waddr <= cat_ix;
                         found      <= found + 8'd1;
                     end
                 end
@@ -2441,12 +2435,11 @@ module sd_store #(
                     st           <= S_SEC;
                 // /PRINTS3 is walked after /CUSTOM: its files are the menu's
                 // PRINTS list, b_prn up to n_total (in the 6309 edition, with
-                // no printer, it adds nothing to the catalogue).  Then /AUTO,
-                // at power-up only, whose file goes in past n_total.
+                // no printer, it adds nothing to the catalogue).  Then /FUJI,
+                // whose one file goes in the last entry.
                 end else if ((stage[2:1] == 2'b11) && (stage[0] || !sub_have[6])) begin
                     if (!stage[0]) n_total <= found;
                     if (stage[0]) begin
-                        au_done  <= 1'b1;
                         au_ready <= au_found;
                     end
                     status  <= ST_RDY;
@@ -2578,7 +2571,7 @@ module sd_store #(
                     status       <= ST_LOAD;
                     decb_pos     <= 4'd0;
                     decb_hit     <= 1'b0;
-                    // not the auto-start cartridge, past n_total
+                    // not the FujiNet cartridge, past n_total
                     was_rom      <= ({1'b0, pending_idx} >= b_rom)
                                  && ({1'b0, pending_idx} < n_total);
                     rom_nocart   <= 1'b0;
@@ -3592,7 +3585,7 @@ module sd_store #(
                 dir_end       <= 1'b0;
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
                 rom_seek      <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
-                au_ready      <= 1'b0;
+                au_ready      <= 1'b0; au_found <= 1'b0;
                 dk_found      <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
                 drv_lst       <= 4'd0;
@@ -4003,7 +3996,7 @@ module sd_store #(
                 dir_end       <= 1'b0;
                 sub_have      <= 7'd0; rom_pref <= 1'b0;
                 rom_seek      <= 1'b0; rom_sub_have <= 1'b0; rom_leg_have <= 1'b0;
-                au_ready      <= 1'b0;
+                au_ready      <= 1'b0; au_found <= 1'b0;
                 dk_found      <= 1'b0;
                 is_dir_v      <= {MAX_ENTRY{1'b0}};
                 drv_lst       <= 4'd0;

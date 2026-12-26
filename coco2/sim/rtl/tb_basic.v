@@ -121,6 +121,7 @@ module tb_basic;
     endtask
 
 
+    integer i;
     task report;
         begin
             $display("OK %0d", bas_ok);
@@ -142,7 +143,6 @@ module tb_basic;
         end
     endtask
 
-    integer i;
     initial begin
         repeat (8) @(posedge clk); #1;
         rst_n = 1;

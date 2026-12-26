@@ -300,13 +300,14 @@ which builds this layout:
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
 /ROMS/COCO2/*.ROM     the machine: Color BASIC, the Extended half, the disk ROM
 /PRINTS/              print jobs, one PRINTnn.TXT each
+/FUJI/FUJI2.CCC       the FujiNet cartridge F5 loads; not listed in the menus
 /COCO2.CFG            the settings and what is in the drives, 512 bytes
 ```
 
 - The FPGA reads FAT32 **short names**: eight characters and an extension.
 - **Folders** inside `/CARTS`, `/DISKS` and `/TAPES` open in the menu, two
   levels deep. Folders are made on a PC.
-- **128 entries** a list. A folder is one entry, and has 128 of its own.
+- **127 entries** a list. A folder is one entry, and has 127 of its own.
 - Cartridges left loose in the root are listed with `/CARTS`.
 
 ---
@@ -394,6 +395,7 @@ BASIC never land in it.
 | **F2** or **Super** | DISKS |
 | **F3** | TAPES |
 | **F4** | PRINTS: the print jobs, and a viewer for them |
+| **F5** | FujiNet: load `/FUJI/FUJI2.CCC` and cold start on it, at any time; with none on the card, CARTS |
 | **F6** | rewind the tape on the deck, at any time |
 | **Delete** | empty a drive: the DRIVE row's with the menu open, the one in use with it closed; twice within half a second, all four |
 | **Pause** | warm reset; twice within half a second, a cold start (HARD RESET) |

@@ -141,7 +141,7 @@ and power; what is different about it is in
   <tr><td>Video</td><td>MC6847 or MC6847T1, all text and graphics modes, artifact color</td></tr>
   <tr><td>Video out</td><td>HDMI, 720×480p59.94 (NTSC) or 720×576p50 (PAL). PC MONITOR mode: DVI 640×480 at 60 Hz, with the picture pillarboxed by the machine. The DISPLAY button steps through the four</td></tr>
   <tr><td>Sound</td><td>48 kHz over HDMI, plus a 3.5 mm headphone jack. Ten-step volume control</td></tr>
-  <tr><td>Storage</td><td>microSD, FAT32, in the board's push-push slot on the right-hand side. Cartridges, disks, tapes and ROMs. 128-entry catalogue</td></tr>
+  <tr><td>Storage</td><td>microSD, FAT32, in the board's push-push slot on the right-hand side. Cartridges, disks, tapes and ROMs. 127-entry catalogue</td></tr>
   <tr><td>Disk drives</td><td>Four, numbered 0–3. WD1793 subset with a <code>.DSK</code> sector server</td></tr>
   <tr><td>Printer</td><td>Virtual: each print job is filed on the card as a text file, which the SD card program also turns into a PDF</td></tr>
   <tr><td>Keyboard</td><td>USB, through the on-board Pico. CoCo or PC layout</td></tr>
@@ -237,7 +237,7 @@ footprints were drawn around.</p>
 <h4>Not on the board, but you need them</h4>
 <table class="qty">
   <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Notes</th></tr>
-  <tr><td>1</td><td>—</td><td>microSD card</td><td><b>FAT32.</b> Any size; the menu catalogues 128 entries</td></tr>
+  <tr><td>1</td><td>—</td><td>microSD card</td><td><b>FAT32.</b> Any size; the menu catalogues 127 entries</td></tr>
   <tr><td>1</td><td>—</td><td>USB keyboard</td><td>Wired, or a wireless receiver. It plugs into the <b>Pico</b>, not the FPGA</td></tr>
   <tr><td>1</td><td>—</td><td>micro-USB <b>OTG cable</b></td><td>The keyboard's route into the Pico. A plain cable will not do — the Pico has to be the USB host. A cable rather than a block-shaped adapter, which may not reach through the case's wall</td></tr>
   <tr><td>1</td><td>—</td><td>5 V USB supply, <b>2 A or more</b>, and a USB-C cable</td><td>Into the socket in the case's back wall (or straight into the Tang Nano, out of the case). Powers the entire board, the DevKitC included</td></tr>
@@ -881,7 +881,7 @@ is damaged, but nothing gets through:</p>
   <tr><th></th><th>FujiNet (the bit-banger)</th><th>FujiNet Fast (the Becker port)</th></tr>
   <tr><td><b>The Nano's firmware</b></td><td>The FujiNet edition: <code>coco2nano-fujinet-firmware-…</code>, or <code>make fujinet</code> (<a class="xref" href="#s-fpga"></a>)</td><td>The FujiNet Fast edition: <code>coco2nano-fujifast-firmware-…</code>, or <code>make fujifast</code></td></tr>
   <tr><td><b>The DevKitC's firmware</b></td><td>FujiNet's own <code>fujinet-coco-devkitc</code> build (<a class="xref" href="#s-esp32"></a>)</td><td>FujiNet patched for the Becker port, <code>esp32/fujinet-fast</code></td></tr>
-  <tr><td><b>The DOS, in CARTS</b></td><td><code>FUJIDOS2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOS3.CCC</code> (CoCo&nbsp;3)</td><td><code>FUJIDOSB2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOSB.CCC</code> (CoCo&nbsp;3)</td></tr>
+  <tr><td><b>The DOS</b> (<code>FUJI2.CCC</code> or <code>FUJI3.CCC</code> on the card, for F5)</td><td><code>FUJIDOS2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOS3.CCC</code> (CoCo&nbsp;3)</td><td><code>FUJIDOSB2.CCC</code> (CoCo&nbsp;2), <code>FUJIDOSB.CCC</code> (CoCo&nbsp;3)</td></tr>
   <tr><td><b>The line</b></td><td>PIA1 PA1 / PB0, timed by the CPU: 57,600 baud (CoCo&nbsp;2), 115,200 (CoCo&nbsp;3)</td><td><code>$FF41</code>–<code>$FF42</code>, a hardware UART at 1,000,000 baud</td></tr>
   <tr><td><b>JP1</b></td><td>Sets the speed: COCO2 or COCO3 (<a class="xref" href="#s-fn-speed"></a>)</td><td>Does nothing</td></tr>
   <tr><td><b>The virtual printer</b></td><td>Off: PA1 carries DriveWire. FujiNet's printer takes <code>LLIST</code></td><td>On, as on the standard firmware</td></tr>
@@ -973,20 +973,26 @@ ignores JP1: its speed is fixed.</p>
 <h3 class="sec" id="s-fn-dos">FujiDOS, on the card</h3>
 <p><b>FujiDOS</b> is HDB-DOS&nbsp;1.5 with FujiNet's commands
 (<a href="https://github.com/RichStephens/fujidos-coco">github.com/RichStephens/fujidos-coco</a>).
-It is 16&nbsp;KB, so the machine runs it as a cartridge from CARTS, and like
-every ROM it is yours to supply. Use the <b>serial</b> (bit-banger) ROM for
+It is 16&nbsp;KB, so the machine runs it as a cartridge, and like every ROM it is yours to supply. <kbd>F5</kbd> loads it from the card:
+<code>/FUJI/FUJI2.CCC</code> on the CoCo&nbsp;2, <code>/FUJI/FUJI3.CCC</code> on the
+CoCo&nbsp;3. Use the <b>serial</b> (bit-banger) ROM for
 FujiNet, not the Becker one.</p>
-<p>On the CoCo&nbsp;2, use the patched build from <code>apps/fujidos</code>
-instead (<code>./build.sh</code>; it needs <code>lwasm</code>). The released
-ROM gives <code>?IO ERROR</code> when a program sets double speed and then
-loads from a FujiNet disk; the patched one runs each transfer at normal
+<p>In the SD card program, on <b>Folders</b>, press <b>Update a FujiNet
+ROM…</b> and choose the released ROM: FujiDOS's, or the regular FujiNet's HDB-DOS,
+<code>hdbdw3cc2.rom</code>. The program names it for F5 and, on
+the CoCo&nbsp;2, adds the CoCo Nano's fix (<a class="xref" href="#s-fuji-f5"></a>); the
+next transfer puts it on the card. The same fixed ROM can be built from source
+in <code>apps/fujidos</code> (<code>./build.sh</code>; it needs
+<code>lwasm</code>). The released ROM gives <code>?IO ERROR</code> when a program sets double speed and then
+loads from a FujiNet disk; the fixed one runs each transfer at normal
 speed and puts the speed back afterwards, resends a command FujiNet has not
 answered within about 10&nbsp;s, and signs on as <code>COCO 2 NANO</code>. The
-same script builds <code>FUJIDOSB2.CCC</code>, the Becker build for FujiNet
+script also builds <code>FUJIDOSB2.CCC</code>, the Becker build for FujiNet
 Fast on the CoCo&nbsp;2.</p>
 <p>The SD card program's Emulator tab has <b>Get FujiDOS</b>, which puts
-<code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code> in your CARTS folder;
-the next transfer puts them on the card.</p>
+<code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code> in your CARTS folder,
+and the <code>FUJI2.CCC</code> and <code>FUJI3.CCC</code> for F5 in your FUJI folder
+if they are not there; the next transfer puts them on the card.</p>
 
 <h3 class="sec" id="s-fn-rev6">Wiring a DevKitC to a REV&nbsp;6 board</h3>
 <p>REV&nbsp;7 has all of this as traces. On a REV&nbsp;6 board the DevKitC is
@@ -1068,8 +1074,8 @@ Take the 5V wire off first. REV&nbsp;7's diode D1 is what removes that rule.</p>
       the SD card program with a <code>…-fujinet-firmware-…</code> zip, or
       <code>make flash-fujinet</code> (<code>make sram-fujinet</code> to try it
       until power-off).</li>
-  <li>Put FujiDOS on the card (<a class="xref" href="#s-fn-dos"></a>), pick it
-      in CARTS, and hold the reset button for a cold start.</li>
+  <li>Put FujiDOS on the card (<a class="xref" href="#s-fn-dos"></a>) and
+      press <kbd>F5</kbd>.</li>
   <li>The first time, FujiNet opens a WiFi network of its own: join it from a
       phone and give it yours.</li>
   <li>Type <code>DOS</code>. FujiDOS boots FujiNet's CONFIG, where TNFS hosts

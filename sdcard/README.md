@@ -467,6 +467,7 @@ changes machine by **Flash Nano…** alone, the card staying in:
 | On the card | Whose |
 |---|---|
 | `/CARTS` `/DISKS` `/TAPES` | both CoCos': a disk saved on one is there on the other |
+| `/FUJI` | F5's FujiNet cartridge, one each: `FUJI2.CCC`, and `FUJI3.CCC` for the CoCo 3 |
 | `/ROMS/COCO2`, `COCO2.CFG`, `/PRINTS` | the CoCo 2's |
 | `/ROMS/COCO3`, `COCO3.CFG`, `/PRINTS3` | the CoCo 3's |
 
@@ -618,6 +619,7 @@ in your home folder holding everything the program copies from:
   CARTS          → /CARTS          (both CoCos)
   ROMS/COCO2     → /ROMS/COCO2     the CoCo 2's BASIC and disk ROM
   ROMS/COCO3     → /ROMS/COCO3     the CoCo 3's 32 KB ROM and disk ROM
+  FUJI           → /FUJI           FUJI2.CCC and FUJI3.CCC, the FujiNet cartridge F5 loads
   PRINTS/COCO2, PRINTS/COCO3       each CoCo's printouts
   settings.json  a copy of the program's settings
   README.txt
@@ -652,6 +654,7 @@ first. `./install.sh --remove` leaves the folder alone.
 | `/DISKS` | `.dsk` `.jvc` `.vdk` → `.DSK` | at most 256 KB (35/40-track single-sided); bigger disks are refused because the FPGA cannot mount them |
 | `/TAPES` | `.cas` `.wav` | WAV must be 8-bit mono PCM at 8000/11025/22050/44100/48000 Hz — anything else is **converted** on the way |
 | `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3) | `.rom` `.ccc` | **The machine itself**, and nothing else. The FPGA has no BASIC of its own and builds one from here at every power-up: 16 KB is Extended + Color BASIC; an 8 KB file is read to see what it is and goes to `$A000` (Color BASIC), `$8000` (Extended) or on top as the disk ROM (an 8 KB `DECB11`/`DISK11`). `bas13.rom` and `extbas11.rom` are not copied under their own names: they become `COCOBAS.ROM`, 16 KB with both or 8 KB with just Color BASIC. `disk11.rom` becomes `DECB11.ROM`, and also goes to `/CARTS` as `DISKBAS.CCC`. |
+| `/FUJI` | `FUJI2` and `FUJI3`, `.ccc` `.rom` `.bin` → `.CCC` | The FujiNet cartridge F5 loads: `FUJI2.CCC` on the CoCo 2 (at most 16 KB), `FUJI3.CCC` on the CoCo 3 (32 KB). Any other name is not copied. Not in the CoCo's menus |
 | `/CUSTOM` | — | **Not written** since firmware 20261130, which does not read it. Every ROM that is not part of the machine goes to `/CARTS` as a `.CCC` instead. A card's existing `/CUSTOM` is left exactly as it is |
 
 - **Subfolders are searched too**, however deep, and **each folder supplies
@@ -687,14 +690,14 @@ first. `./install.sh --remove` leaves the folder alone.
   files that are not in my folders** does reach inside them — so if you have
   curated folders on the card that are not on this computer, leave that option
   off. Nothing is deleted without the list and the question first.
-- **The 128-entry limit, and one menu per folder.** The FPGA keeps one list of
-  128 entries, filled in the order: cartridges loose in the root, `/CARTS`,
+- **The 127-entry limit, and one menu per folder.** The FPGA keeps one list of
+  127 entries (a 128th is kept for F5's cartridge), filled in the order: cartridges loose in the root, `/CARTS`,
   `/DISKS`, `/TAPES`, `/ROMS/COCO2` (`/ROMS/COCO3` on the CoCo 3). **A folder is one entry**, however much is in
   it, which is what makes folders worth using on a full card. Opening a folder
   puts its contents in place of that whole card folder's own list, so each
-  folder is really a menu of its own with its own 128 — the preview counts the
+  folder is really a menu of its own with its own 127 — the preview counts the
   home menu, and warns separately about a folder too full to open. Anything
-  past 128 does not appear. The preview shows the count in red when
+  past 127 does not appear. The preview shows the count in red when
   you are over, and marks the entries that would be cut off.
 - **Two folders with one meaning** (`/cart` and `/CARTS`): the FPGA reads only
   the one that comes later on the card, so new files go into that one. Tidy
@@ -724,6 +727,30 @@ each folder would come to, without syncing. A real transfer syncs first; a
 transfer only ever writes its own machine's part of the card (`--switch` and
 `--drop-leftovers`, from when a card held one machine, are still taken and do
 nothing).
+## F5's FujiNet cartridge: Update a FujiNet ROM…
+
+**F5** on the CoCo Nano loads `/FUJI/FUJI2.CCC` (CoCo 2) or `/FUJI/FUJI3.CCC`
+(CoCo 3) and cold starts on it. **Update a FujiNet ROM…** on the Folders tab,
+or `coco fuji FILE...`, makes that file from a FujiNet ROM, `.rom` or `.ccc`
+(`fujirom.py`). ROMs are known by their SHA-1:
+
+| ROM, as released | For the FujiNet edition | For FujiNet Fast |
+|---|---|---|
+| `hdbdw3cc2.rom`, HDB-DOS 1.5: the regular FujiNet's | `FUJI2.CCC`, with the CoCo Nano fix | `FUJI2.CCC`, on the Becker port |
+| `hdbdw3cc3.rom` | `FUJI3.CCC`, as it is | `FUJI3.CCC`, on the Becker port |
+| `fujidos-bitbanger-coco2`, FujiDOS 1.2 | `FUJI2.CCC`, with the fix | `FUJI2.CCC`, on the Becker port |
+| `fujidos-bitbanger-coco3` | `FUJI3.CCC`, as it is | `FUJI3.CCC`, on the Becker port |
+
+A ROM already made for the chosen edition is only named. The edition is the
+one in **for the board's firmware** (`coco fuji --regular` or `--fast`); until
+one is chosen, it is the one the `FUJI2.CCC` in the FUJI folder or on the card
+is for. A serial ROM on FujiNet Fast gives only `?IO ERROR`. The changes are in
+`fujirom_deltas.json`, which `apps/hdbdos/make_deltas.py` writes.
+
+Anything else is refused, with the reason, rather than patched by guesswork.
+The result is checked by its own SHA-1. The file chosen is never changed, and a
+different `FUJI2.CCC` already there is kept as `FUJI2.CCC~`.
+
 ## The emulator
 
 The **Emulator** tab starts the emulator (`coco2/emu/build/coconano-emu`,
@@ -752,7 +779,9 @@ window, if the emulator is not running). **Build FujiNet-PC** runs
 `coco2/emu/build_fujinet.sh`; the folder chooser is for a FujiNet-PC built
 elsewhere. **Get FujiDOS** downloads the bit-banger ROMs of the newest
 `RichStephens/fujidos-coco` release into the profile's CARTS folder as
-`FUJIDOS2.CCC` and `FUJIDOS3.CCC`. They are kept in `config.json` under
+`FUJIDOS2.CCC` and `FUJIDOS3.CCC`, and into the FUJI folder, updated, as the
+`FUJI2.CCC` and `FUJI3.CCC` the board's F5 loads, if they are not there yet. (In
+the emulator itself F5 is the reset button.) The choices are kept in `config.json` under
 `emulator.fujinet`; `coco emu --fujinet[=HOST:PORT]` / `--no-fujinet` set
 them too.
 

@@ -51,6 +51,8 @@ TREE = {
     "tapes/bounce.cas": b"\x39" * 3000,
     "tapes/Side A/pooyan.cas": b"\x3a" * 3000,
     "roms/hdbdosdw3cc2.rom": b"\x3b" * 8192,
+    "fujis/FUJI2.ccc": bytes(i * 7 & 0xFF for i in range(16384)),
+    "fujis/FUJI3.ccc": b"\x3c" * 16384,
 }
 
 
@@ -63,7 +65,7 @@ def parse(out):
     """The simulation's dump -> [(where, [(is_dir, name), ...], bounds)]."""
     lists, place, cur, bounds = [], None, None, None
     for line in out.splitlines():
-        if line.startswith("AUTO"):
+        if line.startswith("FUJI"):
             continue
         if line.startswith("OPEN2 "):
             _, cat, a, b = line.split(None, 3)
@@ -196,10 +198,14 @@ def main():
     check(seen == everywhere,
           f"the FPGA opened every folder the tool made ({sorted(everywhere - seen)})")
 
-    print("\nno auto start")
-    auto = next((l.split() for l in sim.stdout.splitlines() if l.startswith("AUTO ")), [])
-    check(not auto or auto[1] == "0",
-          f"a disk left in /AUTO is not taken for an auto start ({' '.join(auto[1:])})")
+    print("\nF5: the FujiNet cartridge")
+    word = {l.split()[0]: l.split()[1:] for l in sim.stdout.splitlines()
+            if l.startswith(("FUJI ", "FUJILOAD "))}
+    check(word.get("FUJI") == ["1", "127", "1"],
+          f"/FUJI/FUJI2.CCC is found, in the last entry, whatever folder is open ({word.get('FUJI')})")
+    fuji = TREE["fujis/FUJI2.ccc"]
+    check(word.get("FUJILOAD") == [str(len(fuji)), str(sum(fuji) & 0xFFFF), "1"],
+          f"F5 loads it, not FUJI3, and ends in a cold start ({word.get('FUJILOAD')})")
 
     fsck = subprocess.run(["fsck.vfat", "-n", img], capture_output=True, text=True)
     check(fsck.returncode == 0, "fsck.vfat finds nothing wrong with the card")

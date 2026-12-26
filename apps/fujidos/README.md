@@ -132,6 +132,13 @@ unpatched release, so build this one afterwards.) The SD card program copies it 
 emulator's simulated card gets it too. Then pick it in CARTS and hold the reset
 button, as for any FujiDOS. The banner reads `FUJI-DOS 1.2 DW3 COCO 2 NANO`.
 
+**For F5**, the card wants it as `/FUJI/FUJI2.CCC`: **Update a FujiNet ROM…**
+on the SD card program's Folders tab (or `coco fuji FILE`) puts it in the FUJI
+folder. Given the released CoCo 2 serial ROM instead, it applies this patch as
+a table of changes (`sdcard/fujirom_deltas.json`) and gives the same bytes as
+this build. **If the patch changes, run `../hdbdos/make_deltas.py` again**, or
+the program goes on making the ROM from before.
+
 **Not in this repository:** the built ROM. It holds Tandy's and Microsoft's
 Disk Extended BASIC, and FujiDOS has no licence file, so it is built on your
 computer, like every other ROM the Nano runs.

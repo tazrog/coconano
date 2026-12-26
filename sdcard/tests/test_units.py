@@ -431,5 +431,109 @@ with tempfile.TemporaryDirectory() as d:
     check(emulator.has_fujidos(d) == {"coco2": "FUJIDOS.CCC", "coco3": "fujidos3.ccc"},
           "FujiDOS in CARTS is found for each machine, in any case")
 
+print("\nthe FujiNet cartridge F5 loads: /FUJI, and the ROM updater")
+import fujirom  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    src_f, card_f = os.path.join(d, "FUJI"), os.path.join(d, "card")
+    os.makedirs(src_f)
+    os.makedirs(card_f)
+
+    def fput(name, data):
+        with open(os.path.join(src_f, name), "wb") as f:
+            f.write(data)
+    fput("fuji2.rom", b"\x21" * 16384)
+    fput("Fuji3.ccc", b"\x22" * 32768)
+    fput("FUJIDOS.CCC", b"\x23" * 8192)
+    fi = sdcore.scan_sources({"fuji": src_f}, blank_tapes=False)
+    check([(i.card_name, i.where) for i in fi if i.ok] ==
+          [("FUJI2.CCC", "FUJI"), ("FUJI3.CCC", "FUJI")],
+          "FUJI2 and FUJI3 go to /FUJI, a .rom as .CCC, the CoCo 3's up to 32 KB")
+    bad = next(i for i in fi if not i.ok)
+    check(bad.card_name == "FUJIDOS.CCC" and "FUJI2.CCC" in bad.note,
+          "any other name is not copied, and the preview says what F5 loads")
+    plan = sdcore.make_plan(card_f, fi, write_cfg=False)
+    check(plan.catalogue == [] and plan.views == {}, "/FUJI costs the CoCo's menus no entry")
+    check(sdcore.execute(card_f, plan, log=lambda t: None) == []
+          and sorted(os.listdir(os.path.join(card_f, "FUJI"))) == ["FUJI2.CCC", "FUJI3.CCC"],
+          "the transfer writes them")
+    again = sdcore.make_plan(card_f, sdcore.scan_sources({"fuji": src_f}, blank_tapes=False),
+                             write_cfg=False)
+    check({i.status for i in again.items if i.ok} == {"same"}, "and a second one leaves them")
+    fput("fuji2.rom", b"\x21" * 16385)
+    big = next(i for i in sdcore.scan_sources({"fuji": src_f}, blank_tapes=False)
+               if i.card_name == "FUJI2.CCC")
+    check(not big.ok and "16 KB" in big.note, "a FUJI2 over the CoCo 2's 16 KB window is refused")
+    empty = os.path.join(d, "empty card")
+    os.makedirs(empty)
+    sdcore.execute(empty, sdcore.make_plan(empty, sdcore.Items(), write_cfg=False),
+                   log=lambda t: None)
+    check(os.path.isdir(os.path.join(empty, "FUJI")), "every transfer makes /FUJI")
+
+    # the updater.  FujiDOS holds Disk BASIC, so it is not in the project: a
+    # made-up ROM stands in for it, and the real one is used if it was built.
+    for data, why in ((b"", "empty"), (b"\0" * 16384, "not a FujiNet ROM"),
+                      (b"FUJI-DOS 9.9".ljust(16384, b"\0"), "does not know")):
+        try:
+            fujirom.convert(data)
+            check(False, f"refused: {why}")
+        except ValueError as e:
+            check(why in str(e), f"a file that is {why!r} is refused, not patched")
+    known = dict(fujirom.KNOWN)
+    a, b = b"FUJI A" * 100, b"FUJI B" * 100
+    fujirom.KNOWN[fujirom.sha1(a)] = fujirom.Known("coco2", fujirom.SERIAL, True, "A")
+    fujirom.KNOWN[fujirom.sha1(b)] = fujirom.Known("coco2", fujirom.BECKER, True, "B")
+    out = os.path.join(d, "out")
+    pa, pb = os.path.join(d, "a.rom"), os.path.join(d, "b.rom")
+    for q, data in ((pa, a), (pb, b)):
+        with open(q, "wb") as f:
+            f.write(data)
+    quiet = dict(log=lambda t: None)
+    dest = fujirom.update(pa, out, **quiet)
+    check(dest == os.path.join(out, "FUJI2.CCC") and sdcore.read(dest) == a,
+          "an updated ROM is written as FUJI2.CCC")
+    fujirom.update(pb, out, replace=False, **quiet)
+    check(sdcore.read(dest) == a, "Get FujiDOS leaves a FUJI2.CCC that is there")
+    fujirom.update(pb, out, **quiet)
+    check(sdcore.read(dest) == b and sdcore.read(dest + "~") == a and sdcore.read(pb) == b,
+          "updating keeps the one before as FUJI2.CCC~, and the file chosen as it was")
+    fujirom.KNOWN.clear()
+    fujirom.KNOWN.update(known)
+    check(fujirom.edition_in("", src_f, "/nowhere") is None, "no edition is guessed from unknown files")
+    table = fujirom._deltas()
+    check(all(k[0] in fujirom.KNOWN and v["to"] in fujirom.KNOWN
+              and fujirom.KNOWN[v["to"]].edition == k[1]
+              and fujirom.KNOWN[v["to"]].machine == fujirom.KNOWN[k[0]].machine
+              for k, v in table.items()), "every change is from a known ROM to a known one, for its edition")
+    # the released ROMs, wherever the apps built them: each edition's ROM of each
+    apps = os.path.join(sdcore.HERE, "..", "apps")
+    n = 0
+    for rel in ("fujidos/build/released/fujidos-bitbanger-coco2.rom",
+                "fujidos/build/released/fujidos-bitbanger-coco3.rom",
+                "hdbdos/build/hdbdw3cc2.rom", "hdbdos/build/hdbdw3cc3.rom"):
+        q = os.path.join(apps, rel)
+        if not os.path.isfile(q):
+            continue
+        for ed in fujirom.EDITIONS:
+            new, got = fujirom.convert(sdcore.read(q), ed)
+            n += 1
+            check(got.edition == ed and fujirom.KNOWN[fujirom.sha1(new)] is got
+                  and got.name == f"FUJI{rel[-5]}.CCC",
+                  f"{os.path.basename(rel)} for {ed}: {got.text}")
+            if ed == fujirom.BECKER:
+                try:
+                    fujirom.convert(new, fujirom.SERIAL)
+                    check(False, "a Becker ROM is refused for the FujiNet edition")
+                except ValueError as e:
+                    check("works only with" in str(e), "and that one is refused for the other edition")
+                fdir = os.path.join(d, "ed", str(n))
+                os.makedirs(fdir)
+                with open(os.path.join(fdir, got.name), "wb") as f:
+                    f.write(new)
+                check(sdcore.fuji_edition({"profiles": {"coco2": {"sources": {"fuji": fdir}}}}) == ed
+                      and sdcore.fuji_edition({"fujirom": {"edition": fujirom.SERIAL}}) == fujirom.SERIAL,
+                      "the FUJI folder says which edition, unless one was chosen")
+    if not n:
+        print("  skip the released ROMs are not here (apps/fujidos and apps/hdbdos build them)")
+
 print("\n" + ("ALL PASSED" if not fails else f"{len(fails)} FAILED"))
 sys.exit(1 if fails else 0)

@@ -29,8 +29,12 @@ fi
 cd "$B/fujidos-coco"
 git fetch -q origin 2>/dev/null || true
 git checkout -q -f "$COMMIT"
+# the ROMs as released, which ../hdbdos/make_deltas.py starts from
+mkdir -p "$B/released"
+make -s -B fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco3.rom
+cp fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco3.rom "$B/released/"
 git apply "$HERE/coco2-speed.patch"
-make -s fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco1.rom fujidos.rom
+make -s -B fujidos-bitbanger-coco2.rom fujidos-bitbanger-coco1.rom fujidos.rom
 cp fujidos-bitbanger-coco2.rom "$B/FUJIDOS2.CCC"
 cp fujidos-bitbanger-coco1.rom "$B/FUJIDOS1.CCC"
 cp fujidos.rom "$B/FUJIDOSB.CCC"          # Becker port: unchanged by the patch

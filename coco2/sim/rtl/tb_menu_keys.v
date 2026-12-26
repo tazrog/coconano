@@ -43,6 +43,7 @@ module tb_menu_keys;
         .n_total(8'd44), .b_prn(8'd44),
         .view_ready(1'b0), .view_len(10'd0), .view_more(1'b0), .view_end(10'd0), .b_disk(8'd2), .b_tape(8'd3), .b_rom(8'd43),
         .dir_bits(128'd0), .fold_cat(2'd0), .fold_depth(2'd0), .cd_busy(1'b0),
+        .key_fuji(1'b0), .fuji_ok(1'b0), .act_fuji(),
         .key_rew(1'b0), .key_tend(1'b0),
         .key_pgup(key_pgup), .key_pgdn(key_pgdn),
         .set_loaded(16'h0001), .set_valid(1'b0),

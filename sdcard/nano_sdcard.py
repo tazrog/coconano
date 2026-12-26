@@ -30,6 +30,7 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sdcore  # noqa: E402
+import fujirom  # noqa: E402
 import github_fw  # noqa: E402
 import tnfs  # noqa: E402
 
@@ -48,7 +49,7 @@ def cli(argv):
                     help="the machine to set the card up for (default: the "
                          "profile last chosen in the window)")
     for kind, label in sdcore.KIND_LABEL.items():
-        ap.add_argument(f"--{kind}s", dest=kind, metavar="DIR",
+        ap.add_argument("--fuji" if kind == "fuji" else f"--{kind}s", dest=kind, metavar="DIR",
                         help=f"{label} folder ('' to leave that folder alone)")
     ap.add_argument("--no-blank-tapes", action="store_true",
                     help="do not add the ten blank tapes in /TAPES/BLANK")
@@ -754,6 +755,35 @@ def gui():
                 self.src_check[kind], self.src_btn[kind] = chk, fc
             box.pack_start(grid, False, False, 0)
 
+            # the cartridge F5 loads
+            box.pack_start(self.heading("FujiNet cartridge (F5)"), False, False, 0)
+            lab = Gtk.Label(xalign=0, wrap=True)
+            lab.set_markup(
+                "<small>F5 on the CoCo Nano loads <b>FUJI2.CCC</b> on the CoCo 2 and "
+                "<b>FUJI3.CCC</b> on the CoCo 3, from the card's /FUJI folder. Choose a "
+                "FujiNet ROM here, the regular FujiNet's <b>hdbdw3cc2.rom</b> or FujiDOS's, "
+                "and it is made to work with the CoCo Nano and put in your FUJI folder "
+                "under the right name; the file you choose is not changed. It is made for "
+                "the firmware on the board, so say which that is: a ROM for the other one "
+                "gives only ?IO ERROR."
+                "</small>")
+            box.pack_start(lab, False, False, 0)
+            row = Gtk.Box(spacing=6)
+            self.fujirom_btn = Gtk.Button(label="Update a FujiNet ROM…")
+            self.fujirom_btn.connect("clicked", lambda *_: self.update_fujirom())
+            row.pack_start(self.fujirom_btn, False, False, 0)
+            row.pack_start(Gtk.Label(label="for the board's firmware:"), False, False, 0)
+            self.fuji_ed = Gtk.ComboBoxText()
+            for ed in fujirom.EDITIONS:
+                self.fuji_ed.append(ed, ed)
+            self.fuji_ed.set_tooltip_text(
+                "The firmware edition flashed on the board: FujiNet (the bit-banger, with "
+                "FujiNet's own DevKitC firmware) or FujiNet Fast (the Becker port)")
+            self.fuji_ed.set_active_id(sdcore.fuji_edition(self.conf))
+            self.fuji_ed.connect("changed", lambda *_: self.fuji_ed_chosen())
+            row.pack_start(self.fuji_ed, False, False, 0)
+            box.pack_start(row, False, False, 0)
+
             # the default folders, and the one folder to back up
             box.pack_start(self.heading("Default folders"), False, False, 0)
             lib = Gtk.Label(xalign=0, wrap=True)
@@ -1058,9 +1088,9 @@ def gui():
         # --- helpers -------------------------------------------------------
         # The On the card tab's own tabs: the kinds of file each one shows
         GROUPS = [("disk", "Disks"), ("tape", "Tapes"), ("rom", "ROMs"),
-                  ("cart", "Carts"), ("all", "All")]
+                  ("cart", "Carts"), ("fuji", "FujiNet"), ("all", "All")]
         GROUP_OF = {"disk": "disk", "tape": "tape", "cart": "cart",
-                    "rom": "rom"}
+                    "rom": "rom", "fuji": "fuji"}
 
         def file_list(self, model):
             """A list of the files going on the card, showing `model`."""
@@ -1221,6 +1251,56 @@ def gui():
             self.loading = False
             self.save_conf()
             self.rescan()
+
+        def fuji_ed_chosen(self):
+            if not self.loading:
+                self.conf["fujirom"] = {"edition": self.fuji_ed.get_active_id()}
+                self.save_conf()
+
+        def update_fujirom(self):
+            """Choose FujiNet ROMs, and put them in the FUJI folder as F5's."""
+            d = Gtk.FileChooserDialog(title="FujiNet ROMs to update", transient_for=self,
+                                      action=Gtk.FileChooserAction.OPEN)
+            d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Update", Gtk.ResponseType.OK)
+            d.set_select_multiple(True)
+            filt = Gtk.FileFilter()
+            filt.set_name("FujiNet ROMs (.rom, .ccc, .bin)")
+            for ext in ("rom", "ccc", "bin"):
+                filt.add_pattern("*." + ext)
+                filt.add_pattern("*." + ext.upper())
+            d.add_filter(filt)
+            files = d.get_filenames() if d.run() == Gtk.ResponseType.OK else []
+            d.destroy()
+            if files:
+                self.update_fujiroms(files)
+
+        def update_fujiroms(self, files):
+            folder = self.src_btn["fuji"].get_filename() or \
+                sdcore.library_folder("coco2", "fuji")
+            done, bad = [], []
+            for path in files:
+                try:
+                    done.append(fujirom.update(path, folder, log=self.log,
+                                               edition=self.fuji_ed.get_active_id()))
+                except (OSError, ValueError) as e:
+                    bad.append(str(e))
+                    self.log(f"FAILED {e}")
+            if done:
+                self.src_btn["fuji"].set_filename(folder)
+                self.src_check["fuji"].set_active(True)
+                self.save_conf()
+                self.rescan()
+            names = ", ".join(sorted({os.path.basename(p) for p in done}))
+            if bad:
+                self.message(Gtk.MessageType.ERROR,
+                             "Not every ROM could be updated." if done
+                             else "The ROM was not updated.",
+                             "\n\n".join(bad) + (f"\n\nReady in {folder}: {names}" if done else ""))
+            else:
+                self.message(Gtk.MessageType.INFO, f"{names} {'are' if ', ' in names else 'is'} ready.",
+                             f"It is in {folder}, for the {self.fuji_ed.get_active_id()} "
+                             "edition of the firmware. The next transfer puts it on the card, "
+                             "and F5 on the CoCo Nano loads it.")
 
         def open_library(self):
             try:
@@ -2028,6 +2108,10 @@ def gui():
         def rescan(self):
             if self.busy or getattr(self, "loading", False):
                 return
+            # no edition chosen yet: the one the card's own FUJI file is for
+            self.loading = True
+            self.fuji_ed.set_active_id(sdcore.fuji_edition(self.conf, self.card_path()))
+            self.loading = False
             old = {(it.kind, it.src, it.gen, it.sub, it.card_name): it.include
                    for it in self.items}
             self.items = sdcore.scan_sources(
@@ -2058,7 +2142,7 @@ def gui():
             cut = {n for k, n in self.plan.hidden if k != "root"}
 
             def past_end(it):
-                """Past the 128th entry: a file at the top of a card folder, or
+                """Past the last entry the menu lists: a file at the top of a card folder, or
                 anything in a folder whose own entry did not fit."""
                 if it.sub:
                     return it.sub.split("/")[0].upper() + "/" in cut

@@ -13,9 +13,9 @@
 //   END
 //   OPEN <cat> <folder>            (and OPEN2 <cat> <folder> <folder>)
 //   BOOT <found> <index>
-//   AUTO <ready> <index> <kind> <ml> <name>     the /AUTO program
-//   AUTOGO <disk mounted> <drive 0 holds it> <tape on deck> <tape is it>
-//                                  after asking for it as autostart.v does
+//   FUJI <ready> <index> <ready inside every folder opened>
+//   FUJILOAD <bytes of cartridge> <sum of them, 16 bits> <$0071 cleared last>
+//                                  after F5 has asked for it, as the top level does
 `timescale 1ns/1ps
 `default_nettype none
 module tb_sdtool;
@@ -39,12 +39,13 @@ module tb_sdtool;
     wire cd_busy, busy;
     wire [3:0] status, err;
 
-    // the auto start's request, wired as coco3_top wires it
+    // F5's request for the FujiNet cartridge, wired as the top level wires it
     reg  auto_go = 0;
-    wire au_ready, au_ml;
+    wire au_ready;
+    wire [15:0] wr_addr;
+    wire [7:0]  wr_data;
+    wire        wr_en, wr_cart;
     wire [6:0] au_idx;
-    wire [1:0] au_kind;
-    wire [47:0] au_name;
     wire dsk_mounted, tape_mounted;
     wire [6:0] dsk_idx, tape_idx;
     wire [3:0] drv_have;
@@ -54,15 +55,15 @@ module tb_sdtool;
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .n_total(n_total), .b_disk(b_disk), .b_tape(b_tape), .b_rom(b_rom),
         .name_addr(name_addr), .name_char(name_char),
-        .load_req(1'b0), .mount_req(auto_go && (au_kind == 2'd1)), .mount_drv(2'd0),
-        .tape_req(auto_go && (au_kind == 2'd2)), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(1'b0),
+        .load_req(auto_go), .mount_req(1'b0), .mount_drv(2'd0),
+        .tape_req(1'b0), .eject_req(1'b0), .eject_all_req(1'b0), .mkdisk_req(1'b0),
         .mk_stat(), .new_num(),
         .cd_req(cd_req), .cd_up(cd_up), .cd_home(cd_home), .cd_cat(cd_cat),
         .fold_cat(fold_cat), .fold_depth(fold_depth), .dir_bits(dir_bits),
         .cd_busy(cd_busy), .dsk_listed(), .drv_listed(), .tape_listed(),
         .forget_req(1'b0), .hard_req(1'b0), .act_idx(auto_go ? au_idx : act_idx),
         .ren_req(1'b0), .ren_keys(48'd0), .ren_ok(), .ren_err(), .ren_why(),
-        .busy(busy), .busy_wronly(), .wr_slot(1'b1), .wr_addr(), .wr_data(), .wr_en(),
+        .busy(busy), .busy_wronly(), .wr_slot(1'b1), .wr_addr(wr_addr), .wr_data(wr_data), .wr_en(wr_en), .wr_cart(wr_cart),
         .rom_addr(), .rom_we(), .decb_loaded(), .dk_sig(),
         .set_data(16'h0001), .set_save(1'b0), .set_loaded(), .set_valid(),
         .set_present(),
@@ -77,11 +78,11 @@ module tb_sdtool;
         .tape_mounted(tape_mounted), .tape_idx(tape_idx), .tape_size(),
         .tape_need(1'b0), .tape_pos(32'd0), .tape_ready(),
         .tape_addr(8'd0), .prn_stb(1'b0), .prn_byte(8'd0), .prn_busy(),
-        .au_ready(au_ready), .au_idx(au_idx), .au_kind(au_kind), .au_ml(au_ml),
-        .au_name(au_name), .au_go(auto_go), .status(status), .err(err)
+        .au_ready(au_ready), .au_idx(au_idx), .au_go(auto_go), .status(status), .err(err)
     );
 
     integer fails = 0;
+    integer fuji_everywhere = 1;             // au_ready after every folder change
 
     task pulse_clk; begin @(posedge clk); #1; end endtask
 
@@ -140,6 +141,7 @@ module tb_sdtool;
         begin
             act_idx = ix; cd_cat = cat; cd_req = 1; pulse_clk; cd_req = 0;
             wait_idle(300);
+            if (!au_ready) fuji_everywhere = 0;
         end
     endtask
     task do_up;   begin cd_up = 1;   pulse_clk; cd_up = 0;   wait_idle(300); end endtask
@@ -169,13 +171,12 @@ module tb_sdtool;
         end
     endtask
 
-    // the name as autostart.v gets it, six bits a character, back to ASCII
-    reg [63:0] au_text;
-    integer k;
-    always @(*) begin
-        for (k = 0; k < 8; k = k + 1)
-            au_text[8*k +: 8] = au_name[6*k + 5] ? {3'b010, au_name[6*k +: 5]}
-                                                 : {3'b001, au_name[6*k +: 5]};
+    // what a load writes
+    integer ld_n = 0, ld_sum = 0;
+    reg cold = 0;
+    always @(posedge clk) if (wr_en) begin
+        cold <= !wr_cart && (wr_addr == 16'h0071) && (wr_data == 8'h00);
+        if (wr_cart) begin ld_n = ld_n + 1; ld_sum = (ld_sum + wr_data) & 16'hFFFF; end
     end
 
     integer cat, a, b;
@@ -219,12 +220,12 @@ module tb_sdtool;
             end
         end
         do_home;
-        $display("AUTO %0d %0d %0d %0d %0s", au_ready, au_idx, au_kind, au_ml, au_text);
+        $display("FUJI %0d %0d %0d", au_ready, au_idx, fuji_everywhere);
         if (au_ready) begin
+            ld_n = 0; ld_sum = 0; cold = 0;
             auto_go = 1; pulse_clk; auto_go = 0;
-            wait_idle(300);
-            $display("AUTOGO %0d %0d %0d %0d", dsk_mounted && drv_have[0],
-                     dut.drv_idx[0] == au_idx, tape_mounted, tape_idx == au_idx);
+            wait_idle(3000);
+            $display("FUJILOAD %0d %0d %0d", ld_n, ld_sum, cold);
         end
         if (fails == 0) $display("RTL DUMP DONE");
         else             $display("RTL DUMP FAILED");

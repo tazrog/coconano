@@ -21,7 +21,7 @@ programs the board, runs the <b>emulator</b> on a simulated card, and
 <table>
   <tr><th>Tab</th><th>What it is for</th></tr>
   <tr><td>On the card</td><td>What the next transfer will do to the card, file by file. A tick means "on the card after the transfer"</td></tr>
-  <tr><td>Folders</td><td>The folders on this computer that go onto the card: cartridges, disks, tapes, and each CoCo's ROMs</td></tr>
+  <tr><td>Folders</td><td>The folders on this computer that go onto the card: cartridges, disks, tapes, each CoCo's ROMs, and the FujiNet cartridge F5 loads (<b>Update a FujiNet ROM…</b> makes it)</td></tr>
   <tr><td>Options</td><td>How the card is written, each CoCo's settings file, and where printouts are saved</td></tr>
   <tr><td>Sync</td><td>What the last sync brought back from the card: disks the machine changed, tapes it recorded</td></tr>
   <tr><td>TNFS</td><td>Your DISKS folder beside a TNFS server's folders: send disks to it, get them back, sync both ways (<a class="xref" href="#p-tnfs"></a>)</td></tr>
@@ -105,6 +105,30 @@ is remembered), <code>coco tnfs --tnfs-push</code> for the way back, and
 <code>--tnfs-ls</code>, <code>--tnfs-mkdir</code>, <code>--tnfs-send</code>
 (<code>coco help</code>).</p>
 
+<h2 id="p-fuji">The FujiNet cartridge: F5</h2>
+<p><b>F5</b> on the CoCo Nano loads a FujiNet cartridge from the card's
+<code>/FUJI</code> folder and cold starts on it: <code>FUJI2.CCC</code> on the
+CoCo 2, <code>FUJI3.CCC</code> on the CoCo 3. (In the emulator F5 is the reset
+button.) To make one:</p>
+<ol>
+  <li>On the <b>Folders</b> tab, set <b>for the board's firmware</b> to the
+  edition you flashed, <b>FujiNet</b> or <b>FujiNet Fast</b>. Then press
+  <b>Update a FujiNet ROM…</b> and choose the released ROM: the regular
+  FujiNet's <code>hdbdw3cc2.rom</code> (<code>hdbdw3cc3.rom</code> for the
+  CoCo 3), or FujiDOS 1.2's <code>fujidos-bitbanger-coco2</code> or
+  <code>-coco3</code>.</li>
+  <li>It is made to work with the CoCo Nano and put in your FUJI folder under
+  the right name. The file you chose is not changed, and a different one already
+  there is kept with a <code>~</code> after its name.</li>
+  <li>Transfer to the card, and press F5 on the CoCo Nano.</li>
+</ol>
+<p>A ROM made for the other edition does no harm, but gives only
+<code>?IO ERROR</code>: choose the right edition and update the released ROM again.
+A ROM the program
+does not know is refused, not guessed at. To use one as it is, name it
+<code>FUJI2.CCC</code> or <code>FUJI3.CCC</code> yourself. From a terminal:
+<code>coco fuji --regular FILE</code> or <code>--fast</code>.</p>
+
 <h2 id="p-servers">Servers: TNFS and CoCoAI</h2>
 
 <p class="lede">The <b>Servers</b> tab shows the servers on <b>this computer</b>,
@@ -168,8 +192,10 @@ no PC. <b>Build AICHAT.DSK</b> runs the project's <code>make</code> and copies
 the disk into your <b>DISKS</b> folder, so the next transfer puts it on the
 SD card, and into the <b>TNFS server's folder</b>, so FujiNet's CONFIG can
 mount it; either can be unticked. A copy there that differs is kept as
-<code>AICHAT.DSK~</code>. On the CoCo, <code>RUN"AUTOEXEC"</code> starts it,
-and <code>/HOST ip:port</code> changes the address until it quits.</p>
+<code>AICHAT.DSK~</code>. On the CoCo, with FujiDOS running, AICHAT starts by
+itself when the disk is mounted in CONFIG's drive slot 0. From the SD card,
+choose the disk in DISKS, then type <code>DRIVE OFF</code> and
+<code>RUN"AUTOEXEC"</code>. In AICHAT, <code>/HOST ip:port</code> changes the address until it quits.</p>
 
 <h2 id="p-emu">The emulator</h2>
 
@@ -228,7 +254,9 @@ it the virtual printer is there instead.</p>
   first time). If you have FujiNet-PC already, choose its folder instead.</li>
   <li>Press <b>Get FujiDOS</b>: FujiDOS's serial-port ROMs go into your CARTS
   folder as <code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code>, for the
-  simulated card (and a real one at its next transfer).</li>
+  simulated card (and a real one at its next transfer). If your FUJI folder has
+  none yet, it gets the <code>FUJI2.CCC</code> and <code>FUJI3.CCC</code> that F5
+  loads on the board.</li>
   <li>Tick <b>FujiNet on</b>, and start the CoCo 2 or CoCo 3. With <b>Start
   FujiNet-PC with the emulator</b> ticked, FujiNet-PC is started first (unless one
   is already running) and stopped when the emulator closes.</li>

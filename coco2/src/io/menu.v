@@ -35,6 +35,7 @@
 //   S1 / Down  next entry            Up      previous entry
 //   Enter      activate              Escape  back one level, or close
 //   F1 / F2 / F3   straight to CARTS / DISKS / TAPES, from anywhere
+//   F5         load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere
 //
 // Nothing opens the menu for the first two seconds after reset.  The machine
 // comes up on BASIC; see BOOT_N.
@@ -67,6 +68,11 @@ module menu (
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3
     input  wire        key_prints,       // F4
+    // F5: load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere.  With
+    // none on the card it opens CARTS instead, to pick one by hand.
+    input  wire        key_fuji,
+    input  wire        fuji_ok,          // sd_store: it is on the card
+    output reg         act_fuji,         // pulse: load it
     input  wire        key_rew,          // F6: rewind the tape, at any time
     input  wire        key_tend,         // F8: fast-forward it past the last recording, at any time
     input  wire        key_pgup,         // Page Up / Page Down: a screen of rows
@@ -367,9 +373,10 @@ module menu (
     // of a shortcut is that it lands in the same place whatever the menu was
     // doing, so pressing F2 while already three rows into CARTS goes to DISKS
     // rather than being swallowed as a navigation key.
-    wire        jump      = (key_carts || key_disks || key_tapes || key_prints)
+    wire        fuji_key  = key_fuji && !booting && !cd_busy;
+    wire        jump      = (key_carts || fuji_key || key_disks || key_tapes || key_prints)
                             && !booting;
-    wire [2:0]  jump_lvl  = key_carts ? L_CART : key_disks ? L_DISK :
+    wire [2:0]  jump_lvl  = (key_carts || fuji_key) ? L_CART : key_disks ? L_DISK :
                             key_tapes ? L_TAPE : L_PRN;
 
     always @(posedge clk or negedge rst_n) begin
@@ -387,6 +394,7 @@ module menu (
             act_drive   <= 2'd0;
             act_mkdisk  <= 1'b0;
             act_load    <= 1'b0;
+            act_fuji    <= 1'b0;
             act_mount   <= 1'b0;
             act_tape    <= 1'b0;
             act_trew    <= 1'b0;
@@ -416,6 +424,7 @@ module menu (
             if (booting) boot_hold <= boot_hold - 27'd1;
 
             act_load  <= 1'b0;
+            act_fuji  <= 1'b0;
             act_mount <= 1'b0;
             act_tape  <= 1'b0;
             act_trew  <= 1'b0;
@@ -471,7 +480,14 @@ module menu (
                 act_mount <= 1'b1;
             end
 
-            if (jump) begin
+            // Not while a folder is being read: the scan has yet to say
+            // whether the cartridge is there.
+            if (fuji_key && fuji_ok) begin
+                act_fuji  <= 1'b1;
+                menu_open <= 1'b0;
+                ren_edit  <= 1'b0;
+                view_on   <= 1'b0;
+            end else if (jump) begin
                 menu_open <= 1'b1;
                 level     <= jump_lvl;
                 sel       <= 6'd0;

@@ -74,7 +74,7 @@ vvp -n /tmp/m.vvp
 
 | Bench | Sources beside it | |
 |---|---|---|
-| `tb_menu_open.v`, `tb_menu_keys.v`, `tb_settings_save.v`, `tb_tape_keys.v` | `src/io/menu.v` | the menu's keys, pages and saves |
+| `tb_menu_open.v`, `tb_menu_keys.v`, `tb_menu_fuji.v` (F5), `tb_settings_save.v`, `tb_tape_keys.v` | `src/io/menu.v` | the menu's keys, pages and saves |
 | `tb_menu_drives.v` | `src/io/menu.v` | DISKS: Right into a drive and on round them, Left ejects (on a disk or the DRIVE row; no EJECT row), R renames |
 | `tb_buttons_hold.v` | `src/io/menu.v src/io/buttons.v` | S1/S2 taps and holds, the DISPLAY button |
 | `tb_tape_replay.v` | `src/io/tape_player.v` | a motor restart never replays a byte |

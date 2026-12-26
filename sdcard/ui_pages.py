@@ -192,7 +192,9 @@ class EmulatorPage(Gtk.Box):
             "Download FujiDOS's serial-port ROMs for the CoCo 2 and the CoCo 3 from "
             "github.com/" + emulator.FUJIDOS_REPO + " into the CARTS folder (Folders "
             "tab), as FUJIDOS2.CCC and FUJIDOS3.CCC. They go on the simulated card, "
-            "and on a real card at its next transfer")
+            "and on a real card at its next transfer. If the FUJI folder has none yet, "
+            "it also gets them updated for the CoCo Nano, as the FUJI2.CCC and FUJI3.CCC "
+            "that F5 loads on the board")
         self.fujidos_btn.connect("clicked", lambda *_: self.get_fujidos())
         row.pack_start(self.fujidos_btn, False, False, 0)
         self.fujidos_label = Gtk.Label(xalign=0, wrap=True)
@@ -528,6 +530,8 @@ class EmulatorPage(Gtk.Box):
 
     def get_fujidos(self):
         carts = self.carts_folder()
+        fuji = sdcore.fuji_folder(self.win.conf)
+        edition = sdcore.fuji_edition(self.win.conf, self.win.card_path() or "")
         if not carts:
             self.win.message(Gtk.MessageType.INFO, "Set a CARTS folder on the Folders tab first.")
             return
@@ -539,7 +543,7 @@ class EmulatorPage(Gtk.Box):
             else:
                 self.win.progress.set_text(f"FujiDOS in {carts}")
         self.background("FujiDOS, into " + carts,
-                        lambda log: emulator.get_fujidos(carts, log), done)
+                        lambda log: emulator.get_fujidos(carts, log, fuji, edition), done)
 
     def exited(self, rc, err):
         name = sdcore.PLATFORMS[self.running].name if self.running else "emulator"

@@ -113,6 +113,9 @@ try:
           f"make_library makes a folder for each machine and kind ({len(made)})")
     check(sdcore.library_folder("coco3", "disk") == sdcore.library_folder("coco2", "disk"),
           "the CoCo 3 shares the CoCo 2's disks")
+    check(os.path.isdir(os.path.join(sdcore.PROFILE_HOME, "FUJI"))
+          and sdcore.library_folder("coco3", "fuji") == sdcore.library_folder("coco2", "fuji"),
+          "both share the FUJI folder, F5's cartridges")
     cfg = sdcore.load_config()
     check(cfg["profiles"]["coco2"]["sources"]["tape"] == sdcore.library_folder("coco2", "tape"),
           "a new install starts out with the default folders")

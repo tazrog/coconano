@@ -77,6 +77,10 @@ the wait; Pollinations does not list a free daily allowance.
 RUN"AUTOEXEC"          (or LOADM"AICHAT":EXEC)
 ```
 
+With the disk in FujiNet's drive 0, FujiDOS runs `AUTOEXEC.BAS` by itself on a
+cold start. From a disk on the CoCo Nano's SD card, type `DRIVE OFF` first:
+with FujiDOS running, drives 0-3 are the FujiNet's until then.
+
 | Key / command | Action |
 |---|---|
 | ENTER | send the question |

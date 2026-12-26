@@ -92,7 +92,10 @@ module kbd_bridge #(
     // Delete, from the same report: empties a drive (one tap) or all four
     // (two), from anywhere -- see the top level.  The Pico sends the whole
     // HID report in 0xA9, so no Pico firmware change was needed for it.
-    output reg         key_del
+    output reg         key_del,
+    // F7, from the same report: the CoCo 3's own F1 (F5 was, until F5 became
+    // the FujiNet cartridge's key on 2026-12-25).
+    output reg         key_f7
 );
 
     function hid_has;
@@ -217,7 +220,7 @@ module kbd_bridge #(
             pad_btn_right <= 1'b0; pad_btn_left <= 1'b0;
             pad_b1_right <= 1'b0; pad_b1_left <= 1'b0;
             pad_b2_right <= 1'b0; pad_b2_left <= 1'b0; pad2_ok <= 1'b0;
-            key_pause <= 1'b0; key_end <= 1'b0; key_del <= 1'b0; f_hid <= 1'b0;
+            key_pause <= 1'b0; key_end <= 1'b0; key_del <= 1'b0; key_f7 <= 1'b0; f_hid <= 1'b0;
         end else begin
             // if the host goes quiet for ~0.5 s, release every key rather than
             // leaving one stuck down
@@ -233,6 +236,7 @@ module kbd_bridge #(
                 key_pause  <= 1'b0;
                 key_end    <= 1'b0;
                 key_del    <= 1'b0;
+                key_f7     <= 1'b0;
             end
 
             // A gamepad unplugged mid-game must centre, not stick at full
@@ -275,6 +279,7 @@ module kbd_bridge #(
                             key_pause <= hid_has(buf_frame[63:16], 8'h48);
                             key_end   <= hid_has(buf_frame[63:16], 8'h4D);
                             key_del   <= hid_has(buf_frame[63:16], 8'h4C);
+                            key_f7    <= hid_has(buf_frame[63:16], 8'h40);
                         end else if (ftype == 2'd3) begin
                             // byte 0, and bits 0-2 of byte 1 (F8, Page Up,
                             // Page Down; a Pico from before them sends 0)

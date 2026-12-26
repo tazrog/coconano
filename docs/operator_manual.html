@@ -175,6 +175,8 @@ empty</b> and use the one on the side.</p>
 /TAPES/*.CAS *.WAV    tapes
 /ROMS/COCO2/*.ROM *.CCC   the CoCo&nbsp;2 itself — see below
 /ROMS/COCO3/*.ROM         the CoCo&nbsp;3 itself
+/FUJI/FUJI2.CCC       the FujiNet cartridge F5 loads on the CoCo&nbsp;2
+/FUJI/FUJI3.CCC       the one it loads on the CoCo&nbsp;3
 /PRINTS/PRINTnn.TXT   what the CoCo&nbsp;2 printed, one file a print job
 /PRINTS3/PRINTnn.TXT  what the CoCo&nbsp;3 printed
 /COCO2.CFG            512 bytes of settings, written by the machine</pre>
@@ -203,8 +205,9 @@ of the machine.</p>
 <p>The FPGA reads FAT32 <i>short</i> names, so
 <code>dungeonsofdaggorath.ccc</code> would show as <code>DUNGEO~1</code>. Both
 card tools truncate to eight uppercase characters up front so the menu stays
-readable. The catalogue holds <b>128 entries</b>, and <b>a subfolder counts as
-one</b> — so folders are how you carry more than 128 files.</p>
+readable. The catalogue holds <b>127 entries</b>, and <b>a subfolder counts as
+one</b> — so folders are how you carry more than 127 files. <code>/FUJI</code> is
+not listed and costs none.</p>
 
 <div class="box stop">
   <span class="h">Never remove the card while the CoCo Nano is on</span>
@@ -315,10 +318,10 @@ yours and it is not copied — and if the card already has it, the card's copy i
 deleted. Untick an <i>(on card)</i> row and that file is deleted from the card.
 Nothing is deleted until Transfer lists every deletion and you agree.</p>
 
-<p><b>menu entries 20 / 128</b>, top right, is how many rows the machine's
-menus will have. The machine keeps one list of 128 entries; <b>a folder counts as
+<p><b>menu entries 20 / 127</b>, top right, is how many rows the machine's
+menus will have. The machine keeps one list of 127 entries; <b>a folder counts as
 one entry</b>, however much is in it, and each folder opens as a list of its own
-with its own 128. The count turns red, and the rows that would not appear are
+with its own 127. The count turns red, and the rows that would not appear are
 marked, if a card is too full — move some files into subfolders.</p>
 
 <p>Warnings appear in orange under the list: a card with no BASIC in
@@ -343,6 +346,7 @@ transfer takes a little longer.</p>
   <tr><td><b>Tapes</b></td><td><code>.cas</code> <code>.wav</code></td><td><code>/TAPES</code>. A WAV that is not 8-bit mono at a rate the machine plays is converted on the way</td></tr>
   <tr><td><b>CoCo 2 ROMs</b></td><td><code>.rom</code></td><td><code>/ROMS/COCO2</code>: the CoCo&nbsp;2 itself (below)</td></tr>
   <tr><td><b>CoCo 3 ROMs</b></td><td><code>.rom</code></td><td><code>/ROMS/COCO3</code>: the CoCo&nbsp;3 itself, its 32&nbsp;KB <code>coco3.rom</code> as <code>COCO3.ROM</code></td></tr>
+  <tr><td><b>FujiNet cartridge (F5)</b></td><td><code>.ccc</code> <code>.rom</code> <code>.bin</code></td><td><code>/FUJI</code>: only files named <code>FUJI2</code> (CoCo&nbsp;2, 16&nbsp;KB at most) and <code>FUJI3</code> (CoCo&nbsp;3, 32&nbsp;KB), as <code>.CCC</code>. <b>Update a FujiNet ROM…</b> makes them (<a class="xref" href="#s-fuji-f5"></a>)</td></tr>
   <tr><td><b>Custom ROMs</b></td><td><code>.rom</code> <code>.ccc</code></td><td><code>/CARTS</code>, as cartridges: every ROM that is not part of the machine. One put in the machine's ROM folder still ends up in <code>/CARTS</code></td></tr>
 </table>
 
@@ -445,6 +449,11 @@ address and its <b>Port</b> — 16384 unless the server says otherwise — and
 press <b>Connect</b>; your own <code>tnfsd</code> on the same PC is
 <code>127.0.0.1</code>. Public servers are read only: sending, folders and
 deletes need a server of your own.</p>
+<figure>
+  <img src="img/sdtool/tnfs.png" alt="">
+  <figcaption>The TNFS tab: your DISKS folder on the left, one folder of the
+  server on the right, and the two syncs below them.</figcaption>
+</figure>
 <table class="two">
   <tr><th>Part of the tab</th><th>What it is for</th></tr>
   <tr><td>On this computer</td><td>Every file in your DISKS folder, its folders too — <code>DISKS/TNFS</code> among them. Choose several with Ctrl or Shift</td></tr>
@@ -492,17 +501,23 @@ its own with its state in colour — green <b>Running</b>, grey <b>Stopped</b>,
 red <b>Not installed</b> — and a <b>Start</b> and a <b>Stop</b> button. The
 state is read again every few seconds. Closing the program leaves them as
 they are.</p>
-<table class="keep two">
+<table class="two">
   <tr><td><b>TNFS server</b></td><td><code>tnfsd</code>, the server the FujiNet reads disks from. The card shows the folder it serves (<code>~/FUJISD</code> as set up), how many files it holds, and this PC&#8217;s <b>address for CONFIG</b>: put that in a host slot in FujiNet&#8217;s CONFIG. <b>Stop</b> asks first: a FujiNet with a disk mounted from it loses that disk until the server starts again. <b>Start when I log in</b> starts it with your desktop. <b>Open the folder</b> shows its files</td></tr>
   <tr><td><b>CoCoAI server</b></td><td>The PC end of <b>AICHAT</b>, the CoCo&#8217;s AI chat over FujiNet: its bridge on port <b>8642</b>, and <b>Ollama</b>, which runs the model. <b>Start</b> starts Ollama if it is not running, then the bridge; <b>Stop</b> stops the bridge, and Ollama if Start started it. The card shows the <b>address for AICHAT</b> and whether Ollama runs. The <b>Model</b> dropdown picks one of Ollama&#8217;s models; chosen while it runs, the bridge restarts on it at once. <code>llama3.1:8b</code> answers better, <code>llama3.2:3b</code> about twice as fast. Its last entry, <b>Download another model…</b>, downloads another, smaller or larger, and adds it to the list</td></tr>
-  <tr><td><b>The AICHAT disk</b></td><td>Under the CoCoAI card: builds the CoCo&#8217;s side, <code>AICHAT.DSK</code>, with the <b>bridge address</b> it calls in it — this PC&#8217;s on port 8642, any other <i>host:port</i>, or none, for Pollinations over the internet. <b>Build AICHAT.DSK</b> puts it in your DISKS folder (onto the card at the next transfer) and in the TNFS server&#8217;s folder (for CONFIG); a different copy already there is kept as <code>AICHAT.DSK~</code>. On the CoCo, <code>RUN"AUTOEXEC"</code> starts it</td></tr>
+  <tr><td><b>The AICHAT disk</b></td><td>Under the CoCoAI card: builds the CoCo&#8217;s side, <code>AICHAT.DSK</code>, with the <b>bridge address</b> it calls in it — this PC&#8217;s on port 8642, any other <i>host:port</i>, or none, for Pollinations over the internet. <b>Build AICHAT.DSK</b> puts it in your DISKS folder (onto the card at the next transfer) and in the TNFS server&#8217;s folder (for CONFIG); a different copy already there is kept as <code>AICHAT.DSK~</code>. How to start it on the CoCo is in <a class="xref" href="#s-fuji-ai"></a></td></tr>
 </table>
+<figure class="detail">
+  <img src="img/sdtool/servers.png" alt="">
+  <figcaption>The Servers tab with both servers running. The address on each
+  card is what you type on the CoCo&#8217;s side: the first in CONFIG, the
+  second in the AICHAT disk.</figcaption>
+</figure>
 <p>A card that says <b>Not installed</b> has <b>Install…</b>, which sets the
 server up in your own folders, with no <code>sudo</code>, its progress in the
 log; once it is there the button is <b>Update…</b>. What each one needs, and
 setting it up step by step, are in <a class="xref" href="#s-fuji-tnfsd"></a>
 and <a class="xref" href="#s-fuji-ai"></a>. From a terminal:
-<code>coco install tnfs</code>, <code>coco install cocoai <i>folder</i></code>,
+<code>coco install tnfs</code>, <code>coco install cocoai</code>,
 <code>coco install aichat-tools</code> (lwtools, CMOC and <code>decb</code>) and
 <code>coco install firewall</code>.</p>
 <p>On the <b>TNFS</b> tab, <b>This computer</b> connects to the PC&#8217;s own TNFS
@@ -563,6 +578,7 @@ flashing its firmware alone — the card stays in.</p>
 <table class="keep two">
   <tr><th>On the card</th><th>Whose</th></tr>
   <tr><td><code>/CARTS</code> <code>/DISKS</code> <code>/TAPES</code></td><td>Both CoCos': a disk saved on one is there on the other. Each skips what it cannot use — the CoCo&nbsp;2 a 32&nbsp;KB cartridge</td></tr>
+  <tr><td><code>/FUJI</code></td><td>Both, one file each: <code>FUJI2.CCC</code> for the CoCo&nbsp;2, <code>FUJI3.CCC</code> for the CoCo&nbsp;3</td></tr>
   <tr><td><code>/ROMS/COCO2</code>, <code>COCO2.CFG</code>, <code>/PRINTS</code></td><td>The CoCo&nbsp;2's</td></tr>
   <tr><td><code>/ROMS/COCO3</code>, <code>COCO3.CFG</code>, <code>/PRINTS3</code></td><td>The CoCo&nbsp;3's</td></tr>
 </table>
@@ -586,7 +602,7 @@ CoCo keeps whatever the other CoCo's profile puts in the shared folders.</p>
   <li>Choose the card at the top. On <b>Folders</b>, point each row at your
       folder.</li>
   <li>Look at <b>On the card</b>: check there is no warning about
-      <code>/ROMS/COCO2</code>, and that the menu entries are under 128.</li>
+      <code>/ROMS/COCO2</code>, and that the menu entries are no more than 127.</li>
   <li>Press <b>Transfer all to card</b>, then <b>Eject</b>, and put the card in
       the board before switching it on.</li>
 </ol>
@@ -686,6 +702,7 @@ for the next one.</p>
   <tr><td><kbd>&larr;</kbd></td><td>In DISKS: take the disk under the bar out of its drive — or, on the DRIVE row, empty the drive that row shows</td></tr>
   <tr><td><kbd>Delete</kbd></td><td>In the menu: empty the drive the DRIVE row shows (with the menu closed it empties the drive in use instead). Twice within half a second: empty all four</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS, from anywhere — menu closed or open</td></tr>
+  <tr><td><kbd>F5</kbd></td><td>Load the FujiNet cartridge, <code>/FUJI/FUJI2.CCC</code>, and cold start on it, menu open or closed (<a class="xref" href="#s-fuji-f5"></a>). With none on the card, opens CARTS</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck — at any time, menu open or closed</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape on the deck past its last recording — at any time</td></tr>
   <tr><td><b>S2</b> tapped</td><td>Open the menu; inside it, the same as <kbd>Enter</kbd></td></tr>
@@ -1139,6 +1156,7 @@ it says otherwise, a key works whether the menu is open or closed.</p>
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS. <kbd>Super</kbd> (the Windows key) opens DISKS too</td></tr>
+  <tr><td><kbd>F5</kbd></td><td>FujiNet: load <code>/FUJI/FUJI2.CCC</code> from the card and cold start on it (<a class="xref" href="#s-fuji-f5"></a>). It replaces the program that is running; save first. With no such file, opens CARTS</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape past its last recording, ready for the next <code>CSAVE</code></td></tr>
   <tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></td><td>Mute or un-mute, volume down, volume up (<a class="xref" href="#s-sound"></a>)</td></tr>
@@ -2169,7 +2187,7 @@ part lists.</p>
 <table class="keep two">
   <tr><td><b>The ROM</b></td><td>One 32&nbsp;KB CoCo&nbsp;3 ROM, <code>/ROMS/COCO3/COCO3.ROM</code>, in place of the CoCo&nbsp;2's two BASIC halves. Disk BASIC is the CoCo&nbsp;2's 8&nbsp;KB <code>DISK11.ROM</code> beside it, which the CoCo&nbsp;3 patches into Disk BASIC 2.1 itself (<a class="xref" href="#s-c3-roms"></a>)</td></tr>
   <tr><td><b>Settings</b></td><td>Kept in <code>COCO3.CFG</code>. <b>MONITOR</b> (RGB or composite colours) takes the place of the VDG setting, and <b>MEMORY</b> (512K or 2&nbsp;MB) is new (<a class="xref" href="#s-c3-settings"></a>)</td></tr>
-  <tr><td><b>Keys</b></td><td>The CoCo&nbsp;3 has F1, F2, CTRL and ALT keys of its own; F1–F3 stay the menu's shortcuts, so the CoCo&nbsp;3's F1 and F2 are on <kbd>F5</kbd> and <kbd>F6</kbd> (<a class="xref" href="#s-c3-keys"></a>)</td></tr>
+  <tr><td><b>Keys</b></td><td>The CoCo&nbsp;3 has F1, F2, CTRL and ALT keys of its own; F1–F3 stay the menu's shortcuts and <kbd>F5</kbd> loads FujiNet, so the CoCo&nbsp;3's F1 and F2 are on <kbd>F7</kbd> and <kbd>F6</kbd> (<a class="xref" href="#s-c3-keys"></a>)</td></tr>
   <tr><td><b>Cartridges</b></td><td>Up to <b>32&nbsp;KB</b> — RAMPAGE, RAD Warrior, GFL Championship Football II — and the bank-switched 32&nbsp;KB kind such as Mind Roll. A cartridge made for both machines finds a CoCo&nbsp;3 and runs its CoCo&nbsp;3 side (<a class="xref" href="#s-c3-carts"></a>)</td></tr>
   <tr><td><b>Joysticks</b></td><td>Two buttons on each stick, as a CoCo&nbsp;3 reads them (<a class="xref" href="#s-c3-joy"></a>)</td></tr>
   <tr><td><b>CoCo&nbsp;2 graphics</b></td><td>As on a real CoCo&nbsp;3, the old graphics modes take their rows from the SAM's settings and their pixels from the VDG's, so games that set the two differently — Megabug, Popcorn, Chess — show the picture they drew (until build 20261116.09b the bottom half was garbled)</td></tr>
@@ -2194,7 +2212,8 @@ itself on the home page and says so.</p>
   <tr><th>Key</th><th>On the CoCo&nbsp;3</th></tr>
   <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
   <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, PRINTS — the same shortcuts as on the CoCo&nbsp;2 (<a class="xref" href="#s-menu-prints"></a>). <kbd>Super</kbd> opens DISKS too. In the 6309 edition, which has no printer, <kbd>F4</kbd> is SETTINGS</td></tr>
-  <tr><td><kbd>F5</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b> In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
+  <tr><td><kbd>F5</kbd></td><td>FujiNet: load <code>/FUJI/FUJI3.CCC</code> from the card and cold start on it (<a class="xref" href="#s-fuji-f5"></a>). With no such file, opens CARTS</td></tr>
+  <tr><td><kbd>F7</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b> F1 was on F5 before firmware 20261225. In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd></td><td>The CoCo&nbsp;3's CTRL and ALT (left Alt; AltGr is left to type symbols)</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Wind the tape on past its last recording, at any time</td></tr>
   <tr><td><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></td><td>Mute, volume down, volume up</td></tr>
@@ -2296,7 +2315,7 @@ and the firmware brings those two bits out to the DevKitC. So FujiNet's
 firmware runs unchanged, and so does the CoCo software made for it.</p>
 <table class="keep two">
   <tr><td><b>The firmware</b></td><td>Each machine has a <b>FujiNet edition</b>, a separate bitstream beside the standard one (<code>make fujinet</code> in <code>coco2/</code> or <code>coco3/</code>). The standard firmware leaves the two pins unused, so a DevKitC on the board sits idle there</td></tr>
-  <tr><td><b>The DOS</b></td><td><b>FujiDOS</b>: HDB-DOS with FujiNet's commands, one serial ROM for each machine. It is 16&nbsp;KB, so it is loaded as a cartridge from CARTS (<a class="xref" href="#s-cartload"></a>)</td></tr>
+  <tr><td><b>The DOS</b></td><td><b>FujiDOS</b>: HDB-DOS with FujiNet's commands, one serial ROM for each machine. It is 16&nbsp;KB, so it is loaded as a cartridge: with <kbd>F5</kbd>, from the card's <code>/FUJI</code> folder (<a class="xref" href="#s-fuji-f5"></a>), or from CARTS like any other (<a class="xref" href="#s-cartload"></a>)</td></tr>
   <tr><td><b>The speed</b></td><td>57,600 baud on the CoCo&nbsp;2 and 115,200 on the CoCo&nbsp;3. The DevKitC learns which from jumper <b>JP1</b> (<b>COCO2</b> or <b>COCO3</b>), and reads it only when it starts</td></tr>
   <tr><td><b>The printer</b></td><td>The FujiNet edition has no virtual printer: PA1 carries DriveWire, and the printer's decoder would file it as print jobs. <code>FPRINT ON</code> sends <code>LLIST</code> and <code>PRINT #-2</code> to FujiNet's own printer, which you collect from its web page</td></tr>
   <tr><td><b>Power</b></td><td>From the board's 5&nbsp;V, through diode D1. Its micro-USB is for flashing and its console only, and the case has no window for it</td></tr>
@@ -2333,19 +2352,58 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   <li><b>Put FujiDOS on the card.</b> Get the serial ROM for the machine,
       <code>fujidos-bitbanger-coco2</code> or <code>-coco3</code>, from the
       fujidos-coco project's releases (not the Becker-port
-      <code>fujidos.rom</code>), and put it in your CARTS folder. On the CoCo&nbsp;2,
-      use the patched build from <code>apps/fujidos</code> instead, so that
-      programs that set double speed can still load
-      (<code>apps/fujidos/README.md</code>). The SD card
-      program copies it to <code>/CARTS</code>, as a <code>.CCC</code>.</li>
-  <li><b>Start it.</b> Pick FujiDOS in <b>CARTS</b>, then <b>hold the reset
-      button</b> (<kbd>Pause</kbd>, or <kbd>F5</kbd> in the emulator) for a
-      cold start, so that Disk BASIC finds the new DOS. The banner ends
-      <code>FUJI-DOS 1.2 DW3 COCO 2</code> (or <code>COCO 3</code>).</li>
+      <code>fujidos.rom</code>). In the SD card program, on <b>Folders</b>,
+      press <b>Update a FujiNet ROM…</b> and choose it, then transfer: it
+      goes to the card as <code>/FUJI/FUJI2.CCC</code> or
+      <code>FUJI3.CCC</code> (<a class="xref" href="#s-fuji-f5"></a>).</li>
+  <li><b>Start it.</b> Press <kbd>F5</kbd>. The machine cold starts on
+      FujiDOS; the banner ends <code>FUJI-DOS 1.2 DW3 COCO 2 NANO</code>
+      (or <code>COCO 3</code>).</li>
   <li><b>WiFi</b>, the first time: FujiNet opens a WiFi network of its own
       for setup. Join it from a phone and give it your WiFi's name and
       password. After that it joins your network by itself.</li>
 </ol>
+
+<h3 class="sec" id="s-fuji-f5">F5: FujiNet in one key</h3>
+<p><kbd>F5</kbd> loads the FujiNet cartridge straight from the SD card's
+<code>/FUJI</code> folder and cold starts the machine on it, with no menu and
+no reset to hold. Each machine has a file of its own, and the name must be
+exactly this:</p>
+<table class="keep two">
+  <tr><th>Machine</th><th>What F5 loads</th></tr>
+  <tr><td><b>CoCo&nbsp;2</b></td><td><code>/FUJI/FUJI2.CCC</code>, 16&nbsp;KB at most</td></tr>
+  <tr><td><b>CoCo&nbsp;3</b></td><td><code>/FUJI/FUJI3.CCC</code>, 32&nbsp;KB at most</td></tr>
+</table>
+<p>F5 replaces whatever is running, as loading any cartridge does, so save
+first. It does nothing in the first two seconds after power-on or a reset. If
+the file is not on the card it opens <b>CARTS</b> instead. <code>/FUJI</code>
+is not shown in the menus. <b>HARD RESET</b> (<kbd>Pause</kbd> twice) takes the
+cartridge out again. F5 needs firmware 20261225 or later; the keyboard Pico's
+firmware does not change.</p>
+
+<h4>Update a FujiNet ROM for the CoCo Nano</h4>
+<p>The FujiNet on the CoCo Nano has no SD card of its own, so its cartridge
+comes from the CoCo Nano's card, and it has to be one that works with the board.
+In the SD card program, <b>Folders</b>, check that <b>for the board's
+firmware</b> names the edition you flashed, then press <b>Update a FujiNet
+ROM…</b> and choose the <code>.rom</code> or <code>.ccc</code> you have. From a
+terminal it is <code>coco fuji --regular FILE</code>, or <code>--fast</code> for
+FujiNet Fast. The program recognises the ROM by its
+contents and puts it in your FUJI folder under the right name. The file you
+chose is not changed, and a <code>FUJI2.CCC</code> already there is kept as
+<code>FUJI2.CCC~</code>. The next transfer puts it on the card.</p>
+<table class="keep three">
+  <tr><th>The ROM you choose</th><th>For the FujiNet edition</th><th>For FujiNet Fast</th></tr>
+  <tr><td>The regular FujiNet's ROM, HDB-DOS 1.5: <code>hdbdw3cc2.rom</code></td><td><code>FUJI2.CCC</code>, with the CoCo Nano's fix, so programs that set double speed can still load</td><td><code>FUJI2.CCC</code>, moved to the Becker port</td></tr>
+  <tr><td>The same for the CoCo&nbsp;3: <code>hdbdw3cc3.rom</code></td><td><code>FUJI3.CCC</code>, as it is</td><td><code>FUJI3.CCC</code>, moved to the Becker port</td></tr>
+  <tr><td>FujiDOS 1.2, <code>fujidos-bitbanger-coco2</code></td><td><code>FUJI2.CCC</code>, with the same fix</td><td><code>FUJI2.CCC</code>, moved to the Becker port</td></tr>
+  <tr><td>FujiDOS 1.2, <code>fujidos-bitbanger-coco3</code></td><td><code>FUJI3.CCC</code>, as it is</td><td><code>FUJI3.CCC</code>, moved to the Becker port</td></tr>
+  <tr><td>Anything else, a CoCo&nbsp;1 ROM or another version among them</td><td colspan="2">Not changed, and the program says why. To use it as it is, name it <code>FUJI2.CCC</code> or <code>FUJI3.CCC</code> yourself</td></tr>
+</table>
+<p>Both DOSes boot CONFIG and use the disks it mounts. HDB-DOS is plain
+DriveWire; FujiDOS adds FujiNet's own commands. A ROM for the wrong edition
+does no harm, but every disk command gives <code>?IO ERROR</code>: choose the
+right edition, update the released ROM again, and transfer.</p>
 
 <h3 class="sec" id="s-fuji-config">CONFIG: FujiNet's own menu</h3>
 <figure class="screen">
@@ -2397,6 +2455,14 @@ your network.</p>
       <code>DIR</code> lists the disk, and <code>RUN"…"</code> and
       <code>LOADM"…"</code> work on it as on any disk.</li>
 </ol>
+<div class="box">
+  <span class="h">Whose drives: the FujiNet&#8217;s or the card&#8217;s</span>
+  <p>With FujiDOS or HDB-DOS running, drives 0 to 3 are the disks mounted in
+  <b>CONFIG</b>, so a disk chosen in the menu&#8217;s DISKS page does not show in
+  <code>DIR</code>. Type <code>DRIVE OFF</code> to give the four drives to the
+  card&#8217;s disks, and <code>DRIVE ON</code> to give them back to the
+  FujiNet.</p>
+</div>
 <p>A disk mounted this way stays on the server. <code>BACKUP #0 TO #1</code>
 copies the one in drive 0 to FujiNet's own storage and mounts the copy in
 drive 1. For a copy on the CoCo Nano's card, which the machine's own drives
@@ -2410,6 +2476,12 @@ disks the CoCo saved to (<a class="xref" href="#s-sd-tnfs"></a>).</p>
 other people's disks. A server of your own, on a PC on the same network,
 serves <b>your</b> disks, and lets the CoCo write to them. The SD card program
 installs one, runs it, and fills it.</p>
+<p>The server, <code>tnfsd</code>, shares one folder of the PC,
+<code>~/FUJISD</code>. What you put in that folder is what CONFIG lists; there is
+nothing to convert or register. You do not need one to use a FujiNet, or for
+disks you keep on the SD card. It is worth having when you want your disks on the
+network, where a new one is there as soon as it is copied in and what the CoCo
+saves is on the PC at once.</p>
 
 <h4>What it needs</h4>
 <table class="two">
@@ -2454,13 +2526,54 @@ FujiNet with a disk mounted from the server loses it until the server starts
 again. The emulator's FujiNet-PC uses the same server, as host
 <code>127.0.0.1</code> (<a class="xref" href="#s-fuji-emu"></a>).</p>
 
+<h4>Trying it, from the PC to the CoCo</h4>
+<ol>
+  <li>On the PC, <b>TNFS</b> tab: press <b>This computer</b>, choose a disk of
+      yours on the left, and press <b>Send to server →</b>. It appears on the
+      right.</li>
+  <li>On the CoCo, type <code>CONFIG</code>, pick the host slot you gave the
+      server and press <kbd>Enter</kbd>. The same disk is in the list.</li>
+  <li><kbd>Enter</kbd> on it, pick drive slot 0, the CoCo's drive 0,
+      and press <kbd>W</kbd> to be able to save to it.</li>
+  <li><kbd>Break</kbd> twice, and at <code>OK</code> type <code>DIR</code>.</li>
+  <li>Save a small program: <code>10 PRINT "HELLO"</code>, then
+      <code>SAVE"HELLO"</code>. The disk's file in <code>~/FUJISD</code> now holds
+      it.</li>
+</ol>
+
+<h4>Looking after it</h4>
+<table class="keep two">
+  <tr><td><b>Copies</b></td><td>The disks are ordinary files, so copying <code>~/FUJISD</code> somewhere else backs them all up. Mount a disk read only, with <kbd>Enter</kbd>, when you do not mean to change it</td></tr>
+  <tr><td><b>One writer at a time</b></td><td>Do not replace a disk on the PC, or mount it with <kbd>W</kbd> on two CoCos, while a CoCo has it mounted: each may overwrite the other's changes</td></tr>
+  <tr><td><b>If the address changes</b></td><td>The router may give the PC another address one day, and the host slot then finds nothing. Type the new one from the card into the slot, or have the router always give the PC the same address</td></tr>
+  <tr><td><b>Logging out</b></td><td>It runs while you are logged in to the PC. With <b>Start when I log in</b> ticked it comes back at the next login</td></tr>
+</table>
+<div class="box warn">
+  <span class="h">For your own network only</span>
+  <p>TNFS has no password. Anyone on your network can read, change and delete
+  what is in <code>~/FUJISD</code>, so keep only CoCo disks there, and do not
+  forward port 16384 to the internet in your router.</p>
+</div>
+
 <h3 class="sec" id="s-fuji-ai">CoCoAI: an AI chat on the CoCo</h3>
 <p><b>AICHAT</b> is a CoCo program, on its own disk, that asks an AI a
 question and shows the answer as it is written, on a 42×24 hi-res text screen
 with true lowercase. It remembers the last few exchanges, so a follow-up
 question works. The CoCo asks through FujiNet; the AI runs on a PC of yours,
 in <b>Ollama</b>, behind a small bridge program, the <b>CoCoAI server</b>.
-It costs nothing, needs no account or key, and has no limit.</p>
+It costs nothing, needs no account or key, and does not limit how often you
+ask. Your questions and the answers stay on your own network.</p>
+<figure class="screen">
+  <img src="img/fujinet/aichat.png" alt="">
+  <figcaption>AICHAT on the CoCo&nbsp;2, answered by <code>llama3.2:3b</code> on
+  the PC. The line under the title says which bridge it calls.</figcaption>
+</figure>
+<p>There are three pieces, and all three are needed:</p>
+<table class="keep two">
+  <tr><td><b>AICHAT.DSK</b></td><td>On the CoCo: the program you type to. It has the PC's address built into it</td></tr>
+  <tr><td><b>The bridge</b></td><td>On the PC, port 8642: takes the question from the FujiNet, and hands back the answer in pieces the CoCo can take</td></tr>
+  <tr><td><b>Ollama and a model</b></td><td>On the PC: the AI itself. The Servers tab starts and stops it with the bridge</td></tr>
+</table>
 <pre><code>CoCo --DriveWire--> FujiNet --WiFi, HTTP--> the bridge, port 8642 --> Ollama, the model</code></pre>
 <p>No single request waits for the whole answer, because FujiNet gives up on
 one after about 15&nbsp;s: the CoCo sends the question, gets a job number back
@@ -2471,7 +2584,7 @@ So a slow model works too, only slowly.</p>
 <table class="two">
   <tr><th>Needed</th><th>Why</th></tr>
   <tr><td><b>On the CoCo</b>: FujiNet working, on WiFi, with FujiDOS (<a class="xref" href="#s-fuji-setup"></a>) — the bit-banger or FujiNet Fast; 32&nbsp;KB or more; Disk Extended Color BASIC</td><td>AICHAT talks to FujiNet through the DOS's DriveWire routines, so either line works</td></tr>
-  <tr><td><b>The cocoai project</b>, a folder with <code>bridge/aichat_bridge.py</code> in it</td><td>The bridge and AICHAT's source. It is not part of this repository: Install… asks where yours is</td></tr>
+  <tr><td><b>The cocoai project</b></td><td>The bridge and AICHAT's source. It comes with the CoCo Nano program, in the repository's <code>cocoai</code> folder: there is nothing to fetch</td></tr>
   <tr><td>A Linux PC on the same network, x86-64 or ARM64, with Python&nbsp;3 (<code>python3-venv</code> if the bridge lists packages)</td><td>The bridge is a Python program; Ollama runs the model</td></tr>
   <tr><td><b>Disk space and memory</b> for the model: 1.3&nbsp;GB for <code>llama3.2:1b</code>, 2.0&nbsp;GB for <code>llama3.2:3b</code>, 4.9&nbsp;GB for <code>llama3.1:8b</code>, and at least that much free memory while it answers</td><td>The model is loaded into memory to answer. No graphics card is needed: it runs on the CPU</td></tr>
   <tr><td><b>TCP port 8642</b> let in by the PC's firewall, from the local network</td><td>The port FujiNet calls the bridge on. Install… and Update… open it, as for TNFS</td></tr>
@@ -2482,14 +2595,15 @@ So a slow model works too, only slowly.</p>
 <h4>Setting it up</h4>
 <ol>
   <li><b>Install it.</b> On the <b>Servers</b> tab, the CoCoAI server's card
-      says <b>Not installed</b>; press <b>Install…</b> and choose the cocoai
-      project's folder. It is copied to <code>~/cocoai</code> (one there
+      says <b>Not installed</b>; press <b>Install…</b>, choose a model and
+      press <b>Install</b>. The cocoai folder that comes with the program is
+      already filled in. It is copied to <code>~/cocoai</code> (one there
       already is kept as <code>~/cocoai.old-<i>date</i></code>), the bridge's
       Python packages go in <code>~/cocoai/.venv</code>, Ollama is downloaded
       into <code>~/.local/ollama</code> if there is none, the model is pulled,
       lwtools, CMOC and <code>decb</code> are built if they are missing, the
       server starts, and the firewall is opened for port 8642. From a terminal:
-      <code>coco install cocoai <i>folder</i> --model llama3.2:3b</code>.
+      <code>coco install cocoai --model llama3.2:3b</code>.
       Several gigabytes come down, so the first install takes a while.</li>
   <li><b>Pick a model</b> in the card's <b>Model</b> list. <code>llama3.1:8b</code>
       answers best; <code>llama3.2:3b</code> about twice as fast.
@@ -2508,11 +2622,24 @@ So a slow model works too, only slowly.</p>
       the PC's address changes.</li>
   <li><b>Start it</b> on the card, if it is not running: green
       <b>Running</b>, with Ollama's state and the <b>address for AICHAT</b>.</li>
-  <li><b>On the CoCo</b>, with FujiDOS: mount <code>AICHAT.DSK</code> in
-      drive&nbsp;0 from your TNFS server in CONFIG, or choose it from DISKS on
-      the card. Then <code>RUN"AUTOEXEC"</code>, or
-      <code>LOADM"AICHAT":EXEC</code>.</li>
+  <li><b>On the CoCo</b>, with FujiDOS running (<kbd>F5</kbd>), start the disk
+      one of two ways:
+      <ul>
+        <li><b>From your TNFS server.</b> In CONFIG, mount
+            <code>AICHAT.DSK</code> in drive slot 0, the CoCo's drive 0, and
+            leave with <kbd>Break</kbd>. The CoCo starts again and AICHAT comes
+            up by itself.</li>
+        <li><b>From the SD card.</b> Put <code>AICHAT</code> in drive 0 on the
+            menu's DISKS page, then type <code>DRIVE OFF</code> and
+            <code>RUN"AUTOEXEC"</code>. Without <code>DRIVE OFF</code> the CoCo
+            looks for it on the FujiNet.</li>
+      </ul>
+      <code>RUN"AUTOEXEC"</code>, or <code>LOADM"AICHAT":EXEC</code>, starts it
+      again after you quit.</li>
 </ol>
+<p>After that, the PC's side is one button. The CoCoAI server does not start by
+itself when you log in: after the PC has been restarted, press <b>Start</b> on its
+card before you use AICHAT.</p>
 
 <h4>Using AICHAT</h4>
 <table class="keep keys">
@@ -2525,8 +2652,16 @@ So a slow model works too, only slowly.</p>
   <tr><td><b>BREAK</b> (<kbd>Esc</kbd>)</td><td>Cancel a question; at the prompt, quit. At <code>-- more --</code>, skip the rest of a long answer</td></tr>
   <tr><td><code>/new</code></td><td>Forget the conversation</td></tr>
   <tr><td><code>/host <i>ip</i>:<i>port</i></code></td><td>Use a bridge at another address, until you quit; <code>/host</code> alone shows the one in use</td></tr>
-  <tr><td><code>/help</code>, <code>/quit</code></td><td></td></tr>
+  <tr><td><code>/help</code></td><td>Show the keys, and the bridge in use</td></tr>
+  <tr><td><code>/quit</code></td><td>Back to BASIC</td></tr>
 </table>
+<p>Type a question, up to 200 characters, and press <kbd>Enter</kbd>. A spinner
+turns until the first words arrive, and an answer longer than the screen stops at
+<code>-- more --</code> for a key. To go on with the subject, just ask:
+<i>how fast is it clocked?</i> is understood from the question before. Use
+<code>/new</code> when you change the subject, so that old answers do not
+steer the new ones. An answer stops at 600 tokens, some 450 words: ask it to
+go on for the rest.</p>
 <p>The first question after the server starts waits 15 to 25&nbsp;s while the
 model loads; after that text starts in about 2&nbsp;s, and a 200-word answer
 takes about 45&nbsp;s with <code>llama3.1:8b</code> on the desktop CPU it was tried on. Ollama
@@ -2542,10 +2677,21 @@ model can still make things up.</p>
   about one answer every 45&nbsp;s from one address; asked sooner, it answers
   <i>Free anonymous limit reached</i>.</p>
 </div>
-<p>If AICHAT cannot reach the bridge: the CoCoAI card must say
-<b>Running</b>, the disk must have been built for the PC's current address,
-and the PC's firewall must let TCP 8642 in. <code>/host</code> on the CoCo
-shows the address it is calling.</p>
+<h4>What AICHAT says when something is wrong</h4>
+<table class="keep two">
+  <tr><th>On the CoCo</th><th>What to do</th></tr>
+  <tr><td><code>Can't reach the bridge at …</code></td><td>On the Servers tab the CoCoAI card must say <b>Running</b>. Compare the address in the message with the card's <b>address for AICHAT</b>: if the PC's has changed, type <code>/host</code> and the new one, and build the disk again. A <b>Firewall</b> row on the card means port 8642 is shut: press <b>Update…</b>, or run <code>coco install firewall</code></td></tr>
+  <tr><td><code>[Bridge: cannot reach Ollama …]</code></td><td>The bridge runs but Ollama has stopped: <b>Stop</b>, then <b>Start</b></td></tr>
+  <tr><td><code>[Bridge: Ollama error: …]</code></td><td>Usually the model: it is not downloaded, or the PC has too little free memory for it. Pick a smaller one in <b>Model</b></td></tr>
+  <tr><td><code>Bridge lost the answer (restarted?)</code></td><td>The bridge was restarted, as choosing another model does. <kbd>↑</kbd> and <kbd>Enter</kbd> ask again</td></tr>
+  <tr><td><code>FujiNet can't reach the internet</code></td><td>The FujiNet is not on WiFi: check its settings in CONFIG</td></tr>
+  <tr><td><code>FujiNet did not answer</code>, or <code>FujiNet not responding</code></td><td>The FujiNet is off, or the cartridge is for the other edition (<a class="xref" href="#s-fuji-f5"></a>)</td></tr>
+  <tr><td>The answer is slow to start</td><td>The model is loading, or it is large for the PC: try <code>llama3.2:3b</code> or <code>llama3.2:1b</code></td></tr>
+</table>
+<p>The bridge has no password either: anyone on your network can use it, so do
+not forward port 8642 to the internet. AICHAT has been run in the emulator, with
+the bridge and a model on the same PC; it has not been recorded working on the
+board yet.</p>
 
 <h3 class="sec" id="s-fuji-emu">FujiNet in the emulator</h3>
 <p>The CoCo Nano Emulator (<code>coco2/emu</code>) does what the FujiNet
@@ -2559,11 +2705,13 @@ the PC), the clock, network files and its web page.</p>
 <p><b>The easy way is the SD card program's Emulator tab</b>, under
 <b>FujiNet</b>: <b>Build FujiNet-PC</b> once, <b>Get
 FujiDOS</b> once (it puts <code>FUJIDOS2.CCC</code> and <code>FUJIDOS3.CCC</code>
-in your CARTS folder), tick <b>FujiNet on</b> and start the machine. The tab
+in your CARTS folder, and <code>FUJI2.CCC</code> and <code>FUJI3.CCC</code> in
+your FUJI folder for the board, if they are not there), tick <b>FujiNet on</b> and start the machine. The tab
 starts FujiNet-PC with the emulator and stops it afterwards; <b>Web page</b>
 opens FujiNet-PC's page. From a terminal, <code>coco emu --fujinet</code> does
-the same. Then pick FujiDOS in CARTS and hold <kbd>F5</kbd>. By hand, the steps
-are these:</p>
+the same. Then pick FujiDOS in CARTS and hold <kbd>F5</kbd>. <b>In the
+emulator F5 is the reset button</b>, not the board's FujiNet key, and
+<code>/FUJI</code> is not used. By hand, the steps are these:</p>
 <ol>
   <li><b>Build FujiNet-PC</b> for the CoCo from FujiNet's source, once:
       <code>coco2/emu/build_fujinet.sh</code> fetches it and builds it into
@@ -2606,7 +2754,7 @@ DevKitC. Nothing on the board changes, and JP1 does nothing in this mode.
 <table class="keep two">
   <tr><td><b>The firmware</b></td><td>The <b>FujiNet Fast edition</b> of each machine: <b>Flash Nano…</b> in the SD card program offers it, or <code>make fujifast</code>, then <code>make flash-fujifast</code>. Its zips are <code>coco2nano-fujifast-firmware-…</code> and <code>coco3nano-…</code>. The virtual printer stays</td></tr>
   <tr><td><b>The DevKitC</b></td><td>FujiNet patched for the Becker port (<code>esp32/fujinet-fast</code>: <code>./build.sh</code>, then flashed as its README says), with the board <b>unpowered</b> and the case open</td></tr>
-  <tr><td><b>The DOS</b></td><td>FujiDOS&#8217;s Becker build in CARTS: <code>FUJIDOSB2.CCC</code> on the CoCo&nbsp;2, which signs on as <b>FUJI-DOS 1.2 BECKER COCO 2 NANO</b>; <code>FUJIDOSB.CCC</code> on the CoCo&nbsp;3. Both from <code>apps/fujidos/build.sh</code></td></tr>
+  <tr><td><b>The DOS</b></td><td>FujiDOS&#8217;s Becker build: <code>FUJIDOSB2.CCC</code> for the CoCo&nbsp;2, which signs on as <b>FUJI-DOS 1.2 BECKER COCO 2 NANO</b>; <code>FUJIDOSB.CCC</code> for the CoCo&nbsp;3. Both from <code>apps/fujidos/build.sh</code>; <b>Update a FujiNet ROM…</b> makes them F5's cartridge (<a class="xref" href="#s-fuji-f5"></a>)</td></tr>
   <tr><td><b>In the emulator</b></td><td><code>coconano-emu --coco2 --nanolink</code> gives the CoCo&nbsp;2 the same Becker port, to FujiNet-PC on <code>localhost:65504</code>, paced as on the board</td></tr>
 </table>
 <p>In the emulator, with the same FujiNet-PC and the same disk, a
@@ -2707,9 +2855,13 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>The board browns out when the keyboard is plugged in</b></td><td>A keyboard may ask for 500 mA by specification, though most want 20–100 mA. Suspect the keyboard first</td></tr>
   <tr><td><b><code>LLIST</code> runs, but no <code>PRINTnn.TXT</code> appears</b></td><td>The card has no <code>/PRINTS</code> folder (<code>/PRINTS3</code> on the CoCo&nbsp;3), so the printer goes nowhere. Any transfer with the SD card program makes one; or make it yourself. Also check that the card is not full: a job needs 128 KB of free space in one piece — <a class="xref" href="#s-printer"></a></td></tr>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
-  <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Picking a cartridge gives a warm reset, and Disk BASIC looks for a DOS only on a cold start. Hold the reset button — <a class="xref" href="#s-fuji-setup"></a></td></tr>
-  <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the patched FujiDOS that <code>apps/fujidos/build.sh</code> builds, which keeps the program's speed and does each transfer at normal speed. Put its <code>FUJIDOS2.CCC</code> in CARTS in place of the release's. Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
-  <tr><td><b>CONFIG cannot list this PC&#8217;s TNFS host</b></td><td>Its TNFS server is stopped: the SD card program&#8217;s <b>Servers</b> tab says so, and <b>Start</b> starts it. The host slot needs the address that tab shows, not <code>localhost</code>, and a firewall on the PC must let UDP 16384 in — <a class="xref" href="#s-sd-servers"></a></td></tr>
+  <tr><td><b><kbd>F5</kbd> opens CARTS instead of loading FujiNet</b></td><td>The card has no <code>/FUJI/FUJI2.CCC</code> (<code>FUJI3.CCC</code> on the CoCo&nbsp;3), or the name is not exactly that — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b><kbd>F5</kbd> starts FujiDOS, but it finds no FujiNet</b></td><td>The cartridge is for the other edition: a serial (DW3) ROM needs the FujiNet edition, a Becker one FujiNet Fast. The banner says which it is — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b>FujiDOS's banner does not appear after picking it in CARTS</b></td><td>Disk BASIC looks for a DOS only on a cold start: hold the reset button. Or use <kbd>F5</kbd>, which cold starts by itself — <a class="xref" href="#s-fuji-f5"></a></td></tr>
+  <tr><td><b><code>?IO ERROR</code> from a FujiNet disk on the CoCo&nbsp;2, after which the disk seems gone</b></td><td>The program turned on double speed with <code>POKE 65497,0</code> (CHOMP's loader does), and FujiDOS 1.2 slows the CPU for its serial line only on a CoCo&nbsp;3. Use the fixed one, which keeps the program's speed and does each transfer at normal speed: <b>Update a FujiNet ROM…</b> in the SD card program makes it from the released ROM (<a class="xref" href="#s-fuji-f5"></a>). Until then, <code>POKE 65496,0</code> or a reset brings the disk back. Disks from the SD card are not affected</td></tr>
+  <tr><td><b>CONFIG cannot list this PC&#8217;s TNFS host</b></td><td>Its TNFS server is stopped: the SD card program&#8217;s <b>Servers</b> tab says so, and <b>Start</b> starts it. The host slot needs the address that tab shows, not <code>localhost</code>, and a firewall on the PC must let UDP 16384 in — <a class="xref" href="#s-fuji-tnfsd"></a></td></tr>
+  <tr><td><b>With FujiDOS, <code>DIR</code> does not show the disk chosen on the DISKS page</b></td><td>The drives are the FujiNet&#8217;s. <code>DRIVE OFF</code> gives them to the card&#8217;s disks — <a class="xref" href="#s-fuji-tnfs"></a></td></tr>
+  <tr><td><b>AICHAT cannot reach the bridge</b></td><td>The CoCoAI server is stopped, which it is after the PC restarts, or the PC&#8217;s address has changed since the disk was built — <a class="xref" href="#s-fuji-ai"></a></td></tr>
   <tr><td><b>Emulator: SETTINGS › FUJINET says <code>NO SERVER</code></b></td><td>FujiNet-PC is not running, or is on another port or machine: give <code>--fujinet=HOST:PORT</code> — <a class="xref" href="#s-fuji-emu"></a></td></tr>
   <tr><td><b>Settings do not survive a power cycle</b></td><td>The machine creates <code>COCO2.CFG</code> if it is missing, so suspect a write-protected or full card</td></tr>
 </table>

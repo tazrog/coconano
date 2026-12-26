@@ -34,6 +34,7 @@ import subprocess
 import time
 import urllib.request
 
+import fujirom
 import sdcore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +47,7 @@ FNPC_BUILD = os.path.join(EMU_DIR, "build_fujinet.sh")
 FNPC_LOG = os.path.join(os.path.expanduser("~"), ".cache", "coconano", "fujinet-pc.log")
 SERVER = "localhost:65504"                # FujiNet-PC's CoCo build: its Becker port
 FUJIDOS_REPO = "RichStephens/fujidos-coco"
+# (and in FUJI, updated and named for the board's F5 key: fujirom.py)
 FUJIDOS = {"coco2": "FUJIDOS2.CCC", "coco3": "FUJIDOS3.CCC"}   # in CARTS
 
 
@@ -300,10 +302,12 @@ def has_fujidos(carts):
     return found
 
 
-def get_fujidos(carts, log=print):
+def get_fujidos(carts, log=print, fuji="", edition=None):
     """FujiDOS's serial-port (bit-banger) ROMs for the CoCo 2 and the CoCo 3,
     from the newest fujidos-coco release on GitHub, into the CARTS folder as
-    FUJIDOS2.CCC and FUJIDOS3.CCC -> the files written."""
+    FUJIDOS2.CCC and FUJIDOS3.CCC -> the files written.  With a FUJI folder,
+    also into that as FUJI2.CCC and FUJI3.CCC, ready for the board's F5 key,
+    where there are none yet (one there may be for another edition)."""
     req = urllib.request.Request(f"https://api.github.com/repos/{FUJIDOS_REPO}/releases/latest",
                                  headers={"Accept": "application/vnd.github+json",
                                           "User-Agent": "coconano-sdcard"})
@@ -331,4 +335,10 @@ def get_fujidos(carts, log=print):
             f.write(data)
         log(f"  {asset['name']} -> {dest}")
         wrote.append(dest)
+        if fuji:
+            try:
+                fujirom.update(dest, fuji, log=lambda t: log("  " + t),
+                               replace=False, edition=edition)
+            except (OSError, ValueError) as e:
+                log(f"  not put in {fuji} for F5: {e}")
     return wrote

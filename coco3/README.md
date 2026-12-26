@@ -46,7 +46,7 @@ it, how to use it, and how it is put together.
 | ROM | **not in the bitstream**: the 32 KB ROM is loaded from `/ROMS` at every power-up |
 | HDMI | 720x480p59.94 or 720x576p50 with 48 kHz audio; or plain DVI 640x480 for a computer monitor |
 | Analogue audio | a 1-bit sigma-delta output on pin 86 for a headphone jack |
-| Keyboard | a USB keyboard through a Raspberry Pi Pico, PC layout (the symbol printed on the key); ALT and CTRL are the CoCo 3's own, and F5/F6 its F1/F2 |
+| Keyboard | a USB keyboard through a Raspberry Pi Pico, PC layout (the symbol printed on the key); ALT and CTRL are the CoCo 3's own, and F7/F6 its F1/F2 |
 | Joysticks | real 6-pin DIN sticks through an MCP3008, or USB gamepads through the Pico; **two buttons each**, as a CoCo 3 reads them |
 | Cartridges | 8, 16 or 32 KB images, autostarting as on the real machine |
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
@@ -257,13 +257,14 @@ program with its CoCo 3 profile):
 /DISKS/*.DSK          RS-DOS disk images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
 /ROMS/COCO3/*.ROM *.BIN  the machine: the 32 KB CoCo 3 ROM and a disk ROM
+/FUJI/FUJI3.CCC       the FujiNet cartridge F5 loads; not listed in the menus
 /COCO3.CFG            the settings and what is in the drives, 512 bytes
 ```
 
 - The FPGA reads FAT32 **short names**: eight characters and an extension.
 - **Folders** inside `/CARTS`, `/DISKS` and `/TAPES` open in the menu, two
   levels deep. Folders are made on a PC.
-- **128 entries** a list. A folder is one entry, and has 128 of its own.
+- **127 entries** a list. A folder is one entry, and has 127 of its own.
 - Cartridges left loose in the root are listed with `/CARTS`.
 - **One card serves both machines.** A CoCo 2 keeps its 16 KB BASIC and
   `COCO2.CFG` beside these; this core never takes a file under 32 KB for its
@@ -348,7 +349,8 @@ BASIC never land in it.
 | **F1** | CARTS |
 | **F2** or **Super** | DISKS |
 | **F3** | TAPES |
-| **F5, F6, Ctrl, Alt** | the CoCo 3's own F1, F2, CTRL and ALT -- F6 in the TAPES list rewinds the tape on the deck |
+| **F5** | FujiNet: load `/FUJI/FUJI3.CCC` and cold start on it, at any time; with none on the card, CARTS |
+| **F7, F6, Ctrl, Alt** | the CoCo 3's own F1, F2, CTRL and ALT -- F6 in the TAPES list rewinds the tape on the deck |
 | **F4** | PRINTS: the print jobs, and a viewer for them (the 6309 edition, which has no printer: SETTINGS) |
 | **F8** | fast forward the tape past its last recording, at any time |
 | **Page Up / Page Down** (menu) | 16 rows at a time |
@@ -360,7 +362,7 @@ BASIC never land in it.
 | **Delete** | empty a drive: the one in use with the menu closed, the DRIVE row's with it open; twice within half a second, all four |
 
 F1, F2 and F3 are the folder shortcuts, as on the CoCo 2 Nano, so the CoCo
-3's own F1 and F2 keys are on F5 and F6. Tab is the right arrow, and `[` and `]` type as
+3's own F1 and F2 keys are on F7 and F6 (F1 was on F5 until 20261225). Tab is the right arrow, and `[` and `]` type as
 printed. (The COCO NATURAL layout, each key the CoCo key in its place, was
 dropped with the CoCo 2 Nano's on 2026-11-15; the keyboard is PC layout only.)
 
