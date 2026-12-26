@@ -188,7 +188,7 @@ empty</b> and use the one on the side.</p>
   <tr><td>Color BASIC, 8 KB</td><td>Color BASIC. The minimum</td></tr>
   <tr><td>+ Extended Color BASIC</td><td>Extended Color BASIC</td></tr>
   <tr><td>+ a disk ROM</td><td>Disk Extended Color BASIC, with drives</td></tr>
-  <tr><td>One 24 KB file: a BASIC, then its disk ROM</td><td>That BASIC, with drives. <code>NANOBDOS.ROM</code> is NANO BASIC and NANO DOS made this way</td></tr>
+  <tr><td>One 24 KB file: a BASIC, then its disk ROM</td><td>That BASIC, with drives.</td></tr>
   <tr><td>Nothing usable</td><td>The CPU is held in reset and the menu says so</td></tr>
 </table>
 
@@ -1977,31 +1977,6 @@ something else, <code>POKE</code> new values there first: the high byte, then
 the low. Section <a class="xref" href="#s-xmem-asm" data-bare></a> explains the
 instructions.</p>
 
-<h3 class="sec" id="s-xmem-nano">COCO2 NANO BASIC: big arrays without trying</h3>
-
-<p><b>COCO2 NANO BASIC</b>, the project's own BASIC
-(<a class="xref" href="#s-card"></a>), uses the extended memory by itself.
-<b>Every number array you <code>DIM</code> is kept there</b>, not in the CoCo's
-64 KB, and you write the program exactly as you would for any BASIC:</p>
-<!--XBAS:nanoarray-->
-<table class="keep two">
-  <tr><th>COCO2 NANO BASIC</th><th>Microsoft's Extended Color BASIC</th></tr>
-  <tr><td><code>THE LAST ONE IS 35988001</code>, and <code>FREE MEMORY: 22671</code>. The array's 6000 numbers, 30,000 bytes, went to the extended memory, and the CoCo's own memory is still free for the program, its strings and its other variables</td><td><code>?OM ERROR IN 10</code>. Out of memory: 6000 numbers need 30,000 bytes, more than a 32 KB CoCo has left once BASIC and its graphics pages have their share</td></tr>
-</table>
-<p>Filling 6000 numbers takes about a minute at normal speed. Each array can
-be up to 64 KB, about 13,000 numbers, and together they can fill the first
-megabyte, which is where NANO BASIC keeps them.
-String arrays (<code>DIM N$(100)</code>) stay in the CoCo's own memory.</p>
-
-<div class="box warn">
-  <span class="h">PEEK and POKE alongside NANO BASIC's arrays</span>
-  <p>NANO BASIC fills the extended memory with arrays from address 0 upwards,
-  and starts again from 0 at every <code>RUN</code>, <code>CLEAR</code> and
-  <code>NEW</code>. The lessons above use the bottom of the memory, so in NANO
-  BASIC, keep your own <code>POKE</code>d data <b>above the first
-  megabyte</b>: add 1048576 to every address (HIGH 16 or more).</p>
-</div>
-
 <h3 class="sec" id="s-xmem-asm">From assembly language</h3>
 
 <p>Assembly language is the 6809's own language, one instruction at a time.
@@ -2143,14 +2118,6 @@ EXEC</pre>
 <ul>
   <li><b>Microsoft's Color, Extended and Disk Extended BASIC</b> never touch
       it. All of it is your program's.</li>
-  <li><b>COCO2 NANO BASIC</b> puts number arrays in it from address 0 upwards;
-      the next free byte is at <code>$D0</code>–<code>$D2</code> in the direct
-      page. Every <code>RUN</code>, <code>CLEAR</code>, <code>NEW</code>,
-      <code>CLOAD</code> or <code>PCLEAR</code>, and every program line typed
-      in, starts it again from 0. Its arrays stay in the first megabyte, so
-      keep your own data above it, from <code>$100000</code>. NANO BASIC's
-      XGFX game library keeps its 8 KB screen slots at the top of the first
-      megabyte, down from <code>$FE000</code>.</li>
   <li><b>A game that uses it</b> may have left its own data there. If your
       program needs a clean start, it should clear what it uses.</li>
 </ul>
