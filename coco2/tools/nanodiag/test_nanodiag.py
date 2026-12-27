@@ -71,7 +71,7 @@ def main():
               "its four tests, nothing scrolled off")
         press(cc, "1")
         check(wait_for(cc, "COCO2 NANO JOYSTICK TEST", 0, 2000), "1: the joystick test")
-        check("X=MENU" in text(cc.screen(), 15, 0, 32), "which says X goes back")
+        check(wait_for(cc, "X=MENU", 15, 600), "which says X goes back")
         press(cc, "X")
         check(wait_for(cc, "NANO DIAGNOSTICS DISK", 0, 2000), "X: back to the menu")
 

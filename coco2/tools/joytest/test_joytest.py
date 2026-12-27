@@ -9,10 +9,12 @@ Needs nanobasic/tools/cocomini and your own ROMs in nanobasic/build (ref16k.rom,
 disk11.rom), as the games' tests do.
 """
 import os
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 B = os.path.join(HERE, "..", "..", "nanobasic")
@@ -63,9 +65,17 @@ class CoCo:
             self.last = buf
 
     def picture(self, path):
-        """The frame just shown, as a PNG (needs PIL)."""
-        from PIL import Image
-        Image.frombytes("RGB", (320, 240), self.last).resize((640, 480), Image.NEAREST).save(path)
+        """The frame just shown, as a PNG at twice the size."""
+        rows = b""
+        for y in range(240):
+            line = self.last[y * 960:(y + 1) * 960]
+            rows += (b"\0" + b"".join(line[x:x + 3] * 2 for x in range(0, 960, 3))) * 2
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n")
+            for tag, data in ((b"IHDR", struct.pack(">IIBBBBB", 640, 480, 8, 2, 0, 0, 0)),
+                              (b"IDAT", zlib.compress(rows, 9)), (b"IEND", b"")):
+                f.write(struct.pack(">I", len(data)) + tag + data +
+                        struct.pack(">I", zlib.crc32(tag + data)))
 
     def mem(self, addr, n):
         out = b""

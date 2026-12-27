@@ -14,7 +14,7 @@ CoCo), LOADMs each program off a disk and checks what it did:
   XMPUTF -> XMGET and XMPUT -> XMGETF   4 KB round trips across a 64K
             boundary of the extended memory, checked against the bytes
             cocomini says are out there (-Y);
-  wrapping  the address steps from $FFFFF round to $00000;
+  wrapping  the address steps from $7FFFFF, the last, round to $000000;
   FIRST     one byte out to $00000 and back;
   the demo  covers the screen, and puts it back as it was; without the
             port it says NO EXTENDED MEMORY.
@@ -84,7 +84,7 @@ pat     stb     ,x+
         ldx     #$6000
         ldy     #$1000
         jsr     XMGETF
-        lda     #$0F            ; 16 bytes from $FFFF8: 8 at the top, 8 at 0
+        lda     #$7F            ; 16 bytes from $7FFFF8: 8 at the top, 8 at 0
         ldx     #$FFF8
         jsr     XMSET
         ldx     #$4000
@@ -180,8 +180,8 @@ def main():
         check(r[1:4] == b"\x0f\x12\x34", "XMSET: the address reads back as $0F1234 (%s)" % r[1:4].hex())
         check(xm[0x5FF80:0x60F80] == pat, "XMPUTF wrote 4 KB at $5FF80, across $60000")
         check(xm[0x6FF80:0x70F80] == pat, "XMGET read them back, and XMPUT wrote them out again")
-        check(xm[0xFFFF8:0x100000] == pat[:8] and xm[0:8] == pat[8:16],
-              "the address steps from $FFFFF round to $00000")
+        check(len(xm) == 0x800000 and xm[-8:] == pat[:8] and xm[0:8] == pat[8:16],
+              "the address steps from $7FFFFF, the last of the 8 MB, round to $000000")
         check(r[4:7] == b"\x00\x00\x08", "and goes on from there ($%s)" % r[4:7].hex())
     mem, _ = run(dsk, "XMTEST", True, 8, ["6000:1000"], work)
     check(mem.get(0x6000) == pat, "XMGETF brought the second copy back byte for byte")

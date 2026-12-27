@@ -53,6 +53,10 @@ run copywild $NB "$ND" $C,$E 90 'COPY "P*.BAS" TO "*.BAK"\r'"$W"'DIR "*.BAK"\r' 
 run killwild $NB "$ND" $C,$E 90 'KILL "*.BAK"\r'"$W"'KILL "*.BAK"\r'"$W"'DIR "*.BAK"\r' 'PART.BAK' 'PROG2.BAK' '?NE ERROR' '64 GRANULES FREE'
 run copydrive $NB "$ND" $C,$E 90 'COPY "*.*" TO ":1"\r'"$W"'DRIVE 1\rCOPY "T.DAT" TO "U"\r'"$W"'10 OPEN "I",#1,"U":INPUT #1,A$:PRINT A$;EOF(1):CLOSE\rRUN\rDIR\r' \
     'ABC-1' 'PROG2    BAS  0 B 1       22' 'U        DAT  1 A 1        4' '63 GRANULES FREE'
+# another disk in the drive since its FAT was last read (?FD if it is trusted)
+X0=$t/x0.dsk; X1=$t/x1.dsk
+L=$(printf '%d REM 0123456789012345678901234567890123456789012345678901234567890\\r' 10 20 30 40 50 60)
+run diskswap $NB "$ND" $X0,$X1 160 "DSKINI0\r$WI"'DSKINI1\r'"$WI"'10 REM\rSAVE "A"\r'"$W""NEW\r$L"'70 PRINT "ALL"+" HERE"\rSAVE "LONG:1"\r'"$W"'LOAD "A"\r'"$W"'BACKUP 1 TO 0\r'"$WI$WI"'CLS:RUN "LONG"\r' 'ALL HERE'
 run copynone $NB "$ND" $C,$E 60 'COPY "Q*" TO ":1"\r' '?NE ERROR'
 run more $NB "$ND" $C,$E 120 'FOR I=1 TO 20:OPEN "O",#1,"F"+MID$(STR$(I),2):CLOSE:NEXT\r'"$W"'CLS:DIR\r' 'MORE...'
 run morekey $NB "$ND" $C,$E 120 'CLS:DIR\r'"$W"'\w\w\w\w \w\w\w' 'F20      DAT' '44 GRANULES FREE'

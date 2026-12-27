@@ -340,7 +340,9 @@ d_drw     sta     DCOPC
 ; --- the FAT -------------------------------------------------------------------------
 ; DGETFAT: drive DCDRV's FAT into FATBUF.  It is read every time it is
 ; wanted -- every change goes straight back to the disk (DPUTFAT), so the
-; disk is never behind and no copy can go stale.
+; disk is never behind.  DNEXT alone keeps to the copy it has, for a file being
+; read; opening one drops it (DOPENI), as the disk may have been changed: on
+; the menu, or in a FujiNet's slot.
 DGETFAT pshs    d,x
         lda     #17
         ldb     #2
@@ -669,6 +671,7 @@ d_oi1     ldu     DFCB
         sta     FC_MODE,u
         lda     #$FF                    ; "before the first": DNEXT reads it
         sta     FC_SEC,u
+        sta     FATDRV                  ; the FAT too: the disk may be another one
         lbra    DNEXT
 
 ; DNEXT: the next sector of the input file at DFCB into its buffer, with
