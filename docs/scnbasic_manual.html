@@ -64,7 +64,8 @@ editor and arrays as large as the machine&#8217;s memory. New to BASIC? Read par
 Know it already? See <a class="xref" href="#s-b-new"></a>, then go to
 <a class="xref" href="#s-b-fuji"></a> or <a class="xref" href="#s-b-mem"></a>.
 Using the CoCo Nano itself, its menu, card and joysticks, is in the
-<b>Operator&#8217;s Manual</b>.</p>
+<b>Operator&#8217;s Manual</b>. The CoCo&nbsp;2 has its own version, SUPER COCO2
+NANO BASIC, with a manual to itself.</p>
 <div class="toc">
 <!--TOC-->
 </div>
@@ -322,8 +323,8 @@ every mode. <code>PMODE mode,page</code> picks one, <code>SCREEN 1,set</code> sh
 and <code>PUT</code> puts it back anywhere. The array needs a fifth as many numbers as the
 rectangle has bytes; in PMODE 4 that is width × height ÷ 40, and one more for luck. Here that is
 15 × 13 ÷ 40, so 6 is plenty. The <code>G</code> keeps every dot exact. A small picture moves best: the time
-<code>PUT</code> takes grows with the number of dots, and for bigger pictures the CoCo&nbsp;3&#8217;s
-<code>HPUT</code> (<a class="xref" href="#s-b-sprites"></a>) is about ten times as fast:</p>
+<code>PUT</code> takes grows with the picture&#8217;s size. The CoCo&nbsp;3&#8217;s own screens have
+<code>HPUT</code> for the same job (<a class="xref" href="#s-b-sprites"></a>):</p>
 <div class="shot"><!--SCN:ball--><figure><img src="img/scnbasic/ball.png" alt=""><figcaption>The ball falls, and each bounce is lower than the last. Line 120 rubs it out with a box in the background color.</figcaption></figure></div>
 
 <h3 class="sec" id="s-b-hscreen">CoCo 3 graphics: HSCREEN</h3>

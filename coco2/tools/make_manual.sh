@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Build the three manuals:
+# Build the four manuals:
 #     ../docs/CoCo_Nano_Build_Manual.pdf       from ../docs/build_manual.html
 #     ../docs/CoCo_Nano_Operators_Manual.pdf   from ../docs/operator_manual.html
 #     ../docs/SUPER_COCO_NANO_BASIC_Manual.pdf from ../docs/scnbasic_manual.html
-# All use docs/manual.css.  The BASIC manual's programs, screens and pictures come
-# from coco3/basic/tools/manual_examples.py --write, run when one changes.
+#     ../docs/SUPER_COCO2_NANO_BASIC_Manual.pdf from ../docs/superb2_manual.html
+# All use docs/manual.css.  The two BASIC manuals' programs, screens and
+# pictures come from coco3/basic/tools/manual_examples.py --write and
+# coco2/superbasic/tools/manual_examples.py --write, run when one changes.
 #
 #   1. tools/manual_screens.py redraws the menu pictures in the Operator's
 #      Manual from the real menu RTL (docs/img/menu/).  Skip it with
@@ -14,7 +16,7 @@
 #      it needs your own ROM files, so it is not part of this build.
 #   2. tools/build_manual.py redraws every other picture -- the breadboard
 #      stages from gen_breadboard.py, the assembly steps from gen_assembly.py
-#      -- then numbers the sections and figures of both books together, fills
+#      -- then numbers the sections and figures of all the books together, fills
 #      in every cross-reference (one into the other book reads "the Build
 #      Manual, section N"), writes the contents and splices in the breadboard
 #      step lists.  The sources are written with IDs, never numbers, so
@@ -53,7 +55,8 @@ print_pdf() {    # print_pdf <built html> <pdf>
 }
 
 for book in build:CoCo_Nano_Build_Manual operator:CoCo_Nano_Operators_Manual \
-            scnbasic:SUPER_COCO_NANO_BASIC_Manual; do
+            scnbasic:SUPER_COCO_NANO_BASIC_Manual \
+            superb2:SUPER_COCO2_NANO_BASIC_Manual; do
     src="$D/.${book%%:*}_built.html"
     out="$D/${book#*:}.pdf"
     print_pdf "$src" "$out"

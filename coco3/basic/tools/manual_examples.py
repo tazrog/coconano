@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(ROOT, "coco2", "tools"))
 import dsk as disk  # noqa: E402
 
 ROM = os.path.join(BASIC, "build", "scnbasic.rom")
+DISK = "SCNBASIC.DSK"
 MINI = os.path.join(HERE, "cocomini3")
 
 # point the port at address A: the subroutine the extended memory's use
@@ -709,7 +710,7 @@ def main(argv):
             text = "\n".join(L[n]["text"]) + "\n"
             open(os.path.join(EX, n.upper() + ".BAS"), "w").write(text)
             disk.put(d, n.upper(), "BAS", text.replace("\n", "\r").encode("ascii"), 0, True)
-        open(os.path.join(EX, "SCNBASIC.DSK"), "wb").write(d)
+        open(os.path.join(EX, DISK), "wb").write(d)
         old = {}
         js = os.path.join(EX, "screens.json")
         if os.path.exists(js):

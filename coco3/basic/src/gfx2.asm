@@ -341,7 +341,14 @@ g2_pa0     lbsr    GETPT
         lbsr    UCOLOR
         andb    G.CMSK
         stb     G.BORD
-g2_pa1     ldu     ARYEND                  ; the seeds: up from the arrays
+g2_pa1     lda     G.SCL                   ; the last dot and row there are: a
+        lsra                            ; PMODE with half the dots across or
+        lbcc    g2_pa1a                 ; down has half of 256 x 192
+        lsr     G.MAXX+1
+g2_pa1a lsra
+        lbcc    g2_pa1b
+        lsr     G.MAXY+1
+g2_pa1b ldu     ARYEND                  ; the seeds: up from the arrays
         lbsr     g2_ppush
 g2_pa2     cmpu    ARYEND                  ; the next seed
         lbeq     g2_pa9
@@ -357,9 +364,20 @@ g2_pa3     ldd     GX
         lbeq     g2_pa4
         subd    #1
         std     GX
-        lbsr     g2_pfill
-        lbeq     g2_pa3
-        ldd     GX
+        andb    G.MSK                   ; at a byte's last dot: all of it at
+        cmpb    G.MSK                   ; once, if it is all one colour
+        lbne    g2_pa3a
+        lbsr    g2_pbyt
+        lbne    g2_pa3a
+        lbsr    g2_pval
+        lbne    g2_pa3b
+        ldb     GX+1
+        subb    G.MSK
+        stb     GX+1
+        lbra    g2_pa3
+g2_pa3a lbsr    g2_pfill
+        lbeq    g2_pa3
+g2_pa3b ldd     GX
         addd    #1
         std     GX
 g2_pa4     ldd     GX                      ; (the left end)
@@ -371,9 +389,19 @@ g2_pa5     ldd     GX
         lbge     g2_pa6
         addd    #1
         std     GX
-        lbsr     g2_pfill
-        lbeq     g2_pa5
-        ldd     GX
+        andb    G.MSK                   ; (the same from a byte's first)
+        lbne    g2_pa5a
+        lbsr    g2_pbyt
+        lbne    g2_pa5a
+        lbsr    g2_pval
+        lbne    g2_pa5b
+        ldb     GX+1
+        addb    G.MSK
+        stb     GX+1
+        lbra    g2_pa5
+g2_pa5a lbsr    g2_pfill
+        lbeq    g2_pa5
+g2_pa5b ldd     GX
         subd    #1
         std     GX
 g2_pa6     ldd     GX
@@ -396,6 +424,7 @@ g2_pa9     lbra    GDONE
 ; pfill: Z set if dot GX, GY can be painted: neither the border nor the
 ; paint already
 g2_pfill   lbsr    GREAD
+g2_pval                                 ; (or a dot of value A)
         cmpa    G.BORD
         lbeq     g2_pf8
         cmpa    G.WCOL
@@ -404,6 +433,17 @@ g2_pfill   lbsr    GREAD
         rts
 g2_pf8     andcc   #$FB
         rts
+; pbyt: Z set if the byte dot GX, GY is in is all one colour, A its value
+g2_pbyt pshs    b,x,u
+        lbsr    GADR
+        lda     ,x
+        anda    G.CMSK
+        pshs    a
+        ldb     G.ALL
+        mul
+        cmpb    ,x
+        puls    a                       ; (the flags kept)
+        puls    b,x,u,pc
 ; ppush: a seed at GX, GY; ?OM if the seeds would reach the stack
 g2_ppush   ldd     GX
         std     ,u++
@@ -421,8 +461,22 @@ g2_pseed   std     GY
         ldd     G.TMP
         std     GX
         clr     G.TMP+4                 ; in a stretch
-g2_ps1     lbsr     g2_pfill
-        lbne     g2_ps3
+g2_ps1  ldd     GX                      ; a whole byte in the run, all one
+        andb    G.MSK                   ; colour: its first dot says it all
+        lbne    g2_ps2
+        ldb     GX+1
+        addb    G.MSK
+        cmpd    GX2
+        lbgt    g2_ps2
+        lbsr    g2_pbyt
+        lbne    g2_ps2
+        ldb     G.MSK
+        stb     G.TMP+5
+        lbsr    g2_pval
+        lbra    g2_ps2a
+g2_ps2  clr     G.TMP+5
+        lbsr     g2_pfill
+g2_ps2a lbne     g2_ps3
         tst     G.TMP+4
         lbne     g2_ps4
         inc     G.TMP+4                 ; a new stretch: a seed
@@ -430,6 +484,7 @@ g2_ps1     lbsr     g2_pfill
         lbra     g2_ps4
 g2_ps3     clr     G.TMP+4
 g2_ps4     ldd     GX
+        addb    G.TMP+5                 ; (on over the rest of the byte)
         cmpd    GX2
         lbge     g2_ps9
         addd    #1

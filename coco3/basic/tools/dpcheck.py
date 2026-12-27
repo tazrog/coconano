@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
-"""dpcheck.py -- fail if an instruction reaches the direct page ($00xx) with
+"""dpcheck.py [LISTING] -- fail if an instruction reaches the direct page ($00xx) with
 extended addressing.  That happens when the variable is defined in a file
 assembled later (a forward reference), costs a byte and a cycle each time,
 and is invisible in the source: write the operand as <NAME.  An operand
 written >NAME is deliberate (the CHRGET image's) and is left alone."""
 import re, sys, os
-lst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'scnbasic.lst')
+lst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'scnbasic.lst')
 bad = []
 for l in open(lst):
     m = re.match(r'^([0-9A-F]{4}) ([0-9A-F]+)\s+\(\s*(\S+)\):(\d+) {9}\S*\s+(\w+)\s+(\S+)', l)

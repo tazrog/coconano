@@ -35,8 +35,9 @@ static const char *CFG_NAME[NMACHINE] = {"COCO2.CFG", "COCO3.CFG"};
 static const char *CFG_MAGIC[NMACHINE] = {"CC2CFG01", "CC3CFG01"};
 static const unsigned CFG_DEFAULT[NMACHINE] = {0x0001, 0x0009};
 char rom_set[64];
-static uint8_t machine_disk[8192];         /* the card's own disk ROM */
-static int have_machine_disk;
+static uint8_t machine_disk[16384];        /* the card's own disk ROM */
+static int have_machine_disk;              /* 0, or its window: 8192, or 16384 for one that
+                                            * runs on to $FEFF (SUPER COCO2 NANO BASIC's) */
 
 static const char *ALIAS[NCAT][3] = {
 	{"CARTS", "CART", NULL}, {"DISKS", "DISK", NULL}, {"TAPES", "TAPE", NULL},
@@ -240,7 +241,7 @@ static int build_coco3(const char *dir) {
 				got = read_file(e[i].path, coco3_rom, 32768) == 32768;
 	for (int i = 0; i < n; i++)
 		if (starts_ci(e[i].path, "D") && file_size(e[i].path) == 8192 && read_file(e[i].path, machine_disk, 8192) == 8192) {
-			have_machine_disk = 1; break;
+			have_machine_disk = 8192; break;
 		}
 	free(e);
 	card_disk_rom_back();
@@ -276,13 +277,16 @@ int card_build_machine(const char *set) {
 		long sz = read_file(e[best].path, buf, sizeof buf);
 		int disk_too = 0;
 		place_rom(buf, sz, &disk_too);
-		if (disk_too) { memcpy(machine_disk, cart_rom, 8192); have_machine_disk = 1; }
+		if (disk_too) { memcpy(machine_disk, cart_rom, 8192); have_machine_disk = 8192; }
 		else if (cart_size) cart_size = 0;     /* (an 8 KB that is no BASIC is no machine) */
 	}
-	/* 2. the disk ROM on top: an 8 KB file whose name begins D */
+	/* 2. the disk ROM on top: a file whose name begins D, of 8 KB and up to
+	 *    (not) 16 KB, as the Nano takes it */
 	for (int i = 0; i < n; i++) {
-		if (i == best || !starts_ci(e[i].path, "D") || file_size(e[i].path) != 8192) continue;
-		if (read_file(e[i].path, machine_disk, 8192) == 8192) have_machine_disk = 1;
+		long sz = file_size(e[i].path);
+		if (i == best || !starts_ci(e[i].path, "D") || sz < 8192 || sz >= 16384) continue;
+		memset(machine_disk, 0xff, sizeof machine_disk);
+		if (read_file(e[i].path, machine_disk, sz) == sz) have_machine_disk = sz > 8192 ? 16384 : 8192;
 		break;
 	}
 	/* 3. the two halves find each other */
@@ -306,7 +310,7 @@ int card_build_machine(const char *set) {
 }
 
 void card_disk_rom_back(void) {
-	if (have_machine_disk) { memcpy(cart_rom, machine_disk, 8192); cart_size = 8192; }
+	if (have_machine_disk) { memcpy(cart_rom, machine_disk, have_machine_disk); cart_size = have_machine_disk; }
 	else cart_size = 0;
 }
 

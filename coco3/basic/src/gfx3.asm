@@ -349,7 +349,9 @@ g3_rr1  lda     ,u+
         lbne    g3_rr1
         stx     R.IDX
         rts
-g3_rr3  ldd     R.Y                     ; dot by dot
+g3_rr3  tst     R.ACT                   ; PUT: byte by byte, shifted
+        lbne    g3_pr
+        ldd     R.Y                     ; GET ,G: dot by dot
         std     GY
         ldd     R.X1
         std     GX
@@ -363,8 +365,6 @@ g3_rr4  ldd     R.IDX                   ; the kept dot: its byte, and mask
         ldu     G.MTAB
         ldb     b,u
         lbsr    KRD
-        tst     R.ACT
-        lbne    g3_rr6
         pshs    a,b                     ; GET ,G: the screen's dot into it
         lbsr    GREAD
         tfr     a,b
@@ -375,24 +375,6 @@ g3_rr4  ldd     R.IDX                   ; the kept dot: its byte, and mask
         tfr     b,a
         leas    2,s
         lbsr    KWR
-        lbra    g3_rr8
-g3_rr6  pshs    b                       ; PUT: the kept dot's value
-        anda    ,s+
-g3_rr7  bitb    #1
-        lbne    g3_rr7a
-        lsrb
-        lsra
-        lbra    g3_rr7
-g3_rr7a pshs    a
-        lbsr    GREAD                   ; the screen's
-        ldb     ,s
-        sta     ,s
-        tfr     s,x
-        lda     R.ACT
-        lbsr    g3_act
-        leas    1,s
-        lbsr    SETWC
-        lbsr    GPLOT
 g3_rr8  ldd     R.IDX                   ; the next dot
         addd    #1
         std     R.IDX
@@ -404,6 +386,99 @@ g3_rr8  ldd     R.IDX                   ; the next dot
         std     GCNT
         lbne    g3_rr4
         rts
+
+; g3_pr: PUT's row: the kept dots from R.IDX on, wherever they start in
+; their byte, shifted to where the rectangle's left dot is in its own, and
+; acted on a byte at a time -- the first and last through a mask.
+g3_pr   ldb     R.IDX+1                 ; the first kept dot's bit in its byte
+        lbsr    g3_bit
+        stb     V41
+        ldb     R.X1+1                  ; the left dot's, and the first mask
+        lbsr    g3_bit
+        stb     V42
+        lda     #$FF
+        tstb
+        lbeq    g3_pr2
+g3_pr1  lsra
+        decb
+        lbne    g3_pr1
+g3_pr2  sta     V43
+        ldd     R.X1                    ; the right dot's: the last mask
+        addd    R.W
+        subd    #1
+        andb    G.MSK
+        ldu     G.MTAB
+        ldb     b,u                     ; (its lowest bit, and all above)
+        andb    G.ALL
+        negb
+        stb     V44
+        ldd     R.IDX                   ; the kept dots' first byte
+        lbsr    g3_shr
+        tfr     d,x
+        ldd     R.IDX                   ; (and the next row's first dot)
+        addd    R.W
+        std     R.IDX
+        lda     R.KIND
+        lbeq    g3_pr3
+        tfr     x,d                     ; out in the far RAM: brought in, to
+        addd    R.FAR+1                 ; CASBUF
+        std     FARADR+1
+        lda     R.FAR
+        adca    #0
+        sta     FARADR
+        lbsr    XSET
+        ldx     #CASBUF+1
+        ldy     R.BOX
+        leay    1,y
+        lbsr    XRD
+        ldu     #CASBUF+1
+        lbra    g3_pr4
+g3_pr3  tfr     x,d
+        addd    R.SRC
+        tfr     d,u
+g3_pr4  ldb     V41                     ; the shift left, 0-7; from a byte back
+        subb    V42                     ; if it would be to the right
+        lbpl    g3_pr5
+        addb    #8
+        leau    -1,u
+g3_pr5  clra
+        std     V40
+        ldd     R.OFF
+        lbsr    SBSET
+        ldy     R.BOX
+g3_pr6  ldd     ,u+                     ; the next eight bits of it
+        pshs    y
+        ldy     V40                     ; (V41: the count; V40 is 0)
+        lbeq    g3_pr8
+g3_pr7  aslb
+        rola
+        leay    -1,y
+        lbne    g3_pr7
+g3_pr8  puls    y
+        tfr     a,b
+        lda     R.ACT
+        lbsr    g3_act                  ; acted on, in B
+        lda     V43                     ; the mask: the first's, then all
+        cmpy    #1
+        lbne    g3_pr9
+        anda    V44                     ; ... and the last's
+g3_pr9  sta     V45
+        lda     #$FF
+        sta     V43
+        eorb    ,x
+        andb    V45
+        eorb    ,x
+        stb     ,x+
+        leay    -1,y
+        lbne    g3_pr6
+        rts
+; g3_bit: dot B's place in its byte, in bits
+g3_bit  andb    G.MSK
+        lda     G.SHF
+        cmpa    #3
+        lbeq    g3_bi9
+        aslb                            ; (four colours: two bits a dot)
+g3_bi9  rts
 
 ; the action word after PUT / HPUT, into A (1-5; PSET if none)
 GACTN   lda     #1

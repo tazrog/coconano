@@ -68,3 +68,11 @@ ref/
 # made from build.tcl by the Makefile (make fujinet)
 build_fujinet.tcl
 build_fujifast.tcl
+
+# SUPER COCO2 NANO BASIC: its two ROMs and its disk of examples are this
+# project's own work, so they ARE kept despite the rules above
+!superbasic/build/
+superbasic/build/*
+!superbasic/build/COCOBAS.ROM
+!superbasic/build/DSUPER.ROM
+!superbasic/examples/SUPERB2.DSK

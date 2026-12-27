@@ -229,6 +229,21 @@ g1_ts2     rts
 GADR    lda     GY+1                    ; the row's offset
         ldb     G.BPR
         mul
+        tst     G.KIND
+        lbne    g1_ga0
+        addd    BEGGRP                  ; a PMODE: x is one byte, and there
+        tfr     d,x                     ; are 8 or 4 dots in one
+        ldb     GX+1
+        lsrb
+        lsrb
+        lda     G.SHF
+        cmpa    #3
+        lbne    g1_gab
+        lsrb
+g1_gab  abx
+        ldb     GX+1
+        lbra    g1_ga6
+g1_ga0
         pshs    d
         ldb     GX+1                    ; (the low byte: the dot in its byte)
         pshs    b
@@ -241,12 +256,7 @@ g1_ga1  lsra
         lbne    g1_ga1
         leas    1,s
         addd    1,s
-        tst     G.KIND
-        lbne    g1_ga3
-        addd    BEGGRP
-        tfr     d,x
-        lbra    g1_ga5
-g1_ga3  pshs    a                       ; the HSCREEN: block $30 + offset / 8K
+        pshs    a                       ; the HSCREEN: block $30 + offset / 8K
         lsra
         lsra
         lsra
@@ -260,9 +270,9 @@ g1_ga4  puls    a
         anda    #$1F
         adda    #WINDOW/256
         tfr     d,x
-g1_ga5  puls    b
+        puls    b
         leas    2,s
-        andb    G.MSK
+g1_ga6  andb    G.MSK
         ldu     G.MTAB
         lda     b,u
         rts

@@ -365,6 +365,13 @@ ROM boots straight into it and never shows the menu.
 this project, with its own disk ROM, NANO DOS: a machine that needs no
 Microsoft or Tandy ROM at all.
 
+[`superbasic/`](superbasic/README.md) is SUPER COCO2 NANO BASIC, the CoCo 3's
+SUPER COCO NANO BASIC without the GIME's part: Extended and Disk BASIC,
+FujiNet's slots as drives 4 to 7, and the 8 MB of extended memory for arrays.
+Its two files, `COCOBAS.ROM` and `DSUPER.ROM`, go in `/ROMS/COCO2` on their
+own. Its manual is
+[`docs/SUPER_COCO2_NANO_BASIC_Manual.pdf`](../docs/SUPER_COCO2_NANO_BASIC_Manual.pdf).
+
 The character generator does stay in the bitstream: `tools/gen_charrom.py`
 draws the MC6847's upper case, and the MC6847T1's lower case comes from
 XRoar's dump of the real part.
@@ -874,6 +881,7 @@ src/video/hdmi_tx.v      TMDS, data islands, audio
 src/mem/coco_memory.v    64 KB RAM, BASIC ROM, character generator, cartridge store
 src/mem/xmem.v           the extended-memory port
 basic/                   COCO2 NANO BASIC and NANO DOS
+superbasic/              SUPER COCO2 NANO BASIC
 ../sdcard/               the SD card program (shared)
 emu/                     the CoCo Nano emulator for Linux
 hardware/coconano_pcb/    the PCB
