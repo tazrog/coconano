@@ -23,7 +23,7 @@
 ; It calls nothing in the BASIC ROM, so it does not depend on a build: the
 ; argument is read from FPA0 directly, and the screen from the direct-page
 ; locations the memory map gives.  The extra memory is reached through its
-; port, $FF50-$FF53 (see the book's Appendix G); the copies read and write
+; port, $FF50-$FF53 (see ../../src/mem/xmem.v); the copies read and write
 ; it two bytes at a time, which is as fast as a copy within the 64K.
 ; ---------------------------------------------------------------------------
 

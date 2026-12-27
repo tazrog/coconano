@@ -4,7 +4,7 @@
     docs/build_manual.html     -> docs/.build_built.html     (the Build Manual)
     docs/operator_manual.html  -> docs/.operator_built.html  (the Operator's Manual)
     docs/scnbasic_manual.html  -> docs/.scnbasic_built.html  (the SUPER COCO NANO BASIC Manual)
-    docs/superb2_manual.html   -> docs/.superb2_built.html   (the SUPER COCO2 NANO BASIC Manual)
+    docs/coconano_manual.html   -> docs/.coconano_built.html   (the COCO NANO BASIC Manual)
 
 The source is written with IDs rather than numbers, and this fills the numbers
 in.  That is the whole reason it exists: the manual has thirty sections and
@@ -40,7 +40,7 @@ BOOKS = {
     "build":    ("build_manual.html",    ".build_built.html",    "the Build Manual"),
     "operator": ("operator_manual.html", ".operator_built.html", "the Operator&#8217;s Manual"),
     "scnbasic": ("scnbasic_manual.html", ".scnbasic_built.html", "the SUPER COCO NANO BASIC Manual"),
-    "superb2":  ("superb2_manual.html",  ".superb2_built.html",  "the SUPER COCO2 NANO BASIC Manual"),
+    "coconano":  ("coconano_manual.html",  ".coconano_built.html",  "the COCO NANO BASIC Manual"),
 }
 HEAD_RE = (r'<(h2) class="(part(?! plain)[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h2>'
            r'|<(h3) class="(sec[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h3>')
@@ -191,7 +191,7 @@ def build_one(book, src, allnum):
     if "<!--SCN" in src:
         import importlib.util
         import json
-        basic = os.path.join(DOCS, "..", *{"scnbasic": ("coco3", "basic"), "superb2": ("coco2", "superbasic")}[book])
+        basic = os.path.join(DOCS, "..", *{"scnbasic": ("coco3", "basic"), "coconano": ("coco2", "nanobasic")}[book])
         spec = importlib.util.spec_from_file_location(
             book + "_examples", os.path.join(basic, "tools", "manual_examples.py"))
         mex = importlib.util.module_from_spec(spec)

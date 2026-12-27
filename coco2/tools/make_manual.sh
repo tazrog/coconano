@@ -3,10 +3,10 @@
 #     ../docs/CoCo_Nano_Build_Manual.pdf       from ../docs/build_manual.html
 #     ../docs/CoCo_Nano_Operators_Manual.pdf   from ../docs/operator_manual.html
 #     ../docs/SUPER_COCO_NANO_BASIC_Manual.pdf from ../docs/scnbasic_manual.html
-#     ../docs/SUPER_COCO2_NANO_BASIC_Manual.pdf from ../docs/superb2_manual.html
+#     ../docs/COCO_NANO_BASIC_Manual.pdf from ../docs/coconano_manual.html
 # All use docs/manual.css.  The two BASIC manuals' programs, screens and
 # pictures come from coco3/basic/tools/manual_examples.py --write and
-# coco2/superbasic/tools/manual_examples.py --write, run when one changes.
+# coco2/nanobasic/tools/manual_examples.py --write, run when one changes.
 #
 #   1. tools/manual_screens.py redraws the menu pictures in the Operator's
 #      Manual from the real menu RTL (docs/img/menu/).  Skip it with
@@ -56,7 +56,7 @@ print_pdf() {    # print_pdf <built html> <pdf>
 
 for book in build:CoCo_Nano_Build_Manual operator:CoCo_Nano_Operators_Manual \
             scnbasic:SUPER_COCO_NANO_BASIC_Manual \
-            superb2:SUPER_COCO2_NANO_BASIC_Manual; do
+            coconano:COCO_NANO_BASIC_Manual; do
     src="$D/.${book%%:*}_built.html"
     out="$D/${book#*:}.pdf"
     print_pdf "$src" "$out"

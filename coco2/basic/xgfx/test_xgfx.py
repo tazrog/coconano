@@ -11,8 +11,8 @@ Every run is bounded."""
 import os, subprocess, sys, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASIC = os.path.join(HERE, '..')
-sys.path.insert(0, os.path.join(BASIC, 'docs', 'book'))
-import make_disks as m
+sys.path.insert(0, HERE)
+import rsdisk as m
 
 COCO = os.path.join(BASIC, 'tools', 'cocomini')
 ROM = os.path.join(BASIC, 'build', 'nanobasic.rom')
