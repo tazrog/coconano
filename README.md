@@ -31,7 +31,7 @@ and tools; both cores load onto the same hardware.
 | [`sdcard/`](sdcard/README.md) | **CoCo Nano**, the desktop program that sets up a card for both, syncs back what the machine saved, flashes the board, runs the emulator on a simulated card, captures cartridges and tapes from a real CoCo, sends disks to a TNFS server and syncs them back, starts and stops this computer's TNFS server and the CoCoAI server (AICHAT's bridge to Ollama), and has the Operator's Manual as its Help |
 | [`esp32/fujinet-fast/`](esp32/fujinet-fast/README.md) | **FujiNet Fast**: FujiNet patched for the board's ESP32-DevKitC on the FujiNet Fast edition's Becker port at 1,000,000 baud (patch and build script) |
 | [`archive/`](archive/README.md) | work set aside: the **NanoLink** bridge to a DriveWire server, and the SD program's DriveWire tab |
-| [`docs/`](docs/) | the **Operator's Manual** (both machines, and FujiNet) and the **Build Manual**, as HTML sources and PDFs, the FujiNet quickstart ([`fujinet.md`](docs/fujinet.md)), and the joystick, headphone and build notes |
+| [`docs/`](docs/) | the **Operator's Manual** (both machines, and FujiNet), the **Build Manual** and the **[SUPER COCO NANO BASIC Manual](docs/SUPER_COCO_NANO_BASIC_Manual.pdf)** (the CoCo 3's BASIC: lessons, FujiNet drives, extended memory, every keyword), as HTML sources and PDFs, the FujiNet quickstart ([`fujinet.md`](docs/fujinet.md)), and the joystick, headphone and build notes |
 
 Build a core from inside its folder (`make` there); each README says what
 it needs. The manuals are built with `coco2/tools/make_manual.sh`.

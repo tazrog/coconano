@@ -2286,8 +2286,7 @@ part lists.</p>
 ROM as a cartridge, from CARTS. The CoCo&nbsp;2's
 16&nbsp;KB BASIC on the same card is never taken for the CoCo&nbsp;3's ROM:
 each machine reads only what is its own. With no ROM at all the menu opens by
-itself on the home page and says so. <b>FujiNet needs Tandy's ROM here</b>: it does
-not work with SUPER COCO NANO BASIC (<a class="xref" href="#s-fuji-what"></a>).</p>
+itself on the home page and says so.</p>
 
 <h3 class="sec" id="s-c3-keys">The keyboard</h3>
 <table class="keep keys">
@@ -2409,17 +2408,6 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   a TNFS server for <code>DIR</code> to read. <code>RUN</code> and
   <code>SAVE</code> over DriveWire have been run against a test server.
   FujiNet's network files, lobby and printer have not been tried.</p>
-</div>
-
-<div class="box stop">
-  <span class="h">FujiNet does not work with SUPER COCO NANO BASIC</span>
-  <p>FujiNet's DOSes, FujiDOS and HDB-DOS, are built on Tandy's Disk BASIC and
-  need Tandy's own BASIC under them. If the card's
-  <code>/ROMS/COCO3/COCO3.ROM</code> is SUPER COCO NANO BASIC, the project's own
-  BASIC for the CoCo&nbsp;3, FujiNet will not work. <b>To use FujiNet on the
-  CoCo&nbsp;3, put Tandy's 32&nbsp;KB CoCo&nbsp;3 ROM there instead</b>, as
-  <code>COCO3.ROM</code>, and switch off and on. The start-up banner says which
-  BASIC the machine is running. The SD card's own drives work with either.</p>
 </div>
 
 <h3 class="sec" id="s-fuji-setup">Setting it up</h3>
@@ -2978,7 +2966,6 @@ is expected behaviour, and no amount of firmware will change it.</p>
   <tr><td><b>Nothing happens at <code>DOS</code> or <code>CONFIG</code> with a FujiNet</b></td><td>The standard firmware is loaded: load the FujiNet edition. Otherwise JP1 is set for the other machine, or was moved without pressing the DevKitC's EN. Its console shows the speed it chose — <a class="xref" href="#s-fuji-setup"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> opens CARTS instead of loading FujiNet</b></td><td>The card has no <code>/FUJI/FUJI2.CCC</code> (<code>FUJI3.CCC</code> on the CoCo&nbsp;3), or the name is not exactly that — <a class="xref" href="#s-fuji-f5"></a></td></tr>
   <tr><td><b><kbd>F5</kbd> starts FujiDOS, but it finds no FujiNet</b></td><td>The cartridge is for the other edition: a serial (DW3) ROM needs the FujiNet edition, a Becker one FujiNet Fast. The banner says which it is — <a class="xref" href="#s-fuji-f5"></a></td></tr>
-  <tr><td><b>FujiNet does not work on the CoCo&nbsp;3, and the banner says SUPER COCO NANO BASIC</b></td><td>It needs Tandy's CoCo&nbsp;3 ROM: put that in <code>/ROMS/COCO3</code> as <code>COCO3.ROM</code> — <a class="xref" href="#s-fuji-what"></a></td></tr>
   <tr><td><b>With FujiNet Fast, the FujiDOS or HDB-DOS banner appears but no cursor follows</b></td><td>The line between the FujiNet and the Nano is not getting through, or
 the DevKitC is not running FujiNet Fast. Most often it is a solder joint on the
 two data pins: the Build Manual's jumper test

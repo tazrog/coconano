@@ -302,6 +302,7 @@ start too), and the places in Tandy's ROM that cartridges and machine-code
 programs call directly (`$A928`, `$B99C`, `[$C004]` ...) are kept, as is
 the reset vector `$8C1B` that programs test for a CoCo 3. A Tandy disk ROM
 left beside it is left alone.
+Its manual is [`docs/SUPER_COCO_NANO_BASIC_Manual.pdf`](../docs/SUPER_COCO_NANO_BASIC_Manual.pdf).
 
 ### ROM sets
 

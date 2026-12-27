@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Build the two manuals:
+# Build the three manuals:
 #     ../docs/CoCo_Nano_Build_Manual.pdf       from ../docs/build_manual.html
 #     ../docs/CoCo_Nano_Operators_Manual.pdf   from ../docs/operator_manual.html
-# Both use docs/manual.css.
+#     ../docs/SUPER_COCO_NANO_BASIC_Manual.pdf from ../docs/scnbasic_manual.html
+# All use docs/manual.css.  The BASIC manual's programs, screens and pictures come
+# from coco3/basic/tools/manual_examples.py --write, run when one changes.
 #
 #   1. tools/manual_screens.py redraws the menu pictures in the Operator's
 #      Manual from the real menu RTL (docs/img/menu/).  Skip it with
@@ -50,7 +52,8 @@ print_pdf() {    # print_pdf <built html> <pdf>
     fi
 }
 
-for book in build:CoCo_Nano_Build_Manual operator:CoCo_Nano_Operators_Manual; do
+for book in build:CoCo_Nano_Build_Manual operator:CoCo_Nano_Operators_Manual \
+            scnbasic:SUPER_COCO_NANO_BASIC_Manual; do
     src="$D/.${book%%:*}_built.html"
     out="$D/${book#*:}.pdf"
     print_pdf "$src" "$out"
