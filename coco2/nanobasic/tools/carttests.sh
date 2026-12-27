@@ -13,7 +13,7 @@ export REFROMS=${REFROMS:-$here/../../roms}; CARTS=${CARTS:-$here/../../cart}
 t0=$(mktemp -d); export t0; trap 'rm -rf $t0' EXIT
 cat $REFROMS/extbas11.rom $REFROMS/bas13.rom > $t0/ref.rom
 one() {
-  c=$1; w=$(mktemp -d -p $t0); M=$here/../../basic/tools/cocomini
+  c=$1; w=$(mktemp -d -p $t0); M=$here/cocomini
   ours=$($M -t 8 -o $w/o.ppm -c "$c" $here/../build/COCOBAS.ROM 2>/dev/null)
   ref=$($M -t 8 -o $w/r.ppm -c "$c" $t0/ref.rom 2>/dev/null)
   if grep -q 'ITS SECOND ROM' <<<"$ours"; then

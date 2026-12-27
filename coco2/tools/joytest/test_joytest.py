@@ -5,7 +5,7 @@ the CoCo's text screen read back.
 
     python3 tools/joytest/test_joytest.py
 
-Needs basic/tools/cocomini and your own ROMs in basic/build (ref16k.rom,
+Needs nanobasic/tools/cocomini and your own ROMs in nanobasic/build (ref16k.rom,
 disk11.rom), as the games' tests do.
 """
 import os
@@ -15,7 +15,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-B = os.path.join(HERE, "..", "..", "basic")
+B = os.path.join(HERE, "..", "..", "nanobasic")
 sys.path.insert(0, HERE)
 import make_joytest  # noqa: E402
 

@@ -1,6 +1,6 @@
 /* machine.c -- the CoCo 2 inside the CoCo Nano.
  *
- * Built on basic/tools/cocomini.c, with what the Nano adds and changes:
+ * Built on nanobasic/tools/cocomini.c, with what the Nano adds and changes:
  *
  *   6809      XRoar's mc6809 (GPL v3+), one call a bus cycle
  *   SAM       V and F (the picture), TY (all RAM), P1 (only with M = 10, as

@@ -18,7 +18,7 @@ cat $here/gfxmore.txt >> $t0/list      # PAINT to the edges, and PUT every way
 [ -n "$P" ] && [ $(wc -l < $t0/list) -ge 19 ] || { echo "gfxtests: the CoCo 3 suite has changed"; exit 1; }
 one() {
   w=$(mktemp -d -p $t0); : > $w/a.dsk; : > $w/b.dsk; k=$(cat; echo x); k=${k%x}; k=${k%$'\n'}
-  M="$here/../../basic/tools/cocomini -K 3 -t 25 -d 0E00:1800"
+  M="$here/cocomini -K 3 -t 25 -d 0E00:1800"
   $M -c $REFROMS/disk11.rom -D $w/a.dsk -k "$k\r" $t0/ref.rom 2>/dev/null | grep '^0e00:' > $w/a
   $M -c $here/../build/DNANO.ROM -D $w/b.dsk -k "$k\r" $here/../build/COCOBAS.ROM 2>/dev/null | grep '^0e00:' > $w/b
   if [ -s $w/a ] && cmp -s $w/a $w/b; then

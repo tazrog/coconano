@@ -131,15 +131,16 @@ def main():
         out = run(card2, ['60 screen', '61 quit'], os.path.join(tmp, 'cfg2'))
         check('OK' not in out, 'a card with no BASIC: the CPU is held (the menu says so)')
 
-        nb = os.path.join(HERE, '..', 'basic', 'build', 'nanobdos.rom')
-        if os.path.exists(nb):
+        nb = os.path.join(HERE, '..', 'nanobasic', 'build')
+        if os.path.exists(os.path.join(nb, 'COCOBAS.ROM')):
             # ROM SETS / CUSTOM ROMS went on 2026-11-30: a set in /CUSTOM is
             # not offered, and the machine is still the one /ROMS describes
             print('No ROM sets')
             os.makedirs(os.path.join(card, 'CUSTOM', 'NANO'), exist_ok=True)
-            shutil.copy(nb, os.path.join(card, 'CUSTOM', 'NANO', 'NANOBDOS.ROM'))
+            for f in ('COCOBAS.ROM', 'DNANO.ROM'):
+                shutil.copy(os.path.join(nb, f), os.path.join(card, 'CUSTOM', 'NANO', f))
             out = run(card, ['300 screen', '301 quit'], cfg)
-            check(not screen_has(out, 'COCO2 NANO BASIC'), 'a ROM set in /CUSTOM is ignored: /ROMS is the machine')
+            check(not screen_has(out, 'COCO NANO BASIC'), 'a ROM set in /CUSTOM is ignored: /ROMS is the machine')
         print('Machines')
         cfgm = os.path.join(tmp, 'cfgm'); os.makedirs(cfgm)
         run(card, ['100 key F4', '110 key Up', '112 key Up', '114 key Up', '116 key Up', '120 key Return', '140 quit'], cfgm)

@@ -20,7 +20,7 @@ CoCo), LOADMs each program off a disk and checks what it did:
             port it says NO EXTENDED MEMORY.
 
 cocomini has no SDRAM timing (the port answers at once); the timing is the
-RTL's, proven by sim/rtl/tb_xmem.v.  The ROMs are yours: basic/build/
+RTL's, proven by sim/rtl/tb_xmem.v.  The ROMs are yours: nanobasic/build/
 ref16k.rom (Color + Extended BASIC) and disk11.rom (Disk BASIC 1.1).
 Every run is bounded.
 """
@@ -32,7 +32,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 EX = os.path.join(ROOT, "..", "docs", "examples")
-B = os.path.join(ROOT, "basic")
+B = os.path.join(ROOT, "nanobasic")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import dsk as disk  # noqa: E402
 
@@ -151,7 +151,7 @@ def screen_text(b):
 def main():
     for need in ("ref16k.rom", "disk11.rom"):
         if not os.path.exists(os.path.join(B, "build", need)):
-            sys.exit("needs your ROMs in basic/build: " + need)
+            sys.exit("needs your ROMs in nanobasic/build: " + need)
     work = tempfile.mkdtemp(prefix="xmem_ex_")
     src = os.path.join(work, "xmtest.asm")
     open(src, "w").write(TEST)

@@ -34,7 +34,7 @@ python3 tools/joytest/test_joytest.py    # runs it in cocomini and checks the sc
 ```
 
 The test runs the disk on Microsoft's Disk Extended Color BASIC in
-`basic/tools/cocomini` (your own ROMs in `basic/build`, as the games' tests
+`nanobasic/tools/cocomini` (your own ROMs in `nanobasic/build`, as the games' tests
 need), moves the sticks and presses the buttons from outside, and reads the
 CoCo's text screen back: the dots, the readings, the lowest and highest, the
 button states and counts, CLEAR, and that nothing runs off the end of a row.

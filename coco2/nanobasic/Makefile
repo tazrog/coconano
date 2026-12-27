@@ -5,10 +5,10 @@
 #   make test    the tests: BASIC, graphics, disks, cartridges
 # Its sources are the CoCo 3's, ../../coco3/basic/src, without the GIME's
 # part, and src/ here (tools/merge.py).  Needs lwasm (lwtools), python3 and,
-# for the tests, what ../basic's need.
+# for the tests, XRoar's source (below) and your own Tandy ROMs.
 CC3   := ../../coco3/basic
 SRC   := $(wildcard $(CC3)/src/*.asm) $(wildcard src/*.asm)
-MINI  := ../basic/tools/cocomini
+MINI  := tools/cocomini
 
 all: build/COCOBAS.ROM $(MINI)
 
@@ -36,5 +36,5 @@ test: all
 	tools/carttests.sh
 
 clean:
-	rm -rf build
+	rm -rf build/src build/relax build/coconano.* build/*.ROM
 .PHONY: all clean test

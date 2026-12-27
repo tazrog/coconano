@@ -361,10 +361,6 @@ by the FPGA and needs no CPU: put a ROM on the card and choose HARD RESET (or
 switch off and on), and the menu takes itself away. A machine that finds its
 ROM boots straight into it and never shows the menu.
 
-[`basic/`](basic/README.md) is COCO2 NANO BASIC, an original BASIC written for
-this project, with its own disk ROM, NANO DOS: a machine that needs no
-Microsoft or Tandy ROM at all.
-
 [`nanobasic/`](nanobasic/README.md) is COCO NANO BASIC, the CoCo 3's
 SUPER COCO NANO BASIC without the GIME's part: Extended and Disk BASIC,
 FujiNet's slots as drives 4 to 7, and the 8 MB of extended memory for arrays.
@@ -880,8 +876,7 @@ src/video/video_timing.v NTSC/PAL raster
 src/video/hdmi_tx.v      TMDS, data islands, audio
 src/mem/coco_memory.v    64 KB RAM, BASIC ROM, character generator, cartridge store
 src/mem/xmem.v           the extended-memory port
-basic/                   COCO2 NANO BASIC and NANO DOS
-nanobasic/              COCO NANO BASIC
+nanobasic/               COCO NANO BASIC
 ../sdcard/               the SD card program (shared)
 emu/                     the CoCo Nano emulator for Linux
 hardware/coconano_pcb/    the PCB

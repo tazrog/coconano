@@ -53,8 +53,8 @@ sim/.deps/
 # XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
 sim/cpu/ref6809
 
-# COCO2 NANO BASIC: the headless test machine, built from an XRoar source tree
-basic/tools/cocomini
+# COCO NANO BASIC: the headless test machine, built from an XRoar source tree
+nanobasic/tools/cocomini
 
 # The games (games/) are kept out of this repository.
 games/

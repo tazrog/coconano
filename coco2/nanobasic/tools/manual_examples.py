@@ -173,7 +173,7 @@ ex("slides", '''
 same("usr", "fuji", "score")
 
 # ---- on this machine -------------------------------------------------------
-MINI = os.path.join(ROOT, "coco2", "basic", "tools", "cocomini")
+MINI = os.path.join(ROOT, "coco2", "nanobasic", "tools", "cocomini")
 CART = os.path.join(BASIC, "build", "DNANO.ROM")
 _real = subprocess.run
 def _run(a, **k):

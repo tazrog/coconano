@@ -253,31 +253,22 @@ def romsets(vvp, work):
 
 
 def nano_pair():
-    """NANO BASIC and NANO DOS: the real build if it is there, else
-    stand-ins shaped like them (a reset vector into $A000-$BFFF, and "DK"
-    with the DISK EXTENDED banner the FPGA keeps a disk ROM for)."""
-    b = os.path.join(ROOT, "basic", "build")
-    try:
-        with open(os.path.join(b, "nanobasic.rom"), "rb") as f:
-            bas = f.read()
-        with open(os.path.join(b, "disknano.rom"), "rb") as f:
-            dos = f.read()
-        if len(bas) == 16384 and len(dos) == 8192:
-            return bas, dos, True
-    except OSError:
-        pass
+    """Stand-ins shaped like a BASIC and its disk ROM: a reset vector into
+    $A000-$BFFF, and "DK" with the DISK EXTENDED banner the FPGA keeps a
+    disk ROM for.  (COCO NANO BASIC's own two files, not this shape, are
+    run on sd_store by nanobasic/tools/firmware_sim.py.)"""
     dos = b"DK" + b"\x20\x10ND" + b"DISK EXTENDED" + bytes(8192 - 19)
-    return rom("NANO", 16384), dos, False
+    return rom("NANO", 16384), dos
 
 
 def combined(vvp, work):
     """One file holding a BASIC and its disk ROM: 16 KB to $8000-$BFFF, the
     next 8 KB to the cartridge window, kept as a disk ROM, and loaded again
     by HARD RESET and the ROM row."""
-    bas, dos, real = nano_pair()
+    bas, dos = nano_pair()
     both = bas + dos
     sb, sd = sum(bas), sum(dos)
-    print(f"\nBASIC and disk ROM in one 24 KB file ({'the real NANO build' if real else 'stand-ins'})")
+    print("\nBASIC and disk ROM in one 24 KB file")
     img = os.path.join(work, "comb.img")
     make_card(img, {"CARTS/GALAGA.CCC": rom("CART", 8192, basic=False),
                     "ROMS/NANOBDOS.ROM": both})

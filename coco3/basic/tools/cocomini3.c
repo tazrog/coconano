@@ -2,7 +2,7 @@
  *
  * Copyright (C) 2026 tazrog.  GPL v3 (see LICENSES/GPL-3.0.txt at the top).
  *
- * Forked from coco2/basic/tools/cocomini.c (the CoCo 2 one).  The machine:
+ * Forked from coco2/nanobasic/tools/cocomini.c (the CoCo 2 one).  The machine:
  * XRoar's 6809, the GIME as XRoar's tcc1014.c decodes memory -- the MMU
  * with both tasks, MMU off mapping blocks $38-$3F, ROM mode overlaying
  * physical blocks $3C-$3F (16K internal + 16K external, or 32K of either,

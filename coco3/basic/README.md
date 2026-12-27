@@ -3,7 +3,7 @@
 An original BASIC for the CoCo 3 Nano (or any CoCo 3), in **one 32 KB ROM**,
 in place of Tandy's Super Extended Color BASIC *and* Disk Extended Color
 BASIC. MIT licence. None of Microsoft's or Tandy's code is in it: it is built on
-this project's own [COCO2 NANO BASIC](../../coco2/basic/README.md) and NANO
+this project's own earlier CoCo 2 BASIC and NANO
 DOS, with everything for the CoCo 3 written new.
 
 ```
@@ -47,7 +47,7 @@ disks are interchangeable with Tandy's. Lines crunch the way Microsoft's do:
 | Extended BASIC | `PCLEAR`, `PMODE`, `SCREEN`, `PCLS`, `COLOR`, `PSET`, `PRESET`, `PPOINT`, `LINE` (`B`, `BF`), `CIRCLE` (arcs and ellipses), `PAINT`, `DRAW`, `GET`/`PUT` (`G`, every action), `PCOPY`, `PLAY`, `DEF FN`, `DEF USR`, `RENUM`, `DEL`, `EDIT`, `TRON`/`TROFF`, `PRINT USING`, `LINE INPUT`, `INSTR`, `STRING$`, `HEX$`, `VARPTR`, `TIMER`, the maths |
 | Disk BASIC | `DIR`, `DRIVE`, `LOAD`/`SAVE`/`MERGE`/`RUN "f"`, `LOADM`/`SAVEM`, `KILL`, `RENAME`, `COPY`, `DSKINI` (a real format), `BACKUP`, `DSKI$`/`DSKO$`, `DOS`, `FILES`, `VERIFY`, `UNLOAD`, `FREE`; files: `OPEN "I"/"O"/"R"/"D"`, `INPUT #`, `PRINT #`, `WRITE #`, `FIELD`, `LSET`/`RSET`, `GET #`/`PUT #`, `CVN`/`MKN$`, `LOC`/`LOF`, `EOF` |
 | Super Extended BASIC | `WIDTH 32/40/80`, `LOCATE`, `ATTR`, `HSTAT`, `PALETTE` (and `RGB`, `CMP`), `HSCREEN 0-4`, `HCLS`, `HCOLOR`, `HSET`/`HRESET`/`HPOINT`, `HLINE`, `HCIRCLE`, `HPAINT`, `HDRAW`, `HPRINT`, `HBUFF`/`HGET`/`HPUT`, `LPOKE`/`LPEEK`, `BUTTON`, `ON ERR GOTO`, `ON BRK GOTO`, `ERNO`/`ERLIN` |
-| from COCO2 NANO BASIC | the line editor on every input line (cursor keys, insert, rub out), `EDIT n` putting a line in it, block `IF ... THEN` / `ELSE` / `END IF`, lower-case keywords |
+| from the earlier CoCo 2 BASIC | the line editor on every input line (cursor keys, insert, rub out), `EDIT n` putting a line in it, block `IF ... THEN` / `ELSE` / `END IF`, lower-case keywords |
 
 Beyond Tandy's:
 
@@ -95,7 +95,7 @@ Beyond Tandy's:
   32-column screen. Super Extended BASIC moves 15 spaces on each comma there.
 
 Not here: `DLOAD` (Extended BASIC's serial download; the Nano has no
-serial port). COCO2 NANO BASIC's own keywords (`DO`/`LOOP`, `WHILE`, `KEY`,
+serial port). That earlier BASIC's own keywords (`DO`/`LOOP`, `WHILE`, `KEY`,
 `WAIT`, `PLOT`, `RECT`, `BLIT`, `FLIP`) are left out too. With Microsoft's
 crunching, any keyword is also found inside variable names (`DO` in `DOWN`,
 `KEY` in `KEYS`), so new ones would break existing programs.

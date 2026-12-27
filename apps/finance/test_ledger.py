@@ -134,9 +134,9 @@ def money(c, plus=False):
 # ---------------------------------------------------------------------------
 def t_new_ledger():
     """a disk with only the program: a new ledger, two entries, saved, read
-    again -- under Microsoft's Disk BASIC and under NANO DOS"""
+    again -- under Microsoft's Disk BASIC and under COCO NANO BASIC"""
     for nanodos in (False, True):
-        tag = 'NANO DOS' if nanodos else 'Disk BASIC'
+        tag = 'COCO NANO BASIC' if nanodos else 'Disk BASIC'
         d = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'new.dsk')
         h = H.Ledger(d, nanodos=nanodos)
         start(h, '3/14/26')

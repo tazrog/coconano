@@ -3,13 +3,13 @@
 # runtests.sh [NAME...]: the CoCo 3 BASIC's tests (../../coco3/basic/tests)
 # typed into Tandy's CoCo 2 ROMs (your own bas13.rom, extbas11.rom and
 # disk11.rom in ../roms, or $REFROMS; they are not in the repository) and
-# into ours, on ../basic/tools/cocomini: the screens must match.  What only
+# into ours, on tools/cocomini: the screens must match.  What only
 # this BASIC has (a "#GOLD" test, ON ERR, ON BRK) is matched against its
 # CoCo 3 build instead, on cocomini3.  All of them once more with the
 # extended memory there, which must change nothing.
 here=$(cd "$(dirname "$0")" && pwd); export here
 export REFROMS=${REFROMS:-$here/../../roms} CC3=$here/../../../coco3/basic
-MINI=$here/../../basic/tools/cocomini; export MINI
+MINI=$here/cocomini; export MINI
 [ -f $REFROMS/bas13.rom ] && [ -f $REFROMS/extbas11.rom ] && [ -f $REFROMS/disk11.rom ] || { echo "runtests: no bas13.rom, extbas11.rom, disk11.rom in $REFROMS -- skipped"; exit 0; }
 t0=$(mktemp -d); export t0; trap 'rm -rf $t0' EXIT
 cat $REFROMS/extbas11.rom $REFROMS/bas13.rom > $t0/ref.rom

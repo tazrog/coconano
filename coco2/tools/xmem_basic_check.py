@@ -10,14 +10,14 @@ below, and tools/build_manual.py prints it from here (<!--XBAS:name-->), so
 what the manual shows is what ran.
 
 Each program is put on a blank disk as a text file and RUN from Disk
-Extended Color BASIC 1.1 in basic/tools/cocomini with the Nano's port (-X);
+Extended Color BASIC 1.1 in nanobasic/tools/cocomini with the Nano's port (-X);
 the screen, main memory and the whole megabyte are read back and checked.
-The NANO BASIC lesson runs on COCO2 NANO BASIC with NANO DOS instead, and
+The NANO BASIC lesson runs on COCO NANO BASIC instead, and
 the same program on Microsoft's BASIC must run out of memory.
 
-The ROMs are yours: basic/build/ref16k.rom (Color + Extended BASIC) and
-disk11.rom (Disk BASIC 1.1); nanobasic.rom and disknano.rom are the
-project's own (make -C basic).  cocomini has no SDRAM timing (the port
+The ROMs are yours: nanobasic/build/ref16k.rom (Color + Extended BASIC) and
+disk11.rom (Disk BASIC 1.1); COCOBAS.ROM and DNANO.ROM are the
+project's own (make -C nanobasic).  cocomini has no SDRAM timing (the port
 answers at once); the hardware's timing is sim/rtl/tb_xmem.v's.
 """
 import os
@@ -27,7 +27,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-B = os.path.join(ROOT, "basic")
+B = os.path.join(ROOT, "nanobasic")
 EX = os.path.join(ROOT, "..", "docs", "examples")
 sys.path.insert(0, HERE)
 import dsk as disk  # noqa: E402
@@ -45,7 +45,7 @@ SETADDR = [
 # name -> (program lines, keys typed after RUN, seconds to run, basic)
 # A key typed while the program is busy is lost, so a reply that has to
 # wait for one is led by left-arrows: at an empty INPUT they do nothing.
-#   basic: "ms" Disk Extended Color BASIC, "nano" COCO2 NANO BASIC + NANO DOS
+#   basic: "ms" Disk Extended Color BASIC, "nano" COCO NANO BASIC
 LISTINGS = {
     "find": ([
         '10 REM IS THE EXTENDED MEMORY THERE?',
@@ -186,7 +186,7 @@ def run(name, xmem=True, basic=None, secs=None, keys=None, dumps=()):
     dsk = os.path.join(work, "x.dsk")
     open(dsk, "wb").write(d)
     if basic == "nano":
-        rom, cart = "nanobasic.rom", "disknano.rom"
+        rom, cart = "COCOBAS.ROM", "DNANO.ROM"
     else:
         rom, cart = "ref16k.rom", "disk11.rom"
     args = [os.path.join(B, "tools", "cocomini"), "-t", str(secs or t),
@@ -323,9 +323,9 @@ TESTS = {"find": t_find, "onebyte": t_onebyte, "row": t_row, "anyaddr": t_anyadd
 
 
 def main():
-    for need in ("ref16k.rom", "disk11.rom", "nanobasic.rom", "disknano.rom"):
+    for need in ("ref16k.rom", "disk11.rom", "COCOBAS.ROM", "DNANO.ROM"):
         if not os.path.exists(os.path.join(B, "build", need)):
-            sys.exit("needs basic/build/" + need)
+            sys.exit("needs nanobasic/build/" + need)
     which = sys.argv[1:] or list(TESTS)
     for name in which:
         print(name)

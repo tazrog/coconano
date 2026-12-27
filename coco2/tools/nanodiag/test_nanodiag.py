@@ -5,7 +5,7 @@ screen read back and its pictures and sound checked.
 
     python3 tools/nanodiag/test_nanodiag.py
 
-Needs basic/tools/cocomini and your own ROMs in basic/build (ref16k.rom,
+Needs nanobasic/tools/cocomini and your own ROMs in nanobasic/build (ref16k.rom,
 disk11.rom), as the games' tests do.  It also saves each graphics screen as
 build/graphics_N.png.
 """

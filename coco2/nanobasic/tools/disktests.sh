@@ -2,7 +2,7 @@
 # Copyright (C) 2026 tazrog.  MIT licence (see ../../LICENSE).
 # disktests.sh -- the CoCo 3 suite (../../coco3/basic/tools/disktests.sh: the
 # disk system, the FujiNet's drives, and disks exchanged with Tandy's Disk
-# BASIC) run on this BASIC and ../basic/tools/cocomini.  What is changed in
+# BASIC) run on this BASIC and tools/cocomini.  What is changed in
 # it below is what differs: the ROMs, the banner, the reset address, the
 # errors of statements a CoCo 2 has not got.
 here=$(cd "$(dirname "$0")" && pwd); cc3=$here/../../../coco3/basic
@@ -18,7 +18,7 @@ def sub(a, b, n=1):
         sys.exit('disktests: %r is there %d times, not %d: the CoCo 3 suite has changed' % (a, s.count(a), n))
     s = s.replace(a, b)
 sub('here=$(cd "$(dirname "$0")" && pwd); cd "$here/.."', 'cd "%s/.."' % here)
-sub('tools/cocomini3 -K 3 ', '../basic/tools/cocomini -K 3 $X ')
+sub('tools/cocomini3 -K 3 ', 'tools/cocomini -K 3 $X ')
 sub('NB=build/scnbasic.rom; ND=""', 'X=-X; NB=build/COCOBAS.ROM; ND=build/DNANO.ROM')
 sub('REF=../roms/coco3.rom; DECB=../roms/Disk21.bin', 'REF=%s; DECB=%s' % (ref, decb))
 sub("'SUPER COCO NANO BASIC'", "'COCO NANO BASIC'")

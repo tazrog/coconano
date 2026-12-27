@@ -1260,7 +1260,7 @@ module sd_store #(
     wire hit_dk  = ent_live && !ent_dir && (dsize >= 32'h2000)
                    && !(dsize >= 32'h4000) && (name8[63:56] == "D");
     // A BASIC with its disk ROM in the same file: 16 KB of BASIC, then the
-    // 8 KB disk ROM (NANO BASIC + NANO DOS is made like this).  The first
+    // 8 KB disk ROM.  The first
     // one in the folder is what HARD RESET and the ROM row load again.
     wire hit_big = ent_live && !ent_dir && (dsize > 32'h4000);
     // How good an operating system this /ROMS entry looks, on its directory
