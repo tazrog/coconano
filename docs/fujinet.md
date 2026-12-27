@@ -34,8 +34,9 @@ card (see [`sdcard/README.md`](../sdcard/README.md#disks-from-a-tnfs-server)).
 > **FujiDOS and HDB-DOS need Tandy's BASIC:** `/ROMS/COCO3/COCO3.ROM` must
 > be Tandy's 32 KB ROM for them. SUPER COCO NANO BASIC (`coco3/basic`) works
 > FujiNet by itself instead, on **FujiNet Fast** only: `DOS 4` starts CONFIG and
-> FujiNet's slots are drives 4-7, without F5. Tested in the emulator with
-> FujiNet-PC, not yet on the board.
+> FujiNet's slots are drives 4-7 (and 0-3 after `DOS 4` or `DRIVE ON`), without
+> F5. Tested in the emulator with
+> FujiNet-PC; on the board programs load and run, the network not yet tried.
 
 > **FujiNet Fast** runs the same FujiNet on a Becker port at 1,000,000 baud
 > instead of the bit-banger: a firmware edition of its own and a patched

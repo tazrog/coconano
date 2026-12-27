@@ -177,6 +177,7 @@ COMVEC  equ $0120               ; command tables: Color BASIC's stub ...
 COMVE2  equ $012A               ; ... Extended BASIC's ...
 COMVE3  equ $0134               ; ... and a disk BASIC's, 10 bytes each
 USRTAB  equ $013E               ; USR0-USR9 (Extended)
+DWUNIT  equ $0151               ; HDB-DOS's DriveWire unit (DRIVE #n): a slot
 KEYBUF  equ $0152               ; keyboard roll-over table, 8 bytes
 POTVAL  equ $015A               ; joystick values, 4 bytes
 RVEC0   equ $015E               ; RAM hooks: 25 x 3 bytes, RTS until patched
@@ -222,6 +223,8 @@ H.FARP  equ $FE3A               ; the far RAM's address being worked at (3)
 H.WMAP  equ $FE3D               ; the window is moved
 H.WCC   equ $FE3E               ; ... and the CC from before
 FARNO   equ $FE3F               ; the Nano's extended memory port: 0 if there
+H.FNDRV equ $FEE0               ; "FN": drives 0-3 are the FujiNet's (dw.asm).
+                                ; It outlives a cold start (boot3.asm) (2)
 FARTOP  equ $FE41               ; the far RAM: the next free byte of it (3)
 FARCEL  equ $FE44               ; ... an element, copied out (5)
 FARADR  equ $FE49               ; ... where it came from (3)
@@ -278,7 +281,8 @@ R.IDX   equ $FE99               ; ... the dot being done, from the first (2)
 R.FAR   equ $FE9B               ; ... a far array's address (3)
 R.KB    equ $FE9E               ; ... a far array's byte, copied out
 R.BXM   equ $FE9F               ; ... PUT whole bytes, as HPUT does
-H.FREE  equ $FE40               ; scratch (16)
+H.FNML  equ $FEE6               ; "F": the last LOADM was from the FujiNet
+H.FREE  equ $FEE2               ; the banner's sum (4)
 FEVECS  equ $FEEE               ; the 6809's vectors land here: SWI3 SWI2
                                 ; FIRQ IRQ SWI NMI, a JMP each
 

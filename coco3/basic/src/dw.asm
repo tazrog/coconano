@@ -97,7 +97,7 @@ dw_port lda     BECKST
         anda    #$FD
         rts
 
-; DWIO: DSKIO for drives 4-7.  DCOPC 2 read / 3 write, DCDRV, DCTRK, DSEC,
+; DWIO: DSKIO for the FujiNet's drives.  DCOPC 2 read / 3 write, DCDRV, DCTRK, DSEC,
 ; DCBPT in; DCSTA out: 0 done, $40 write protected, $80 not ready, $10 the
 ; sector failed.  All registers kept.
 DWIO    pshs    d,x,y,u
@@ -120,7 +120,7 @@ dw_f9   lda     DCTRK                   ; the LSN: track * 18 + sector - 1
         subd    #1
         pshs    d
         ldb     DCDRV
-        subb    #4
+        andb    #3
         clra
         exg     a,b                     ; the drive, and the LSN's high byte
         pshs    d
@@ -177,12 +177,118 @@ dw_nrdy lda     #$80
 dw_end  sta     DCSTA
         puls    d,x,y,u,pc
 
-; DWAUTO: DOS n on a disk with no boot track: on drives 4-7 its AUTOEXEC.BAS
-; is run, if it has one, and its drive made DRIVE's.  (Part of DOS, dos2.asm,
-; which has no room for it.)
-DWAUTO  lda     DCDRV
+; Which drives are the FujiNet's: 4-7 always, and 0-3 too after DRIVE ON or
+; a DOS that started a FujiNet's disk.  Programs made for HDB-DOS look for
+; their disks on 0-3, where it has the FujiNet; DRIVE OFF gives 0-3 back to
+; the SD card.  4-7 stay the same slots either way.
+
+; DFUJI: carry clear if drive DCDRV is the FujiNet's.  All else kept.
+DFUJI   pshs    a
+        lda     DCDRV
         cmpa    #4
-        lblo    dw_au9
+        lbhs    dw_fj9
+        lda     H.FNDRV
+        cmpa    #'F'
+        lbeq    dw_fj9
+        orcc    #1
+dw_fj9  puls    a,pc
+
+; DWON: drives 0-3 the FujiNet's
+DWON    ldd     #$464E                  ; "FN"
+        std     H.FNDRV
+        clr     DWUNIT
+        lda     #$FF
+        sta     FATDRV
+        rts
+
+; DWXDSK: DSKIO for a program's DSKCON.  HDB-DOS has the slot at $0151 and
+; the drive is a part of that slot's disk, so its programs ask for drive 0
+; of slot n: with 0-3 the FujiNet's, the two are added.  So too, whatever
+; BASIC's 0-3 are, for a program that LOADM had from the FujiNet: the rest
+; of it is there.  DCDRV is kept; A and B are not.
+DWXDSK  ldb     DCDRV
+        pshs    b
+        cmpb    #4
+        lbhs    dw_xd1
+        lda     H.FNDRV
+        cmpa    #'F'
+        lbeq    dw_xd2
+        lda     H.FNML
+        cmpa    #'F'
+        lbne    dw_xd1
+dw_xd2  addb    DWUNIT
+        andb    #3
+        orb     #4
+        stb     DCDRV
+dw_xd1  lbsr    DSKIO
+        puls    b
+        stb     DCDRV
+        rts
+
+; DWML: LOADM is about to read DNAMDV: is that the FujiNet's?
+DWML    lda     DNAMDV
+        sta     DCDRV
+        clr     DWUNIT
+        clr     H.FNML
+        lbsr    DFUJI
+        lbcs    dw_ml9
+        lda     #'F'
+        sta     H.FNML
+dw_ml9  rts
+
+; DRIVE n: the drive used when a name gives none.  DRIVE #n, as HDB-DOS has
+; it: the FujiNet's slot n.  DRIVE ON, DRIVE OFF: 0-3 the FujiNet's, or not.
+DRIVE   cmpa    #TOKON
+        lbeq    dw_dron
+        cmpa    #TOKOFF
+        lbeq    dw_drof
+        cmpa    #'#'
+        lbne    dw_dr1
+        jsr     GETNCH
+        jsr     GETBYT
+        cmpb    #3
+        lbhi    FCERR
+        orb     #4
+        lbra    dw_dr2
+dw_dr1  jsr     GETBYT
+        cmpb    #7
+        lbhi    FCERR
+dw_dr2  stb     DEFDRV
+        rts
+dw_dron lbsr    dw_port                 ; no port, no FujiNet
+        lbne    IOERR
+        lbsr    dw_clos
+        lbsr    DWON
+        lbra    dw_dr3
+dw_drof lbsr    dw_clos
+        clr     H.FNDRV
+        clr     H.FNML                  ; (and for a program LOADM had)
+        lda     #$FF
+        sta     FATDRV
+dw_dr3  clr     DEFDRV
+        jmp     GETNCH
+dw_clos ldx     #FCB1                   ; the files open on them, closed first
+        stx     DFCB
+        jsr     DCLOSE
+        ldx     #FCB2
+        stx     DFCB
+        jmp     DCLOSE
+
+; DWBOOT: DOS n on a disk with a boot track, read in at $2600
+DWBOOT  lbsr    DFUJI
+        lbcs    dw_bo1
+        lbsr    DWON
+        lda     DCDRV
+        anda    #3
+        sta     DCDRV
+dw_bo1  jmp     $2602
+
+; DWAUTO: DOS n on a disk with no boot track: on a FujiNet's drive its
+; AUTOEXEC.BAS is run, if it has one, with 0-3 the FujiNet's and its drive
+; made DRIVE's.  (Part of DOS, dos2.asm, which has no room for it.)
+DWAUTO  lbsr    DFUJI
+        lbcs    dw_au9
+        lda     DCDRV
         sta     DNAMDV
         ldx     #DNAMBF
         ldu     #dw_auto
@@ -193,7 +299,10 @@ dw_au1  lda     ,u+
         lbne    dw_au1
         jsr     DFIND
         lbcs    dw_au9                  ; not there: nothing to start
+        lbsr    DWON
         lda     DNAMDV
+        anda    #3
+        sta     DNAMDV
         sta     DEFDRV
         jsr     d_dload
         jmp     d_dorun

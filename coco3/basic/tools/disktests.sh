@@ -25,6 +25,9 @@ REF=../roms/coco3.rom; DECB=../roms/Disk21.bin
 W='\w\w\w'
 WI=$(printf '\\w%.0s' $(seq 1 25))     # after DSKINI: a real format takes a while
 run start $NB "$ND" $D 5 '' 'SUPER COCO NANO BASIC'
+# a big array before any RUN, NEW or CLEAR; the last two errors in the table
+run dimfirst $NB "$ND" $D 30 'DIM A(12000)\r\w\w\wA(12000)=7:PRINT A(12000);"FAR"\r' '| 7 FAR'
+run errhrhp $NB "$ND" $D 10 'HSET(1,1)\rLOCATE 1,1\r' '?HR ERROR' '?HP ERROR'
 run dskini $NB "$ND" $D 40 "DSKINI 0\r$WI"'PRINT FREE(0)\r' '| 68 '
 run save $NB "$ND" $D 60 '10 PRINT "HI THERE"\r20 FOR I=1 TO 3:PRINT I:NEXT\rSAVE "PROG"\r'"$W"'SAVE "PROGA",A\r'"$W"'DIR\r' \
     'PROG     BAS  0 B 1' 'PROGA    BAS  0 A 1'
@@ -81,10 +84,27 @@ run fn-dos $NB "$ND" $S 90 '5 CLEAR 1000\r10 A$="OS"+CHR$(134)+CHR$(42)+CHR$(183
 G=$t/g.dsk; XOPT=(-B $G)
 run fn-runm $NB "$ND" $S 90 'DSKINI 4\r'"$W"'10 FOR I=0 TO 5:READ B:POKE &H4000+I,B:NEXT:DATA 134,42,183,4,0,57\rCLEAR 200,&H3FFF\rRUN\rSAVEM "STAR:4",&H4000,&H4005,&H4000\r'"$W"'POKE &H4000,57:CLS:PRINT " ":RUNM "STAR:4"\r'"$W" '|*'
 run fn-noauto $NB "$ND" $S 60 'DOS 4\r'"$W"'PRINT PEEK(&HF1);"SAME"\r' '| 0 SAME'
-run fn-auto $NB "$ND" $S 90 'NEW\r10 PRINT "AUTO";PEEK(&HF1)\rSAVE "AUTOEXEC:4"\r'"$W"'CLS:DOS 4\r'"$W" 'AUTO 4'
+run fn-auto $NB "$ND" $S 90 'NEW\r10 PRINT "AUTO";PEEK(&HF1)\rSAVE "AUTOEXEC:4"\r'"$W"'CLS:DOS 4\r'"$W" 'AUTO 0'
 run fn-vectors $NB "$ND" $S 120 '5 CLEAR 200,&H3FFF\r10 FOR I=0 TO 32:READ A$:POKE &H4000+I,VAL("&H"+A$):NEXT\r20 DATA 8E,40,21,10,8E,0,5,AD,9F,D9,41,8E,41,0,10,8E,1,0,AD,9F,D9,3F,1F,A8,B7,40,30,10,BF,40,31,39,0\r30 DATA D2,0,0,0,0\r40 FOR I=0 TO 4:READ A$:POKE &H4021+I,VAL("&H"+A$):NEXT\r50 A$=STRING$(128,1):DSKO$ 4,0,1,A$,A$\r60 EXEC &H4000:PRINT PEEK(&H4030) AND 5;PEEK(&H4031)*256+PEEK(&H4032);PEEK(&H41FF)\rCLS:RUN\r'"$W" '| 4  256  1'
 # (both in $D800-$DFFF, as HDB-DOS's are: programs look)
 run fn-vecrange $NB "$ND" $S 30 'PRINT PEEK(&HD93F);PEEK(&HD941)\r' '| 217  217'
+# DRIVE ON: 0-3 the FujiNet's slots (H is slot 1) and 4-7 the same; DRIVE OFF,
+# the SD card's again; DRIVE #n; and after DOS 4 it outlives a cold start.
+# Then DSKCON as an HDB-DOS program asks: the slot at $0151, drive 0.
+H=$t/h.dsk; cp $G $H; XOPT=(-B $G -B $H)
+run fn-on $NB "$ND" $S 120 'NEW\r10 PRINT "SLOT ONE"\rSAVE "ONE:5"\r'"$W"'DRIVE ON\rRUN "ONE:1"\r'"$W"'DRIVE OFF\rDIR 1\r'"$W" 'SLOT ONE' '?IO ERROR'
+run fn-number $NB "$ND" $S 60 'DRIVE #1\rRUN "ONE"\r'"$W"'PRINT PEEK(&HF1)\r' 'SLOT ONE' '| 5 '
+run fn-keep $NB "$ND" $S 120 'DOS 4\r'"$W"'POKE &H71,0:EXEC &H8C1B\r\w\w\w\w\w\wRUN "ONE:1"\r'"$W" 'SLOT ONE'
+run fn-unit $NB "$ND" $S 120 'DRIVE ON\r5 CLEAR 200,&H3FFF\r10 A$=STRING$(128,7):DSKO$ 1,0,1,A$,A$\r20 POKE &H4000,&HAD:POKE &H4001,&H9F:POKE &H4002,&HC0:POKE &H4003,4:POKE &H4004,57\r30 POKE &HEA,2:POKE &HEB,0:POKE &HEC,0:POKE &HED,1:POKE &HEE,&H41:POKE &HEF,0:POKE &H151,1\r40 EXEC &H4000:PRINT PEEK(&HF0);PEEK(&H4100);PEEK(&HEB)\rCLS:RUN\r'"$W" '| 0  7  0'
+# the same from a program LOADMed from the FujiNet, with 0-3 the SD card's; and
+# one LOADMed from the SD card has the SD card
+M='5 CLEAR 200,&H3FFF\r20 POKE &H4000,&HAD:POKE &H4001,&H9F:POKE &H4002,&HC0:POKE &H4003,4:POKE &H4004,57\r30 SAVEM "RD:4",&H4000,&H4004,&H4000:SAVEM "RD:0",&H4000,&H4004,&H4000\r'
+L='POKE &HEA,2:POKE &HEB,0:POKE &HEC,0:POKE &HED,1:POKE &HEE,&H41:POKE &HEF,0:POKE &H151,1:EXEC &H4000'
+run fn-loadm $NB "$ND" $S 200 'DSKO$ 0,0,1,"SD",""\r'"${M}RUN\r$W"'NEW\r10 LOADM "RD:4"\r20 '"$L"'\r30 PRINT PEEK(&H4100)\r40 LOADM "RD:0"\r50 '"$L"'\r60 PRINT CHR$(PEEK(&H4100))\rCLS:RUN\r'"$W" '| 7 ' '|S '
+# DRIVE OFF ends that: the SD card's again
+run fn-loadmoff $NB "$ND" $S 200 'DSKO$ 0,0,1,"SD",""\r'"${M}RUN\r$W"'NEW\r10 LOADM "RD:4"\r20 DRIVE OFF\r30 '"$L"'\r60 PRINT CHR$(PEEK(&H4100))\rCLS:RUN\r'"$W" '|S '
+XOPT=()
+run fn-onnone $NB "$ND" $S 30 'DRIVE ON\r' '?IO ERROR'
 XOPT=(-B $F)
 COCOMINI_DWFAIL=2 run fn-retry $NB "$ND" $S 60 'RUN "PROG:4"\r'"$W" 'FROM FUJINET'
 run fn-empty $NB "$ND" $S 60 'DIR 5\r'"$W" '?IO ERROR'

@@ -229,14 +229,13 @@ XDSKCN  pshs    d,x
         lda     DCOPC
         cmpa    #2
         blo     d_xdk1
-        lbsr    DSKIO
+        lbsr    DWXDSK                  ; DSKIO, the drive as HDB-DOS has it
         puls    d,x,pc
 d_xdk1    clr     DCSTA
         tsta
         bne     d_xdk9
-        ldb     DCDRV                   ; a FujiNet drive has no head
-        cmpb    #4
-        bhs     d_xdk9
+        lbsr    DFUJI                   ; a FujiNet drive has no head
+        bcc     d_xdk9
         ldb     DCDRV                   ; restore: the head to track 0
         andb    #3
         ldx     #d_drvbit
@@ -253,9 +252,8 @@ d_xdk9    puls    d,x,pc
 
 ; DSKIO: the transfer, four tries, the status in DCSTA; registers kept
 DSKIO   pshs    d,x
-        ldb     DCDRV                   ; 4-7: the FujiNet's (dw.asm)
-        cmpb    #4
-        blo     d_dkfd
+        lbsr    DFUJI                   ; the FujiNet's? (dw.asm)
+        bcs     d_dkfd
         lbsr    DWIO
         puls    d,x,pc
 d_dkfd    lda     #4
@@ -1152,7 +1150,7 @@ d_herr    cmpb    #54
 d_hr1     jsr     PRCR
         jmp     OKLOOP
 d_hr9     rts
-d_errtab  fcc     "BRDFOBWPFNFSAEFOSEVFER"
+d_errtab  fcc     "BRDFOBWPFNFSAEFOSEVFERHRHP"
 
 ; RUN "name": load it, then run it
 d_hrun    cmpa    #'M'                    ; RUNM "name": LOADM, and EXEC it
@@ -1431,12 +1429,7 @@ d_fn2     dec     ,s
         bne     d_fn1
         puls    a,pc
 
-; DRIVE n: the drive used when a name gives none
-DRIVE   jsr     GETBYT
-        cmpb    #7
-        lbhi    FCERR
-        stb     DEFDRV
-        rts
+; (DRIVE is in dw.asm)
 
 ; KILL "name": a pattern takes every file it fits, naming each
 KILL    lda     #1
@@ -1732,6 +1725,7 @@ d_sv2     cmpx    VARTAB
 LOADM   jsr     GETNCH                  ; past the M
         ldx     #d_extbin
         lbsr    DFNAME
+        lbsr    DWML                    ; (from the FujiNet?  dw.asm)
         clra
         clrb
         std     DTMP+2                  ; the offset
@@ -1886,8 +1880,8 @@ DSKINI  jsr     GETBYT
         cmpb    #7
         lbhi    FCERR
         stb     DCDRV
-        cmpb    #4                      ; a FujiNet's disk has no tracks to
-        bhs     d_dki1                  ; format: an empty FAT and directory
+        lbsr    DFUJI                   ; a FujiNet's disk has no tracks to
+        bcc     d_dki1                  ; format: an empty FAT and directory
         lbsr    DFMT                    ; every track formatted
 d_dki1
         ldx     #DBUF0                  ; the FAT and directory: all $FF

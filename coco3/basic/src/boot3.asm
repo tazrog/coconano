@@ -64,11 +64,24 @@ b3_rs4     lda     ,x+
         sta     SAMTY+1                 ; RAM mode
         jmp     [RSTVEC]
 b3_rs3     ; a cold start: copy the ROM into the RAM below it
+        ldd     H.FNDRV                 ; drives 0-3 the FujiNet's stay so:
+        cmpd    #$464E                  ; its CONFIG ends in a cold start
+        bne     b3_rs3a
+        lda     $FF41                   ; (if there is a Becker port still)
+        anda    #$FD
+        bne     b3_rs3a
+        lda     #$46
+        bra     b3_rs3b
+b3_rs3a    clra
+        clrb
+b3_rs3b    pshs    d
         jsr     $0200                   ; returns in RAM mode
         ldx     #$FE00                  ; the constant page's variables: none
 b3_rs5     clr     ,x+                     ; yet (the vectors are set by COLD)
         cmpx    #FEVECS
         blo     b3_rs5
+        puls    d
+        std     H.FNDRV
         lbsr    GIMEST
         lbra    COLD
 ; the copy loop, run at $0200: ROM to RAM, $8000-$FDFF

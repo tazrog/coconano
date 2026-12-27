@@ -9,15 +9,16 @@ DOS, with everything for the CoCo 3 written new.
 ```
 SUPER COCO NANO BASIC 1.0
 (C) 2026 THE COCO NANO PROJECT
-2048K RAM + 1024K XMEM
+2048K RAM + 4096K XMEM
 22836 BYTES FOR PROGRAMS
-3037491 BYTES FREE IN ALL
+6183220 BYTES FREE IN ALL
 OK
 ```
 
 The banner counts all the free memory: the program space, the RAM past
 64K that BASIC's arrays can use (all of it but blocks `$30-$3F`), and the
-CoCo Nano's 1 MB extended memory when the port at `$FF50` is there.
+CoCo Nano's extended memory, 4 MB, when the port at `$FF50` is there. Its
+size is read from the port.
 
 ## Putting it on the card
 
@@ -60,10 +61,19 @@ Beyond Tandy's:
     `AUTOEXEC.BAS`, with that drive made `DRIVE`'s, as HDB-DOS does. So with a
     disk already mounted in slot 0, `DOS 4` starts that disk: take it out on
     FujiNet's web page to get CONFIG back.
+  - **`DRIVE ON` makes drives 0-3 the FujiNet's slots too**, as HDB-DOS has
+    them, for games that look for their disks there; `DRIVE OFF` gives 0-3
+    back to the SD card. 4-7 are the FujiNet's either way. `DOS 4` turns it on
+    when it starts a disk, CONFIG included, and it lasts through a cold start
+    until `DRIVE OFF` or the power goes off. `DRIVE #n` is slot n, and a
+    program's DSKCON takes HDB-DOS's slot number at `$0151`. A program that
+    `LOADM` had from the FujiNet gets the FujiNet's disks on 0-3 even without
+    `DRIVE ON`.
   - **F5 is not needed.** Its HDB-DOS or FujiDOS cartridge is built on
     Tandy's BASIC, and this BASIC leaves it alone.
   - **FujiNet's own programs** find HDB-DOS's DriveWire vectors at `$D93F`
-    (DWRead) and `$D941` (DWWrite), and `RUNM "NAME"` loads and starts
+    (DWRead) and `$D941` (DWWrite), pointing into `$D800`-`$DFFF` as
+    HDB-DOS's do (some programs check), and `RUNM "NAME"` loads and starts
     machine code. DWRead waits half a minute for a byte.
   - It is DriveWire on the edition's Becker port (`$FF41`-`$FF42`, 1,000,000
     baud), with its checksum, four tries and a five-second wait for a
@@ -72,8 +82,9 @@ Beyond Tandy's:
     `DSKINI 4` writes an empty directory without a format.
   - Not here: FujiDOS's network commands (`CONFIG`, `OPEN "I",#1,"N:..."`).
   - **Tested** in the emulator against FujiNet-PC, FujiNet's own firmware
-    (2026-12-26): CONFIG, mounting a disk, `DIR 4`, `RUN`. **Not yet tried on
-    the board** with this ROM.
+    (2026-12-26): CONFIG, mounting a disk, `DIR 4`, `RUN`, and a program
+    fetching web pages. On the board, programs load and run; the network has
+    **not yet been tried there** with this ROM.
 
 - **Big arrays.** A number array too big for the 64K goes out into the RAM
   past it: three `DIM A(12000)` arrays fit at once, with `MEM` unchanged.
@@ -163,7 +174,7 @@ repository) and on this one, as a black box:
 - `tools/gfxtests.sh` draws with both; the PMODE pages and the HSCREEN must
   be **the same bytes** (29 checks). CIRCLE is left out: Extended BASIC draws
   a coarser polygon.
-- `tools/disktests.sh` runs the disk system (46 checks). Tandy's Disk BASIC
+- `tools/disktests.sh` runs the disk system (56 checks). Tandy's Disk BASIC
   reads the disks this BASIC writes, and the other way round. A random file
   written by both comes out the same on the disk.
 - `tools/carttests.sh` starts every cartridge image it finds (`../cart`,

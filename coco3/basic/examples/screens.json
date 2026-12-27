@@ -28,7 +28,7 @@
  "bigarray": "BEFORE: 22636\nAFTER 36003 NUMBERS: 22600\nC(12000) IS 36000\nOK\n#",
  "primes": "THE SIEVE, UP TO 12000\n 1438 PRIMES. THE LAST IS 11987\n\nOK",
  "lpeek": "*0  1  4  9  16\nSCREEN STARTS WITH 96\nOK",
- "xfind": "EXTENDED MEMORY: 1024 K\nOK",
+ "xfind": "EXTENDED MEMORY: 4096 K\nOK",
  "xbyte": " 42\nOK\n#",
  "xrow": " 1  4  9  16  25  36  49  64  81\n  100\nOK",
  "xaddr": "AT 1000000 IS 77\nOK\n#",

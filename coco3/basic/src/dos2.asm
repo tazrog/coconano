@@ -692,7 +692,7 @@ d_ds1   lda     #34
         ldd     $2600
         cmpd    #$4F53                  ; "OS"
         lbne    d_dsno
-        jmp     $2602
+        jmp     DWBOOT                  ; $2602 (dw.asm)
 d_dsno  jmp     DWAUTO                  ; (dw.asm)
 
 ; --- FILES n[,size] ----------------------------------------------------

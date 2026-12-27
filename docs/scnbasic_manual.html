@@ -95,13 +95,13 @@ and run in this one, and the other way round, from disk or tape.</p>
 </ol>
 <pre class="out">SUPER COCO NANO BASIC 1.0
 (C) 2026 THE COCO NANO PROJECT
-2048K RAM + 1024K XMEM
+2048K RAM + 4096K XMEM
 22836 BYTES FOR PROGRAMS
-3037492 BYTES FREE IN ALL
+6183220 BYTES FREE IN ALL
 OK</pre>
 <table class="keep two">
   <tr><td><code>2048K RAM</code></td><td>The CoCo&nbsp;3&#8217;s own memory: 512K or 2048K, as the menu&#8217;s <b>MEMORY</b> setting says</td></tr>
-  <tr><td><code>1024K XMEM</code></td><td>The Nano&#8217;s extended memory port is there. The banner always says 1024K; the firmware has 4&nbsp;MB, and <a class="xref" href="#s-b-xmem"></a> shows how to count it</td></tr>
+  <tr><td><code>4096K XMEM</code></td><td>The Nano&#8217;s extended memory, 4&nbsp;MB, measured at power-on (<a class="xref" href="#s-b-xmem"></a>). It is left out when there is none. An earlier 1.0 ROM always said 1024K here: put the new one on the card</td></tr>
   <tr><td><code>BYTES FOR PROGRAMS</code></td><td>Room for your program and its ordinary variables, the same number as <code>PRINT MEM</code></td></tr>
   <tr><td><code>BYTES FREE IN ALL</code></td><td>That, the memory that big arrays can use, and the extended memory together</td></tr>
 </table>
@@ -157,7 +157,7 @@ capitals. Words inside quotes stay as you typed them.</p>
 <h3 class="sec" id="s-b-new">New here, if you know Tandy&#8217;s BASIC</h3>
 <table class="two">
   <tr><th>New</th><th>In short</th></tr>
-  <tr><td><b>FujiNet drives</b></td><td>FujiNet&#8217;s slots are drives 4 to 7, beside the card&#8217;s 0 to 3, and <code>DOS 4</code> starts CONFIG — <a class="xref" href="#s-b-fuji"></a></td></tr>
+  <tr><td><b>FujiNet drives</b></td><td>FujiNet&#8217;s slots are drives 4 to 7, beside the card&#8217;s 0 to 3, and <code>DOS 4</code> starts CONFIG. <code>DRIVE ON</code> makes 0 to 3 FujiNet&#8217;s too — <a class="xref" href="#s-b-fuji"></a></td></tr>
   <tr><td><b>Big arrays</b></td><td><code>DIM A(12000)</code> works, several times over, and <code>MEM</code> hardly moves — <a class="xref" href="#s-b-big"></a></td></tr>
   <tr><td><b>Block <code>IF</code></b></td><td><code>IF … THEN</code>, lines, <code>ELSE</code>, lines, <code>END IF</code> — <a class="xref" href="#s-b-if"></a></td></tr>
   <tr><td><b>The line editor</b></td><td>On every line you type, and <code>EDIT n</code> — <a class="xref" href="#s-b-edit"></a></td></tr>
@@ -392,8 +392,7 @@ buttons.</p>
 <!-- ================= FOUR ================= -->
 <h2 class="part" data-hue="red" data-part="Part four · Disks and files" id="s-b-disk">Disks</h2>
 <p>Drives 0 to 3 are the disks you put in the drives from the menu&#8217;s DISKS page
-(<a class="xref" href="#s-menu-disks"></a>). Drives 4 to 7 are FujiNet&#8217;s
-(<a class="xref" href="#s-b-fuji"></a>). Everything here works on all eight.</p>
+(<a class="xref" href="#s-menu-disks"></a>). Drives 4 to 7 are FujiNet&#8217;s, and 0 to 3 can be too (<a class="xref" href="#s-b-fuji"></a>). Everything here works on all eight.</p>
 <table class="two">
   <tr><th>Type</th><th>To</th></tr>
   <tr><td><code>DIR</code> &nbsp; <code>DIR 1</code> &nbsp; <code>DIR "*.BAS"</code></td><td>List a disk, another drive&#8217;s, or some files</td></tr>
@@ -441,12 +440,12 @@ five bytes, with <code>MKN$</code>, and come out with <code>CVN</code>. Use <cod
 <!-- ================= FIVE ================= -->
 <h2 class="part" data-hue="green" data-part="Part five · FujiNet" id="s-b-fuji">FujiNet, as drives 4 to 7</h2>
 <p class="lede">FujiNet brings disks over WiFi. This BASIC talks to it
-directly: its first four slots are simply four more disk drives, there at the same time as
+directly: its four drive slots are simply four more disk drives, there at the same time as
 the SD card&#8217;s.</p>
 <table class="keep">
   <tr><th>Drive</th><th>Is</th></tr>
-  <tr><td>0, 1, 2, 3</td><td>The SD card&#8217;s disks, from the menu&#8217;s DISKS page</td></tr>
-  <tr><td>4, 5, 6, 7</td><td>FujiNet&#8217;s drive slots 1, 2, 3 and 4 in CONFIG&#8217;s list, in order</td></tr>
+  <tr><td>0, 1, 2, 3</td><td>The SD card&#8217;s disks, from the menu&#8217;s DISKS page. After <code>DRIVE ON</code>, FujiNet&#8217;s too (<a class="xref" href="#s-b-driveon"></a>)</td></tr>
+  <tr><td>4, 5, 6, 7</td><td>FujiNet&#8217;s drive slots, in CONFIG&#8217;s order: its slot 0 is drive 4, slot 3 is drive 7</td></tr>
 </table>
 <h4>What it needs</h4>
 <ul>
@@ -467,6 +466,7 @@ the SD card&#8217;s.</p>
       the first drive slot.</li>
   <li>Press <kbd>Esc</kbd>, BREAK, to leave CONFIG for BASIC.</li>
   <li><code>DIR 4</code> lists the disk.</li>
+  <li>Type <code>DRIVE OFF</code> if you want the SD card&#8217;s disks: <code>DOS 4</code> has made drives 0 to 3 FujiNet&#8217;s too (<a class="xref" href="#s-b-driveon"></a>).</li>
 </ol>
 <div class="pair">
   <figure><img src="img/fujinet/config.png" alt=""><figcaption>CONFIG: the hosts, and the drive slots under them.</figcaption></figure>
@@ -488,9 +488,12 @@ mount disks too, without CONFIG.</p></div></div>
   <tr><td><code>COPY "*.*:4" TO ":0"</code></td><td>Keep every file</td></tr>
   <tr><td><code>BACKUP 4 TO 0</code></td><td>Copy the whole disk over the one in drive 0, <b>which loses what it held</b></td></tr>
   <tr><td><code>SAVE "MINE:4"</code></td><td>Save onto the network, if the disk is mounted for writing</td></tr>
-  <tr><td><code>DSKINI 4</code></td><td>Empty the disk in slot 1. <b>Everything on it is lost</b></td></tr>
+  <tr><td><code>DSKINI 4</code></td><td>Empty the disk in slot 0. <b>Everything on it is lost</b></td></tr>
   <tr><td><code>RUNM "GAME:4"</code></td><td>Load a machine-code program and start it</td></tr>
 </table>
+<div class="boxw"><div class="box warn"><span class="h">Before you copy to drive 0</span>
+<p>Type <code>DRIVE OFF</code> first. After <code>DOS 4</code> or <code>DRIVE ON</code>, drive 0 is FujiNet&#8217;s disk and
+not the SD card&#8217;s, so <code>BACKUP</code>, <code>COPY</code> and <code>DSKINI 0</code> would work on that one.</p></div></div>
 <p><b>Is a disk there?</b> A program can ask, and say something more helpful than an error:</p>
 <div class="shot"><!--SCN:fuji--><!--SCNOUT:fuji--></div>
 <p><b>A high score table for the whole house.</b> Files work on drive 4 as they do anywhere, so a
@@ -499,9 +502,46 @@ program can keep something on the network. The first time, there is no file: err
 <div class="shot"><!--SCN:score--><!--SCNOUT:score--></div>
 <p>If two CoCos write to the same disk at the same time, one can undo the
 other&#8217;s changes. Let one at a time have it mounted for writing.</p>
+<h3 class="sec" id="s-b-driveon">DRIVE ON: FujiNet as drives 0 to 3</h3>
+<p>Many games ask for their files on drive 0. To run one from FujiNet, make drives 0 to 3
+FujiNet&#8217;s:</p>
+<table class="keep two">
+  <tr><th>Type</th><th>To</th></tr>
+  <tr><td><code>DRIVE ON</code></td><td>Make drives 0 to 3 FujiNet&#8217;s slots 0 to 3, and use drive 0. Any open files are closed</td></tr>
+  <tr><td><code>DRIVE OFF</code></td><td>Give drives 0 to 3 back to the SD card, and use drive 0</td></tr>
+  <tr><td><code>DRIVE #1</code></td><td>Use FujiNet&#8217;s slot 1, whichever way the switch is. <code>#0</code> to <code>#3</code>; the same as <code>DRIVE 5</code></td></tr>
+</table>
+<table class="keep">
+  <tr><th></th><th>Drives 0 to 3</th><th>Drives 4 to 7</th></tr>
+  <tr><td><b>At power-on, or after <code>DRIVE OFF</code></b></td><td>The SD card</td><td>FujiNet</td></tr>
+  <tr><td><b>After <code>DRIVE ON</code> or <code>DOS 4</code></b></td><td>FujiNet, the same slots</td><td>FujiNet</td></tr>
+</table>
+<p>Here the SD card&#8217;s disk holds SD.BAS and FujiNet&#8217;s holds C.BAS:</p>
+<pre class="out">DRIVE ON
+OK
+DIR
+C        BAS  0 A 1       12
+67 GRANULES FREE (154368 BYTES)
+OK
+DRIVE OFF
+OK
+DIR
+SD       BAS  0 A 1       11
+67 GRANULES FREE (154368 BYTES)
+OK</pre>
+<ul>
+  <li><b><code>DOS 4</code> does a <code>DRIVE ON</code> for you</b> when it starts a disk, CONFIG
+      included, since what it starts expects that.</li>
+  <li><b>It stays on</b> through <code>NEW</code>, a reset and a cold start, until <code>DRIVE OFF</code> or
+      switching off.</li>
+  <li><b>To copy between the two</b>, use <code>DRIVE OFF</code>, and then 0 to 3 for the card and 4 to 7 for
+      FujiNet.</li>
+  <li><b>Machine-code programs</b> that read the disk themselves find FujiNet&#8217;s disks on 0 to 3 when
+      <code>LOADM</code> or <code>RUNM</code> loaded them from FujiNet, even without <code>DRIVE ON</code>. Before
+      running one of that kind from the SD card afterwards, type <code>DRIVE OFF</code>.</li>
+</ul>
 <h4>A disk that starts itself</h4>
-<p>Save a program as <code>AUTOEXEC.BAS</code> on a FujiNet disk, and <code>DOS 4</code> runs it, with drive 4
-made the drive in use:</p>
+<p>Save a program as <code>AUTOEXEC.BAS</code> on a FujiNet disk, and <code>DOS 4</code> runs it, with <code>DRIVE ON</code> and that disk made the drive in use:</p>
 <pre class="coco">10 REM A MENU FOR THIS DISK
 20 CLS:DIR
 30 INPUT "RUN WHICH";N$
@@ -520,7 +560,8 @@ Machine-code programs made with FujiNet&#8217;s own library do reach the network
   <tr><td><code>?IO ERROR</code> after many seconds</td><td>The ESP32 is not answering: not started yet, or running another FujiNet build. If it never answers, do the jumper test in <a class="xref" href="#s-fn-bench"></a></td></tr>
   <tr><td><code>?IO ERROR</code> on 5, 6 or 7 only</td><td>Nothing is mounted in that slot</td></tr>
   <tr><td>An error on <code>SAVE</code> only</td><td>The disk is mounted for reading only: mount it again for reading and writing</td></tr>
-  <tr><td><code>?FC ERROR</code></td><td>A drive over 7</td></tr>
+  <tr><td><code>?FC ERROR</code></td><td>A drive over 7, or a slot over <code>#3</code></td></tr>
+  <tr><td><code>?NE ERROR</code>, or the wrong files, on drive 0</td><td>Drives 0 to 3 are FujiNet&#8217;s: <code>DRIVE OFF</code> gives them back to the SD card</td></tr>
 </table>
 
 <!-- ================= SIX ================= -->
@@ -550,10 +591,6 @@ out in the memory past 64K by itself, and it works like any other:</p>
   <tr><td><b>Speed</b></td><td>About a quarter slower than a small array in a simple loop. <code>DIM</code> itself takes a moment, setting every number to 0</td></tr>
   <tr><td><b>Cleared by</b></td><td><code>RUN</code>, <code>NEW</code>, <code>CLEAR</code> and any change to the program</td></tr>
 </table>
-<div class="boxw"><div class="box warn"><span class="h">Typed straight after switching on</span>
-<p>In version 1.0, a big <code>DIM</code> typed as a command before any program has run can
-say <code>?OM ERROR</code>. Type <code>CLEAR</code> once, and it works. In a program it always works,
-because <code>RUN</code> does that for you.</p></div></div>
 <p><b>Something to do with one.</b> The sieve of Eratosthenes finds every prime number by crossing out the
 multiples of each. It needs a box for every number, here 12,001 of them, three times what fits
 in the 64K:</p>
@@ -608,11 +645,10 @@ moved on, and line 40 reads it. Now type <code>NEW</code>, then lines 30 and 40 
 <p>Put a box number in <code>A</code> and <code>GOSUB 1000</code>. It splits the number into its three parts.
 The next programs all use it.</p>
 <h4>Lesson 4 · Is it there, and how much?</h4>
-<div class="shot"><!--SCN:xfind--><pre class="out">EXTENDED MEMORY: 4096 K
-OK</pre></div>
+<div class="shot"><!--SCN:xfind--><!--SCNOUT:xfind--></div>
 <p>Line 30 reads a byte. On a CoCo Nano the port moves on, so LOW goes from 32 to 33. A real CoCo&nbsp;3 has
 nothing there. Line 60 then asks for the highest HIGH there is: 63 means 64 lots of
-64K. Begin any program you share with this. (The project&#8217;s small test emulator, which ran the other listings here, has only 1024 K.)</p>
+64K. Begin any program you share with this.</p>
 <h4>Lesson 5 · A notebook</h4>
 <p>4,096 notes of up to 255 letters each. Note N starts at box N × 256. The first box holds its
 length and the letters follow, as their codes:</p>
@@ -771,13 +807,14 @@ well-known ones working:</p>
 <h4>Disks and files</h4>
 <table class="ref">
   <tr><td><code>DIR [d]</code> &nbsp; <code>DIR "pattern"</code> &nbsp; <code>FREE(d)</code></td><td>List; granules free</td></tr>
-  <tr><td><code>DRIVE d</code></td><td>The drive for names without one, 0–7</td></tr>
+  <tr><td><code>DRIVE d</code> &nbsp; <code>DRIVE #n</code></td><td>The drive for names without one, 0–7; FujiNet&#8217;s slot n, 0–3</td></tr>
+  <tr><td><code>DRIVE ON</code> &nbsp; <code>DRIVE OFF</code></td><td>Drives 0–3 are FujiNet&#8217;s; the SD card&#8217;s (<a class="xref" href="#s-b-driveon"></a>)</td></tr>
   <tr><td><code>SAVE "f"[,A]</code> &nbsp; <code>LOAD "f"[,R]</code> &nbsp; <code>RUN "f"</code></td><td>Save; load, and run with <code>,R</code>; run</td></tr>
   <tr><td><code>MERGE "f"</code></td><td>Join in a program saved with <code>,A</code></td></tr>
   <tr><td><code>SAVEM "f",a,b,run</code> &nbsp; <code>LOADM "f"[,offset]</code> &nbsp; <code>RUNM "f"</code></td><td>Machine code</td></tr>
   <tr><td><code>COPY "f" TO "g"</code> &nbsp; <code>RENAME "f" TO "g"</code> &nbsp; <code>KILL "f"</code></td><td>Copy, rename, delete</td></tr>
   <tr><td><code>DSKINI d</code> &nbsp; <code>BACKUP a TO b</code></td><td>Format a disk; copy a whole one</td></tr>
-  <tr><td><code>DOS [d]</code></td><td>Start the disk in a drive. <code>DOS 4</code>: FujiNet</td></tr>
+  <tr><td><code>DOS [d]</code></td><td>Start the disk in a drive. <code>DOS 4</code>: FujiNet, with <code>DRIVE ON</code></td></tr>
   <tr><td><code>OPEN "m",#n,"f"[,len]</code> &nbsp; <code>CLOSE [#n]</code></td><td>m is I in, O out, R or D random; close one, or all</td></tr>
   <tr><td><code>PRINT #n,</code> &nbsp; <code>WRITE #n,</code> &nbsp; <code>INPUT #n,</code> &nbsp; <code>LINE INPUT #n,</code></td><td>To a file, and from it</td></tr>
   <tr><td><code>FIELD #n,len AS a$,…</code></td><td>Divide a random record</td></tr>
@@ -811,19 +848,17 @@ well-known ones working:</p>
   <tr><th>No.</th><th>Error</th><th>Means</th><th>No.</th><th>Error</th><th>Means</th></tr>
 <!--SCN-ERRORS-->
 </table>
-<p>The number is what <code>ERNO</code> gives. <b>In version 1.0 the last two print
-wrongly</b>: 38 shows as <code>?!M ERROR</code> and 39 as <code>?&amp; ERROR</code>. <code>ERNO</code> is right for
-both.</p>
+<p>The number is what <code>ERNO</code> gives. </p>
 
 <h3 class="sec" id="s-b-help">If something is wrong</h3>
 <table class="two">
   <tr><th>What you see</th><th>Look at</th></tr>
   <tr><td>The banner is not this BASIC&#8217;s</td><td>Another ROM is <code>COCO3.ROM</code> on the card (<a class="xref" href="#s-b-install"></a>)</td></tr>
-  <tr><td><code>?OM ERROR</code> from a big <code>DIM</code></td><td>Typed right after switching on: type <code>CLEAR</code>. Or one array is over 64&nbsp;KB</td></tr>
+  <tr><td><code>?OM ERROR</code> from a big <code>DIM</code></td><td>One array is over 64&nbsp;KB, or the big arrays have used all the memory</td></tr>
   <tr><td><code>?OS ERROR</code></td><td>Not enough string space: <code>CLEAR 2000</code> at the start</td></tr>
   <tr><td><code>?SN ERROR</code> in a line that looks right</td><td>A keyword inside a variable&#8217;s name, or a block <code>IF</code> with no <code>END IF</code></td></tr>
-  <tr><td><code>?!M ERROR</code></td><td>An H statement with no HSCREEN on view: <code>HSCREEN 2</code> first</td></tr>
-  <tr><td><code>?&amp; ERROR</code></td><td><code>LOCATE</code> or <code>HSTAT</code> on the 32-column screen: <code>WIDTH 40</code> first</td></tr>
+  <tr><td><code>?HR ERROR</code></td><td>An H statement with no HSCREEN on view: <code>HSCREEN 2</code> first</td></tr>
+  <tr><td><code>?HP ERROR</code></td><td><code>LOCATE</code> or <code>HSTAT</code> on the 32-column screen: <code>WIDTH 40</code> first</td></tr>
   <tr><td>A picture appears and is gone at once</td><td>The program ended: finish it with a line that goes to itself</td></tr>
   <tr><td>The wrong colors</td><td><code>PALETTE RGB</code>, and <b>MONITOR</b> set to RGB in the menu</td></tr>
   <tr><td><code>PLAY</code> or a tape runs wrong</td><td>Double speed is on: <code>POKE 65496,0</code></td></tr>

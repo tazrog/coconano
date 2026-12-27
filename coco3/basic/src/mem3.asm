@@ -124,7 +124,14 @@ m4_ms2     stx     H.RAMKB
         ldx     #0
         tst     FARNO                   ; the extended memory port
         lbne     m4_ms3
-        ldx     #1024
+        lda     #$FF                    ; its size: the high address bits it
+        sta     XMEM                    ; has, read back, 64K each (63: 4 MB)
+        lda     XMEM
+        clr     XMEM
+        ldb     #64
+        mul
+        addd    #64
+        tfr     d,x
 m4_ms3     stx     H.XMEMK
         rts
 ; alias: C set if block A and block B are the same memory
@@ -170,7 +177,7 @@ BANNER  ldx     #m4_banmsg
         lbsr    STROUT
         ldd     H.XMEMK
         lbeq     m4_bn1
-        ldx     #m4_plus                   ; " + 1024K NANO XMEM"
+        ldx     #m4_plus                   ; " + 4096K XMEM"
         lbsr    STROUT
         ldd     H.XMEMK
         lbsr    PRTUNS

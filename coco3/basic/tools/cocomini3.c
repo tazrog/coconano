@@ -242,12 +242,14 @@ static int pia_irq(struct pia *p) {
 
 /* --- memory map -------------------------------------------------------- */
 
-/* -X: the CoCo2 Nano's extended memory, 1 MB behind a port at $FF50-$FF53:
+/* -X: the Nano's extended memory, 4 MB as on the CoCo 3 Nano, behind a port at $FF50-$FF53:
    three address bytes (high first, each readable) and the data byte, the
    address stepping on after each read or write of $FF53. */
 static uint8_t *xram;
 static uint32_t xaddr;
-#define XMASK 0xfffff
+#ifndef XMASK                          /* -DXMASK=0xfffff: 1 MB */
+#define XMASK 0x3fffff
+#endif
 
 /* -D FILE (up to four times, drives 0-3): a .DSK image (35 tracks of 18
    256-byte sectors, single sided) on a WD1793 at $FF40/$FF48-$FF4B, as the
