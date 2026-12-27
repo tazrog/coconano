@@ -50,19 +50,30 @@ disks are interchangeable with Tandy's. Lines crunch the way Microsoft's do:
 
 Beyond Tandy's:
 
-- **FujiNet as drives 4-7: does not work on the board.** Use Tandy's ROM for
-  FujiNet. What was written, and is still in the ROM: on the FujiNet Fast edition of the CoCo 3
-  Nano's firmware, a FujiNet's four slots are drives 4 to 7, beside the SD
+- **FujiNet as drives 4-7**, on the **FujiNet Fast** edition of the CoCo 3
+  Nano's firmware. A FujiNet's four slots are drives 4 to 7, beside the SD
   card's 0 to 3: `DIR 4`, `LOAD "GAME:5"`, `DRIVE 4`, `COPY "PROG:4" TO
-  "PROG:0"`, `DSKI$ 4,...`, `BACKUP 4 TO 0`, and `DOS 4` boots the first
-  slot's disk. It is DriveWire's sector read and write on the edition's
-  Becker port ($FF41-$FF42, 1,000,000 baud), with its checksum, four tries
-  and a five-second wait for an answer (`src/dw.asm`). On any other edition
-  drives 4-7 are `?IO ERROR` at once: there is no Becker port to talk to,
-  and nothing is sent. `DSKINI 4` writes an empty directory without a
-  format, since a FujiNet's disk has no tracks to format. FujiDOS's
-  network commands are not here, and FujiNet's CONFIG program is untested
-  with this BASIC: mount disks from FujiNet's web page.
+  "PROG:0"`, `DSKI$ 4,...`, `BACKUP 4 TO 0`.
+  - **`DOS 4` starts FujiNet's CONFIG**, where you pick a host and mount a
+    disk; BREAK leaves it, and slot 0 is then drive 4. `DOS n` boots a disk
+    with a boot track; one without, on drives 4-7, starts from its
+    `AUTOEXEC.BAS`, with that drive made `DRIVE`'s, as HDB-DOS does. So with a
+    disk already mounted in slot 0, `DOS 4` starts that disk: take it out on
+    FujiNet's web page to get CONFIG back.
+  - **F5 is not needed.** Its HDB-DOS or FujiDOS cartridge is built on
+    Tandy's BASIC, and this BASIC leaves it alone.
+  - **FujiNet's own programs** find HDB-DOS's DriveWire vectors at `$D93F`
+    (DWRead) and `$D941` (DWWrite), and `RUNM "NAME"` loads and starts
+    machine code. DWRead waits half a minute for a byte.
+  - It is DriveWire on the edition's Becker port (`$FF41`-`$FF42`, 1,000,000
+    baud), with its checksum, four tries and a five-second wait for a
+    sector (`src/dw.asm`). On any other edition, the bit-banger FujiNet one
+    included, drives 4-7 are `?IO ERROR` at once and nothing is sent.
+    `DSKINI 4` writes an empty directory without a format.
+  - Not here: FujiDOS's network commands (`CONFIG`, `OPEN "I",#1,"N:..."`).
+  - **Tested** in the emulator against FujiNet-PC, FujiNet's own firmware
+    (2026-12-26): CONFIG, mounting a disk, `DIR 4`, `RUN`. **Not yet tried on
+    the board** with this ROM.
 
 - **Big arrays.** A number array too big for the 64K goes out into the RAM
   past it: three `DIM A(12000)` arrays fit at once, with `MEM` unchanged.
@@ -127,6 +138,10 @@ the registers as Microsoft's did (`src/mscompat.asm`):
 | `$A951` `$A974` `$A976` `$A9A2` | a tone, the sound off and on, its source |
 | `$A9DE` | the joysticks |
 | `$B26D` `$B3ED` `$B4F4` `$B70B` | a comma, FPA0 to D and back (USR), an expression to B |
+| `$A91C` `$AE75` | CLS in colour B, RUN |
+| `$D93F` `$D941` | the addresses of DWRead and DWWrite, as HDB-DOS has them |
+| `$F09D` | HPRINT's font, `$20`-`$7F`, 8 bytes each |
+| `$F643` `$F6B8` `$F8E7` `$F8F7` | WIDTH B, CLS B, the cursor to column A row B (40 and 80 columns) |
 | `$C000` | `DK`, and at `$C004` and `$C006` DSKCON's address and its parameters' (`$00EA`), as Disk BASIC has them, for programs that work the drives themselves; also at `$D66C` and `$D75F` |
 
 `src/pins.asm` lists them; `tools/relax.py` puts each in at its address
@@ -148,7 +163,7 @@ repository) and on this one, as a black box:
 - `tools/gfxtests.sh` draws with both; the PMODE pages and the HSCREEN must
   be **the same bytes** (29 checks). CIRCLE is left out: Extended BASIC draws
   a coarser polygon.
-- `tools/disktests.sh` runs the disk system (31 checks). Tandy's Disk BASIC
+- `tools/disktests.sh` runs the disk system (46 checks). Tandy's Disk BASIC
   reads the disks this BASIC writes, and the other way round. A random file
   written by both comes out the same on the disk.
 - `tools/carttests.sh` starts every cartridge image it finds (`../cart`,

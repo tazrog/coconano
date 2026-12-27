@@ -184,7 +184,7 @@ by cluster number; the emulator leaves those bytes as they are.
 ## The Becker port (FujiNet Fast)
 
 `--nanolink` (or `--nanolink=HOST:PORT`, `localhost:65504` unless given)
-gives the CoCo 2 the FujiNet Fast edition's Becker port, `$FF41`-`$FF42`
+gives the machine the FujiNet Fast edition's Becker port, `$FF41`-`$FF42`
 (`src/nanolink.c`; the option keeps the name of the NanoLink work it came
 from, archived in [`archive/nanolink`](../../archive/nanolink)), straight
 onto TCP to FujiNet-PC, or any DriveWire server on that port. As on the
@@ -193,8 +193,9 @@ board, a byte from the server is the CoCo's only after its 10 us on the
 counted (`COCONANO_NANOLINK_TRACE=1` prints every byte). While a reply is
 awaited the CoCo's time is held to the wall clock. `FUJIDOSB2.CCC`
 (FujiDOS's Becker build for the CoCo 2, `apps/fujidos`) in CARTS,
-cold-started, then reads FujiNet-PC's disks. The CoCo 3 has no Becker port
-here yet. It is not remembered and has no menu row.
+cold-started, then reads FujiNet-PC's disks. The CoCo 3 has the same port:
+HDB-DOS's or FujiDOS's Becker ROM with Tandy's BASIC, or SUPER COCO NANO
+BASIC alone (`DOS 4`). It is not remembered and has no menu row.
 
 ## How close it is
 

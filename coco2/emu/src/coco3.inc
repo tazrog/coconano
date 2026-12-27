@@ -87,6 +87,7 @@ static uint8_t c3_rd(uint16_t a) {
 	case S_CTS: return c3_cart(phys);
 	case S_PIA: return (a & 0x20) ? pia_read(&pia1, a & 3) : pia_read(&pia0, a & 3);
 	case S_SCS:
+		if (nl_on && (a == 0xff41 || a == 0xff42)) return nl_read(a, hcyc);   /* FujiNet Fast */
 		if (a == 0xff48) return fd_status_read();
 		if (a == 0xff49) return fd_track;
 		if (a == 0xff4a) return fd_sector;
@@ -107,6 +108,7 @@ static void c3_wr(uint16_t a, uint8_t v) {
 	if (sel == S_PIA) { if (a & 0x20) pia_write(&pia1, a & 3, v); else pia_write(&pia0, a & 3, v); return; }
 	if (sel == S_SCS) {
 		if (a == 0xff40) dskreg = v;
+		else if (a == 0xff42 && nl_on) nl_write(v, hcyc);
 		else if (a == 0xff48) fd_command(v);
 		else if (a == 0xff49) fd_track = v;
 		else if (a == 0xff4a) fd_sector = v;

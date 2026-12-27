@@ -194,6 +194,8 @@ PROGST  equ $0E01               ; program start without graphics pages (after th
 ; --- the constant page, $FE00-$FEED: the CoCo 3's own state -------------------
 ; (always RAM, in every map: block $3F's top page with MC3 set)
 H.INIT0 equ $FE00               ; what INIT0 holds ($FF90 cannot be read)
+HFONT   equ $F09D               ; HPRINT's font, 8 bytes a character from $20,
+                                ; where Tandy's is: programs read it (pins.asm)
 H.MONTY equ $FE01               ; the palette's monitor: 0 RGB, 1 composite
 H.WIDTH equ $FE02               ; the text screen: 0 32 columns, else 40 or 80
 H.CURX  equ $FE03               ; 40/80: the cursor's column ...

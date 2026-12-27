@@ -141,7 +141,7 @@ t3_htm1    lda     #$03                    ; text, rows of 8 lines
 
 ; --- WIDTH 32 | 40 | 80 ----------------------------------------------------------
 WIDTH   lbsr    GETBYT
-        cmpb    #32
+WIDTHB  cmpb    #32                     ; ($F643: B the width)
         lbeq     t3_wd1
         cmpb    #40
         lbeq     t3_wd2
@@ -167,6 +167,9 @@ LOCATE  tst     H.WIDTH
         stb     H.CURY
         puls    b
         stb     H.CURX
+        rts
+; $F8F7 (and $F8E7): the cursor to column A, row B
+LOCAB   std     H.CURX                  ; (H.CURY after it)
         rts
 HPERR   ldb     #78                     ; ?HP: a 40/80-column statement
         lbra    ERROR
@@ -267,7 +270,7 @@ CLS     jsr     RVEC22                  ; hook
         jsr     GETCCH
         lbeq    CLRSCN
         lbsr    GETBYT
-        cmpb    #8
+CLSB    cmpb    #8                      ; ($A91C, $F6B8: B the colour)
         lbhi    FCERR
         tst     H.WIDTH
         lbeq     t3_cls5

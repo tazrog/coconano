@@ -1,9 +1,27 @@
 # CoCo Nano
 
-FPGA machines for one board (REV 7, built, tested and working): a Sipeed Tang Nano 20K with HDMI, a Raspberry
-Pi Pico USB keyboard bridge, DIN joystick sockets and microSD. Each folder is
-a complete core with its own build, documentation and tools; they all load
-onto the same hardware.
+A Tandy Color Computer 2 and a Color Computer 3 on one small board, **with
+sockets for real Color Computer joysticks**.
+
+![The back of the CoCo Nano: two joystick sockets, HDMI, the DISPLAY button, keyboard and power](docs/img/ports_back.png)
+
+- **Real CoCo joysticks.** The two DIN sockets are the same as a CoCo's: plug
+  in the original Tandy sticks, the 26-3008 or any Deluxe (26-3012, 26-3012A,
+  26-3012B), with no adapter. Both buttons of a two-button Deluxe work. A USB
+  gamepad works too, if you have no sticks.
+- **FPGA, not emulation**: a Sipeed Tang Nano 20K, with HDMI picture and sound.
+- **A USB keyboard**, through a Raspberry Pi Pico.
+- **Cartridges, disks and tapes from a microSD card**, picked from an
+  on-screen menu.
+- **FujiNet** built in, on an ESP32-DevKitC: WiFi and network disks.
+
+The board is REV 7: built, tested and working. Start with the
+[Operator's Manual](docs/CoCo_Nano_Operators_Manual.pdf), or the
+[Build Manual](docs/CoCo_Nano_Build_Manual.pdf) to make one, with its parts
+list and costs.
+
+Each folder below is a complete core or part with its own build, documentation
+and tools; both cores load onto the same hardware.
 
 | Folder | What it is |
 |---|---|

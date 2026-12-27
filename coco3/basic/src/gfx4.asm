@@ -387,7 +387,7 @@ g4_hpchar  anda    #$7F
         clra                            ; controls: a space
 g4_hc0     ldb     #8
         mul
-        addd    #FONT8
+        addd    #HFONT
         tfr     d,u
         clr     G.TMP+5                 ; the row in the cell
 g4_hc1     lda     G.TMP+9                 ; GY = row x 8 + it

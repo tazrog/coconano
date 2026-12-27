@@ -1155,7 +1155,12 @@ d_hr9     rts
 d_errtab  fcc     "BRDFOBWPFNFSAEFOSEVFER"
 
 ; RUN "name": load it, then run it
-d_hrun    cmpa    #'"'
+d_hrun    cmpa    #'M'                    ; RUNM "name": LOADM, and EXEC it
+        bne     d_hrq
+        leas    2,s
+        lbsr    LOADM
+        jmp     [EXECJP]
+d_hrq     cmpa    #'"'
         bne     d_hr9
         leas    2,s
         ldx     #d_extbas

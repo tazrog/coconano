@@ -74,6 +74,17 @@ run fn-drive $NB "$ND" $S 60 'DRIVE 4\rRUN "PROG"\r'"$W" 'FROM FUJINET'
 run fn-dski $NB "$ND" $S 90 '5 CLEAR 1000\r10 DSKO$ 4,1,1,"ABC","D":DSKI$ 4,1,1,C$,D$:PRINT LEFT$(C$,3);ASC(D$)\rCLS:RUN\r' 'ABC 68'
 # a boot track whose program puts a "*" at the top left of the screen
 run fn-dos $NB "$ND" $S 90 '5 CLEAR 1000\r10 A$="OS"+CHR$(134)+CHR$(42)+CHR$(183)+CHR$(4)+CHR$(0)+CHR$(32)+CHR$(254)\r20 DSKO$ 4,34,1,A$,""\rCLS:RUN\r'"$W"'CLS:DOS 4\r'"$W" '|*'
+# RUNM; and DOS n on a disk with no boot track: its AUTOEXEC.BAS, with DRIVE n.
+# Then a program that works the link itself through HDB-DOS's vectors at
+# $D93F and $D941, as FujiNet's own do: READEX of sector 0 of the first slot,
+# the DWRead's flags (Z: 4 of 5) and the checksum it returns.
+G=$t/g.dsk; XOPT=(-B $G)
+run fn-runm $NB "$ND" $S 90 'DSKINI 4\r'"$W"'10 FOR I=0 TO 5:READ B:POKE &H4000+I,B:NEXT:DATA 134,42,183,4,0,57\rCLEAR 200,&H3FFF\rRUN\rSAVEM "STAR:4",&H4000,&H4005,&H4000\r'"$W"'POKE &H4000,57:CLS:PRINT " ":RUNM "STAR:4"\r'"$W" '|*'
+run fn-noauto $NB "$ND" $S 60 'DOS 4\r'"$W"'PRINT PEEK(&HF1);"SAME"\r' '| 0 SAME'
+run fn-auto $NB "$ND" $S 90 'NEW\r10 PRINT "AUTO";PEEK(&HF1)\rSAVE "AUTOEXEC:4"\r'"$W"'CLS:DOS 4\r'"$W" 'AUTO 4'
+run fn-vectors $NB "$ND" $S 120 '5 CLEAR 200,&H3FFF\r10 FOR I=0 TO 32:READ A$:POKE &H4000+I,VAL("&H"+A$):NEXT\r20 DATA 8E,40,21,10,8E,0,5,AD,9F,D9,41,8E,41,0,10,8E,1,0,AD,9F,D9,3F,1F,A8,B7,40,30,10,BF,40,31,39,0\r30 DATA D2,0,0,0,0\r40 FOR I=0 TO 4:READ A$:POKE &H4021+I,VAL("&H"+A$):NEXT\r50 A$=STRING$(128,1):DSKO$ 4,0,1,A$,A$\r60 EXEC &H4000:PRINT PEEK(&H4030) AND 5;PEEK(&H4031)*256+PEEK(&H4032);PEEK(&H41FF)\rCLS:RUN\r'"$W" '| 4  256  1'
+# (both in $D800-$DFFF, as HDB-DOS's are: programs look)
+run fn-vecrange $NB "$ND" $S 30 'PRINT PEEK(&HD93F);PEEK(&HD941)\r' '| 217  217'
 XOPT=(-B $F)
 COCOMINI_DWFAIL=2 run fn-retry $NB "$ND" $S 60 'RUN "PROG:4"\r'"$W" 'FROM FUJINET'
 run fn-empty $NB "$ND" $S 60 'DIR 5\r'"$W" '?IO ERROR'

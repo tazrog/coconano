@@ -90,9 +90,10 @@ dskcld  clr     RSTFLG
         include "dos.asm"
         include "dos2.asm"
         include "renum.asm"
-        include "keys3.asm"
         include "using.asm"
         include "play.asm"
+        include "keys3.asm"             ; (tables: last, so that $D93F, pins.asm,
+                                        ; is between two routines)
 DOSEND  equ     *
         ifndef  NOCHK
         ifgt    DOSEND-$E000
@@ -109,7 +110,6 @@ DOSEND  equ     *
         include "gfx3.asm"
         include "gfx4.asm"
         include "misc3.asm"
-        include "font8.asm"
         include "dw.asm"
 SUPEND  equ     *
         ifndef  NOCHK

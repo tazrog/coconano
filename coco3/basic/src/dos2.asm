@@ -670,7 +670,9 @@ d_bkdst fcc     "INSERT DESTINATION DISKETTE AND"
 
 ; --- DOS [n]: boot from the disk in drive n, 0 if none given ---------------------------
 ; Track 34 into $2600; if it starts "OS" it runs from $2602 (OS-9's boot).
-; DOS 4 boots the FujiNet's first slot.
+; On a FujiNet's drive, 4-7, a disk with no such track starts from its
+; AUTOEXEC.BAS instead, with that drive made DRIVE's, as HDB-DOS does it:
+; DOS 4 is FujiNet's CONFIG when nothing is mounted in the first slot.
 DOS     clr     DCDRV
         jsr     GETCCH
         lbeq    d_ds0
@@ -691,7 +693,7 @@ d_ds1   lda     #34
         cmpd    #$4F53                  ; "OS"
         lbne    d_dsno
         jmp     $2602
-d_dsno  rts
+d_dsno  jmp     DWAUTO                  ; (dw.asm)
 
 ; --- FILES n[,size] ----------------------------------------------------
 ; Two files, and a pool of 256 for their records, are what there are:

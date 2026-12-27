@@ -38,7 +38,7 @@
   <div class="board"><img src="img/case_3d_cover.png" alt=""></div>
   <div class="what">
     <b>The SD card, the on-screen menu page by page,</b> cartridges, disks and tapes,
-    the printer, joysticks, sound and displays &mdash; <b>programming it in
+    the printer, <b>real Color Computer joysticks</b>, sound and displays &mdash; <b>programming it in
     Color BASIC</b>, with every listing run on the real ROMs, and <b>a beginner's
     guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
@@ -52,7 +52,9 @@
 <p class="lede">This manual is for using a CoCo Nano that has already been built.
 <b>The board runs two machines</b>, one at a time, each from its own firmware:
 a <b>CoCo&nbsp;2</b> and a <b>CoCo&nbsp;3</b>
-(<a class="xref" href="#s-machines"></a>). Parts one to six are written
+(<a class="xref" href="#s-machines"></a>). <b>It uses real Color Computer
+joysticks</b>, plugged straight into the back
+(<a class="xref" href="#s-joy"></a>). Parts one to six are written
 for the CoCo&nbsp;2, and almost all of them hold for the CoCo&nbsp;3 as well,
 which shares its menu, its card and its way of working.
 Part one gets it running and the microSD card ready. <b>Part two is the SD card
@@ -95,8 +97,8 @@ in HDMI, then the power.</p>
 <table class="keep three">
   <caption>What each port does, and what plugs into it</caption>
   <tr><th>Port</th><th>Connects to</th><th>What it does</th></tr>
-  <tr><td><b>1 JOY RIGHT</b><br>6-pin DIN</td><td>A Tandy joystick: 26-3008 or any Deluxe</td><td>The CoCo's right joystick, the one most one-player games read. <a class="xref" href="#s-joy"></a></td></tr>
-  <tr><td><b>2 JOY LEFT</b><br>6-pin DIN</td><td>A second Tandy joystick</td><td>The CoCo's left joystick, for the second player</td></tr>
+  <tr><td><b>1 JOY RIGHT</b><br>6-pin DIN</td><td>A real Color Computer joystick: Tandy 26-3008 or any Deluxe</td><td>The CoCo's right joystick, the one most one-player games read. <a class="xref" href="#s-joy"></a></td></tr>
+  <tr><td><b>2 JOY LEFT</b><br>6-pin DIN</td><td>A second Color Computer joystick</td><td>The CoCo's left joystick, for the second player</td></tr>
   <tr><td><b>3 HDMI</b></td><td>A television or monitor, with an HDMI cable</td><td>Picture and sound</td></tr>
   <tr><td><b>4 DISPLAY</b><br>button</td><td>Nothing: press it</td><td>Steps through the display modes, for a screen that shows no picture. <a class="xref" href="#s-menu-buttons"></a></td></tr>
   <tr><td><b>5 KEYBOARD</b><br>micro-USB</td><td>A USB keyboard, wireless receiver or USB gamepad, through a micro-USB <b>OTG</b> cable</td><td>The keyboard. It powers what is plugged in, so <b>never connect a charger or a PC here</b> while the machine is on</td></tr>
@@ -1470,8 +1472,16 @@ in the text file but left out of the PDF, which shows the text alone.</p>
 
 <h3 class="sec" id="s-joy">Joysticks</h3>
 
-<p>Two 6-pin DIN sockets take real Tandy sticks: the 26-3008 and every Deluxe
-Joystick are one circuit — two 100 kΩ pots and a switch — so there is nothing to
+<p><b>The CoCo Nano uses real Color Computer joysticks.</b> The two 6-pin DIN
+sockets on the back, JOY RIGHT and JOY LEFT, are the same as a CoCo's: plug the
+original sticks straight in, with no adapter. They read as on a real CoCo, the
+full 0 to 63 on each axis, on both the CoCo&nbsp;2 and the CoCo&nbsp;3.</p>
+<table class="keep two">
+  <tr><th>Tandy joystick</th><th>Catalog number</th></tr>
+  <tr><td>Color Computer joystick, one button</td><td>26-3008</td></tr>
+  <tr><td>Deluxe Joystick</td><td>26-3012, 26-3012A, 26-3012B</td></tr>
+</table>
+<p>They are all one circuit — two 100 kΩ pots and a switch — so there is nothing to
 select. A USB gamepad through the bridge works instead, with no extra hardware.
 <b>The DIN sockets win when a converter is fitted</b>; otherwise the pad does.</p>
 

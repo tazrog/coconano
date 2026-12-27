@@ -34,6 +34,8 @@
         jmp     WRTLDR                  ; cassette on, write the leader
 ;@PIN $A7F4
         jmp     BLKOUT                  ; write a block ($A008's)
+;@PIN $A91C
+        jmp     CLSB                    ; CLS in colour B
 ;@PIN $A928
         jmp     CLRSCN                  ; clear the screen
 ;@PIN $A951
@@ -47,6 +49,8 @@
         jmp     MSA9A2                  ; the sound's source
 ;@PIN $A9DE
         jmp     JOYIN                   ; the joysticks ($A00A's)
+;@PIN $AE75
+        jmp     RUN                     ; RUN, what follows it at CHARAD
 ;@PIN $B26D
         jmp     CKCOMA                  ; a comma, or ?SN
 ;@PIN $B3ED
@@ -66,3 +70,20 @@
         jmp     XDSKCN                  ; DSKCON, where Disk BASIC 1.0 has it
 ;@PIN $D75F
         jmp     XDSKCN                  ; ... and 1.1
+;@PIN $D93F
+        fdb     $D943                   ; HDB-DOS's DriveWire vectors, for
+        fdb     $D946                   ; FujiNet's programs (dw.asm).  They
+        jmp     DWREAD                  ; point at these two jumps, not past
+        jmp     DWWRIT                  ; $E000: some programs take only
+                                        ; $D800-$DFFF, where HDB-DOS's are,
+                                        ; for a disk ROM with DriveWire
+;@PIN $F09D
+        include "font8.asm"             ; HFONT: FujiNet's CONFIG draws with it
+;@PIN $F643
+        jmp     WIDTHB                  ; WIDTH B (32, 40 or 80)
+;@PIN $F6B8
+        jmp     CLSB                    ; CLS in colour B, 40 and 80 columns
+;@PIN $F8E7
+        jmp     LOCAB                   ; the cursor to column A, row B, 40
+;@PIN $F8F7
+        jmp     LOCAB                   ; and 80 columns
