@@ -29,8 +29,12 @@
 # Arch, Debian/Ubuntu or Fedora) it offers to install, with sudo, the
 # packages the program and the Servers tab's installs need: GTK for Python,
 # udisks2, dosfstools, alsa-utils, numpy, and git, make, gcc/g++, bison,
-# flex and which to build tnfsd, lwtools, CMOC and ToolShed's decb, and zstd
-# to unpack Ollama.
+# flex and which to build tnfsd, lwtools, CMOC and ToolShed's decb, zstd to
+# unpack Ollama, and openFPGALoader to flash the board (not if Gowin's own
+# programmer_cli is here: flash.sh uses either).
+#
+# Last, it looks for the board on USB and asks its FPGA to answer, and says
+# what is wrong if it does not.  That only reads: nothing is written to it.
 #
 # Then it builds the AICHAT disk's tools into ~/.local/bin, each only if it
 # is missing (coco install aichat-tools): lwtools, CMOC and decb.
@@ -98,12 +102,25 @@ NEEDS=(
   "which:which:debianutils:which:building CMOC"
   "tar:tar:tar:tar:unpacking lwtools and CMOC"
   "zstd:zstd:zstd:zstd:unpacking Ollama for the CoCoAI server"
+  "programmer:openfpgaloader:openfpgaloader:openfpgaloader:flashing the board"
 )
+find_gowin() {    # Gowin's programmer_cli, looked for where flash.sh looks
+    local c
+    for c in ${GOWIN:+"$GOWIN/Programmer/bin/programmer_cli"} \
+             "$(command -v programmer_cli || true)" \
+             "$HOME"/Gowin*/Programmer/bin/programmer_cli \
+             "$HOME"/Programmer/bin/programmer_cli \
+             /opt/[Gg]owin*/Programmer/bin/programmer_cli; do
+        [[ -n "$c" && -x "$c" ]] && { echo "$c"; return 0; }
+    done
+    return 1
+}
 have() {
     case "$1" in
     gi) python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null ;;
     numpy) python3 -c 'import numpy' 2>/dev/null ;;
     zstd) zstd --version >/dev/null 2>&1 ;;     # there, and able to run
+    programmer) command -v openFPGALoader >/dev/null || find_gowin >/dev/null ;;
     *) command -v "$1" >/dev/null ;;
     esac
 }
@@ -122,14 +139,24 @@ for n in "${NEEDS[@]}"; do
 done
 if ((${#pkgs[@]})); then
     case $PM in
-    arch) CMD=(sudo pacman -S --needed --noconfirm "${pkgs[@]}") ;;
-    debian) CMD=(sudo apt-get install -y "${pkgs[@]}") ;;
-    fedora) CMD=(sudo dnf install -y "${pkgs[@]}") ;;
-    *) CMD=() ;;
+    arch) PMCMD=(sudo pacman -S --needed --noconfirm) ;;
+    debian) PMCMD=(sudo apt-get install -y) ;;
+    fedora) PMCMD=(sudo dnf install -y) ;;
+    *) PMCMD=() ;;
     esac
+    CMD=()
+    (( ${#PMCMD[@]} )) && CMD=("${PMCMD[@]}" "${pkgs[@]}")
     if (( ${#CMD[@]} )) && (( ! NOPKG )) && ask "Install them now (${CMD[*]})?"; then
         [[ $PM == debian ]] && sudo apt-get update -q || true
-        "${CMD[@]}" || echo "the packages were not all installed: see above"
+        if ! "${CMD[@]}"; then
+            # an older release may not have openfpgaloader, and one unknown
+            # name stops the whole command: the others without it
+            rest=()
+            for w in "${pkgs[@]}"; do [[ $w == openfpgaloader ]] || rest+=("$w"); done
+            if (( ${#rest[@]} == 0 || ${#rest[@]} == ${#pkgs[@]} )) || ! "${PMCMD[@]}" "${rest[@]}"; then
+                echo "the packages were not all installed: see above"
+            fi
+        fi
         # dnf can put a newer zstd beside the older libzstd, where it cannot run
         if [[ $PM == fedora ]] && ! have zstd; then
             sudo dnf upgrade -y libzstd || true
@@ -211,35 +238,76 @@ print(" ".join(f"{p}/{q}" for p, q in ports if servers.port_allowed(p, q) is not
 fi
 
 # --- the board's udev rule ---------------------------------------------------
-# this folder's copy first, then the project's
-RULE_SRC=""
-for f in "$HERE/99-gowin-fpga.rules" "$HERE/../tools/99-gowin-fpga.rules" \
-         "$HERE/../coco2/tools/99-gowin-fpga.rules"; do
-    [[ -f "$f" ]] && { RULE_SRC="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"; break; }
-done
-RULE_DST=/etc/udev/rules.d/99-gowin-fpga.rules
-if (( NOUDEV )); then
-    exit 0
-fi
-if [[ -z "$RULE_SRC" ]] || ! command -v udevadm >/dev/null; then
-    echo "(the board's udev rule was not installed: no 99-gowin-fpga.rules or no udevadm here)"
-    exit 0
-fi
-if [[ -r "$RULE_DST" ]] && cmp -s "$RULE_SRC" "$RULE_DST"; then
-    echo "the board's udev rule is already installed ($RULE_DST)"
-    exit 0
-fi
-echo
-echo "Installing the udev rule for flashing the board, $RULE_DST"
-echo "(so the programmer reaches it without sudo or unbind-ftdi.sh): sudo may ask for your password."
-if sudo install -m 0644 -o root -g root "$RULE_SRC" "$RULE_DST" \
-   && sudo udevadm control --reload-rules; then
-    # a board plugged in now: the rule applied to it, without replugging
-    sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=0403 2>/dev/null || true
-    sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=33aa 2>/dev/null || true
-    echo "installed $RULE_DST"
-else
-    echo "the udev rule was not installed. Later:"
-    echo "    sudo install -m 0644 \"$RULE_SRC\" $RULE_DST"
-    echo "    sudo udevadm control --reload-rules        (then replug the board)"
-fi
+udev_rule() {
+    local f src="" dst=/etc/udev/rules.d/99-gowin-fpga.rules
+    # this folder's copy first, then the project's
+    for f in "$HERE/99-gowin-fpga.rules" "$HERE/../tools/99-gowin-fpga.rules" \
+             "$HERE/../coco2/tools/99-gowin-fpga.rules"; do
+        [[ -f "$f" ]] && { src="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"; break; }
+    done
+    if [[ -z "$src" ]] || ! command -v udevadm >/dev/null; then
+        echo "(the board's udev rule was not installed: no 99-gowin-fpga.rules or no udevadm here)"
+        return 0
+    fi
+    if [[ -r "$dst" ]] && cmp -s "$src" "$dst"; then
+        echo "the board's udev rule is already installed ($dst)"
+        return 0
+    fi
+    echo
+    echo "Installing the udev rule for flashing the board, $dst"
+    echo "(so the programmer reaches it without sudo or unbind-ftdi.sh): sudo may ask for your password."
+    if sudo install -m 0644 -o root -g root "$src" "$dst" \
+       && sudo udevadm control --reload-rules; then
+        # a board plugged in now: the rule applied to it, without replugging
+        sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=0403 2>/dev/null || true
+        sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=33aa 2>/dev/null || true
+        udevadm settle --timeout=5 2>/dev/null || true
+        echo "installed $dst"
+    else
+        echo "the udev rule was not installed. Later:"
+        echo "    sudo install -m 0644 \"$src\" $dst"
+        echo "    sudo udevadm control --reload-rules        (then replug the board)"
+    fi
+}
+
+# --- can this PC flash the board? ---------------------------------------------
+check_board() {    # only reads: the USB device, then the FPGA's ID over JTAG
+    local d dev="" node cli out
+    echo
+    if ! have programmer; then
+        echo "FLASHING WILL NOT WORK YET: no FPGA programmer is installed."
+        echo "    Install the package openfpgaloader, or run ./install.sh again and answer yes."
+    fi
+    for d in /sys/bus/usb/devices/*; do
+        [[ -r "$d/idVendor" && -r "$d/idProduct" ]] || continue
+        case "$(<"$d/idVendor"):$(<"$d/idProduct")" in
+        0403:6010) dev=$d; break ;;
+        esac
+    done
+    if [[ -z "$dev" ]]; then
+        echo "The board is not plugged in (no Tang Nano 20K on USB), so it was not checked."
+        echo "    If it is plugged in, try another cable: many USB-C cables only carry power."
+        return 0
+    fi
+    node=$(printf '/dev/bus/usb/%03d/%03d' "$(<"$dev/busnum")" "$(<"$dev/devnum")")
+    echo "The PC sees the board: $(cat "$dev/product" 2>/dev/null || echo "USB 0403:6010") ($node)"
+    if [[ ! -w "$node" ]]; then
+        echo "    but this user may not write to it: unplug the board and plug it back in."
+        return 0
+    fi
+    have programmer || return 0
+    # flash.sh's order: Gowin's programmer, else openFPGALoader
+    if cli=$(find_gowin); then
+        out=$(timeout 30 "$cli" --scan 2>&1 | tr -d '\0') || true
+        [[ "$out" == *"device(s) found"* ]] && { echo "The FPGA answers: it is ready to flash."; return 0; }
+    else
+        out=$(timeout 30 openFPGALoader -b tangnano20k --detect 2>&1 | tr -d '\0') || true
+        [[ "$out" == *GW2A* ]] && { echo "The FPGA answers: it is ready to flash."; return 0; }
+    fi
+    echo "    but its FPGA does not answer. Unplug the board, plug it back in, and run"
+    echo "    ./install.sh again. The programmer said:"
+    sed 's/^/      /' <<<"$out"
+}
+
+(( NOUDEV )) || udev_rule
+check_board
