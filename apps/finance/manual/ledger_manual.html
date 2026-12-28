@@ -20,9 +20,9 @@
   @page :first { margin: 0;
     @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
 
-  /* the screens, as the machine draws them: green on black, crisp dots */
+  /* the screens: crisp dots, printed as negatives (docs/manual.css) */
   figure.screen { width: 62%; margin-left: auto; margin-right: auto; }
-  figure.screen img { border: 3pt solid #121212; border-radius: 5pt; background: #000; image-rendering: pixelated; }
+  figure.screen img { border: 1.2pt solid #ddd; border-radius: 4pt; background: #000; image-rendering: pixelated; }
   .pair figure.screen { width: auto; }
   .pair { margin: 10pt 0 14pt; break-inside: avoid; }
   figure.screen.small { width: 52%; }
@@ -39,7 +39,7 @@
   figure.screen.small.both { width: 80%; }
 
   .cover .shot { position: absolute; left: 50%; transform: translateX(-50%) rotate(-2.5deg); top: 112mm; width: 140mm;
-                 border: 5mm solid #0d0d0d; border-radius: 6mm; box-shadow: 0 7mm 9mm rgba(0,0,0,0.6); background: #000; }
+                 border: 0.5mm solid var(--ink); border-radius: 3mm; background: #fff; overflow: hidden; }
   .cover .shot img { display: block; width: 100%; image-rendering: pixelated; border-radius: 1.5mm; }
   .cover .shot.c2 { left: 14mm; transform: rotate(-3deg); top: 117mm; width: 100mm; }
   .cover .shot.c3 { left: auto; right: 14mm; transform: rotate(2.5deg); top: 133mm; width: 100mm; }
@@ -82,7 +82,7 @@
     manual is the program itself, running a demonstration ledger, on the CoCo&nbsp;2 Nano
     and on a CoCo&nbsp;3.
   </div>
-  <div class="foot"><b>NANO LEDGER</b><span>51-column edition &nbsp;·&nbsp; manual 2 December 2026</span></div>
+  <div class="foot"><b>NANO LEDGER</b><span>51-column edition &nbsp;·&nbsp; manual 27 December 2026</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -268,7 +268,8 @@ budget and orange past it.</p>
 <p><b>Every picture in this manual shows both editions</b>, the same screen at the same
 step: the CoCo&nbsp;2 Nano&#8217;s on the left and the CoCo&nbsp;3&#8217;s on the right
 (above and below, where a picture sits beside its text). Each is taken from the program
-itself, running the demonstration ledger.</p>
+itself, running the demonstration ledger. To save ink they are printed as negatives, dark on
+white: on the machine the background is black and the text is light.</p>
 <figure class="screen c3only"><img src="img/coco3_report2.png" alt=""><figcaption><span class="fn">CoCo&nbsp;3</span>Spending by category, each category in a colour of its own.</figcaption></figure>
 <p><b>The same ledger on both.</b> The two editions read and write the same files
 (<a href="#s-files">section 6.3</a>), so one disk can go between a CoCo&nbsp;2 Nano and a

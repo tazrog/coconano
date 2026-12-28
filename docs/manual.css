@@ -3,13 +3,17 @@
   /* ---------------------------------------------------------------------
      The look is a Radio Shack computer manual of about 1982: heavy sans
      headings, the TRS-80's red / green / blue bars, boxed NOTE and CAUTION
-     panels, and BASIC shown on the CoCo's own green screen.
+     panels, and BASIC in the CoCo's own green.
+
+     It is drawn to be printed at home: white paper, and colour in rules,
+     borders and small labels, never in solid blocks.  Keep it that way --
+     a dark background here is a page of somebody's ink.
      --------------------------------------------------------------------- */
   :root {
-    --ink: #1c1a17; --paper: #fffaf0; --cream: #f7f0de; --line: #ddd2b7;
+    --ink: #1c1a17; --paper: #ffffff; --cream: #faf8f2; --line: #ddd2b7;
     --red: #d8262e; --green: #1e9b45; --blue: #1f5fd0;
     --yellow: #f2c21b; --orange: #f07a18;
-    --screen: #43d94c; --screen-ink: #07330b;
+    --screen: #f3fcf3; --screen-ink: #07330b;
   }
   @page :first { margin: 0;
     @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
@@ -24,26 +28,26 @@
   ul, ol { margin: 0 0 9pt; padding-left: 15pt; }
   li { margin-bottom: 3.5pt; }
   code, kbd, .mono { font-family: "Fira Mono", "DejaVu Sans Mono", monospace; }
-  code { font-size: 0.86em; background: #efe5c9; padding: 0.05em 0.3em; border-radius: 2px; font-weight: 500; }
+  code { font-size: 0.86em; background: #f6f2e6; padding: 0.05em 0.3em; border-radius: 2px; font-weight: 500; }
   kbd { font: 800 0.8em "Fira Sans", sans-serif; border: 1pt solid var(--ink); border-bottom-width: 2.4pt;
         border-radius: 3px; padding: 0.02em 0.4em; background: #fff; white-space: nowrap; }
 
   /* ---- code, and the CoCo's own screen ---- */
-  pre { font: 500 8.5pt/1.48 "Fira Mono", "DejaVu Sans Mono", monospace; background: #17150f; color: #f3e8c6;
-        border-left: 5pt solid var(--yellow); border-radius: 3pt; padding: 7pt 10pt; margin: 8pt 0 11pt;
+  pre { font: 500 8.5pt/1.48 "Fira Mono", "DejaVu Sans Mono", monospace; background: #fff; color: var(--ink);
+        border: 0.8pt solid #b9b09a; border-left: 4pt solid var(--yellow); border-radius: 3pt; padding: 7pt 10pt; margin: 8pt 0 11pt;
         white-space: pre-wrap; overflow-wrap: break-word; break-inside: avoid; }
   pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
   pre.coco { background: var(--screen); color: var(--screen-ink); font: 700 9.6pt/1.45 "DejaVu Sans Mono", monospace;
-             border: 5pt solid #121212; border-radius: 10pt; box-shadow: inset 0 0 0 2pt #2aa832;
+             border: 1.6pt solid var(--green); border-radius: 8pt;
              padding: 9pt 13pt; letter-spacing: 0.02em; }
-  pre.menu { background: #1b2330; color: #c8d2dc; border-left: 5pt solid #2d7dd2; }
+  pre.menu { border-left-color: #2d7dd2; }
 
   /* ---- the cover ---- */
-  .cover { width: 215.9mm; height: 279.4mm; position: relative; overflow: clip; contain: paint; background: #14120e; color: #fff; }
-  .cover .band { position: absolute; left: 0; right: 0; top: 0; height: 17mm; background: #000;
+  .cover { width: 215.9mm; height: 279.4mm; position: relative; overflow: clip; contain: paint; background: #fff; color: var(--ink); }
+  .cover .band { position: absolute; left: 0; right: 0; top: 0; height: 17mm; box-sizing: border-box;
                  display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
-                 font: 800 8.5pt "Fira Sans"; letter-spacing: 0.26em; text-transform: uppercase; color: var(--yellow); }
-  .cover .band span:last-child { color: #9c9585; letter-spacing: 0.14em; }
+                 font: 800 8.5pt "Fira Sans"; letter-spacing: 0.26em; text-transform: uppercase; color: var(--ink); }
+  .cover .band span:last-child { color: #6d6657; letter-spacing: 0.14em; }
   .cover .logo { position: absolute; left: 16mm; top: 34mm; }
   .cover .bars { display: flex; gap: 2.2mm; margin-bottom: 7mm; }
   .cover .bars i { display: block; width: 19mm; height: 4.6mm; border-radius: 1mm; }
@@ -51,49 +55,49 @@
   .cover .bars i:nth-child(2) { background: var(--green); }
   .cover .bars i:nth-child(3) { background: var(--blue); }
   .cover h1 { font: italic 900 70pt/0.9 "Fira Sans"; margin: 0; letter-spacing: -2pt; }
-  .cover h1 span { color: var(--yellow); }
-  .cover .sub { font: 700 15pt/1.25 "Fira Sans"; color: #e9e2cf; margin-top: 6mm; max-width: 150mm; }
-  .cover .rainbow { position: absolute; left: -30mm; right: -30mm; top: 132mm; height: 44mm;
+  .cover h1 span { color: var(--red); }
+  .cover .sub { font: 700 15pt/1.25 "Fira Sans"; color: #3d382f; margin-top: 6mm; max-width: 150mm; }
+  .cover .rainbow { position: absolute; left: -30mm; right: -30mm; top: 146mm; height: 7.5mm;
                     transform: rotate(-9deg); transform-origin: center; }
-  .cover .rainbow i { display: block; height: 8.8mm; }
+  .cover .rainbow i { display: block; height: 0.9mm; margin-bottom: 0.75mm; }
   .cover .rainbow i:nth-child(1) { background: var(--red); }
   .cover .rainbow i:nth-child(2) { background: var(--orange); }
   .cover .rainbow i:nth-child(3) { background: var(--yellow); }
   .cover .rainbow i:nth-child(4) { background: var(--green); }
   .cover .rainbow i:nth-child(5) { background: var(--blue); }
-  .cover .board { position: absolute; left: 8mm; right: 8mm; top: 108mm; }
-  .cover .board img { max-width: 100%; max-height: 110mm; display: block; margin: 0 auto; filter: drop-shadow(0 6mm 5mm rgba(0,0,0,0.55)); }
+  .cover .board { position: absolute; left: 8mm; right: 8mm; top: 112mm; }
+  .cover .board img { max-width: 100%; max-height: 100mm; display: block; margin: 0 auto; }
   .cover .what { position: absolute; left: 16mm; right: 16mm; bottom: 30mm; font: 400 10.5pt/1.5 "Fira Sans";
-                 color: #d9d2bf; column-count: 2; column-gap: 9mm; }
-  .cover .what b { color: #fff; }
-  .cover .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 17mm; background: #000;
+                 color: #3d382f; column-count: 2; column-gap: 9mm; }
+  .cover .what b { color: var(--ink); }
+  .cover .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 17mm; box-sizing: border-box;
                  display: flex; align-items: center; justify-content: space-between; padding: 0 16mm;
-                 font: 500 8pt "Fira Mono", monospace; color: #9c9585; }
-  .cover .foot b { font: 900 9pt "Fira Sans"; color: #fff; letter-spacing: 0.08em; }
+                 font: 500 8pt "Fira Mono", monospace; color: #6d6657; }
+  .cover .foot b { font: 900 9pt "Fira Sans"; color: var(--ink); letter-spacing: 0.08em; }
 
   /* ---- parts and sections ---- */
   h2.part { break-before: page; position: relative; margin: 0 0 18pt; min-height: 44pt;
-            background: var(--ink); color: #fff; padding: 25pt 14pt 11pt 66pt;
+            border-top: 1.6pt solid var(--ink); padding: 25pt 14pt 11pt 66pt;
             font: 900 22pt/1.08 "Fira Sans"; letter-spacing: -0.3pt; }
-  h2.part::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8pt; height: 8pt;
+  h2.part::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3pt; height: 3pt;
                    background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
   h2.part .eyebrow { position: absolute; left: 66pt; top: 9pt; font: 800 8pt "Fira Sans";
-                     letter-spacing: 0.24em; text-transform: uppercase; color: var(--yellow); }
+                     letter-spacing: 0.24em; text-transform: uppercase; color: #6d6657; }
   h2.part .no { position: absolute; left: 11pt; top: 11pt; width: 43pt; height: 43pt; border-radius: 4pt;
-                background: var(--yellow); color: var(--ink); font: 900 25pt/43pt "Fira Sans"; text-align: center; }
-  h2.part[data-hue="red"] .no   { background: var(--red); color: #fff; }
-  h2.part[data-hue="green"] .no { background: var(--green); color: #fff; }
-  h2.part[data-hue="blue"] .no  { background: var(--blue); color: #fff; }
+                box-sizing: border-box; border: 2.4pt solid var(--yellow); color: var(--ink); font: 900 25pt/38pt "Fira Sans"; text-align: center; }
+  h2.part[data-hue="red"] .no   { border-color: var(--red); color: var(--red); }
+  h2.part[data-hue="green"] .no { border-color: var(--green); color: var(--green); }
+  h2.part[data-hue="blue"] .no  { border-color: var(--blue); color: var(--blue); }
   h2.part.plain .no { display: none; }
   h2.part.plain { padding-left: 14pt; } h2.part.plain .eyebrow { left: 14pt; }
 
   h3.sec { display: flex; align-items: center; gap: 8pt; margin: 20pt 0 8pt; padding-bottom: 5pt;
-           border-bottom: 2.4pt solid var(--ink); font: 900 15pt/1.15 "Fira Sans"; break-after: avoid; }
-  h3.sec .no { flex: none; min-width: 16pt; text-align: center; background: var(--ink); color: #fff;
-               font: 900 11pt/1 "Fira Sans"; padding: 4.5pt 5pt; border-radius: 3pt; }
-  h3.sec[data-stage="1"] .no { background: var(--red); }
-  h3.sec[data-stage="2"] .no { background: var(--green); }
-  h3.sec[data-stage="3"] .no { background: var(--blue); }
+           border-bottom: 1.4pt solid var(--ink); font: 900 15pt/1.15 "Fira Sans"; break-after: avoid; }
+  h3.sec .no { flex: none; min-width: 16pt; text-align: center; border: 1.4pt solid var(--ink); color: var(--ink);
+               font: 900 11pt/1 "Fira Sans"; padding: 3.1pt 4pt; border-radius: 3pt; }
+  h3.sec[data-stage="1"] .no { border-color: var(--red); color: var(--red); }
+  h3.sec[data-stage="2"] .no { border-color: var(--green); color: var(--green); }
+  h3.sec[data-stage="3"] .no { border-color: var(--blue); color: var(--blue); }
   h3.sec.newpage { break-before: page; margin-top: 0; }
   h4 { font: 900 10.6pt/1.2 "Fira Sans"; margin: 13pt 0 4pt; break-after: avoid; }
   h4::before { content: "\25B6"; color: var(--red); font-size: 7.5pt; margin-right: 5pt; vertical-align: 1.2pt; }
@@ -104,7 +108,7 @@
   table { border-collapse: collapse; width: 100%; margin: 7pt 0 12pt; font-size: 9pt; }
   tr { break-inside: avoid; }
   table.keep { break-inside: avoid; }
-  th { background: var(--ink); color: #fff; text-align: left; font: 800 7.6pt/1.2 "Fira Sans";
+  th { border-top: 1.4pt solid var(--ink); border-bottom: 1.4pt solid var(--ink); text-align: left; font: 800 7.6pt/1.2 "Fira Sans";
        text-transform: uppercase; letter-spacing: 0.08em; padding: 4.5pt 6pt; vertical-align: bottom; }
   td { padding: 4pt 6pt; border-bottom: 0.8pt solid var(--line); vertical-align: top; }
   tr:nth-child(even) > td { background: var(--cream); }
@@ -165,20 +169,23 @@
   table.holes td:nth-child(3) { width: 17%; }
 
   /* ---- NOTE / CAUTION / WARNING / TIP panels ---- */
-  .box { position: relative; background: #e8effa; border: 1.5pt solid var(--blue); border-radius: 4pt;
-         padding: 13pt 12pt 9pt; margin: 15pt 0 11pt; break-inside: avoid; }
-  .box::before { content: "NOTE"; position: absolute; top: -8.5pt; left: 10pt; background: var(--blue); color: #fff;
-                 font: 900 7.6pt/1 "Fira Sans"; letter-spacing: 0.18em; padding: 4pt 8pt; border-radius: 2pt; }
+  /* the frame is a layer of its own: a border on a box that has moved to the top
+     of a page leaves a hairline at the foot of the page before */
+  .box::after { content: ""; position: absolute; inset: 0.7pt 0 0; border: 1.5pt solid var(--blue); border-radius: 4pt; }
+  .box { position: relative; border-radius: 4pt;
+         padding: 21.5pt 13.5pt 10.5pt; margin: 9pt 0 11pt; break-inside: avoid; }
+  .box::before { content: "NOTE"; position: absolute; top: 1.5pt; left: 11.5pt; background: var(--blue); color: #fff;
+                 font: 900 7.6pt/1 "Fira Sans"; letter-spacing: 0.18em; padding: 4pt 8pt; border-radius: 0 0 2pt 2pt; }
   .box .h { display: block; font: 900 10.4pt/1.25 "Fira Sans"; margin-bottom: 4pt; }
   .box p:last-child, .box ul:last-child, .box ol:last-child { margin-bottom: 0; }
   .box pre:last-child { margin-bottom: 0; }
-  .box.warn { background: #fff5d6; border-color: #c89a00; }
+  .box.warn::after { border-color: #c89a00; }
   .box.warn::before { content: "CAUTION"; background: var(--yellow); color: var(--ink); }
-  .box.stop { background: #fdeae7; border-color: var(--red); }
+  .box.stop::after { border-color: var(--red); }
   .box.stop::before { content: "WARNING"; background: var(--red); }
-  .box.tip { background: #e7f5ea; border-color: var(--green); }
+  .box.tip::after { border-color: var(--green); }
   .box.tip::before { content: "TIP"; background: var(--green); }
-  .box.check { background: #fff; border: 2pt solid var(--ink); }
+  .box.check::after { border: 2pt solid var(--ink); }
   .box.check::before { content: "CHECK IT"; background: var(--ink); }
 
   /* ---- figures ---- */
@@ -213,8 +220,8 @@
   /* ---- contents ---- */
   .toc { column-count: 2; column-gap: 11mm; margin-top: 6pt; }
   .tocpart { break-inside: avoid; margin-bottom: 9pt; }
-  .tocpart .tp { font: 900 7.8pt "Fira Sans"; letter-spacing: 0.18em; text-transform: uppercase; color: #fff;
-                 background: var(--ink); padding: 3.5pt 7pt; border-left: 5pt solid var(--yellow); margin-bottom: 4pt; }
+  .tocpart .tp { font: 900 7.8pt "Fira Sans"; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink);
+                 border-bottom: 1pt solid var(--ink); padding: 3.5pt 7pt; border-left: 5pt solid var(--yellow); margin-bottom: 4pt; }
   .tocpart:nth-child(3n+1) .tp { border-left-color: var(--red); }
   .tocpart:nth-child(3n+2) .tp { border-left-color: var(--green); }
   .tocpart:nth-child(3n) .tp { border-left-color: var(--blue); }
@@ -223,7 +230,7 @@
   .tocpart .tn { display: inline-block; min-width: 18pt; font-weight: 900; color: var(--red); }
 
   .avoid { break-inside: avoid; }
-  .stripes { height: 6pt; margin: 14pt 0; background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
+  .stripes { height: 3pt; margin: 14pt 0; background: linear-gradient(90deg, var(--red) 0 33.4%, var(--green) 33.4% 66.7%, var(--blue) 66.7% 100%); }
   .schem { width: 100%; }
   table.colors td { padding: 4pt 3pt; font-size: 8.6pt; white-space: nowrap; background: none !important; }
   table.colors .chip { display: inline-block; width: 11pt; height: 11pt; border: 1pt solid #1c1a17;
@@ -232,6 +239,14 @@
 
   /* the menu, as the machine draws it (tools/manual_screens.py) */
   figure.screen { width: 78%; margin-left: auto; margin-right: auto; }
-  figure.screen img { border: 3pt solid #121212; border-radius: 5pt; background: #161b24; image-rendering: pixelated; }
+  figure.screen img { border: 1.2pt solid var(--ink); border-radius: 4pt; background: #fff; image-rendering: pixelated; }
   .pair figure.screen { width: auto; }
+  /* The screens are light on black.  Printed as they are, they take more ink
+     than the rest of the book, so they are printed as negatives: dark on
+     white, each color keeping its hue.  The pictures themselves are not changed.
+     The border goes through the filter too, so it is given light. */
+  figure.screen img, .cover .shot img { filter: invert(1) hue-rotate(180deg) contrast(1.3); }
+  figure.screen img { border-color: #ddd; background: #000; }
+  /* a screen that is already dark, on green: black on white */
+  figure.screen.green img { filter: grayscale(1) brightness(1.6); border-color: var(--ink); background: none; }
   figure.screen.detail { width: 62%; }

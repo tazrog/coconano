@@ -211,20 +211,20 @@ def body(s, fp, state):
 
 def board(s, g, usb_note=True):
     w, h = g["board"]["w"], g["board"]["h"]
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#2f6b45" stroke="#163a24" stroke-width="2"/>'
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" fill="#dcebdf" stroke="#2f6b45" stroke-width="2"/>'
           % (X(0), Y(0), w * S, h * S))
     # the modules' outlines, as the silkscreen draws them
     for fp in g["footprints"]:
         bx, by, bw, bh = fp["bbox"]
         if fp["ref"] in ("U1", "U2", "U4"):
-            s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#cfe0d2" '
+            s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#5f8a6c" '
                   'stroke-width="1" stroke-dasharray="4 3" opacity="0.7"/>' % (X(bx), Y(max(by, 0)), bw * S, min(bh, h) * S))
     # the Nano's USB-C end, read off its rotation: drawn south, 180 = north
     nano = [f for f in g["footprints"] if f["ref"] == "U1"][0]
     usb_n = abs(nano.get("rot", 0)) % 360 == 180
     nb = nano["bbox"]
     if usb_note:
-        s.text(X(nano["at"][0]), Y(0) + 16 if usb_n else Y(nb[1] + nb[3]) + 16, "USB-C this end", 12, "#cfe0d2", 700, "middle")
+        s.text(X(nano["at"][0]), Y(0) + 16 if usb_n else Y(nb[1] + nb[3]) + 16, "USB-C this end", 12, "#2f6b45", 700, "middle")
 
 def label(s, fp, txt, colour, placed):
     """A tag beside the part, clear of other tags."""
@@ -258,15 +258,15 @@ def render(step_i):
     W = int(2 * M + g["board"]["w"] * S)
     H = int(TOP + 2 * M + g["board"]["h"] * S)
     s = Svg(W, H)
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (W, H))
     title, refs, note = STEPS[step_i]
-    s.add('<rect x="0" y="0" width="%d" height="44" fill="#1c1a17"/>' % W)
+    s.add('<rect x="0" y="0" width="%d" height="44" fill="#ffffff"/>' % W)
     for k, c in enumerate(("#d8262e", "#1e9b45", "#1f5fd0")):
         s.add('<rect x="%.1f" y="44" width="%.1f" height="6" fill="%s"/>' % (k * W / 3, W / 3 + 1, c))
     s.add('<rect x="14" y="9" width="27" height="27" rx="3" fill="#f2c21b"/>')
     s.text(27.5, 29, str(step_i + 1), 19, "#1c1a17", 900, "middle")
-    s.text(52, 30, "STEP %d · %s" % (step_i + 1, title), 19, "#ffffff", 900)
-    s.text(W - 16, 29, note, 13, "#f2c21b", 700, "end")
+    s.text(52, 30, "STEP %d · %s" % (step_i + 1, title), 19, "#1c1a17", 900)
+    s.text(W - 16, 29, note, 13, "#5b554a", 700, "end")
     board(s, g)
     done = set(r for t, rs, n in STEPS[:step_i] for r in rs)
     for fp in g["footprints"]:
@@ -302,7 +302,7 @@ def render_map():
     W = int(2 * M + g["board"]["w"] * S) + 250
     H = int(TOP + 2 * M + g["board"]["h"] * S) + 20
     s = Svg(W, H)
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (W, H))
     board(s, g, usb_note=False)
     for fp in g["footprints"]:
         draw_pads(s, fp)
@@ -310,7 +310,7 @@ def render_map():
         if fp["ref"] not in ("U1", "U2", "U4", "D1", "R13", "R14", "R15"):
             body(s, fp, "now")
     # the modules themselves, seated
-    for ref, fill, edge in (("U2", "#1f9b4c", "#0f5a2a"), ("U1", "#1d3a2b", "#0c1c13")):
+    for ref, fill, edge in (("U2", "#c4e6cf", "#0f5a2a"), ("U1", "#cfdcd4", "#0c1c13")):
         bx, by, bw, bh = fps[ref]["bbox"]
         s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="5" fill="%s" stroke="%s" '
               'stroke-width="2" opacity="0.94"/>' % (X(bx + 0.4), Y(max(by, 0) + 0.2), (bw - 0.8) * S,
@@ -364,9 +364,9 @@ def render_map():
         bx, by, bw, bh = fps[ref]["bbox"]
         cx, cy = X(bx + bw / 2), Y(max(by, 0) + min(bh, 55) / 2)
         if ref in ("U1", "U2"):
-            s.text(cx, cy - 6, name, 15, "#ffffff", 900, "middle",
+            s.text(cx, cy - 6, name, 15, "#1c1a17", 900, "middle",
                    extra='transform="rotate(-90 %.1f %.1f)"' % (cx, cy - 6))
-            s.text(cx + 18, cy, what, 11.5, "#d4f0d3", 700, "middle",
+            s.text(cx + 18, cy, what, 11.5, "#3d3a34", 700, "middle",
                    extra='transform="rotate(-90 %.1f %.1f)"' % (cx + 18, cy))
     # the east-side parts get tags out to the right, with leaders
     tags = [("J1", "J1 · RIGHT JOYSTICK", "#d8262e"), ("J2", "J2 · LEFT JOYSTICK", "#d8262e"),
@@ -490,12 +490,12 @@ def render_holes():
     top2 = top1 + PH + 110
     H = int(top2 + PH + 250)
     s = Svg(W, H)
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
-    s.add('<rect x="0" y="0" width="%d" height="44" fill="#1c1a17"/>' % W)
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (W, H))
+    s.add('<rect x="0" y="0" width="%d" height="44" fill="#ffffff"/>' % W)
     for k, c in enumerate(("#d8262e", "#1e9b45", "#1f5fd0")):
         s.add('<rect x="%.1f" y="44" width="%.1f" height="6" fill="%s"/>' % (k * W / 3, W / 3 + 1, c))
-    s.text(20, 30, "THE JOYSTICK SOCKET HOLES — WHAT EACH ONE CARRIES", 20, "#ffffff", 900)
-    s.text(W - 20, 29, "colors = Tandy joystick cable", 13, "#f2c21b", 700, "end")
+    s.text(20, 30, "THE JOYSTICK SOCKET HOLES — WHAT EACH ONE CARRIES", 20, "#1c1a17", 900)
+    s.text(W - 20, 29, "colors = Tandy joystick cable", 13, "#5b554a", 700, "end")
 
     def panel(top, mirror, title, sub):
         def px(mm):
@@ -505,7 +505,7 @@ def render_holes():
         s.text(LM, top - 38, title, 19, "#1c1a17", 900)
         s.text(LM, top - 16, sub, 13.5, "#5b554a", 600)
         s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
-              % (LM, py(0), PW, PH - (0 - y0) * K, "#2f6b45" if not mirror else "#28573a"))
+              % (LM, py(0), PW, PH - (0 - y0) * K, "#dcebdf" if not mirror else "#dcebdf"))
         s.add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#1c1a17" stroke-width="3"/>'
               % (LM, py(0), LM + PW, py(0)))
         s.text(LM + PW / 2, py(0) - 6, "NORTH EDGE — the joysticks plug in from this side", 12, "#1c1a17", 800, "middle")
@@ -513,9 +513,9 @@ def render_holes():
             fp = fps[ref]
             cx = fp["at"][0]
             a, b = px(cx - 10.5), px(cx + 10.5)
-            s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4" fill="none" stroke="#cfe0d2" '
+            s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4" fill="none" stroke="#5f8a6c" '
                   'stroke-width="1.6" stroke-dasharray="6 4"/>' % (min(a, b), py(0.2), abs(b - a), 18.6 * K))
-            s.text(px(cx), py(8.2), what, 15, "#ffffff", 900, "middle")
+            s.text(px(cx), py(8.2), what, 15, "#1c1a17", 900, "middle")
             for p in fp["pads"]:
                 sig = _hole_signal(ref, p)
                 name, tpin, wire, sw, ink = SIGNAL[sig]
@@ -536,13 +536,13 @@ def render_holes():
                     lx, ly, anc = hx, hy + r + 18, "middle"
                 else:
                     lx, ly, anc = hx, hy + r + 17, "middle"
-                s.text(lx, ly, name, 13.5, "#ffffff", 900, anc)
+                s.text(lx, ly, name, 13.5, "#1c1a17", 900, anc)
                 if num in ("1", "2", "3"):
-                    s.text(lx, ly - 15, "Tandy %s" % tpin, 10.5, "#d4f0d3", 700, anc)
+                    s.text(lx, ly - 15, "Tandy %s" % tpin, 10.5, "#3d3a34", 700, anc)
                 elif num in ("4", "5"):
-                    s.text(lx, ly + 13, "Tandy %s" % tpin, 10.5, "#d4f0d3", 700, anc)
+                    s.text(lx, ly + 13, "Tandy %s" % tpin, 10.5, "#3d3a34", 700, anc)
                 elif num == "8":
-                    s.text(lx + 44, ly, "(Tandy 6)", 10.5, "#d4f0d3", 700, "start")
+                    s.text(lx + 44, ly, "(Tandy 6)", 10.5, "#3d3a34", 700, "start")
     panel(top1, False, "FROM THE TOP — the parts side, as the silkscreen reads",
           "Square pad = hole 1.  Dashed = the socket's outline.  J1 is on the left here, but it is the RIGHT port seen from outside the case.")
     panel(top2, True, "FROM UNDERNEATH — the solder side, board turned over left to right",

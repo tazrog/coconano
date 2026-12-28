@@ -306,10 +306,10 @@ def path_d(pts):
 def draw_board(s):
     x0, x1 = XB - 2.4 * P, XB + (ROWS - 1) * P + 2.4 * P
     y0, y1 = YB - 1.3 * P, YB + 18.3 * P
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" fill="#f5f1e6" '
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" fill="#fcfbf8" '
           'stroke="#cbc3ae" stroke-width="1.6"/>' % (x0, y0, x1 - x0, y1 - y0))
     cy = YB + 8.5 * P
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#e2dccb"/>'
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#efece4"/>'
           % (x0 + 8, cy - 0.6 * P, x1 - x0 - 16, 1.2 * P))
     for lane, col, off in (("T+", "#d8262e", -0.55), ("T-", "#1f5fd0", 0.55),
                            ("B-", "#1f5fd0", -0.55), ("B+", "#d8262e", 0.55)):
@@ -340,16 +340,16 @@ def draw_nano(s, used):
     bw = 54.04 * MM
     by0 = NYB - 0.69 * P
     bh = 22.55 * MM
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="6" fill="#1d3a2b" '
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="6" fill="#dbe6df" '
           'stroke="#0c1c13" stroke-width="1.6"/>' % (bx0, by0, bw, bh))
     s.add('<rect x="%.1f" y="%.1f" width="24" height="36" rx="4" fill="#c9cdd3" stroke="#6d7178"/>'
           % (bx0 - 13, by0 + bh / 2 - 18))
     s.add('<rect x="%.1f" y="%.1f" width="32" height="70" rx="3" fill="#c9cdd3" stroke="#6d7178"/>'
           % (bx0 + bw - 19, by0 + bh / 2 - 35))
-    s.text(bx0 + 17, by0 + bh / 2 + 4.5, "USB-C", 11, "#e3ebe3", 800)
-    s.text(bx0 + bw - 23, by0 + bh / 2 + 4.5, "HDMI", 11, "#e3ebe3", 800, "end")
-    s.text(bx0 + bw / 2, by0 + bh / 2 + 1, "TANG NANO 20K", 17, "#ffffff", 900, "middle")
-    s.text(bx0 + bw / 2, by0 + bh / 2 + 17, "beside the breadboard, on jumpers", 10.5, "#a9c7b1", 400, "middle")
+    s.text(bx0 + 17, by0 + bh / 2 + 4.5, "USB-C", 11, "#3d3a34", 800)
+    s.text(bx0 + bw - 23, by0 + bh / 2 + 4.5, "HDMI", 11, "#3d3a34", 800, "end")
+    s.text(bx0 + bw / 2, by0 + bh / 2 + 1, "TANG NANO 20K", 17, "#1c1a17", 900, "middle")
+    s.text(bx0 + bw / 2, by0 + bh / 2 + 17, "beside the breadboard, on jumpers", 10.5, "#4d6656", 400, "middle")
     for h, row in (("A", HDR_A), ("B", HDR_B)):
         for pos, lab in enumerate(row, 1):
             x, y = nano_xy(h, pos)
@@ -360,7 +360,7 @@ def draw_nano(s, used):
             # silkscreen does it -- so the wires leave the pins uncovered.
             ty = y + 10 if h == "B" else y - 10
             anchor = "end" if h == "B" else "start"
-            s.text(x + 4, ty, lab, 11.5, "#ffffff" if hot else "#9fb3a5", 800 if hot else 600,
+            s.text(x + 4, ty, lab, 11.5, "#1c1a17" if hot else "#7f9086", 800 if hot else 600,
                    anchor, extra='transform="rotate(-90 %.1f %.1f)"' % (x + 4, ty))
     s.text(bx0 + bw + 26, NYA + 6, "A", 17, "#1c1a17", 900)
     s.text(bx0 + bw + 26, NYB + 6, "B", 17, "#1c1a17", 900)
@@ -369,21 +369,21 @@ def draw_pico(s):
     yh, yc = hole(1, "h")[1], hole(1, "c")[1]
     x0, x1 = XB - 0.54 * P, XB + 19.54 * P
     yt, yb = yh - 0.65 * P, yc + 0.65 * P
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="5" fill="#1f9b4c" '
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="5" fill="#c4e6cf" '
           'stroke="#0f5a2a" stroke-width="1.6"/>' % (x0, yt, x1 - x0, yb - yt))
     s.add('<rect x="%.1f" y="%.1f" width="28" height="34" rx="3" fill="#c9cdd3" stroke="#6d7178"/>'
           % (x0 - 20, (yt + yb) / 2 - 17))
     s.add('<rect x="%.1f" y="%.1f" width="36" height="36" rx="2" fill="#26292b"/>'
           % (XB + 8.5 * P, (yt + yb) / 2 - 18))
-    s.text(XB + 14.3 * P, (yt + yb) / 2 - 1, "RASPBERRY PI PICO", 13, "#ffffff", 900, "middle")
-    s.text(XB + 14.3 * P, (yt + yb) / 2 + 15, "micro-USB = keyboard", 10.5, "#d4f0d3", 400, "middle")
+    s.text(XB + 14.3 * P, (yt + yb) / 2 - 1, "RASPBERRY PI PICO", 13, "#1c1a17", 900, "middle")
+    s.text(XB + 14.3 * P, (yt + yb) / 2 + 15, "micro-USB = keyboard", 10.5, "#3d3a34", 400, "middle")
     for r in range(1, 21):
         for lane in ("c", "h"):
             x, y = hole(r, lane)
             s.add('<circle cx="%.1f" cy="%.1f" r="3.8" fill="#ead58f" stroke="#6b5720"/>' % (x, y))
     for (r, lane, lab, dy) in ((1, "c", "1", -9), (3, "c", "3", -9), (1, "h", "40", 17)):
         x, y = hole(r, lane)
-        s.text(x, y + dy, lab, 10.5, "#ffffff", 900, "middle")
+        s.text(x, y + dy, lab, 10.5, "#1c1a17", 900, "middle")
 
 def draw_button(s):
     x = hole(25, "f")[0]
@@ -613,17 +613,17 @@ def render(stage):
     s = Svg()
     s.add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">'
           % (W, H, W, H))
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (W, H))
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (W, H))
     titles = {1: "STAGE 1  ·  THE TANG NANO AND THE PICO",
               2: "STAGE 2  ·  THE JOYSTICK CONVERTER AND TWO SOCKETS",
               3: "STAGE 3  ·  THE HEADPHONE OUTPUT"}
-    s.add('<rect x="0" y="0" width="%d" height="50" fill="#1c1a17"/>' % W)
+    s.add('<rect x="0" y="0" width="%d" height="50" fill="#ffffff"/>' % W)
     for k, c in enumerate(("#d8262e", "#1e9b45", "#1f5fd0")):
         s.add('<rect x="%.1f" y="50" width="%.1f" height="7" fill="%s"/>' % (k * W / 3, W / 3 + 1, c))
     s.add('<rect x="22" y="12" width="26" height="26" rx="3" fill="%s"/>' % STAGE_COL[stage])
     s.text(35, 31.5, str(stage), 19, "#ffffff", 900, "middle")
-    s.text(60, 33, titles[stage], 21, "#ffffff", 900)
-    s.text(W - 24, 32, "each number is a step in the list", 13, "#bdb6a6", 400, "end")
+    s.text(60, 33, titles[stage], 21, "#1c1a17", 900)
+    s.text(W - 24, 32, "each number is a step in the list", 13, "#5b554a", 400, "end")
     draw_board(s)
     for st in STEPS:
         if st["kind"] == "part" and st["stage"] <= stage:
@@ -715,21 +715,21 @@ def render_pincard():
     CW, CH = 1300, 520
     s = Svg()
     s.add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">' % (CW, CH, CW, CH))
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (CW, CH))
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (CW, CH))
     q = 46.0                                 # pitch on the card
     x0, yb, ya = 210.0, 175.0, 175.0 + 7.5 * q * 0.52
     ya = yb + 170
     bx0, bw = x0 - 2.89 / 2.54 * q - 16, 54.04 / 2.54 * q
     by0, bh = yb - 34, (ya - yb) + 68
-    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="10" fill="#1d3a2b" stroke="#0c1c13" stroke-width="2"/>'
+    s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="10" fill="#dbe6df" stroke="#0c1c13" stroke-width="2"/>'
           % (bx0, by0, bw, bh))
     s.add('<rect x="%.1f" y="%.1f" width="40" height="60" rx="6" fill="#c9cdd3" stroke="#6d7178"/>' % (bx0 - 24, by0 + bh / 2 - 30))
     s.add('<rect x="%.1f" y="%.1f" width="52" height="110" rx="5" fill="#c9cdd3" stroke="#6d7178"/>' % (bx0 + bw - 30, by0 + bh / 2 - 55))
-    s.text(bx0 + 28, by0 + bh / 2 + 6, "USB-C", 16, "#e3ebe3", 900)
-    s.text(bx0 + bw - 38, by0 + bh / 2 + 6, "HDMI", 16, "#e3ebe3", 900, "end")
-    s.text(bx0 + bw / 2, by0 + bh / 2 - 4, "TANG NANO 20K — TOP VIEW", 24, "#ffffff", 900, "middle")
+    s.text(bx0 + 28, by0 + bh / 2 + 6, "USB-C", 16, "#3d3a34", 900)
+    s.text(bx0 + bw - 38, by0 + bh / 2 + 6, "HDMI", 16, "#3d3a34", 900, "end")
+    s.text(bx0 + bw / 2, by0 + bh / 2 - 4, "TANG NANO 20K — TOP VIEW", 24, "#1c1a17", 900, "middle")
     s.text(bx0 + bw / 2, by0 + bh / 2 + 20, "pins counted from the USB-C end, 1 to 20 along each header",
-           14, "#a9c7b1", 400, "middle")
+           14, "#4d6656", 400, "middle")
     cols = {1: STAGE_COL[1], 2: STAGE_COL[2], 3: STAGE_COL[3], "x": "#f2a413", "k": "#6f6a60", "l": "#6f6a60"}
     for h, row, y, up in (("B", HDR_B, yb, True), ("A", HDR_A, ya, False)):
         for pos, lab in enumerate(row, 1):
@@ -748,7 +748,7 @@ def render_pincard():
                    % (x - 20, ty - 18, col if (live or (use and use[0] == "x")) else "#e9e3d3"))
             s.add(box)
             s.text(x, ty, lab, 15, "#ffffff" if (live or (use and use[0] == "x")) else "#3d3a34", 900, "middle")
-            s.text(x, y + (14 if up else -9), str(pos), 10, "#a9c7b1", 700, "middle")
+            s.text(x, y + (14 if up else -9), str(pos), 10, "#4d6656", 700, "middle")
             if use and use[1] != "power":
                 fy = ty - 30 if up else ty + 16
                 s.text(x + 4, fy, use[1], 11.5, col, 800, "start" if up else "end",
@@ -822,14 +822,14 @@ def render_mcpcard():
     CW, CH = 1300, 640
     s = Svg()
     s.add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">' % (CW, CH, CW, CH))
-    s.add('<rect width="%d" height="%d" fill="#fffaf0"/>' % (CW, CH))
+    s.add('<rect width="%d" height="%d" fill="#ffffff"/>' % (CW, CH))
     cx, top, pitch = CW / 2, 96.0, 58.0
     bw = 190.0
     y0 = top + 30
     bh = pitch * 7 + 60
     s.add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="8" fill="#2a2a2c" stroke="#000" stroke-width="2"/>'
           % (cx - bw / 2, top, bw, bh))
-    s.add('<path d="M %.1f %.1f a 18 18 0 0 0 36 0 Z" fill="#fffaf0"/>' % (cx - 18, top))
+    s.add('<path d="M %.1f %.1f a 18 18 0 0 0 36 0 Z" fill="#ffffff"/>' % (cx - 18, top))
     s.add('<circle cx="%.1f" cy="%.1f" r="7" fill="#fff"/>' % (cx - bw / 2 + 50, top + 50))
     s.text(cx, top + bh / 2 - 4, "MCP3008", 30, "#ffffff", 900, "middle",
            extra='transform="rotate(-90 %.1f %.1f)"' % (cx, top + bh / 2 - 4))
