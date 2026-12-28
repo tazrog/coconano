@@ -29,7 +29,8 @@
 # Arch, Debian/Ubuntu or Fedora) it offers to install, with sudo, the
 # packages the program and the Servers tab's installs need: GTK for Python,
 # udisks2, dosfstools, alsa-utils, numpy, and git, make, gcc/g++, bison,
-# flex and which to build tnfsd, lwtools, CMOC and ToolShed's decb.
+# flex and which to build tnfsd, lwtools, CMOC and ToolShed's decb, and zstd
+# to unpack Ollama.
 #
 # Then it builds the AICHAT disk's tools into ~/.local/bin, each only if it
 # is missing (coco install aichat-tools): lwtools, CMOC and decb.
@@ -96,11 +97,13 @@ NEEDS=(
   "flex:flex:flex:flex:building CMOC"
   "which:which:debianutils:which:building CMOC"
   "tar:tar:tar:tar:unpacking lwtools and CMOC"
+  "zstd:zstd:zstd:zstd:unpacking Ollama for the CoCoAI server"
 )
 have() {
     case "$1" in
     gi) python3 -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk' 2>/dev/null ;;
     numpy) python3 -c 'import numpy' 2>/dev/null ;;
+    zstd) zstd --version >/dev/null 2>&1 ;;     # there, and able to run
     *) command -v "$1" >/dev/null ;;
     esac
 }
@@ -127,6 +130,10 @@ if ((${#pkgs[@]})); then
     if (( ${#CMD[@]} )) && (( ! NOPKG )) && ask "Install them now (${CMD[*]})?"; then
         [[ $PM == debian ]] && sudo apt-get update -q || true
         "${CMD[@]}" || echo "the packages were not all installed: see above"
+        # dnf can put a newer zstd beside the older libzstd, where it cannot run
+        if [[ $PM == fedora ]] && ! have zstd; then
+            sudo dnf upgrade -y libzstd || true
+        fi
     elif (( ${#CMD[@]} )); then
         echo "To install them:  ${CMD[*]}"
     else

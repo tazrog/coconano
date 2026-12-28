@@ -512,6 +512,113 @@ check(rc == 1 and "no polkit agent" in out and "sudo sh -c" in out and time.time
       f"no polkit agent: it says so at once, with the command to run by hand ({out[:90]}…)")
 open(servers.UFW_CONF, "w").write("ENABLED=no\n")
 
+# --- firewalld over SSH: polkit refuses firewall-cmd, systemd still tells -----
+script("firewall-cmd", "#!/bin/sh\necho 'Authorization failed.' >&2\nexit 253\n")
+real_run = servers._run
+fw_state = "active"
+servers._run = lambda argv, timeout=10: (
+    (0 if fw_state == "active" else 3, fw_state) if argv[:2] == ["systemctl", "is-active"]
+    else real_run(argv, timeout))
+check(servers.firewall() == "firewalld", "firewall-cmd refused, the unit active: firewalld is on")
+check(servers.port_allowed(8642, "tcp") is None, "and whether a port is open cannot be told")
+fw_state = "inactive"
+check(servers.firewall() == "", "firewall-cmd there, the unit inactive: no firewall")
+servers._run = real_run
+os.remove(os.path.join(bin_, "firewall-cmd"))
+
+# --- Ollama with no zstd: says so ---------------------------------------------
+real_which, real_files = shutil.which, servers.OLLAMA_FILES
+servers.OLLAMA_FILES = "file://" + os.path.join(tmp, "nothing-here")
+shutil.which = lambda n, *a, **k: None if n == "zstd" else real_which(n, *a, **k)
+rc, out = servers.CoCoAIServer(servers.default_settings()).download_ollama(lambda t: None)
+shutil.which, servers.OLLAMA_FILES = real_which, real_files
+check(rc == 1 and "needs zstd" in out, f"no zstd: named, with how to install it ({out[:90]}…)")
+
+# a download zstd cannot unpack: its own words, not just "Broken pipe"
+dl2 = os.path.join(tmp, "dl2")
+os.makedirs(dl2)
+open(os.path.join(dl2, f"ollama-linux-{arch}.tar.zst"), "wb").write(b"\0" * (8 << 20))
+servers.OLLAMA_FILES = "file://" + dl2
+rc, out = servers.CoCoAIServer(servers.default_settings()).download_ollama(lambda t: None)
+servers.OLLAMA_FILES = real_files
+check(rc == 1 and "zstd" in out, f"zstd fails: its reason is shown ({out[:110]})")
+
+# --- the Servers tab's settings survive a restart -----------------------------
+import sdcore
+kept = sdcore.CONFIG_PATH, sdcore.PROFILE_HOME
+sdcore.CONFIG_PATH = os.path.join(tmp, "conf", "config.json")
+sdcore.PROFILE_HOME = os.path.join(tmp, "no-profiles")
+conf = sdcore.load_config()
+conf["servers"] = {"ai_model": "tiny:1b", "tnfs_folder": "/srv/disks"}
+sdcore.save_config(conf)
+got = servers.settings(sdcore.load_config())
+check(got["ai_model"] == "tiny:1b" and got["tnfs_folder"] == "/srv/disks",
+      "the model and the TNFS folder are still chosen after the settings are loaded again")
+
+
+# coco install cocoai: the model kept when only the firewall was not opened,
+# not when the model itself is missing
+class Stub(servers.CoCoAIServer):
+    have = []
+
+    def install(self, src=None, model=None, progress=None):
+        self.s["ai_model"] = model
+        return 1, "the firewall still blocks it"
+
+    def models(self):
+        return self.have
+
+    def status(self):
+        return servers.Status("running", "Running")
+
+
+real_server, servers.CoCoAIServer = servers.CoCoAIServer, Stub
+servers.main(["cocoai", "--model", "absent:1b"])
+check(sdcore.load_config()["servers"]["ai_model"] == "tiny:1b", "a model that did not download is not remembered")
+Stub.have = ["other:2b"]
+rc = servers.main(["cocoai", "--model", "other:2b"])
+check(rc == 1 and sdcore.load_config()["servers"]["ai_model"] == "other:2b",
+      "the firewall refused: still an error, but the model is remembered")
+servers.CoCoAIServer = real_server
+sdcore.CONFIG_PATH, sdcore.PROFILE_HOME = kept
+
+# --- the real bridge, its model missing from an Ollama that runs --------------
+import importlib.util
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
+
+
+class NoModel(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        body = b'{"error":"model \\"gone:1b\\" not found"}'
+        self.send_response(404)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+httpd = HTTPServer(("127.0.0.1", 0), NoModel)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+spec = importlib.util.spec_from_file_location("aichat_bridge", os.path.join(
+    os.path.dirname(os.path.dirname(HERE)), "cocoai", "bridge", "aichat_bridge.py"))
+bridge = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bridge)
+bridge.args = SimpleNamespace(ollama=f"http://127.0.0.1:{httpd.server_port}", model="gone:1b", max_tokens=5)
+job = bridge.Job()
+bridge.generate(job, [])
+check(b"gone:1b is not downloaded" in job.buf and b"cannot reach" not in job.buf,
+      f"the bridge names the missing model ({bytes(job.buf).decode().strip()})")
+httpd.shutdown()
+httpd.server_close()
+job = bridge.Job()
+bridge.generate(job, [])
+check(b"cannot reach Ollama" in job.buf, "and still says when Ollama is not running")
+
 shutil.rmtree(tmp, ignore_errors=True)
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")
 sys.exit(1 if fails else 0)

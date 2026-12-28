@@ -3184,7 +3184,7 @@ def _paths_from_backup(cfg):
                       if s == "~" or s.startswith("~" + os.sep) else s)
 
 
-WINDOW_KEYS = ("window", "emulator", "capture", "flash", "fujirom")
+WINDOW_KEYS = ("window", "emulator", "capture", "flash", "fujirom", "servers")
 
 
 def load_config():
@@ -3219,7 +3219,8 @@ def load_config():
     # the TNFS server whose disks are synced into DISKS/TNFS (tnfs.py)
     if isinstance(saved.get("tnfs"), dict):
         cfg["tnfs"] = saved["tnfs"]
-    # the window's own: its size and tab, the Emulator and Capture tabs' choices
+    # the window's own: its size and tab, the Emulator and Capture tabs' choices,
+    # and the Servers tab's (servers.py: the model, the TNFS folder)
     for name in WINDOW_KEYS:
         if isinstance(saved.get(name), dict):
             cfg[name] = saved[name]

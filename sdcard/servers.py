@@ -381,8 +381,13 @@ def firewall():
                 return "ufw"
     except OSError:
         pass
-    if _which("firewall-cmd") and _run(["firewall-cmd", "--state"], 5)[1].strip() == "running":
-        return "firewalld"
+    if _which("firewall-cmd"):
+        if _run(["firewall-cmd", "--state"], 5)[1].strip() == "running":
+            return "firewalld"
+        # over SSH polkit refuses even --state ("Authorization failed"):
+        # systemd still says whether it runs
+        if _run(["systemctl", "is-active", "firewalld.service"], 5)[1].strip() == "active":
+            return "firewalld"
     return ""
 
 
@@ -1242,14 +1247,19 @@ class CoCoAIServer:
                 pass
             rc = tar.wait()
             err.seek(0)
-            why = broke or err.read().decode(errors="replace").strip()
+            said = err.read().decode(errors="replace").strip()   # tar's or zstd's reason,
+            why = "; ".join(x for x in (said, broke) if x)        # before our broken pipe
             err.close()
             if rc != 0 or broke or (total and got < total):
                 shutil.rmtree(stage, ignore_errors=True)
                 return 1, f"the Ollama download failed: {why or 'it was cut short'}"
             break
         else:
-            return 1, "could not download Ollama: " + ("; ".join(tried) or "no zstd or tar")
+            why = "; ".join(tried)
+            if not shutil.which("zstd"):      # ollama.com has only the .tar.zst now
+                why = ("its download needs zstd to unpack (" + _pkg_hint(["zstd"]) +
+                       ", then try again)" + (f"; {why}" if why else ""))
+            return 1, "could not download Ollama: " + why
         if not os.access(os.path.join(stage, "bin", "ollama"), os.X_OK):
             shutil.rmtree(stage, ignore_errors=True)
             return 1, "the Ollama download has no bin/ollama in it"
@@ -1335,17 +1345,24 @@ def main(argv=None):
         return 0 if rc == 0 else 1
     if a.what == "tnfs":
         folder = os.path.abspath(os.path.expanduser(a.serve)) if a.serve else None
-        rc, out = TNFSServer(s).install(folder, say)
-        if rc == 0 and folder:
+        server = TNFSServer(s)
+        rc, out = server.install(folder, say)
+        # installed and running, if only the firewall was not opened: remembered
+        done = rc == 0 or server.status().state == "running"
+        if done and folder:
             mine["tnfs_folder"] = folder
     else:
-        rc, out = CoCoAIServer(s).install(a.folder, a.model, say)
-        if rc == 0:
+        server = CoCoAIServer(s)
+        rc, out = server.install(a.folder, a.model, say)
+        have = server.models() if rc != 0 else []
+        done = rc == 0 or (server.status().state == "running" and
+                           (s["ai_model"] in have or s["ai_model"] + ":latest" in have))
+        if done:
             if a.model:
                 mine["ai_model"] = a.model
             if a.folder:
                 mine["cocoai_src"] = os.path.abspath(os.path.expanduser(a.folder))
-    if rc == 0:
+    if done:
         sdcore.save_config(conf)
     print(out, file=sys.stdout if rc == 0 else sys.stderr)
     return 0 if rc == 0 else 1

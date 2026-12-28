@@ -363,7 +363,7 @@ CoCo&nbsp;Linux from its ISO, or any Arch, Debian, Ubuntu or Fedora — it also
 sets up everything the program and its servers need, asking before each:</p>
 <table class="keep two">
   <tr><th>Step</th><th>What it does</th></tr>
-  <tr><td>Packages</td><td>Lists what is missing and offers to install it with <code>pacman</code>, <code>apt-get</code> or <code>dnf</code> (your password): GTK&nbsp;3 for Python, <code>udisks2</code>, <code>dosfstools</code>, <code>alsa-utils</code> and numpy for the program; <code>git</code>, <code>make</code>, <code>gcc</code>, <code>bison</code>, <code>flex</code> and <code>which</code> for building the servers' programs</td></tr>
+  <tr><td>Packages</td><td>Lists what is missing and offers to install it with <code>pacman</code>, <code>apt-get</code> or <code>dnf</code> (your password): GTK&nbsp;3 for Python, <code>udisks2</code>, <code>dosfstools</code>, <code>alsa-utils</code> and numpy for the program; <code>git</code>, <code>make</code>, <code>gcc</code>, <code>bison</code>, <code>flex</code> and <code>which</code> for building the servers' programs, and <code>zstd</code> for unpacking Ollama</td></tr>
   <tr><td>The AICHAT disk's tools</td><td>Builds lwtools, CMOC and ToolShed's <code>decb</code> into <code>~/.local/bin</code>, each only if it is missing (a few minutes, once)</td></tr>
   <tr><td>The firewall</td><td>If ufw or firewalld is on, lets your local network in to ports 16384 (TNFS) and 8642 (CoCoAI), so a FujiNet can reach the servers (<a class="xref" href="#s-fuji-tnfsd"></a>)</td></tr>
   <tr><td>The board's udev rule</td><td>Lets the programmer reach the board without <code>sudo</code> (<a class="xref" href="#s-sd-board"></a>)</td></tr>

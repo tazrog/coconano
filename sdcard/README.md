@@ -125,8 +125,8 @@ Debian/Ubuntu or Fedora -- it first lists the packages that are missing and
 offers to install them with the system's package manager (`pacman`,
 `apt-get` or `dnf`; sudo asks for your password): GTK 3 for Python,
 `udisks2`, `dosfstools`, `alsa-utils` and numpy for the program, and `git`,
-`make`, `gcc`/`g++`, `bison`, `flex`, `which` and `tar`, which the Servers
-tab's installs build with. `--no-packages` only lists them; `--yes` answers
+`make`, `gcc`/`g++`, `bison`, `flex`, `which`, `tar` and `zstd`, which the
+Servers tab's installs build and unpack with. `--no-packages` only lists them; `--yes` answers
 yes to every question.
 
 Then it builds the AICHAT disk's tools into `~/.local/bin`, each only if it

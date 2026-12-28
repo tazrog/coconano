@@ -124,6 +124,16 @@ def generate(job: Job, messages):
                     break
         log(f"answered {len(job.buf)} bytes in {time.time() - t0:.1f} s")
         job.add(b"", done=True)
+    except urllib.error.HTTPError as e:     # it answered: a model it has not got, ...
+        try:
+            why = json.loads(e.read()).get("error") or str(e)
+        except (ValueError, AttributeError, OSError):
+            why = str(e)
+        if e.code == 404:
+            why = f"model {args.model} is not downloaded"
+        log(f"Ollama error: {why}")
+        job.add(f"\n[Bridge: Ollama error: {why}]".encode("utf-8", "replace"),
+                done=True)
     except (urllib.error.URLError, OSError) as e:
         log(f"Ollama unreachable: {e}")
         job.add(b"\n[Bridge: cannot reach Ollama at " + args.ollama.encode()
