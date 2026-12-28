@@ -5,7 +5,7 @@ the CoCo's text screen read back.
 
     python3 tools/joytest/test_joytest.py
 
-Needs nanobasic/tools/cocomini and your own ROMs in nanobasic/build (ref16k.rom,
+Needs tools/cocomini and your own ROMs in tools/cocomini/roms (ref16k.rom,
 disk11.rom), as the games' tests do.
 """
 import os
@@ -17,7 +17,7 @@ import time
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-B = os.path.join(HERE, "..", "..", "nanobasic")
+B = os.path.join(HERE, "..", "cocomini")
 sys.path.insert(0, HERE)
 import make_joytest  # noqa: E402
 
@@ -36,10 +36,10 @@ class CoCo:
     def __init__(self, dsk, run="JOYTEST", extra=()):
         """extra: more cocomini options -- -X for the extended memory,
         -A "COMMAND" to pipe the sound out."""
-        args = [os.path.join(B, "tools", "cocomini"), "-G",
+        args = [os.path.join(B, "cocomini"), "-G",
                 os.path.join(HERE, "..", "..", "src", "video", "charrom.hex"),
-                "-u", "-c", os.path.join(B, "build", "disk11.rom"), "-D", dsk,
-                "-k", 'RUN"%s"\\r' % run] + list(extra) + [os.path.join(B, "build", "ref16k.rom")]
+                "-u", "-c", os.path.join(B, "roms", "disk11.rom"), "-D", dsk,
+                "-k", 'RUN"%s"\\r' % run] + list(extra) + [os.path.join(B, "roms", "ref16k.rom")]
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, bufsize=0)
         self.dumps = []

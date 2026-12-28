@@ -53,8 +53,8 @@ sim/.deps/
 # XRoar-based 6809 oracle, built from an XRoar source tree (sim/cpu/README.md)
 sim/cpu/ref6809
 
-# COCO NANO BASIC: the headless test machine, built from an XRoar source tree
-nanobasic/tools/cocomini
+# the headless test machine, built from an XRoar source tree
+tools/cocomini/cocomini
 
 # The games (games/) are kept out of this repository.
 games/
@@ -65,11 +65,3 @@ ref/
 # made from build.tcl by the Makefile (make fujinet)
 build_fujinet.tcl
 build_fujifast.tcl
-
-# COCO NANO BASIC: its two ROMs and its disk of examples are this
-# project's own work, so they ARE kept despite the rules above
-!nanobasic/build/
-nanobasic/build/*
-!nanobasic/build/COCOBAS.ROM
-!nanobasic/build/DNANO.ROM
-!nanobasic/examples/COCONANO.DSK

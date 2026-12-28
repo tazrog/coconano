@@ -10,14 +10,11 @@ below, and tools/build_manual.py prints it from here (<!--XBAS:name-->), so
 what the manual shows is what ran.
 
 Each program is put on a blank disk as a text file and RUN from Disk
-Extended Color BASIC 1.1 in nanobasic/tools/cocomini with the Nano's port (-X);
+Extended Color BASIC 1.1 in tools/cocomini with the Nano's port (-X);
 the screen, main memory and the whole megabyte are read back and checked.
-The NANO BASIC lesson runs on COCO NANO BASIC instead, and
-the same program on Microsoft's BASIC must run out of memory.
 
-The ROMs are yours: nanobasic/build/ref16k.rom (Color + Extended BASIC) and
-disk11.rom (Disk BASIC 1.1); COCOBAS.ROM and DNANO.ROM are the
-project's own (make -C nanobasic).  cocomini has no SDRAM timing (the port
+The ROMs are yours: tools/cocomini/roms/ref16k.rom (Color + Extended BASIC) and
+disk11.rom (Disk BASIC 1.1); make -C tools/cocomini builds it.  cocomini has no SDRAM timing (the port
 answers at once); the hardware's timing is sim/rtl/tb_xmem.v's.
 """
 import os
@@ -27,7 +24,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-B = os.path.join(ROOT, "nanobasic")
+B = os.path.join(ROOT, "tools", "cocomini")
 EX = os.path.join(ROOT, "..", "docs", "examples")
 sys.path.insert(0, HERE)
 import dsk as disk  # noqa: E402
@@ -42,10 +39,9 @@ SETADDR = [
     '1050 RETURN',
 ]
 
-# name -> (program lines, keys typed after RUN, seconds to run, basic)
+# name -> (program lines, keys typed after RUN, seconds to run)
 # A key typed while the program is busy is lost, so a reply that has to
 # wait for one is led by left-arrows: at an empty INPUT they do nothing.
-#   basic: "ms" Disk Extended Color BASIC, "nano" COCO NANO BASIC
 LISTINGS = {
     "find": ([
         '10 REM IS THE EXTENDED MEMORY THERE?',
@@ -56,21 +52,21 @@ LISTINGS = {
         '60 IF PEEK(65362)<>34 THEN 80',
         '70 PRINT "EXTENDED MEMORY FOUND":END',
         '80 PRINT "NO EXTENDED MEMORY"',
-    ], "", 14, "ms"),
+    ], "", 14),
 
     "onebyte": ([
         '10 POKE 65360,0:POKE 65361,0:POKE 65362,0',
         '20 POKE 65363,42',
         '30 POKE 65360,0:POKE 65361,0:POKE 65362,0',
         '40 PRINT PEEK(65363)',
-    ], "", 14, "ms"),
+    ], "", 14),
 
     "row": ([
         '10 POKE 65360,0:POKE 65361,0:POKE 65362,0',
         '20 FOR I=1 TO 10:POKE 65363,I*I:NEXT I',
         '30 POKE 65360,0:POKE 65361,0:POKE 65362,0',
         '40 FOR I=1 TO 10:PRINT PEEK(65363);:NEXT I',
-    ], "", 14, "ms"),
+    ], "", 14),
 
     "anyaddr": ([
         '10 A=123456:GOSUB 1000',
@@ -78,7 +74,7 @@ LISTINGS = {
         '30 A=123456:GOSUB 1000',
         '40 PRINT "AT";A;"IS";PEEK(65363)',
         '50 END',
-    ] + SETADDR, "", 8, "ms"),
+    ] + SETADDR, "", 8),
 
     "notes": ([
         '10 CLS:PRINT "A NOTEBOOK IN EXTENDED MEMORY"',
@@ -97,7 +93,7 @@ LISTINGS = {
         '140 GOTO 20',
         '150 END',
     ] + SETADDR,
-        "7\rHELLO THERE\r9\rCOCO NANO\r7\r\r", 30, "ms"),
+        "7\rHELLO THERE\r9\rCOCO NANO\r7\r\r", 30),
 
     "screen": ([
         '10 CLS:PRINT "THIS IS THE SCREEN I SAVED."',
@@ -110,7 +106,7 @@ LISTINGS = {
         '80 A=0:GOSUB 1000',
         '90 FOR I=1024 TO 1535:POKE I,PEEK(65363):NEXT I',
         '100 GOTO 100',
-    ] + SETADDR, " ", 30, "ms"),
+    ] + SETADDR, " ", 30),
 
     "table": ([
         '10 REM 500 NUMBERS, TWO BYTES EACH',
@@ -130,7 +126,7 @@ LISTINGS = {
         '2020 V=PEEK(65363)*256',
         '2030 V=V+PEEK(65363)',
         '2040 RETURN',
-    ], "\b" * 400 + "123\r499\r", 70, "ms"),
+    ], "\b" * 400 + "123\r499\r", 70),
 
     "picture": ([
         '10 CLEAR 200,&H7EFF',
@@ -154,16 +150,8 @@ LISTINGS = {
         '1020 DATA 31,3F,26,F7,39,BE,7F,00',
         '1030 DATA 10,BE,7F,02,B6,FF,53,A7',
         '1040 DATA 80,31,3F,26,F7,39',
-    ], "", 40, "ms"),
+    ], "", 40),
 
-    "nanoarray": ([
-        '10 DIM SQUARE(5999)',
-        '20 FOR I=0 TO 5999',
-        '30 SQUARE(I)=I*I',
-        '40 NEXT I',
-        '50 PRINT "THE LAST ONE IS";SQUARE(5999)',
-        '60 PRINT "FREE MEMORY:";MEM',
-    ], "", 90, "nano"),
 }
 
 FAILS = []
@@ -175,22 +163,18 @@ def check(ok, what):
         FAILS.append(what)
 
 
-def run(name, xmem=True, basic=None, secs=None, keys=None, dumps=()):
+def run(name, xmem=True, secs=None, keys=None, dumps=()):
     """RUN the listing off a disk; returns (screen lines, {addr: bytes}, xmem)."""
-    lines, k, t, b = LISTINGS[name]
-    basic = basic or b
+    lines, k, t = LISTINGS[name]
     work = tempfile.mkdtemp(prefix="xmbas_")
     d = disk.blank()
     text = "\r".join(lines) + "\r"
     disk.put(d, "PROG", "BAS", text.encode("ascii"), 0, True)
     dsk = os.path.join(work, "x.dsk")
     open(dsk, "wb").write(d)
-    if basic == "nano":
-        rom, cart = "COCOBAS.ROM", "DNANO.ROM"
-    else:
-        rom, cart = "ref16k.rom", "disk11.rom"
-    args = [os.path.join(B, "tools", "cocomini"), "-t", str(secs or t),
-            "-c", os.path.join(B, "build", cart), "-D", dsk,
+    rom, cart = "ref16k.rom", "disk11.rom"
+    args = [os.path.join(B, "cocomini"), "-t", str(secs or t),
+            "-c", os.path.join(B, "roms", cart), "-D", dsk,
             "-k", 'LOAD "PROG"\\r']
     # Keys typed while the disk is busy are lost, so CLEAR, which does
     # nothing harmful at OK, is pressed while the program loads, then RUN.
@@ -201,7 +185,7 @@ def run(name, xmem=True, basic=None, secs=None, keys=None, dumps=()):
         args += ["-X", "-Y", yfile]
     for dd in dumps:
         args += ["-d", dd]
-    args.append(os.path.join(B, "build", rom))
+    args.append(os.path.join(B, "roms", rom))
     r = subprocess.run(args, capture_output=True, text=True, timeout=600)
     screen, mem = [], {}
     for line in r.stdout.splitlines():
@@ -307,25 +291,14 @@ def t_picture():
     check(mem2.get(0x0E00) == saved and no_error(s2), "picture: and they come back onto the screen")
 
 
-def t_nanoarray():
-    s, _, xm = run("nanoarray")
-    check(shows(s, "THE LAST ONE IS 35988001") and no_error(s), "nanoarray: NANO BASIC keeps 6,000 numbers")
-    free = [x for x in s if "FREE MEMORY:" in x]
-    check(bool(free) and int(free[0].split(":")[1]) > 20000,
-          "nanoarray: and main memory is still free (%s)" % (free[0].strip() if free else "-"))
-    s, _, _ = run("nanoarray", basic="ms", secs=12)
-    check(shows(s, "?OM ERROR"), "nanoarray: Microsoft's BASIC runs out of memory")
-
-
 TESTS = {"find": t_find, "onebyte": t_onebyte, "row": t_row, "anyaddr": t_anyaddr,
-         "notes": t_notes, "screen": t_screen, "table": t_table, "picture": t_picture,
-         "nanoarray": t_nanoarray}
+         "notes": t_notes, "screen": t_screen, "table": t_table, "picture": t_picture}
 
 
 def main():
-    for need in ("ref16k.rom", "disk11.rom", "COCOBAS.ROM", "DNANO.ROM"):
-        if not os.path.exists(os.path.join(B, "build", need)):
-            sys.exit("needs nanobasic/build/" + need)
+    for need in ("ref16k.rom", "disk11.rom"):
+        if not os.path.exists(os.path.join(B, "roms", need)):
+            sys.exit("needs tools/cocomini/roms/" + need)
     which = sys.argv[1:] or list(TESTS)
     for name in which:
         print(name)

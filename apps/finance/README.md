@@ -10,7 +10,7 @@ RUN"LEDGER"
 ```
 
 It needs a CoCo Nano (the extended memory at `$FF50`) with Disk Extended
-Color BASIC or COCO NANO BASIC. The screen is PMODE 4 in two colours, green on
+Color BASIC. The screen is PMODE 4 in two colours, green on
 black (colour set 0), which no artifact colouring touches, whatever the
 Nano's ARTIFACT COLOR setting.
 
@@ -295,15 +295,15 @@ drives hold just about the 65,535 the program takes.
 A file is written into granules that are free on the disk, then the FAT,
 then the directory entry. If writing fails part way, the old copy is still
 there as it was. The files are ordinary RS-DOS files (`DIR` lists them,
-`COPY` and `BACKUP` copy them) and Disk BASIC and COCO NANO BASIC can both read
+`COPY` and `BACKUP` copy them) and Disk BASIC can read
 them.
 
 ## How it runs
 
 The program takes the machine to itself: interrupts off, the SAM in all-RAM
 mode, its own keyboard scan (with keys typed during a long job kept), its
-own floppy driver (the WD1793 polled, as COCO NANO BASIC does it). It calls no
-ROM, which is why it behaves the same under either DOS. `LEDGER.BAS` loads
+own floppy driver (the WD1793 polled). It calls no
+ROM. `LEDGER.BAS` loads
 `LEDGERH.BIN`, whose few bytes at `$7F00` move it to `$8000` under the
 ROMs, then `LEDGER.BIN` at `$2A00`. (`LEDGERH.BIN` is everything from `$8000`: up to `$BFEF`, then `backup.asm` and `payrep.asm`
 from `$C000` past the vectors' 16 bytes, with the variables straight after
@@ -363,8 +363,8 @@ With `LEDGER_COCO3=1` the same tests run the CoCo 3 edition, in cocomini's
 in XRoar as a CoCo 3 (and a 6309 one) with Tandy's ROMs and Disk BASIC 2.1:
 there the floppy controller has a real drive's timing and NMI.
 
-The tests run it in `nanobasic/tools/cocomini` with the Nano's extended memory,
-under Microsoft's Disk BASIC and under COCO NANO BASIC. They check what it shows
+The tests run it in `coco2/tools/cocomini` with the Nano's extended memory,
+under Microsoft's Disk BASIC. They check what it shows
 and what it writes against the same arithmetic done in Python: the
 summary, the reports' totals, a search, each sort order (every entry
 once, in order, stable), editing, saving and reading back byte for byte,

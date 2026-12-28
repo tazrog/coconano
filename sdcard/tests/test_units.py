@@ -235,7 +235,7 @@ check(sdcore.rom_role(data=both) == "basic", "a 24 KB BASIC + disk ROM reads as 
 check(sdcore.rom_role(data=image("cart", 16384) + image("basic", 8192)) == "cart",
       "and one whose first 16 KB has no reset vector does not")
 with tempfile.TemporaryDirectory() as t:
-    pth = os.path.join(t, "nanobdos.rom")
+    pth = os.path.join(t, "basicdos.rom")
     open(pth, "wb").write(both)
     check(sdcore.rom_role(pth) == "basic", "the same, read from a file")
     its = sdcore.scan_sources({"rom": t})

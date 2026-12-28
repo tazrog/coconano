@@ -361,13 +361,6 @@ by the FPGA and needs no CPU: put a ROM on the card and choose HARD RESET (or
 switch off and on), and the menu takes itself away. A machine that finds its
 ROM boots straight into it and never shows the menu.
 
-[`nanobasic/`](nanobasic/README.md) is COCO NANO BASIC, the CoCo 3's
-SUPER COCO NANO BASIC without the GIME's part: Extended and Disk BASIC,
-FujiNet's slots as drives 4 to 7, and the 8 MB of extended memory for arrays.
-Its two files, `COCOBAS.ROM` and `DNANO.ROM`, go in `/ROMS/COCO2` on their
-own. Its manual is
-[`docs/COCO_NANO_BASIC_Manual.pdf`](../docs/COCO_NANO_BASIC_Manual.pdf).
-
 The character generator does stay in the bitstream: `tools/gen_charrom.py`
 draws the MC6847's upper case, and the MC6847T1's lower case comes from
 XRoar's dump of the real part.
@@ -595,8 +588,8 @@ program can still poke them.)
 
 **Extended memory**: all 8 MB of the Nano's SDRAM is reached through a port at
 `$FF50-$FF53` -- three address bytes, high first (`$FF50` holds bits 22-16),
-then a data byte, the address stepping on after each data access. NANO BASIC keeps its number arrays
-there, and the games use it for pictures, sound and levels.
+then a data byte, the address stepping on after each data access. The
+games use it for pictures, sound and levels.
 
 ### Settings
 
@@ -876,7 +869,6 @@ src/video/video_timing.v NTSC/PAL raster
 src/video/hdmi_tx.v      TMDS, data islands, audio
 src/mem/coco_memory.v    64 KB RAM, BASIC ROM, character generator, cartridge store
 src/mem/xmem.v           the extended-memory port
-nanobasic/               COCO NANO BASIC
 ../sdcard/               the SD card program (shared)
 emu/                     the CoCo Nano emulator for Linux
 hardware/coconano_pcb/    the PCB
@@ -887,6 +879,7 @@ tools/                   build, card, firmware and test tools
 tools/pico/              the keyboard bridge firmware
 tools/joytest/           a joystick test disk
 tools/nanodiag/          a diagnostics disk
+tools/cocomini/          the headless CoCo 2 the tests run programs in
 blank_disks/             blank RS-DOS disks (not in git)
 ```
 

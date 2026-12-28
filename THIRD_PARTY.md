@@ -13,7 +13,7 @@ These contain GPL parts, so each is under the GPL v3 as a whole
 source files have:
 
 - every FPGA bitstream (`.fs`) and firmware zip, of both machines
-- the CoCo Nano Emulator, and the test emulators `cocomini` and `cocomini3`
+- the CoCo Nano Emulator, and the test emulator `cocomini`
 - the FujiNet Fast firmware for the ESP32
 - the CoCoAI chat program (AICHAT), which links `libfujinet-coco.a`
 
@@ -30,7 +30,7 @@ source files have:
 | `coco3/src/gime/gime_mmu.v`, `gime_regs.v`, `gime_video.v` | the GIME's address decode and register details |
 | `coco3/tools/gen_palette.py`, and the `palette.hex` it generates | the measured palette voltages |
 | `coco3/src/cpu/cpu6309e.v` | the 6309's behaviour, checked against `hd6309.c` |
-| `coco2/emu/src/machine.c`, `coco2/nanobasic/tools/cocomini.c`, `coco3/basic/tools/cocomini3.c`, `coco*/sim/cpu/ref6809.c`, `coco3/sim/cpu/ref6309.c` | linked with XRoar's CPU sources, which are downloaded when needed and not kept here |
+| `coco2/emu/src/machine.c`, `coco2/tools/cocomini/cocomini.c`, `coco*/sim/cpu/ref6809.c`, `coco3/sim/cpu/ref6309.c` | linked with XRoar's CPU sources, which are downloaded when needed and not kept here |
 
 `coco2/sim/coco_tb.py` and `coco3/sim/coco_tb.py` use the MC6809 Python
 package, GPL v3, which they download.

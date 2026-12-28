@@ -255,8 +255,7 @@ def romsets(vvp, work):
 def nano_pair():
     """Stand-ins shaped like a BASIC and its disk ROM: a reset vector into
     $A000-$BFFF, and "DK" with the DISK EXTENDED banner the FPGA keeps a
-    disk ROM for.  (COCO NANO BASIC's own two files, not this shape, are
-    run on sd_store by nanobasic/tools/firmware_sim.py.)"""
+    disk ROM for."""
     dos = b"DK" + b"\x20\x10ND" + b"DISK EXTENDED" + bytes(8192 - 19)
     return rom("NANO", 16384), dos
 

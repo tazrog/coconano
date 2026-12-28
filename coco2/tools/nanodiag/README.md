@@ -47,7 +47,7 @@ python3 tools/nanodiag/test_nanodiag.py    # runs it in cocomini and checks it
 ```
 
 The test runs the disk on Microsoft's Disk Extended Color BASIC in
-`nanobasic/tools/cocomini` (your own ROMs in `nanobasic/build`), from the keyboard as
+`tools/cocomini` (your own ROMs in `tools/cocomini/roms`), from the keyboard as
 a user would:
 
 - the menu, and every test there and back with X;

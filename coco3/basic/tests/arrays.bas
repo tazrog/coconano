@@ -1,8 +1,0 @@
-#T 25
-DIM A(5),B$(3),C(2,3)
-FOR I=0 TO 5:A(I)=I*I:NEXT:FOR I=0 TO 5:PRINT A(I);:NEXT:PRINT
-B$(2)="X":PRINT B$(2);B$(1);"!"
-C(1,2)=7:C(2,3)=9:PRINT C(1,2);C(2,3);C(0,0)
-D(3)=4:PRINT D(3);D(10)
-PRINT D(11)
-DIM A(3)

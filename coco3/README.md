@@ -291,20 +291,6 @@ is that ROM.
 (or a card's old `/ROM3` or `/ROMS`). Another ROM -- an HDB-DOS, EDTASM -- is run as a cartridge:
 put it in `/CARTS` as a `.CCC` and pick it from CARTS, for that session.
 
-### SUPER COCO NANO BASIC
-
-[`basic/`](basic/README.md) is this project's own BASIC for the CoCo 3: one
-32 KB ROM with Color, Extended, Disk and Super Extended BASIC's language and
-a disk system built in. Put `basic/build/COCO3.ROM` in `/ROMS/COCO3` and no
-Microsoft or Tandy ROM is needed at all. Cartridges, disks and tapes work as
-they do with Tandy's: CoCo 2 and CoCo 3 cartridges start (Downland's `DK`
-start too), and the places in Tandy's ROM that cartridges and machine-code
-programs call directly (`$A928`, `$B99C`, `[$C004]` ...) are kept, as is
-the reset vector `$8C1B` that programs test for a CoCo 3. A Tandy disk ROM
-left beside it is left alone.
-Its manual is [`docs/SUPER_COCO_NANO_BASIC_Manual.pdf`](../docs/SUPER_COCO_NANO_BASIC_Manual.pdf).
-The CoCo 2 has its own version, [`coco2/nanobasic/`](../coco2/nanobasic/README.md).
-
 ### ROM sets
 
 **Not in this firmware any more.** A folder in `/CUSTOM` used to be a whole

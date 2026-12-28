@@ -329,7 +329,7 @@ try:
     # longer reads /CUSTOM: a ROM that is not the machine runs as a cartridge.
     print("\ncustom ROMs go to /CARTS; a card's /CUSTOM is left as it is")
     custom = os.path.join(pc, "custom")
-    put(os.path.join(custom, "nanobasic.rom"), b"\x05" * 8192)
+    put(os.path.join(custom, "otherdos.rom"), b"\x05" * 8192)
     put(os.path.join(custom, "My Set", "mybasic.rom"), bas)     # a BASIC: no cartridge
     put(os.path.join(custom, "My Set", "hdbdos.rom"), b"\x07" * 8192)
     prof["sources"]["custom"] = custom
@@ -338,9 +338,9 @@ try:
     put(os.path.join(card2, "CUSTOM", "HDB", "HDBDOS.ROM"), b"\x09" * 8192)  # an old card's
     plan, problems = transfer(card2, "coco2", prof, prune=True)
     carts = sorted(n for n in os.listdir(os.path.join(card2, "CARTS")))
-    check("NANOBASI.CCC" in carts and "HDBDOS.CCC" in carts,
+    check("OTHERDOS.CCC" in carts and "HDBDOS.CCC" in carts,
           f"each custom ROM is a cartridge in /CARTS, subfolders searched ({carts})")
-    check(sdcore.read(os.path.join(card2, "CARTS", "NANOBASI.CCC")) == b"\x05" * 8192,
+    check(sdcore.read(os.path.join(card2, "CARTS", "OTHERDOS.CCC")) == b"\x05" * 8192,
           "byte for byte")
     check(not any(n.startswith("MYBASIC") for n in carts)
           and any(not it.ok and it.src.endswith("mybasic.rom") for it in plan.items),

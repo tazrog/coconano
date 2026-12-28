@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Assemble the four manuals into the pages Chrome prints.
+"""Assemble the two manuals into the pages Chrome prints.
 
     docs/build_manual.html     -> docs/.build_built.html     (the Build Manual)
     docs/operator_manual.html  -> docs/.operator_built.html  (the Operator's Manual)
-    docs/scnbasic_manual.html  -> docs/.scnbasic_built.html  (the SUPER COCO NANO BASIC Manual)
-    docs/coconano_manual.html   -> docs/.coconano_built.html   (the COCO NANO BASIC Manual)
 
 The source is written with IDs rather than numbers, and this fills the numbers
 in.  That is the whole reason it exists: the manual has thirty sections and
@@ -39,8 +37,6 @@ DOCS = os.path.join(HERE, "..", "..", "docs")
 BOOKS = {
     "build":    ("build_manual.html",    ".build_built.html",    "the Build Manual"),
     "operator": ("operator_manual.html", ".operator_built.html", "the Operator&#8217;s Manual"),
-    "scnbasic": ("scnbasic_manual.html", ".scnbasic_built.html", "the SUPER COCO NANO BASIC Manual"),
-    "coconano":  ("coconano_manual.html",  ".coconano_built.html",  "the COCO NANO BASIC Manual"),
 }
 HEAD_RE = (r'<(h2) class="(part(?! plain)[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h2>'
            r'|<(h3) class="(sec[^"]*)"([^>]*)id="(s-[\w-]+)"([^>]*)>(.*?)</h3>')
@@ -186,32 +182,7 @@ def build_one(book, src, allnum):
                  lambda m: '<pre class="coco">%s</pre>' % _html.escape("\n".join(xbc.LISTINGS[m.group(1)][0])),
                  src)
 
-    # a BASIC manual's programs, what each showed, and its error list: from
-    # that BASIC's own tools/manual_examples.py
-    if "<!--SCN" in src:
-        import importlib.util
-        import json
-        basic = os.path.join(DOCS, "..", *{"scnbasic": ("coco3", "basic"), "coconano": ("coco2", "nanobasic")}[book])
-        spec = importlib.util.spec_from_file_location(
-            book + "_examples", os.path.join(basic, "tools", "manual_examples.py"))
-        mex = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mex)
-        shown = json.load(open(os.path.join(basic, "examples", "screens.json"), encoding="utf-8"))
-        src = re.sub(r"<!--SCN:(\w+)-->",
-                     lambda m: '<pre class="coco">%s</pre>' % _html.escape("\n".join(mex.LISTINGS[m.group(1)]["text"])),
-                     src)
-        src = re.sub(r"<!--SCNOUT:(\w+)-->",
-                     lambda m: '<pre class="out">%s</pre>' % _html.escape(shown[m.group(1)].rstrip("#\n ")),
-                     src)
-        src = src.replace("<!--SCN-NAMES-->", " ".join("<code>%s</code>" % n.upper() for n in mex.LISTINGS))
-        half = (len(mex.ERRORS) + 1) // 2
-        cell = lambda e: "<td>%d</td><td><code>?%s</code></td><td>%s</td>" % e if e else "<td></td>" * 3
-        errs = [(n,) + e for n, e in enumerate(mex.ERRORS)]
-        src = src.replace("<!--SCN-ERRORS-->", "\n".join(
-            "  <tr>%s%s</tr>" % (cell(errs[i]), cell(errs[i + half] if i + half < len(errs) else None))
-            for i in range(half)))
-
-    left = re.findall(r"<!--(TOC|SCN[^>]*|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*|XASM:[^>]*|XBAS:[^>]*)-->", src)
+    left = re.findall(r"<!--(TOC|BB:[^>]*|ASM:[^>]*|BASIC:[^>]*|XASM:[^>]*|XBAS:[^>]*)-->", src)
     if left:
         raise SystemExit("unfilled placeholders: %s" % left)
     open(OUT, "w", encoding="utf-8").write(src)

@@ -134,39 +134,38 @@ def money(c, plus=False):
 # ---------------------------------------------------------------------------
 def t_new_ledger():
     """a disk with only the program: a new ledger, two entries, saved, read
-    again -- under Microsoft's Disk BASIC and under COCO NANO BASIC"""
-    for nanodos in (False, True):
-        tag = 'COCO NANO BASIC' if nanodos else 'Disk BASIC'
-        d = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'new.dsk')
-        h = H.Ledger(d, nanodos=nanodos)
-        start(h, '3/14/26')
-        check('Mar 2026' in h.row(2), tag + ': the date typed is the work date')
-        h.type('A', 60)
-        h.type('Corner store' + ENTER, 60)
-        check('Corner store' in h.row(4), tag + ': a name is kept as typed: SHIFT a capital, a key alone small')
-        h.type(ENTER, 30)
-        h.type('23.45' + ENTER, 200)
-        h.type('paycheck' + ENTER, 60)
-        for _ in range(3):
-            if 'Salary' in h.row(12):
-                break
-            h.type('S', 30)
-        check('Salary' in h.row(12), tag + ': a letter finds the category')
-        h.type(ENTER + '1500' + ENTER, 200)
-        h.type(BREAK, 100)
-        quiet(h)
-        check('1,500.00' in h.row(3) and '23.45' in h.row(4), tag + ': the summary has them')
-        check(save(h, 2000), tag + ': saved')
-        h.close()
-        names = {(a, b): s for a, b, c, s in dsk.files(open(d, 'rb').read())}
-        check(names.get(('FIN2026', 'DAT')) == 16 + 16 and ('FINCAT', 'DAT') in names and
-              names.get(('FINPAY', 'DAT')) == 16 + 64, tag + ': FINCAT, FINPAY and FIN2026 written')
-        h = H.Ledger(d, nanodos=nanodos)
-        start(h)
-        check(word(h, 'nrec') == 2 and word(h, 'npay') == 2 and h.mem(S['loaderr'], 1) == b'\0',
-              tag + ': read back: 2 entries, 2 payees, no errors')
-        check('03/14/2026' in h.row(0), tag + ': the work date was kept')
-        h.close()
+    again"""
+    tag = 'Disk BASIC'
+    d = disk_copy(os.path.join(HERE, 'build', 'ledger.dsk'), 'new.dsk')
+    h = H.Ledger(d)
+    start(h, '3/14/26')
+    check('Mar 2026' in h.row(2), tag + ': the date typed is the work date')
+    h.type('A', 60)
+    h.type('Corner store' + ENTER, 60)
+    check('Corner store' in h.row(4), tag + ': a name is kept as typed: SHIFT a capital, a key alone small')
+    h.type(ENTER, 30)
+    h.type('23.45' + ENTER, 200)
+    h.type('paycheck' + ENTER, 60)
+    for _ in range(3):
+        if 'Salary' in h.row(12):
+            break
+        h.type('S', 30)
+    check('Salary' in h.row(12), tag + ': a letter finds the category')
+    h.type(ENTER + '1500' + ENTER, 200)
+    h.type(BREAK, 100)
+    quiet(h)
+    check('1,500.00' in h.row(3) and '23.45' in h.row(4), tag + ': the summary has them')
+    check(save(h, 2000), tag + ': saved')
+    h.close()
+    names = {(a, b): s for a, b, c, s in dsk.files(open(d, 'rb').read())}
+    check(names.get(('FIN2026', 'DAT')) == 16 + 16 and ('FINCAT', 'DAT') in names and
+          names.get(('FINPAY', 'DAT')) == 16 + 64, tag + ': FINCAT, FINPAY and FIN2026 written')
+    h = H.Ledger(d)
+    start(h)
+    check(word(h, 'nrec') == 2 and word(h, 'npay') == 2 and h.mem(S['loaderr'], 1) == b'\0',
+          tag + ': read back: 2 entries, 2 payees, no errors')
+    check('03/14/2026' in h.row(0), tag + ': the work date was kept')
+    h.close()
 
 
 def t_demo_edit_roundtrip():

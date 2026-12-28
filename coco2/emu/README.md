@@ -199,7 +199,7 @@ BASIC alone (`DOS 4`). It is not remembered and has no menu row.
 
 ## How close it is
 
-It runs the Nano's machine, from `nanobasic/tools/cocomini.c` and the Nano's RTL:
+It runs the Nano's machine, from `../tools/cocomini/cocomini.c` and the Nano's RTL:
 
 - the SAM's map types, P1 (only with the 64K memory size set, as the Nano
   gates it) and both rate bits, and the boot turbo;

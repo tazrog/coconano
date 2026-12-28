@@ -1106,8 +1106,8 @@ module coco2_top (
     );
 
     // -----------------------------------------------------------------------
-    // Extended memory: 8 MB, the whole SDRAM, through a port at $FF50-$FF53, for
-    // COCO NANO BASIC's arrays (mem/xmem.v).  It is carved out of the
+    // Extended memory: 8 MB, the whole SDRAM, through a port at $FF50-$FF53
+    // (mem/xmem.v).  It is carved out of the
     // cartridge I/O window above the disk controller's registers.
     // -----------------------------------------------------------------------
     wire [7:0]  xmem_dout, xmem_rdata, xmem_wdata;

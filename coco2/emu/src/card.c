@@ -37,7 +37,7 @@ static const unsigned CFG_DEFAULT[NMACHINE] = {0x0001, 0x0009};
 char rom_set[64];
 static uint8_t machine_disk[16384];        /* the card's own disk ROM */
 static int have_machine_disk;              /* 0, or its window: 8192, or 16384 for one that
-                                            * runs on to $FEFF (COCO NANO BASIC's) */
+                                            * runs on to $FEFF */
 
 static const char *ALIAS[NCAT][3] = {
 	{"CARTS", "CART", NULL}, {"DISKS", "DISK", NULL}, {"TAPES", "TAPE", NULL},

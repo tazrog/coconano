@@ -20,7 +20,7 @@ CoCo), LOADMs each program off a disk and checks what it did:
             port it says NO EXTENDED MEMORY.
 
 cocomini has no SDRAM timing (the port answers at once); the timing is the
-RTL's, proven by sim/rtl/tb_xmem.v.  The ROMs are yours: nanobasic/build/
+RTL's, proven by sim/rtl/tb_xmem.v.  The ROMs are yours: tools/cocomini/roms/
 ref16k.rom (Color + Extended BASIC) and disk11.rom (Disk BASIC 1.1).
 Every run is bounded.
 """
@@ -32,7 +32,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 EX = os.path.join(ROOT, "..", "docs", "examples")
-B = os.path.join(ROOT, "nanobasic")
+B = os.path.join(ROOT, "tools", "cocomini")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import dsk as disk  # noqa: E402
 
@@ -121,8 +121,8 @@ def lwasm(src, out):
 
 
 def run(dsk, prog, xmem, secs, dumps, work, after=""):
-    args = [os.path.join(B, "tools", "cocomini"), "-t", str(secs), "-S",
-            "-c", os.path.join(B, "build", "disk11.rom"), "-D", dsk,
+    args = [os.path.join(B, "cocomini"), "-t", str(secs), "-S",
+            "-c", os.path.join(B, "roms", "disk11.rom"), "-D", dsk,
             "-k", 'LOADM"%s":EXEC%s\\r' % (prog, after)]
     yfile = None
     if xmem:
@@ -130,7 +130,7 @@ def run(dsk, prog, xmem, secs, dumps, work, after=""):
         args += ["-X", "-Y", yfile]
     for d in dumps:
         args += ["-d", d]
-    args.append(os.path.join(B, "build", "ref16k.rom"))
+    args.append(os.path.join(B, "roms", "ref16k.rom"))
     r = subprocess.run(args, capture_output=True, text=True, timeout=300)
     mem = {}
     for line in r.stdout.splitlines():
@@ -150,8 +150,8 @@ def screen_text(b):
 
 def main():
     for need in ("ref16k.rom", "disk11.rom"):
-        if not os.path.exists(os.path.join(B, "build", need)):
-            sys.exit("needs your ROMs in nanobasic/build: " + need)
+        if not os.path.exists(os.path.join(B, "roms", need)):
+            sys.exit("needs your ROMs in tools/cocomini/roms: " + need)
     work = tempfile.mkdtemp(prefix="xmem_ex_")
     src = os.path.join(work, "xmtest.asm")
     open(src, "w").write(TEST)

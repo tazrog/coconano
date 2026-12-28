@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Extended memory: 8 MB, all of the Tang Nano 20K's SDRAM, behind a port
 // ---------------------------------------------------------------------------
-// COCO NANO BASIC keeps its number arrays here (nanobasic), so a
+// A BASIC can keep its number arrays here, so a
 // program has the whole of the CoCo's own RAM for itself.  Nothing else on a
 // CoCo 2 knows the port is there: it sits at $FF50-$FF53, in the cartridge
 // I/O space the disk controller leaves alone ($FF40-$FF4B), and a real CoCo
