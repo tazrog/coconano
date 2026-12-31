@@ -2384,8 +2384,10 @@ disks from file servers on the network, a network device that BASIC can open
 like a file, a clock and a printer. A REV&nbsp;7 board takes one: an
 <b>ESP32-DevKitC</b> running FujiNet's own CoCo firmware, plugged into the
 board's front-left corner. This part is how to use it: setting it up, CONFIG,
-disks over TNFS, your own TNFS server, the CoCoAI chat, the emulator and
-FujiNet Fast. Fitting it is in <a class="xref" href="#s-assembly"></a>;
+disks over TNFS, disks from the CoCo Nano's own card, your own TNFS server,
+the CoCoAI chat, the emulator and FujiNet Fast. The CoCo Nano's FujiNet has
+<b>no SD card</b>: its disks come from the CoCo Nano's DISKS folder or a TNFS
+server (<a class="xref" href="#s-fuji-card"></a>). Fitting it is in <a class="xref" href="#s-assembly"></a>;
 flashing its firmware and its speed jumper are in <a class="xref" href="#s-fn"></a>.</p>
 
 <h3 class="sec" id="s-fuji-what">What it is on the CoCo Nano</h3>
@@ -2400,6 +2402,7 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   <tr><td><b>The DOS</b></td><td><b>FujiDOS</b>: HDB-DOS with FujiNet's commands, one serial ROM for each machine. It is 16&nbsp;KB, so it is loaded as a cartridge: with <kbd>F5</kbd>, from the card's <code>/FUJI</code> folder (<a class="xref" href="#s-fuji-f5"></a>), or from CARTS like any other (<a class="xref" href="#s-cartload"></a>)</td></tr>
   <tr><td><b>The speed</b></td><td>57,600 baud on the CoCo&nbsp;2 and 115,200 on the CoCo&nbsp;3. The DevKitC learns which from jumper <b>JP1</b> (<b>COCO2</b> or <b>COCO3</b>), and reads it only when it starts</td></tr>
   <tr><td><b>The printer</b></td><td>The FujiNet edition has no virtual printer: PA1 carries DriveWire, and the printer's decoder would file it as print jobs. <code>FPRINT ON</code> sends <code>LLIST</code> and <code>PRINT #-2</code> to FujiNet's own printer, which you collect from its web page</td></tr>
+  <tr><td><b>No SD card</b></td><td>The DevKitC is wired only to the CoCo's serial lines, never to a card slot, so FujiNet cannot read or write any SD card, the CoCo Nano's included. Disks on the card are the CoCo Nano's own, in its DISKS folder, used through the DISKS page (<a class="xref" href="#s-fuji-card"></a>)</td></tr>
   <tr><td><b>Power</b></td><td>From the board's 5&nbsp;V, through diode D1. Its micro-USB is for flashing and its console only, and the case has no window for it</td></tr>
 </table>
 <div class="box">
@@ -2412,7 +2415,10 @@ firmware runs unchanged, and so does the CoCo software made for it.</p>
   FujiNet-PC, and CONFIG has mounted disks from FujiNet-PC's storage and from
   a TNFS server for <code>DIR</code> to read. <code>RUN</code> and
   <code>SAVE</code> over DriveWire have been run against a test server.
-  FujiNet's network files, lobby and printer have not been tried.</p>
+  FujiNet's network files, lobby and printer have not been tried. Running a
+  FujiNet program such as AICHAT from a disk on the CoCo Nano's card, after
+  <code>DRIVE OFF</code> (<a class="xref" href="#s-fuji-card"></a>), has not
+  been tried on a board.</p>
 </div>
 
 <h3 class="sec" id="s-fuji-setup">Setting it up</h3>
@@ -2489,8 +2495,9 @@ right edition, update the released ROM again, and transfer.</p>
 <figure class="screen">
   <img src="img/fujinet/config.png" alt="">
   <figcaption>FujiNet's CONFIG, as FujiDOS boots it. Its eight host slots
-  are where disks come from: 1 is FujiNet's own storage, and the rest are TNFS
-  servers (here 2 is one on the local network). The four drive slots are the
+  are where disks come from: 1 is FujiNet's own SD card (here FujiNet-PC's
+  storage; on the CoCo Nano's board it is empty, as its FujiNet has no card),
+  and the rest are TNFS servers (here 2 is one on the local network). The four drive slots are the
   CoCo's drives 0 to 3.</figcaption>
 </figure>
 <p>With no disk in drive 0, a cold start with FujiDOS boots <b>CONFIG</b>
@@ -2509,8 +2516,9 @@ any time. Its keys are shown along its bottom edge:</p>
 <p>Besides CONFIG, FujiDOS adds commands to BASIC: <code>LOBBY</code>;
 <code>TIME$</code>, <code>DATE$</code> and <code>IP$</code> from the FujiNet;
 <code>FPRINT ON</code>/<code>OFF</code>; <code>DSKINI #d,"NAME"</code> and
-<code>BACKUP #s TO #d</code> for disk images on FujiNet's storage; and network
-files: <code>OPEN "I",#1,"N:https://…"</code> reads a web page as a file. The
+<code>BACKUP #s TO #d</code> for disk images on FujiNet's own SD card, which
+the CoCo Nano's FujiNet does not have, so these two do not work on it
+(<a class="xref" href="#s-fuji-card"></a>); and network files: <code>OPEN "I",#1,"N:https://…"</code> reads a web page as a file. The
 fujidos-coco project's README lists them all.</p>
 
 <h3 class="sec" id="s-fuji-tnfs">Mounting a disk over TNFS</h3>
@@ -2541,15 +2549,60 @@ your network.</p>
   <b>CONFIG</b>, so a disk chosen in the menu&#8217;s DISKS page does not show in
   <code>DIR</code>. Type <code>DRIVE OFF</code> to give the four drives to the
   card&#8217;s disks, and <code>DRIVE ON</code> to give them back to the
-  FujiNet.</p>
+  FujiNet. The steps are in <a class="xref" href="#s-fuji-card"></a>.</p>
 </div>
-<p>A disk mounted this way stays on the server. <code>BACKUP #0 TO #1</code>
-copies the one in drive 0 to FujiNet's own storage and mounts the copy in
-drive 1. For a copy on the CoCo Nano's card, which the machine's own drives
-can use without the FujiNet, let the SD card program's <b>Sync from TNFS</b>
-bring the server's disks into your DISKS folder; its <b>TNFS</b> tab also sends
+<p>A disk mounted this way stays on the server. FujiDOS's
+<code>BACKUP #0 TO #1</code>, which copies it to FujiNet's own SD card, does
+not work here, because the CoCo Nano's FujiNet has no card. For a copy on the
+CoCo Nano's card, which the machine's own drives can use without the FujiNet,
+let the SD card program's <b>Sync from TNFS</b> bring the server's disks into
+your DISKS folder; its <b>TNFS</b> tab also sends
 your own disks to a server of yours, makes its folders, and sends back the
 disks the CoCo saved to (<a class="xref" href="#s-sd-tnfs"></a>).</p>
+
+<h3 class="sec" id="s-fuji-card">Disks from the CoCo Nano&#8217;s card</h3>
+<p>The FujiNet on the CoCo Nano has <b>no SD card access</b>. The board wires
+the DevKitC to the CoCo's serial lines and nothing else, so FujiNet cannot
+see the CoCo Nano's card, and it has no card of its own. Its CONFIG cannot
+list or mount a disk from the card, and FujiDOS's commands that work on
+FujiNet's card, <code>BACKUP #s TO #d</code>, <code>DSKINI #d</code> and the
+card half of <code>FUJIEXP</code>, do not work.</p>
+<p>So disks on the card are the CoCo Nano's own: <code>.DSK</code> files in the
+card's <b>DISKS</b> folder, put there by the SD card program
+(<a class="xref" href="#s-sd-folders"></a>) and chosen on the menu's DISKS page,
+as without FujiNet (<a class="xref" href="#s-disks"></a>). FujiNet gives the
+CoCo the network alongside them: <code>N:</code> files, its clock, CoCoAI and
+the other FujiNet programs. Disks from FujiNet itself come only from a TNFS
+server (<a class="xref" href="#s-fuji-tnfs"></a>).</p>
+<p>FujiNet programs need FujiDOS, and while FujiDOS runs, drives 0 to 3 are the
+FujiNet's. To run one from a disk on the card, AICHAT for example:</p>
+<ol>
+  <li><b>Switch on</b> and wait two seconds: <kbd>F5</kbd> does nothing
+      before then.</li>
+  <li><b>Press <kbd>F5</kbd>.</b> The machine cold starts on FujiDOS
+      (<a class="xref" href="#s-fuji-f5"></a>). If CONFIG comes up, leave it
+      with <kbd>Break</kbd> to reach <code>OK</code>.</li>
+  <li><b>Choose the disk</b> on the menu's DISKS page (<kbd>F2</kbd>), in
+      drive 0 for AICHAT.</li>
+  <li><b>Type <code>DRIVE OFF</code>.</b> Drives 0 to 3 are now the card's
+      disks, and <code>DIR</code> lists the one in drive 0.</li>
+  <li><b>Run the program</b>: <code>RUN"AUTOEXEC"</code> for AICHAT, or the
+      program's own <code>RUN"…"</code> or <code>LOADM"…":EXEC</code>.</li>
+</ol>
+<p><code>DRIVE OFF</code> lasts until the next cold start, so type it again
+after each <kbd>F5</kbd> or power-on. <code>DRIVE ON</code> gives the four
+drives back to the FujiNet. <code>DRIVE OFF 1</code> gives only drives 0 and 1
+to the card and leaves 2 and 3 to the FujiNet. Nothing starts FujiDOS, or
+gives its drives to the card, by itself at power-on: it is the same few
+keys each time.</p>
+<div class="box">
+  <span class="h">Why not plain Disk BASIC</span>
+  <p>Without FujiDOS, Disk Extended Color BASIC uses the card's disks with no
+  <code>DRIVE OFF</code>, but FujiNet programs such as AICHAT do not run under
+  it. They reach FujiNet through the DriveWire routines that FujiDOS and
+  HDB-DOS have and Disk BASIC does not, at <code>$D93F</code> and
+  <code>$D941</code>. So it is FujiDOS with <code>DRIVE OFF</code>.</p>
+</div>
 
 <h3 class="sec" id="s-fuji-tnfsd">Your own TNFS server, on this PC</h3>
 <p>The public TNFS servers in CONFIG's host slots are read only, and hold
@@ -2713,7 +2766,8 @@ So a slow model works too, only slowly.</p>
         <li><b>From the SD card.</b> Put <code>AICHAT</code> in drive 0 on the
             menu's DISKS page, then type <code>DRIVE OFF</code> and
             <code>RUN"AUTOEXEC"</code>. Without <code>DRIVE OFF</code> the CoCo
-            looks for it on the FujiNet.</li>
+            looks for it on the FujiNet, which cannot see the card
+            (<a class="xref" href="#s-fuji-card"></a>).</li>
       </ul>
       <code>RUN"AUTOEXEC"</code>, or <code>LOADM"AICHAT":EXEC</code>, starts it
       again after you quit.</li>
