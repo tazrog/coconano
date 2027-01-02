@@ -349,8 +349,7 @@ check(rc == 0 and "already there" in out and a.status().state == "running",
       f"run again with a model Ollama has: nothing downloaded, restarted on it ({out})")
 a.stop()
 
-# with no folder chosen, the cocoai that comes with the program is used
-check(servers.CoCoAIServer.is_cocoai(servers.COCOAI_BUNDLED[0]), "cocoai comes with the program")
+# with no folder chosen, CoCo Linux's own cocoai is used if there is one
 servers.COCOAI_BUNDLED = [os.path.join(tmp, "none"), src]
 b = servers.CoCoAIServer(servers.settings({"servers": dict(
     aconf["servers"], cocoai_dir=os.path.join(tmp, "fresh-cocoai"))}))
@@ -582,6 +581,18 @@ check(rc == 1 and sdcore.load_config()["servers"]["ai_model"] == "other:2b",
 servers.CoCoAIServer = real_server
 sdcore.CONFIG_PATH, sdcore.PROFILE_HOME = kept
 
+# cocoai from its repository, when there is no copy here
+subprocess.run(["git", "init", "-q", src], check=True)
+subprocess.run(["git", "-C", src, "add", "-f", "."], check=True)
+subprocess.run(["git", "-C", src, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "t"], check=True)
+servers.COCOAI_BUNDLED, servers.COCOAI_GIT = [], "file://" + src
+g = servers.CoCoAIServer(servers.settings({"servers": {"cocoai_dir": os.path.join(tmp, "cloned-cocoai")}}))
+rc, got = g.fetch(lines.append)
+check(rc == 0 and g.copy_cocoai(got, lines.append)[0] == 0 and g.bridge(), f"cocoai is cloned from its repository ({got})")
+servers.COCOAI_GIT = "file://" + os.path.join(tmp, "nowhere")
+rc, out = servers.CoCoAIServer(servers.settings({"servers": {"cocoai_dir": os.path.join(tmp, "none2")}})).install()
+check(rc == 1 and "could not get cocoai" in out, f"and if it cannot be, that is said ({out[:60]})")
+
 # --- the real bridge, its model missing from an Ollama that runs --------------
 import importlib.util
 import threading
@@ -602,22 +613,27 @@ class NoModel(BaseHTTPRequestHandler):
         pass
 
 
-httpd = HTTPServer(("127.0.0.1", 0), NoModel)
-threading.Thread(target=httpd.serve_forever, daemon=True).start()
-spec = importlib.util.spec_from_file_location("aichat_bridge", os.path.join(
-    os.path.dirname(os.path.dirname(HERE)), "cocoai", "bridge", "aichat_bridge.py"))
-bridge = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bridge)
-bridge.args = SimpleNamespace(ollama=f"http://127.0.0.1:{httpd.server_port}", model="gone:1b", max_tokens=5)
-job = bridge.Job()
-bridge.generate(job, [])
-check(b"gone:1b is not downloaded" in job.buf and b"cannot reach" not in job.buf,
-      f"the bridge names the missing model ({bytes(job.buf).decode().strip()})")
-httpd.shutdown()
-httpd.server_close()
-job = bridge.Job()
-bridge.generate(job, [])
-check(b"cannot reach Ollama" in job.buf, "and still says when Ollama is not running")
+# cocoai is a repository of its own: the copy beside this one, or $COCOAI
+REAL = os.path.join(os.environ.get("COCOAI") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "cocoai"), "bridge", "aichat_bridge.py")
+if os.path.isfile(REAL):
+    httpd = HTTPServer(("127.0.0.1", 0), NoModel)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    spec = importlib.util.spec_from_file_location("aichat_bridge", REAL)
+    bridge = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bridge)
+    bridge.args = SimpleNamespace(ollama=f"http://127.0.0.1:{httpd.server_port}", model="gone:1b", max_tokens=5)
+    job = bridge.Job()
+    bridge.generate(job, [])
+    check(b"gone:1b is not downloaded" in job.buf and b"cannot reach" not in job.buf,
+          f"the bridge names the missing model ({bytes(job.buf).decode().strip()})")
+    httpd.shutdown()
+    httpd.server_close()
+    job = bridge.Job()
+    bridge.generate(job, [])
+    check(b"cannot reach Ollama" in job.buf, "and still says when Ollama is not running")
+else:
+    print("  --   the real bridge not tried: no cocoai beside this repository (or set COCOAI)")
 
 shutil.rmtree(tmp, ignore_errors=True)
 print("\nALL PASSED" if not fails else f"\n{len(fails)} FAILED")

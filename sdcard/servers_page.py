@@ -2,7 +2,7 @@
 reads disks from, and the CoCoAI server (AICHAT's bridge and Ollama), each on a card of its
 own with what it is doing and a Start and a Stop button (servers.py), and
 Install… (Update… once it is there), which builds and installs it: tnfsd from
-FujiNet's sources, and the CoCoAI server from the cocoai that comes with it, with
+FujiNet's sources, and the CoCoAI server from the cocoai repository, with
 Ollama and the model, the whole local AI.
 
 Their status is read in a thread every few seconds while the window is open;
@@ -346,24 +346,23 @@ class ServerCard(Gtk.Frame):
         d, box = self._dialog(
             "Install the CoCoAI server",
             "The whole local AI, on this computer: the <b>cocoai</b> project (AICHAT's "
-            "bridge and the CoCo's program) copied from the folder below into "
+            "bridge and the CoCo's program) downloaded from GitHub, or copied from the folder below, into "
             f"<tt>{_esc(s['cocoai_dir'])}</tt>, <b>Ollama</b> downloaded from "
             "ollama.com into <tt>~/.local/ollama</tt> if there is none, and the "
             "<b>model</b> it runs, then the server started. Ollama and a model take "
             "a few GB and a while to download. Nothing needs sudo.", "Install")
         grid = Gtk.Grid(column_spacing=10, row_spacing=8)
         copy = Gtk.CheckButton(label="Copy cocoai from this folder")
-        copy.set_active(not have)
-        copy.set_sensitive(have)
-        if have:
-            copy.set_tooltip_text("Off: keep the cocoai already installed. On: copy it "
-                                  "again; the one there is kept as cocoai.old-DATE")
         grid.attach(copy, 0, 0, 2, 1)
         grid.attach(Gtk.Label(label="cocoai folder", xalign=0), 0, 1, 1, 1)
-        # the folder used last time, else the cocoai that comes with this program
+        # the folder used last time, else CoCo Linux's own copy, if there is one
         last = self.page.win.conf.get("servers", {}).get("cocoai_src") or ""
         start = (last if last and sv.is_cocoai(last) else
                  sv.bundled() or os.path.expanduser("~"))
+        copy.set_active(not have and sv.is_cocoai(start))
+        copy.set_tooltip_text("Off: " + ("keep the cocoai already installed" if have else
+                              "get it from " + servers.COCOAI_GIT) + ". On: copy this folder"
+                              + ("; the one there is kept as cocoai.old-DATE" if have else ""))
         pick = self._folder_button("The cocoai project's folder", start)
         pick.set_hexpand(True)
         grid.attach(pick, 1, 1, 1, 1)

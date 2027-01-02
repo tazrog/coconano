@@ -413,8 +413,8 @@ progress in the log (`TNFSServer.install`, `CoCoAIServer.install`):
   made (`~/FUJISD`, or the one chosen), the user unit
   `~/.config/systemd/user/tnfsd.service` written for it unless there is one
   already, and started. It needs `git`, `make` and `gcc`.
-- **CoCoAI server**, the whole local AI: the cocoai project copied from
-  [`../cocoai`](../cocoai/README.md), which comes with the program (or another
+- **CoCoAI server**, the whole local AI: the cocoai project cloned from its own
+  repository, [tazrog/cocoai](https://github.com/tazrog/cocoai) (or copied from a
   folder you choose), into `~/cocoai` (one there already is moved to
   `~/cocoai.old-DATE`, never deleted; the source is remembered as
   `"cocoai_src"`), the bridge's `requirements.txt`, if it has one, installed

@@ -2708,7 +2708,7 @@ So a slow model works too, only slowly.</p>
 <table class="two">
   <tr><th>Needed</th><th>Why</th></tr>
   <tr><td><b>On the CoCo</b>: FujiNet working, on WiFi, with FujiDOS (<a class="xref" href="#s-fuji-setup"></a>) — the bit-banger or FujiNet Fast; 32&nbsp;KB or more; Disk Extended Color BASIC</td><td>AICHAT talks to FujiNet through the DOS's DriveWire routines, so either line works</td></tr>
-  <tr><td><b>The cocoai project</b></td><td>The bridge and AICHAT's source. It comes with the CoCo Nano program, in the repository's <code>cocoai</code> folder: there is nothing to fetch</td></tr>
+  <tr><td><b>The cocoai project</b></td><td>The bridge and AICHAT's source. It is a project of its own, <code>github.com/tazrog/cocoai</code>, which the install below fetches</td></tr>
   <tr><td>A Linux PC on the same network, x86-64 or ARM64, with Python&nbsp;3 (<code>python3-venv</code> if the bridge lists packages)</td><td>The bridge is a Python program; Ollama runs the model</td></tr>
   <tr><td><b>Disk space and memory</b> for the model: 1.3&nbsp;GB for <code>llama3.2:1b</code>, 2.0&nbsp;GB for <code>llama3.2:3b</code>, 4.9&nbsp;GB for <code>llama3.1:8b</code>, and at least that much free memory while it answers</td><td>The model is loaded into memory to answer. No graphics card is needed: it runs on the CPU</td></tr>
   <tr><td><b>TCP port 8642</b> let in by the PC's firewall, from the local network</td><td>The port FujiNet calls the bridge on. Install… and Update… open it, as for TNFS</td></tr>
@@ -2720,8 +2720,8 @@ So a slow model works too, only slowly.</p>
 <ol>
   <li><b>Install it.</b> On the <b>Servers</b> tab, the CoCoAI server's card
       says <b>Not installed</b>; press <b>Install…</b>, choose a model and
-      press <b>Install</b>. The cocoai folder that comes with the program is
-      already filled in. It is copied to <code>~/cocoai</code> (one there
+      press <b>Install</b>. The cocoai project is downloaded
+      from <code>github.com/tazrog/cocoai</code> to <code>~/cocoai</code> (one there
       already is kept as <code>~/cocoai.old-<i>date</i></code>), the bridge's
       Python packages go in <code>~/cocoai/.venv</code>, Ollama is downloaded
       into <code>~/.local/ollama</code> if there is none, the model is pulled,

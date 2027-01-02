@@ -15,7 +15,6 @@ source files have:
 - every FPGA bitstream (`.fs`) and firmware zip, of both machines
 - the CoCo Nano Emulator, and the test emulator `cocomini`
 - the FujiNet Fast firmware for the ESP32
-- the CoCoAI chat program (AICHAT), which links `libfujinet-coco.a`
 
 ## GPL v3 or later: from XRoar, by Ciaran Anscomb
 
@@ -40,7 +39,6 @@ package, GPL v3, which they download.
 | Files | From |
 |---|---|
 | `esp32/fujinet-fast/fujinet-fast.patch` | a patch to [fujinet-firmware](https://github.com/FujiNetWIFI/fujinet-firmware); `build.sh` fetches the source it applies to |
-| `cocoai/lib/libfujinet-coco.a` | built from [fujinet-lib](https://github.com/FujiNetWIFI/fujinet-lib), whose source is there |
 
 ## Other licences
 
@@ -49,7 +47,6 @@ package, GPL v3, which they download.
 | `coco2/src/mem/sdram.v`, `coco3/src/sdram/sdram.v` | [nand2mario](https://github.com/nand2mario/sdram-tang-nano-20k) | Apache 2.0 ([`docs/LICENSE.sdram.md`](docs/LICENSE.sdram.md)) |
 | `coco2/src/cpu/mc6809i.v`, `coco3/src/cpu/mc6809i.v` (modified; a test reference, not in the firmware) | Greg Miller | BSD 3-clause ([`docs/LICENSE.mc6809.md`](docs/LICENSE.mc6809.md)) |
 | `coco*/tools/pico/pico_sdk_import.cmake` | Raspberry Pi (Trading) Ltd. | BSD 3-clause |
-| `cocoai/hirestxt/` | Pierre Sarrazin | public domain (its [`README.md`](cocoai/hirestxt/README.md)) |
 | Fira Sans and Fira Mono, embedded in the manual PDFs | The Mozilla Foundation and others | SIL Open Font License |
 
 ## No licence stated by the original

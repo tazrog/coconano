@@ -48,7 +48,7 @@ coco -- the CoCo Nano program
                                build tnfsd from FujiNet's sources into ~/.local/bin,
                                with a systemd user unit serving DIR (~/FUJISD), and start it
   coco install cocoai [FOLDER] [--model NAME]
-                               the local AI: cocoai (FOLDER, else the one included) into ~/cocoai,
+                               the local AI: cocoai (FOLDER, else from GitHub) into ~/cocoai,
                                Ollama into ~/.local/ollama, the model, then start it
   coco install cmoc [--force]  CMOC, the 6809 C compiler for the AICHAT disk, into ~/.local/bin
   coco install lwtools|toolshed [--force]
