@@ -410,7 +410,10 @@ Like every ROM, it is yours to supply and is not kept in this repository.
 Coconano runs an HDB-DOS as a cartridge, so FujiDOS goes the same way: in
 `/CARTS` as a `.CCC`, picked from CARTS -- or, from firmware 20261225, on
 **F5**, which loads `/FUJI/FUJI2.CCC` on the CoCo 2 and `/FUJI/FUJI3.CCC` on
-the CoCo 3 and cold starts on it. **Update a FujiNet ROM…** on the CoCo Nano
+the CoCo 3 and cold starts on it. From 20270101, **F4** loads the same file but
+holds SHIFT through the start, which skips CONFIG, and types `DRIVE OFF`, so
+drives 0-3 are the card's (`src/io/fuji_off.v`); the ESP32 joins the WiFi by
+itself either way. **Update a FujiNet ROM…** on the CoCo Nano
 program's Folders tab (`coco fuji FILE`) turns a released FujiDOS 1.2 ROM into
 that file, with the fix below on the CoCo 2.
 

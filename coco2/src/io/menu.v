@@ -35,7 +35,7 @@
 //   S1 / Down  next entry            Up      previous entry
 //   Enter      activate              Escape  back one level, or close
 //   F1 / F2 / F3   straight to CARTS / DISKS / TAPES, from anywhere
-//   F5         load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere
+//   F5, F4     load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere
 //
 // Nothing opens the menu for the first two seconds after reset.  The machine
 // comes up on BASIC; see BOOT_N.
@@ -67,8 +67,8 @@ module menu (
     input  wire        key_carts,        // F1
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3
-    input  wire        key_prints,       // F4
-    // F5: load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere.  With
+    input  wire        key_prints,       // Print Screen
+    // F5 and F4: load the FujiNet cartridge, /FUJI/FUJI2.CCC, from anywhere.  With
     // none on the card it opens CARTS instead, to pick one by hand.
     input  wire        key_fuji,
     input  wire        fuji_ok,          // sd_store: it is on the card
@@ -369,7 +369,7 @@ module menu (
     reg         mv_pend;
     reg  [1:0]  mv_drv;
 
-    // F1 / F2 / F3 / F4.  Deliberately unconditional on menu_open: the point
+    // F1 / F2 / F3 / Print Screen.  Deliberately unconditional on menu_open: the point
     // of a shortcut is that it lands in the same place whatever the menu was
     // doing, so pressing F2 while already three rows into CARTS goes to DISKS
     // rather than being swallowed as a navigation key.

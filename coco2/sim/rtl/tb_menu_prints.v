@@ -1,6 +1,6 @@
 // PRINTS and its viewer, in menu.v.
 //
-//   * F4 goes straight to PRINTS; the root row PRINTS opens it too, and
+//   * Print Screen goes straight to PRINTS; the root row PRINTS opens it too, and
 //     Escape from it lands back on that row.
 //   * Enter on a print job opens the viewer on page 0 and asks sd_store for
 //     it (view_req).
@@ -106,9 +106,9 @@ module tb_menu_prints;
         repeat (8) @(posedge clk); #1; rst_n = 1;
         ms(2100);                                   // past the boot guard
 
-        $display("F4 and the list");
+        $display("Print Screen and the list");
         press(PRINTS);
-        check(menu_open && level == 3'd5 && sel == 0, "F4 opens PRINTS");
+        check(menu_open && level == 3'd5 && sel == 0, "Print Screen opens PRINTS");
         check(folder_base == 6 && folder_files == 3 && first_file == 1 && total_rows == 4,
               "three print jobs, after < BACK");
         press(ESC);

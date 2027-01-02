@@ -199,7 +199,7 @@ sync | 8 payload bytes | XOR of those 8
 | `0xA5` | natural CoCo layout — the key does what the CoCo key in that position does, so SHIFT-2 is a quote mark |
 | `0xA6` | modern PC layout — the key does what is printed on it, so SHIFT-2 is `@` |
 | `0xA7` | gamepad axes and buttons — sent only while a pad is attached |
-| `0xA8` | payload byte 0: bits 0-2 the volume keys (F9 mute, F10 down, F11 up), 3-5 CARTS/DISKS/TAPES (F1-F3; Super is DISKS too), 6 SETTINGS (F4), 7 Tab — SETTINGS only in the natural layout; in the modern one the FPGA ignores it and Tab types the right arrow. Byte 1: F8, Page Up, Page Down (CoCo 2); byte 2: the CoCo 3's keys |
+| `0xA8` | payload byte 0: bits 0-2 the volume keys (F9 mute, F10 down, F11 up), 3-5 CARTS/DISKS/TAPES (F1-F3; Super is DISKS too), 6 F4 (the FPGA: FujiDOS with its drives off), 7 Tab — SETTINGS only in the natural layout; in the modern one the FPGA ignores it and Tab types the right arrow. Byte 1: F8, Page Up, Page Down (CoCo 2); byte 2: the CoCo 3's keys |
 | `0xA9` | the keyboard's HID report as it is (Pause and End) |
 
 For `0xA5`/`0xA6` the payload is seven bytes of the 7x8 matrix — bit *n* is

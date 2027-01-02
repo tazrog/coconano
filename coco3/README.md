@@ -51,7 +51,7 @@ it, how to use it, and how it is put together.
 | Cartridges | 8, 16 or 32 KB images, autostarting as on the real machine |
 | Disks | WD1793 and `.DSK` images on drives 0-3, read and written; `DSKINI` works |
 | Tape | `.CAS` and `.WAV` playback, `CSAVE` recording onto the card |
-| Menu | drawn into the HDMI picture: folders for carts, disks, tapes and settings, and the printouts on F4 |
+| Menu | drawn into the HDMI picture: folders for carts, disks, tapes and settings, and the printouts on Print Screen |
 | Settings | saved to `/COCO3.CFG` on the card, with the disks in the drives and the tape on the deck |
 
 The **virtual printer** is the CoCo 2 Nano's: `LLIST` and `PRINT #-2` (and
@@ -59,7 +59,7 @@ any program that drives the serial printer, EDTASM+'s included) are filed on
 the card as `/PRINTS3/PRINTnn.TXT`: the CoCo 3's own folder, apart from the
 CoCo 2's `/PRINTS` on a card the two share, so the SD card program saves each
 machine's printouts to a folder of its own. The SD card program makes it. It
-is in the standard (6809) edition only. **F4** opens **PRINTS** in the menu,
+is in the standard (6809) edition only. **Print Screen** opens **PRINTS** in the menu,
 the jobs on the card in the order they were made; **Enter** shows one, a page of
 text at a time (**Down** for more, **Up** back, **Escape** to the list), as on
 the CoCo 2 Nano. The 6309 edition is full without it
@@ -256,7 +256,7 @@ program with its CoCo 3 profile):
 /DISKS/*.DSK          RS-DOS disk images
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
 /ROMS/COCO3/*.ROM *.BIN  the machine: the 32 KB CoCo 3 ROM and a disk ROM
-/FUJI/FUJI3.CCC       the FujiNet cartridge F5 loads; not listed in the menus
+/FUJI/FUJI3.CCC       the FujiNet cartridge F5 and F4 load; not listed in the menus
 /COCO3.CFG            the settings and what is in the drives, 512 bytes
 ```
 
@@ -295,7 +295,7 @@ put it in `/CARTS` as a `.CCC` and pick it from CARTS, for that session.
 
 **Not in this firmware any more.** A folder in `/CUSTOM` used to be a whole
 machine of its own, picked from the menu and remembered in `COCO3.CFG`. That
-was taken out to make room for the print viewer on F4, and on 2026-11-30 the
+was taken out to make room for the print viewer, and on 2026-11-30 the
 rest of the page -- ROM SETS / CUSTOM ROMS, which still loaded a loose ROM
 from `/CUSTOM` for one session -- went too, on both editions, with the
 `/CUSTOM` catalogue. The card's `/ROMS/COCO3` (or its old `/ROM3` or `/ROMS`) is always the machine,
@@ -338,7 +338,8 @@ BASIC never land in it.
 | **F3** | TAPES |
 | **F5** | FujiNet: load `/FUJI/FUJI3.CCC` and cold start on it, at any time; with none on the card, CARTS |
 | **F7, F6, Ctrl, Alt** | the CoCo 3's own F1, F2, CTRL and ALT -- F6 in the TAPES list rewinds the tape on the deck |
-| **F4** | PRINTS: the print jobs, and a viewer for them (the 6309 edition, which has no printer: SETTINGS) |
+| **F4** | FujiDOS with its drives off: load the same cartridge, skip FujiNet's CONFIG and type `DRIVE OFF`, so drives 0-3 are the card's disks; about two and a half seconds. FujiNet stays on the network; `DRIVE ON` gives the drives back to it |
+| **Print Screen** | PRINTS: the print jobs, and a viewer for them (the 6309 edition, which has no printer: SETTINGS) |
 | **F8** | fast forward the tape past its last recording, at any time |
 | **Page Up / Page Down** (menu) | 16 rows at a time |
 | **F9 / F10 / F11** | mute / volume down / volume up |

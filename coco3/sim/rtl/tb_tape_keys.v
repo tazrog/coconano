@@ -1,8 +1,8 @@
 // F6 and F8 work the tape deck at any time: menu closed, or open on any page,
 // and without changing what the menu is doing.
 // menu.v alone, with everything else tied off.
-// F4 (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
-// in the standard one it is PRINTS.  These reach SETTINGS by F4, so they are
+// Print Screen (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
+// in the standard one it is PRINTS.  These reach SETTINGS by it, so they are
 // compiled as that edition: listed first, this define reaches menu.v.
 `define NO_PRINTER
 `timescale 1ns/1ps

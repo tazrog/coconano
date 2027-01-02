@@ -4,6 +4,7 @@
 //     are ignored, but its menu-key byte is used and it keeps the link up.
 //   * Every key is released if the frames stop.
 //   * A frame with a bad checksum changes nothing.
+//   * Print Screen and Delete are found in the HID report (0xA9).
 //   * The gamepad (0xA7): an older bridge's one button is fire 1; a bridge
 //     that sends both (byte 6 bit 0) splits B off to fire 2.
 `timescale 1ns/1ps
@@ -17,6 +18,8 @@ module tb_kbd_bridge;
     wire [55:0] matrix;
     wire [7:0]  menu_keys;
     wire        link_ok;
+    wire pad_btn_r, pad_btn_l, pad_ok, pad_b1_r, pad_b1_l, pad_b2_r, pad_b2_l, pad2_ok;
+    wire key_del, key_prtsc;
     kbd_bridge br (
         .clk(clk), .rst_n(rst_n), .rx(rx),
         .matrix(matrix), .menu_keys(menu_keys), .extra_keys(), .link_ok(link_ok),
@@ -24,9 +27,9 @@ module tb_kbd_bridge;
         .pad_ax0(), .pad_ax1(), .pad_ax2(), .pad_ax3(),
         .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
         .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
-        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok)
+        .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok),
+        .key_pause(), .key_end(), .key_del(key_del), .key_f5(), .key_prtsc(key_prtsc)
     );
-    wire pad_btn_r, pad_btn_l, pad_ok, pad_b1_r, pad_b1_l, pad_b2_r, pad_b2_l, pad2_ok;
 
     localparam integer BIT = 27_000_000 / 115_200;
     task uart(input [7:0] b);
@@ -70,6 +73,13 @@ module tb_kbd_bridge;
         check(matrix == 56'h02 && menu_keys == 8'h00, "another 0xA5 leaves the matrix alone");
         frame(8'hA6, 56'h10, 8'h00, 1);
         check(matrix == 56'h02, "a bad checksum changes nothing");
+        // the HID report (0xA9): modifiers, a reserved byte, six usages
+        frame(8'hA9, 56'h00_00_00_00_46_00_00, 8'h00, 0);
+        check(key_prtsc && !key_del, "0xA9: Print Screen");
+        frame(8'hA9, 56'h00_00_4C_04_00_00_00, 8'h46, 0);
+        check(key_prtsc && key_del, "  in the last place too, with other keys down");
+        frame(8'hA9, 56'd0, 8'h00, 0);
+        check(!key_prtsc && !key_del, "  and let go");
         // gamepad: bytes 0-3 axes, 4 buttons, 5 present, 6 bit 0 "bits 2-5 valid"
         frame(8'hA7, 56'h00_01_01_20_20_20_20, 8'h00, 0);   // older bridge, button held
         check(pad_ok && pad_btn_r && !pad2_ok, "0xA7 from an older bridge: one button");

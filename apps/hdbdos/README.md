@@ -18,6 +18,16 @@ Nano:
 ./make_deltas.py        # sdcard/fujirom_deltas.json, for Update a FujiNet ROM…
 ```
 
+`drives_off.py` makes an HDB-DOS or FujiDOS ROM that starts at `OK` with its
+drives off, instead of booting CONFIG. `HDB2B.CCC` made this way can be the CoCo
+2's disk ROM, `/ROMS/COCO2/DECB11.ROM` (8 KB; the 16 KB ROMs cannot). On the
+whole-machine RTL simulation it was at `OK` 1.50 s after power-up, against 1.42 s
+for Disk BASIC 1.1. Not tried yet: the board.
+
+```bash
+./drives_off.py HDB2B.CCC DECB11.ROM
+```
+
 Tested in the emulator against a DriveWire server, both ROMs: `DIR`, `RUN`,
 `SAVE`, and 180 sectors with `DSKI$` at normal speed and with `POKE 65495,0`
 and `POKE 65497,0`, the speed kept each time. Not tried yet: a real FujiNet on

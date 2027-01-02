@@ -43,7 +43,7 @@
     guide to the extended memory</b>; then <b>the CoCo&nbsp;3</b> and <b>FujiNet</b>. Building the board is in the companion
     <b>Build Manual</b>.
   </div>
-  <div class="foot"><b>COCO NANO</b><span>firmware 20261225.01b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 28 December 2026</span></div>
+  <div class="foot"><b>COCO NANO</b><span>firmware 20270101.02b &nbsp;·&nbsp; keyboard 20261213 &nbsp;·&nbsp; board REV 7 &nbsp;·&nbsp; manual 1 January 2027</span></div>
 </div>
 
 <!-- ============================ CONTENTS ============================ -->
@@ -807,7 +807,9 @@ for the next one.</p>
   <tr><td><kbd>&rarr;</kbd></td><td>In DISKS: put the disk under the bar in a drive, and each press after that moves it on to the next drive — 0, 1, 2, 3, then round to 0</td></tr>
   <tr><td><kbd>&larr;</kbd></td><td>In DISKS: take the disk under the bar out of its drive — or, on the DRIVE row, empty the drive that row shows</td></tr>
   <tr><td><kbd>Delete</kbd></td><td>In the menu: empty the drive the DRIVE row shows (with the menu closed it empties the drive in use instead). Twice within half a second: empty all four</td></tr>
-  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS, from anywhere — menu closed or open</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>Straight to CARTS, DISKS or TAPES, from anywhere — menu closed or open</td></tr>
+  <tr><td><kbd>Print Screen</kbd></td><td>Straight to PRINTS, the same way</td></tr>
+  <tr><td><kbd>F4</kbd></td><td>FujiDOS with its drives off: the same cartridge as F5, but it skips CONFIG and types <code>DRIVE OFF</code>, so drives 0 to 3 are the card&#8217;s disks (<a class="xref" href="#s-fuji-f4"></a>)</td></tr>
   <tr><td><kbd>F5</kbd></td><td>Load the FujiNet cartridge, <code>/FUJI/FUJI2.CCC</code>, and cold start on it, menu open or closed (<a class="xref" href="#s-fuji-f5"></a>). With none on the card, opens CARTS</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck — at any time, menu open or closed</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape on the deck past its last recording — at any time</td></tr>
@@ -872,7 +874,7 @@ color is the same hue, lighter.</p>
   <tr><td><b>DISKS</b> &gt;</td><td><kbd>F2</kbd>, <kbd>Super</kbd></td><td>The disks in <code>/DISKS</code>, the four drives, and making a blank disk (<a class="xref" href="#s-menu-disks"></a>)</td></tr>
   <tr><td><b>TAPES</b> &gt;</td><td><kbd>F3</kbd></td><td>The tapes in <code>/TAPES</code> (<a class="xref" href="#s-menu-tapes"></a>)</td></tr>
   <tr><td><b>SETTINGS</b> &gt;</td><td>—</td><td>The display and sound (<a class="xref" href="#s-settings"></a>)</td></tr>
-  <tr><td><b>PRINTS</b> &gt;</td><td><kbd>F4</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
+  <tr><td><b>PRINTS</b> &gt;</td><td><kbd>Print Screen</kbd></td><td>What the CoCo has printed, one file a job, and a viewer to read them on screen (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
   <tr><td><b>RESET</b></td><td><kbd>Pause</kbd></td><td>Resets the CoCo and keeps everything loaded: the cartridge, the disks, the tape. BASIC comes back to <code>OK</code> with your program still in memory, as a warm reset on a real CoCo does. The tape rewinds</td></tr>
   <tr><td><b>HARD RESET (COLD START)</b></td><td><kbd>Pause</kbd> or <kbd>End</kbd> twice</td><td>A reboot: forgets the cartridge and starts the card's machine from cold. Memory is cleared. The disks stay in their drives and the tape stays on the deck, rewound</td></tr>
   <tr><td><b>EXIT</b></td><td><kbd>Esc</kbd></td><td>Closes the menu and changes nothing</td></tr>
@@ -880,7 +882,7 @@ color is the same hue, lighter.</p>
 
 <p>None of the shortcut keys is a CoCo key, so nothing is taken from the machine
 underneath. SETTINGS has no key of its own: it is the row on the home page
-(in the CoCo&nbsp;3's 6309 edition, <kbd>F4</kbd>). <kbd>F12</kbd> closes the
+(in the CoCo&nbsp;3's 6309 edition, <kbd>Print Screen</kbd>). <kbd>F12</kbd> closes the
 menu from any page.</p>
 
 <h3 class="sec" id="s-menu-carts">CARTS</h3>
@@ -1162,7 +1164,7 @@ off and on instead, and the old setting comes back.</p>
 <div class="pair">
 <figure class="screen">
   <img src="img/menu/prints.png" alt="">
-  <figcaption>PRINTS (<kbd>F4</kbd>): every print job in <code>/PRINTS</code>.</figcaption>
+  <figcaption>PRINTS (<kbd>Print Screen</kbd>): every print job in <code>/PRINTS</code>.</figcaption>
 </figure>
 <figure class="screen">
   <img src="img/menu/prints_view.png" alt="">
@@ -1266,7 +1268,9 @@ it says otherwise, a key works whether the menu is open or closed.</p>
 <table class="keep keys">
   <tr><th>Key</th><th>Does</th></tr>
   <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
-  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>Straight to CARTS, DISKS, TAPES or PRINTS. <kbd>Super</kbd> (the Windows key) opens DISKS too</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>Straight to CARTS, DISKS or TAPES. <kbd>Super</kbd> (the Windows key) opens DISKS too</td></tr>
+  <tr><td><kbd>Print Screen</kbd></td><td>Straight to PRINTS, what the CoCo has printed (<a class="xref" href="#s-menu-prints"></a>)</td></tr>
+  <tr><td><kbd>F4</kbd></td><td>FujiDOS with its drives off: the same cartridge as F5, but it skips CONFIG and types <code>DRIVE OFF</code>, so drives 0 to 3 are the card&#8217;s disks (<a class="xref" href="#s-fuji-f4"></a>)</td></tr>
   <tr><td><kbd>F5</kbd></td><td>FujiNet: load <code>/FUJI/FUJI2.CCC</code> from the card and cold start on it (<a class="xref" href="#s-fuji-f5"></a>). It replaces the program that is running; save first. With no such file, opens CARTS</td></tr>
   <tr><td><kbd>F6</kbd></td><td>Rewind the tape on the deck</td></tr>
   <tr><td><kbd>F8</kbd></td><td>Fast-forward the tape past its last recording, ready for the next <code>CSAVE</code></td></tr>
@@ -2297,7 +2301,9 @@ itself on the home page and says so.</p>
 <table class="keep keys">
   <tr><th>Key</th><th>On the CoCo&nbsp;3</th></tr>
   <tr><td><kbd>F12</kbd></td><td>Open the menu at the home page; inside it, on any page, close it</td></tr>
-  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>CARTS, DISKS, TAPES, PRINTS — the same shortcuts as on the CoCo&nbsp;2 (<a class="xref" href="#s-menu-prints"></a>). <kbd>Super</kbd> opens DISKS too. In the 6309 edition, which has no printer, <kbd>F4</kbd> is SETTINGS</td></tr>
+  <tr><td><kbd>F1</kbd> <kbd>F2</kbd> <kbd>F3</kbd></td><td>CARTS, DISKS, TAPES — the same shortcuts as on the CoCo&nbsp;2. <kbd>Super</kbd> opens DISKS too</td></tr>
+  <tr><td><kbd>Print Screen</kbd></td><td>PRINTS (<a class="xref" href="#s-menu-prints"></a>). In the 6309 edition, which has no printer, SETTINGS</td></tr>
+  <tr><td><kbd>F4</kbd></td><td>FujiDOS with its drives off: the same cartridge as F5, but it skips CONFIG and types <code>DRIVE OFF</code>, so drives 0 to 3 are the card&#8217;s disks (<a class="xref" href="#s-fuji-f4"></a>)</td></tr>
   <tr><td><kbd>F5</kbd></td><td>FujiNet: load <code>/FUJI/FUJI3.CCC</code> from the card and cold start on it (<a class="xref" href="#s-fuji-f5"></a>). With no such file, opens CARTS</td></tr>
   <tr><td><kbd>F7</kbd> <kbd>F6</kbd></td><td><b>The CoCo&nbsp;3's own F1 and F2.</b>  In the TAPES list, F6 rewinds the tape on the deck instead</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd></td><td>The CoCo&nbsp;3's CTRL and ALT (left Alt; AltGr is left to type symbols)</td></tr>
@@ -2370,7 +2376,7 @@ gets its extra registers, its new instructions and its speed.</p>
   <li><b>No cassette.</b> Tapes are listed but cannot be played, and
       <code>CSAVE</code> records nothing.</li>
   <li><b>No printer.</b> <code>LLIST</code> and <code>PRINT #-2</code>
-      go nowhere, and <kbd>F4</kbd> is SETTINGS.</li>
+      go nowhere, and <kbd>Print Screen</kbd> is SETTINGS.</li>
   <li>No CoCo&nbsp;2 Nano extended memory port.</li>
 </ul>
 <p>To use it, press <b>Flash Nano…</b> in the SD card program and pick the CoCo&nbsp;3 6309 edition; the same card works with either firmware. The program remembers which edition you flashed last and offers
@@ -2484,6 +2490,43 @@ chose is not changed, and a <code>FUJI2.CCC</code> already there is kept as
 DriveWire; FujiDOS adds FujiNet's own commands. A ROM for the wrong edition
 does no harm, but every disk command gives <code>?IO ERROR</code>: choose the
 right edition, update the released ROM again, and transfer.</p>
+
+<h3 class="sec" id="s-fuji-f4">F4: FujiDOS with its drives off</h3>
+<p><kbd>F4</kbd> loads the same cartridge, but instead of FujiNet&#8217;s CONFIG
+it goes straight to <code>OK</code> with <code>DRIVE OFF</code> typed for you:
+it holds <kbd>Shift</kbd> through the start, which makes the DOS skip CONFIG,
+and then types the command. It takes about two and a half seconds, and the keyboard is
+yours again when it has finished. Drives 0 to 3 are then the disks chosen in
+the menu&#8217;s DISKS page. The FujiNet itself is not turned off: it joins your
+WiFi by itself at power-on, CONFIG or not, and FujiDOS&#8217;s network commands
+still reach it. <code>DRIVE ON</code> gives the drives back to it, and
+<kbd>F5</kbd> starts again with CONFIG. With no cartridge on the card, F4 opens
+CARTS, as F5 does.</p>
+
+<h3 class="sec" id="s-fuji-boot">Starting with FujiNet ready and the drives off</h3>
+<p>The CoCo&nbsp;2 can come up this way at every power-on, with no key to
+press: put an HDB-DOS that starts with its drives off in the place of Disk
+BASIC. Internet programs, CoCoAI among them, then run straight from the
+card&#8217;s disks. In simulation it reached <code>OK</code> within a tenth of a
+second of the time Disk BASIC takes; it has not yet been tried on a board.</p>
+<ol>
+  <li>Make <code>FUJI2.CCC</code> from <code>hdbdw3cc2.rom</code> with
+      <b>Update a FujiNet ROM…</b>, for the edition your board runs (<a class="xref" href="#s-fuji-f5"></a>).
+      It must be HDB-DOS for <b>FujiNet Fast</b>, which is 8&nbsp;KB. FujiDOS,
+      and the FujiNet edition&#8217;s HDB-DOS, are 16&nbsp;KB, which the machine
+      would take for a BASIC in this folder; use <kbd>F4</kbd> with those.</li>
+  <li>From the project&#8217;s folder, on the PC:
+<pre>python3 apps/hdbdos/drives_off.py FUJI2.CCC DECB11.ROM</pre></li>
+  <li>Keep a copy of your own <code>DECB11.ROM</code>, then put the new one in
+      its place in your <code>ROMS/COCO2</code> folder, with your BASIC ROMs,
+      and transfer. Putting the old one back undoes it.</li>
+</ol>
+<p>The machine signs on as <code>HDB-DOS 1.5 BECKER COCO 2 NANO</code>. Drives
+0 to 3 are the disks chosen on the DISKS page; <code>DRIVE ON</code> gives them
+to the FujiNet and <kbd>F5</kbd> still opens CONFIG. The FujiNet joins the WiFi
+by itself, once CONFIG has been used to set it up, and the CoCo does not wait
+for it: if a program cannot connect just after power-on, give it a few seconds
+and try again.</p>
 
 <h3 class="sec" id="s-fuji-config">CONFIG: FujiNet's own menu</h3>
 <figure class="screen">

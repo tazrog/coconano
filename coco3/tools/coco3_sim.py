@@ -164,7 +164,10 @@ def main():
                     help="a /PRINTS folder on the card, for the virtual printer's jobs")
     ap.add_argument("--printjob", help="a text file to put in /PRINTS as PRINT01.TXT")
     ap.add_argument("--menukeys", type=int, metavar="MS",
-                    help="at MS: F4 (PRINTS), DOWN, ENTER -- the first job in the viewer")
+                    help="at MS: Print Screen (PRINTS), DOWN, ENTER -- the first job in the viewer")
+    ap.add_argument("--fuji", help="a FujiNet cartridge to put on the card as /FUJI/FUJI3.CCC")
+    ap.add_argument("--f4-at", type=int, metavar="MS", help="press F4 (load it, drives off) at MS")
+    ap.add_argument("--f5-at", type=int, metavar="MS", help="press F5 (load it) at MS")
     ap.add_argument("--type", dest="type_only", action="store_true",
                     help="type DIR and ENTER at --type-at, with or without a disk")
     ap.add_argument("--cart-at", type=int, default=600,
@@ -196,6 +199,8 @@ def main():
     if a.cart:
         files["CARTS/" + os.path.basename(a.cart).upper()[:8].split(".")[0] + ".CCC"] = \
             open(a.cart, "rb").read()
+    if a.fuji:
+        files["FUJI/FUJI3.CCC"] = open(a.fuji, "rb").read()
     if a.dsk:
         files["DISKS/" + os.path.basename(a.dsk).upper()[:8].split(".")[0] + ".DSK"] = \
             open(a.dsk, "rb").read()
@@ -266,6 +271,10 @@ def main():
         # the disk's catalogue entry: after the cartridge, if there is one
         plus += [f"+mount={a.mount_at}", f"+dsk={1 if a.cart else 0}",
                  f"+type={a.type_at}"]
+    if a.f4_at:
+        plus.append(f"+f4={a.f4_at}")
+    if a.f5_at:
+        plus.append(f"+f5={a.f5_at}")
     if a.menukeys:
         plus.append(f"+menukeys={a.menukeys}")
     p = subprocess.Popen(cmd + [f"+ms={a.ms}", f"+step={a.step}"] + plus,

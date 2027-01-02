@@ -91,7 +91,9 @@ module kbd_bridge #(
     output reg         key_del,
     // F5, held: loads the FujiNet cartridge.  Bit 4 of the 0xA8 frame's byte
     // 2, which was only the CoCo 3's until 2026-12-25.
-    output reg         key_f5
+    output reg         key_f5,
+    // Print Screen, from the same report: PRINTS (F4 until 2027-01-01).
+    output reg         key_prtsc
 );
 
     function hid_has;
@@ -215,7 +217,7 @@ module kbd_bridge #(
             pad_btn_right <= 1'b0; pad_btn_left <= 1'b0;
             pad_b1_right <= 1'b0; pad_b1_left <= 1'b0;
             pad_b2_right <= 1'b0; pad_b2_left <= 1'b0; pad2_ok <= 1'b0;
-            key_pause <= 1'b0; key_end <= 1'b0; key_del <= 1'b0; key_f5 <= 1'b0; f_hid <= 1'b0;
+            key_pause <= 1'b0; key_end <= 1'b0; key_del <= 1'b0; key_f5 <= 1'b0; key_prtsc <= 1'b0; f_hid <= 1'b0;
         end else begin
             // if the host goes quiet for ~0.5 s, release every key rather than
             // leaving one stuck down
@@ -231,6 +233,7 @@ module kbd_bridge #(
                 key_end    <= 1'b0;
                 key_del    <= 1'b0;
                 key_f5     <= 1'b0;
+                key_prtsc  <= 1'b0;
             end
 
             // A gamepad unplugged mid-game must centre, not stick at full
@@ -273,6 +276,7 @@ module kbd_bridge #(
                             key_pause <= hid_has(buf_frame[63:16], 8'h48);
                             key_end   <= hid_has(buf_frame[63:16], 8'h4D);
                             key_del   <= hid_has(buf_frame[63:16], 8'h4C);
+                            key_prtsc <= hid_has(buf_frame[63:16], 8'h46);
                         end else if (ftype == 2'd3) begin
                             // byte 0, and bits 0-2 of byte 1 (F8, Page Up,
                             // Page Down; a Pico from before them sends 0)

@@ -55,7 +55,7 @@ module tb_coco3;
 
     coco3_top dut (
         .clk27(clk),
-        .btn_s1_n(1'b1), .btn_s2_n(1'b1), .btn_reset_n(1'b1),
+        .btn_s1_n(1'b1), .btn_s2_n(1'b1),
         .btn2_s1_n(1'b1), .btn2_s2_n(1'b1), .btn_vid_n(1'b1),
         .sd2_clk(), .sd2_mosi(), .sd2_miso(1'b1), .sd2_cs(),
         .tmds_clk_p(tmds_ckp), .tmds_clk_n(tmds_ckn),
@@ -132,8 +132,25 @@ module tb_coco3;
             $display("HARD RESET at %0d ms", hard_ms);
         end
     end
+    // --- F4 and F5: the FujiNet cartridge ------------------------------------
+    // +f4=<ms>, +f5=<ms>: that key held for 40 ms.  The menu's two-second
+    // power-up guard is cut short first, to save simulating it.
+    integer fk_ms = 0;
+    initial begin
+        if ($value$plusargs("f4=%d", fk_ms) || $value$plusargs("f5=%d", fk_ms)) begin
+            #(fk_ms * 64'd1_000_000);
+            force dut.menu_inst.boot_hold = 27'd0; #(1_000);
+            release dut.menu_inst.boot_hold;       #(1_000);
+            if ($test$plusargs("f4=")) begin
+                force dut.br_extra[6] = 1'b1;  #(40_000_000);  release dut.br_extra[6];
+            end else begin
+                force dut.br_c3[4] = 1'b1;     #(40_000_000);  release dut.br_c3[4];
+            end
+            $display("FUJI key pressed at %0d ms", fk_ms);
+        end
+    end
     // --- the menu's PRINTS viewer, from its keys ----------------------------
-    // +menukeys=<ms>: F4 (PRINTS), then DOWN onto the first job, then ENTER
+    // +menukeys=<ms>: Print Screen (PRINTS), then DOWN onto the first job, then ENTER
     // to open it in the viewer, 150 ms apart: each a key held 40 ms on the
     // keyboard bridge's outputs, as the Pico sends it.
     integer menu_ms = 0;
@@ -141,13 +158,13 @@ module tb_coco3;
     initial begin
         if ($value$plusargs("menukeys=%d", menu_ms)) begin
             #(menu_ms * 64'd1_000_000);
-            force dut.br_extra[6] = 1'b1;  #(40_000_000);   // F4
-            release dut.br_extra[6];       #(110_000_000);
+            force dut.br_prtsc = 1'b1;     #(40_000_000);   // Print Screen
+            release dut.br_prtsc;          #(110_000_000);
             force dut.br_menu[2] = 1'b1;   #(40_000_000);   // DOWN
             release dut.br_menu[2];        #(110_000_000);
             force dut.br_menu[3] = 1'b1;   #(40_000_000);   // ENTER
             release dut.br_menu[3];        #(110_000_000);
-            $display("MENU F4, DOWN, ENTER from %0d ms", menu_ms);
+            $display("MENU PRTSC, DOWN, ENTER from %0d ms", menu_ms);
         end
     end
 

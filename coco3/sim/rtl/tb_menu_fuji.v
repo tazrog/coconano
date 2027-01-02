@@ -2,8 +2,8 @@
 // any page, which it closes.  Not on the card: CARTS.  Not in the first two
 // seconds, nor while a folder is being read.
 // menu.v alone, with everything else tied off.
-// F4 (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
-// in the standard one it is PRINTS.  These reach SETTINGS by F4, so they are
+// Print Screen (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
+// in the standard one it is PRINTS.  These reach SETTINGS by it, so they are
 // compiled as that edition: listed first, this define reaches menu.v.
 `define NO_PRINTER
 `timescale 1ns/1ps

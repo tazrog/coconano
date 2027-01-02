@@ -52,7 +52,7 @@ module tb_cartstore;
     wire sd_clk, sd_mosi, sd_cs, adc_cs_n, adc_sclk, adc_mosi, audio_pwm;
 
     coco2_top top (
-        .clk27(clk27), .btn_s1_n(1'b1), .btn_s2_n(1'b1), .btn_reset_n(1'b1),
+        .clk27(clk27), .btn_s1_n(1'b1), .btn_s2_n(1'b1),
         .btn2_s1_n(1'b1), .btn2_s2_n(1'b1), .btn_vid_n(1'b1),
         .joy_btn2_right_n(1'b1), .joy_btn2_left_n(1'b1),
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),

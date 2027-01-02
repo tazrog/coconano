@@ -300,7 +300,7 @@ which builds this layout:
 /TAPES/*.CAS *.WAV    tapes; CSAVE records into CSAVE.CAS, BLANK0-9 and TAPEnn
 /ROMS/COCO2/*.ROM     the machine: Color BASIC, the Extended half, the disk ROM
 /PRINTS/              print jobs, one PRINTnn.TXT each
-/FUJI/FUJI2.CCC       the FujiNet cartridge F5 loads; not listed in the menus
+/FUJI/FUJI2.CCC       the FujiNet cartridge F5 and F4 load; not listed in the menus
 /COCO2.CFG            the settings and what is in the drives, 512 bytes
 ```
 
@@ -390,7 +390,8 @@ BASIC never land in it.
 | **F1** | CARTS |
 | **F2** or **Super** | DISKS |
 | **F3** | TAPES |
-| **F4** | PRINTS: the print jobs, and a viewer for them |
+| **F4** | FujiDOS with its drives off: load the same cartridge, skip FujiNet's CONFIG and type `DRIVE OFF`, so drives 0-3 are the card's disks; about two and a half seconds. FujiNet stays on the network; `DRIVE ON` gives the drives back to it |
+| **Print Screen** | PRINTS: the print jobs, and a viewer for them |
 | **F5** | FujiNet: load `/FUJI/FUJI2.CCC` and cold start on it, at any time; with none on the card, CARTS |
 | **F6** | rewind the tape on the deck, at any time |
 | **Delete** | empty a drive: the DRIVE row's with the menu open, the one in use with it closed; twice within half a second, all four |
@@ -559,7 +560,7 @@ a job ends after 2.5 s with nothing sent; past 128 KB it carries on in the next
 number. With no `/PRINTS` folder there is no printer. The SD card program
 copies the jobs off as text and as a PDF on green-bar paper.
 
-**PRINTS** in the menu (**F4**) lists the jobs, and **Enter** shows one on
+**PRINTS** in the menu (**Print Screen**) lists the jobs, and **Enter** shows one on
 screen, 56 columns, a line to a row. **Down** carries on where the screen
 stopped and on into the next 512-byte page; **Up** goes back to the top of
 the page, then to the page before; **Escape** goes back to the list. The page

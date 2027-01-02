@@ -8,8 +8,8 @@
 //   * an S2 hold saves at once (the blind recovery), and the page left
 //     afterwards adds no second save
 // menu.v alone, with everything else tied off.
-// F4 (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
-// in the standard one it is PRINTS.  These reach SETTINGS by F4, so they are
+// Print Screen (key_setts) is SETTINGS only in the 6309 edition, which has no printer;
+// in the standard one it is PRINTS.  These reach SETTINGS by it, so they are
 // compiled as that edition: listed first, this define reaches menu.v.
 `define NO_PRINTER
 `timescale 1ns/1ps

@@ -204,7 +204,7 @@ static const menu_key_t EXTRA_KEY[] = {
     {0x3A,3},  // F1    straight to CARTS
     {0x3B,4},  // F2    straight to DISKS
     {0x3C,5},  // F3    straight to TAPES
-    {0x3D,6},  // F4    straight to SETTINGS, in either layout
+    {0x3D,6},  // F4    in either layout; the FPGA's: FujiDOS, drives off
     {0x2B,7},  // Tab   SETTINGS too, but only in the natural layout: in the
                //       modern one Tab is the right arrow (see stroke_down),
                //       and the FPGA, which knows the layout, ignores bit 7

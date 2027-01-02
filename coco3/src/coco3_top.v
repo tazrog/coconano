@@ -943,7 +943,8 @@ module coco3_top (
     wire [7:0]  br_menu;
     wire [10:0] br_extra;
     wire [7:0]  br_c3;
-    wire        br_f7;
+    wire        br_f7, br_prtsc;
+    wire        au_busy;              // F4's typing has the keyboard (fuji_off.v)
     wire        br_ok;
     wire [6:0]  tape_idx;             // the tape on the deck, for the menu's star
 
@@ -962,7 +963,7 @@ module coco3_top (
         .pad_btn_right(pad_btn_r), .pad_btn_left(pad_btn_l), .pad_ok(pad_ok),
         .pad_b1_right(pad_b1_r), .pad_b1_left(pad_b1_l),
         .pad_b2_right(pad_b2_r), .pad_b2_left(pad_b2_l), .pad2_ok(pad2_ok),
-        .key_pause(kbd_pause), .key_end(kbd_end), .key_del(kbd_del), .key_f7(br_f7)
+        .key_pause(kbd_pause), .key_end(kbd_end), .key_del(kbd_del), .key_f7(br_f7), .key_prtsc(br_prtsc)
     );
 
     // While the menu is up, typing must not reach the CoCo: the arrow keys,
@@ -975,7 +976,7 @@ module coco3_top (
     // DISKS, as on the CoCo 2 (since 2026-11-16), and F5, which was the CoCo
     // 3's F1 until 2026-12-25, loads the FujiNet cartridge on both.
     wire [55:0] br_keys   = br_matrix | {1'b0, br_c3[5], br_f7, br_c3[1:0], 51'd0};
-    wire [55:0] br_active = menu_open ? 56'd0 : br_keys;
+    wire [55:0] br_active = (menu_open || au_busy) ? 56'd0 : br_keys;
 
 
 
@@ -988,15 +989,12 @@ module coco3_top (
         end
     endgenerate
 
-    // The auto start's typing: one key, and SHIFT with it, pressed into the
-    // rows as the keyboard would.  See autostart.v.
-    wire       au_inj, au_inj_sh;
+    // F4's typing, one key at a time, pressed into the rows as the keyboard
+    // would.  See fuji_off.v.
+    wire       au_inj;
     wire [5:0] au_inj_pos;
     wire       au_key = au_inj && !cols_hi[au_inj_pos[2:0]];
-    wire       au_shk = au_inj && au_inj_sh && !cols_hi[7];
-    wire [6:0] kb_rows = br_rows
-                       & ~({7{au_key}} & (7'd1 << au_inj_pos[5:3]))
-                       & ~{au_shk, 6'd0};
+    wire [6:0] kb_rows = br_rows & ~({7{au_key}} & (7'd1 << au_inj_pos[5:3]));
 
     // The bridge reports menu keys as levels; the menu wants press events.
     reg  [7:0] br_menu_d;
@@ -1010,6 +1008,8 @@ module coco3_top (
     always @(posedge pclk) br_extra_d <= br_extra;
     reg  br_f5_d;
     always @(posedge pclk) br_f5_d <= br_c3[4];
+    reg  br_prtsc_d;
+    always @(posedge pclk) br_prtsc_d <= br_prtsc;
     wire [10:0] br_extra_press = br_extra & ~br_extra_d;
 
     wire [6:0]  vol_mul;
@@ -1468,9 +1468,24 @@ module coco3_top (
     wire [6:0]  au_idx;
     // No auto start since 2026-11-16 (autostart.v is not built, nothing is
     // typed).  What is left of it loads the FujiNet cartridge, /FUJI/FUJI3.CCC,
-    // when F5 asks (act_fuji).
+    // when F5 or F4 asks (act_fuji).
     wire act_fuji;
-    assign au_go = act_fuji; assign au_inj = 1'b0; assign au_inj_pos = 6'd0; assign au_inj_sh = 1'b0;
+    assign au_go = act_fuji;
+    wire f4_press = br_extra_press[6];
+    wire f5_press = br_c3[4] && !br_f5_d;
+    // F5 lets the cartridge start as it likes, which is into FujiNet's CONFIG;
+    // F4 holds SHIFT through the start, to skip that, and types DRIVE OFF
+    // (fuji_off.v).  f4_last: which of the two the menu is answering.
+    reg  f4_last;
+    always @(posedge pclk)
+        if (f4_press)      f4_last <= 1'b1;
+        else if (f5_press) f4_last <= 1'b0;
+    fuji_off fuji_off_inst (
+        .clk(pclk), .rst_n(rst_n), .tick(btn_tick), .coco_rst_n(coco_rst_n),
+        .go(act_fuji && f4_last),
+        .cancel(act_fuji || act_load || act_basic || act_hard || key_hard),
+        .busy(au_busy), .key_on(au_inj), .key_pos(au_inj_pos)
+    );
 
     // One SPI master, two sockets.  The idle socket is held deselected with
     // its clock low and MOSI high -- exactly as sd_spi leaves the bus between
@@ -1649,10 +1664,11 @@ module coco3_top (
         .key_carts(br_extra_press[3] && !br_c3[1]),
         .key_disks(br_extra_press[4]),
         .key_tapes(br_extra_press[5] && !br_c3[0]),
-        // F4: SETTINGS.  (Tab, bit 7, was SETTINGS in the natural layout,
-        // which is gone; Tab is the right arrow now.)
-        .key_setts(br_extra_press[6]),
-        .key_fuji(br_c3[4] && !br_f5_d), // F5: /FUJI/FUJI3.CCC
+        // Print Screen: PRINTS (the 6309 edition, which has no printer:
+        // SETTINGS), which was F4 until 2027-01-01.  (Bit 7, Tab, was SETTINGS
+        // in the natural layout, which is gone; Tab is the right arrow now.)
+        .key_setts(br_prtsc && !br_prtsc_d),
+        .key_fuji(f5_press || f4_press), // F5, F4: /FUJI/FUJI3.CCC
         .fuji_ok(au_ready), .act_fuji(act_fuji),
         .key_rew  (br_menu_press[7] && f6_tape),  // F6 in TAPES: rewind
         .key_tend (br_extra_press[8]),   // F8: fast-forward the tape, any time

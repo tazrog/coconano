@@ -69,10 +69,11 @@ model instead when the IDE is installed.
 | `tb_xmem.v` | the extended-memory port, the SDRAM controller and `sdram_device.v`: runs, address changes, the 1 MB wrap, every bank, refresh | `tools/xmem_examples_check.py` |
 | `tb_buttons_hold.v` | S1/S2 taps and 1.5 s holds into `menu.v`; nothing during the boot guard; the S2 hold and the DISPLAY button stepping through the four display modes | by hand |
 | `tb_menu_open.v` | the menu appearing only when the card gave no BASIC, on the home page | by hand |
+| `tb_fuji_off.v` | F4's typing (`fuji_off.v`): SHIFT through the cold start, DRIVE OFF and ENTER, the key timing, and when nothing is typed | by hand |
 | `tb_menu_fuji.v` | F5: loads the FujiNet cartridge, or opens CARTS when there is none | by hand |
 | `tb_menu_keys.v` | Page Up / Page Down, and a picked tape reopening TAPES | by hand |
 | `tb_menu_drives.v` | RIGHT / LEFT putting a disk in a drive, moving it round the drives and ejecting it; no EJECT row, LEFT on the DRIVE row emptying that drive; R opening the rename editor | by hand |
-| `tb_menu_prints.v` | PRINTS: F4, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT or SPEED POKE, and no ROM SETS row | by hand |
+| `tb_menu_prints.v` | PRINTS: its key, the list, and the viewer's paging (DOWN on from the screen's end and into the next page, UP back), no rename there; SETTINGS without KEYBOARD LAYOUT or SPEED POKE, and no ROM SETS row | by hand |
 | `tb_kbd_bridge.v` | the keyboard link, modern layout only: the matrix from 0xA6 frames, the menu keys from 0xA5, bad checksums dropped, keys released when 0xA6 stops | by hand |
 | `tb_settings_save.v` | SETTINGS saved once on leaving, only if changed; S1/S2 holds still saving at once; an old card's SPEED POKE bits masked off | by hand |
 | `tb_tape_keys.v` | F6 / F8 working the tape at any time, menu closed or on any page | by hand |

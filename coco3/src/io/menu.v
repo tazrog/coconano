@@ -34,7 +34,7 @@
 //   S1 / Down  next entry            Up      previous entry
 //   Enter      activate              Escape  back one level, or close
 //   F1 / F2 / F3   straight to CARTS / DISKS / TAPES, from anywhere
-//   F5         load the FujiNet cartridge, /FUJI/FUJI3.CCC, from anywhere
+//   F5, F4     load the FujiNet cartridge, /FUJI/FUJI3.CCC, from anywhere
 //
 // Nothing opens the menu for the first two seconds after reset.  The machine
 // comes up on BASIC; see BOOT_N.
@@ -62,14 +62,14 @@ module menu (
     // Folder shortcuts.  One press goes straight to the list, from anywhere --
     // closed, or already somewhere else in the menu.  Each has a function key;
     // DISKS also has the Super key, which does nothing on a CoCo and is easier
-    // to find by touch.  F4 is PRINTS, the print jobs and a viewer for them,
+    // to find by touch.  Print Screen is PRINTS, the print jobs and a viewer for them,
     // as on the CoCo 2 Nano; in the 6309 edition, which has no printer, it is
     // SETTINGS.
     input  wire        key_carts,        // F1
     input  wire        key_disks,        // F2,  or the Super key
     input  wire        key_tapes,        // F3
-    input  wire        key_setts,        // F4: PRINTS (6309 edition: SETTINGS)
-    // F5: load the FujiNet cartridge, /FUJI/FUJI3.CCC, from anywhere.  With
+    input  wire        key_setts,        // Print Screen: PRINTS (6309 edition: SETTINGS)
+    // F5 and F4: load the FujiNet cartridge, /FUJI/FUJI3.CCC, from anywhere.  With
     // none on the card it opens CARTS instead, to pick one by hand.
     input  wire        key_fuji,
     input  wire        fuji_ok,          // sd_store: it is on the card
@@ -377,7 +377,7 @@ module menu (
     reg         mv_pend;
     reg  [1:0]  mv_drv;
 
-    // F1 / F2 / F3 / F4.  Deliberately unconditional on menu_open: the point
+    // F1 / F2 / F3 / Print Screen.  Deliberately unconditional on menu_open: the point
     // of a shortcut is that it lands in the same place whatever the menu was
     // doing, so pressing F2 while already three rows into CARTS goes to DISKS
     // rather than being swallowed as a navigation key.
@@ -661,7 +661,7 @@ module menu (
                         // L_CART..L_SET are 1..4, which are exactly the root
                         // rows they came from, so the cursor lands back on the
                         // folder you just left.  PRINTS has no row of its own
-                        // (F4 is the way in): the top, never row 5, RESET.
+                        // (Print Screen is the way in): the top, never row 5, RESET.
                         sel   <= (level == L_PRN) ? 8'd0 : {5'd0, level};
                         level <= L_ROOT;
                     end
